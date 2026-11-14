@@ -90,6 +90,8 @@ struct AgentTask: Identifiable, Equatable {
     var sessionCwd: String?  = nil  // last known working directory (Claude Code sessions)
     var sessionBundleId: String? = nil  // app the session runs in (hook bundle_id), for "Open terminal"
     var sessionId: String?   = nil  // the session that owns the pill (Claude Code session id)
+    var sessionTty: String?  = nil  // controlling tty device path (e.g. /dev/ttys003) for session-level focus
+    var sessionItermId: String? = nil  // ITERM_SESSION_ID value for iTerm2 session-level focus
     var finalLine: String?   = nil  // last assistant message shown as static text after Stop
     var hostApp: String?     = nil  // bundle id of the terminal running a Claude Code session; nil = VS Code
     /// The sessions sharing this pill, for the open card; empty while one session (or none) is behind it.
