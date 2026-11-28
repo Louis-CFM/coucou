@@ -19,6 +19,8 @@ use tokio_rustls::TlsAcceptor;
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ReceivedFileInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transfer_id: Option<String>,
     pub name: String,
     pub path: String,
     pub size: u64,
@@ -294,6 +296,7 @@ pub struct ActiveDownload {
     pub completed_sha256: Arc<Mutex<Option<String>>>,
     pub is_paused: Arc<std::sync::atomic::AtomicBool>,
     pub is_cancelled: Arc<std::sync::atomic::AtomicBool>,
+    pub started: Arc<std::sync::atomic::AtomicBool>,
     pub pause_notify: Arc<tokio::sync::Notify>,
     pub abort_handle: Arc<Mutex<Option<tokio::task::AbortHandle>>>,
 }
@@ -307,10 +310,28 @@ pub struct ActiveUpload {
     pub size: u64,
     pub expected_sha256: String,
     pub completed_sha256: Arc<Mutex<Option<String>>>,
+    pub bytes_committed: Arc<std::sync::atomic::AtomicU64>,
+    pub writer_finished: Arc<std::sync::atomic::AtomicBool>,
+    pub writer_error: Arc<Mutex<Option<String>>>,
+    pub writer_done: Arc<tokio::sync::Notify>,
+    pub upload_in_flight: Arc<Mutex<()>>,
     pub is_paused: Arc<std::sync::atomic::AtomicBool>,
     pub is_cancelled: Arc<std::sync::atomic::AtomicBool>,
     pub pause_notify: Arc<tokio::sync::Notify>,
     pub abort_handle: Arc<Mutex<Option<tokio::task::AbortHandle>>>,
+}
+
+#[derive(Clone, Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FinalizedStatus {
+    #[serde(skip)]
+    pub token: String,
+    pub status: String,
+    pub offset: u64,
+    pub total_bytes: u64,
+    pub completed: bool,
+    pub sha256: Option<String>,
+    pub error: Option<String>,
 }
 
 pub struct DataServer {
@@ -319,6 +340,8 @@ pub struct DataServer {
     tls_acceptor: Option<TlsAcceptor>,
     active_downloads: Arc<Mutex<HashMap<String, ActiveDownload>>>,
     active_uploads: Arc<Mutex<HashMap<String, ActiveUpload>>>,
+    recent_statuses: Arc<Mutex<HashMap<String, FinalizedStatus>>>,
+    recent_order: Arc<Mutex<std::collections::VecDeque<String>>>,
     #[allow(dead_code)]
     shutdown_tx: tokio::sync::broadcast::Sender<()>,
 }
@@ -346,6 +369,8 @@ impl DataServer {
 
         let active_downloads = Arc::new(Mutex::new(HashMap::new()));
         let active_uploads = Arc::new(Mutex::new(HashMap::new()));
+        let recent_statuses = Arc::new(Mutex::new(HashMap::new()));
+        let recent_order = Arc::new(Mutex::new(std::collections::VecDeque::new()));
 
         let server = Arc::new(Self {
             port,
@@ -353,6 +378,8 @@ impl DataServer {
             tls_acceptor,
             active_downloads: active_downloads.clone(),
             active_uploads: active_uploads.clone(),
+            recent_statuses,
+            recent_order,
             shutdown_tx: shutdown_tx.clone(),
         });
 
@@ -392,6 +419,7 @@ impl DataServer {
         let completed_sha256 = Arc::new(Mutex::new(None));
         let is_paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let is_cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let started = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let pause_notify = Arc::new(tokio::sync::Notify::new());
         let abort_handle = Arc::new(Mutex::new(None));
         self.active_downloads.lock().await.insert(
@@ -405,11 +433,21 @@ impl DataServer {
                 completed_sha256: completed_sha256.clone(),
                 is_paused,
                 is_cancelled,
+                started,
                 pause_notify,
                 abort_handle,
             },
         );
         completed_sha256
+    }
+
+    pub async fn has_download_started(&self, transfer_id: &str) -> bool {
+        self.active_downloads
+            .lock()
+            .await
+            .get(transfer_id)
+            .map(|d| d.started.load(std::sync::atomic::Ordering::SeqCst))
+            .unwrap_or(false)
     }
 
     pub async fn register_upload(
@@ -421,12 +459,21 @@ impl DataServer {
         size: u64,
         expected_sha256: String,
     ) -> Arc<Mutex<Option<String>>> {
+        let mut uploads = self.active_uploads.lock().await;
+        if let Some(existing) = uploads.get(&transfer_id) {
+            return existing.completed_sha256.clone();
+        }
         let completed_sha256 = Arc::new(Mutex::new(None));
+        let bytes_committed = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let writer_finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let writer_error = Arc::new(Mutex::new(None));
+        let writer_done = Arc::new(tokio::sync::Notify::new());
+        let upload_in_flight = Arc::new(Mutex::new(()));
         let is_paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let is_cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let pause_notify = Arc::new(tokio::sync::Notify::new());
         let abort_handle = Arc::new(Mutex::new(None));
-        self.active_uploads.lock().await.insert(
+        uploads.insert(
             transfer_id.clone(),
             ActiveUpload {
                 transfer_id,
@@ -436,6 +483,11 @@ impl DataServer {
                 size,
                 expected_sha256,
                 completed_sha256: completed_sha256.clone(),
+                bytes_committed,
+                writer_finished,
+                writer_error,
+                writer_done,
+                upload_in_flight,
                 is_paused,
                 is_cancelled,
                 pause_notify,
@@ -443,6 +495,66 @@ impl DataServer {
             },
         );
         completed_sha256
+    }
+
+    pub async fn get_upload(&self, transfer_id: &str) -> Option<ActiveUpload> {
+        self.active_uploads.lock().await.get(transfer_id).cloned()
+    }
+
+    pub async fn wait_for_upload_writer(&self, upload: &ActiveUpload, timeout: std::time::Duration) {
+        let deadline = tokio::time::Instant::now() + timeout;
+        loop {
+            let not_in_flight = upload.upload_in_flight.try_lock().is_ok();
+            let finished = upload.writer_finished.load(std::sync::atomic::Ordering::SeqCst);
+            let has_hash = upload.completed_sha256.lock().await.is_some();
+            if not_in_flight && (finished || has_hash) {
+                return;
+            }
+            let now = tokio::time::Instant::now();
+            if now >= deadline {
+                return;
+            }
+            let wait_for = std::cmp::min(
+                deadline.saturating_duration_since(now),
+                std::time::Duration::from_millis(50),
+            );
+            let _ = tokio::time::timeout(wait_for, upload.writer_done.notified()).await;
+        }
+    }
+
+    pub async fn record_final_status(
+        &self,
+        transfer_id: &str,
+        token: String,
+        status: &str,
+        total_bytes: u64,
+        offset: u64,
+        sha256: Option<String>,
+        error: Option<String>,
+    ) {
+        let mut map = self.recent_statuses.lock().await;
+        let mut order = self.recent_order.lock().await;
+        let id = transfer_id.to_string();
+        if !map.contains_key(&id) {
+            order.push_back(id.clone());
+            while order.len() > 128 {
+                if let Some(old_id) = order.pop_front() {
+                    map.remove(&old_id);
+                }
+            }
+        }
+        map.insert(
+            id,
+            FinalizedStatus {
+                token,
+                status: status.to_string(),
+                offset,
+                total_bytes,
+                completed: status == "completed",
+                sha256,
+                error,
+            },
+        );
     }
 
     pub async fn pause_transfer(&self, transfer_id: &str) {
@@ -472,6 +584,16 @@ impl DataServer {
             if let Some(handle) = d.abort_handle.lock().await.take() {
                 handle.abort();
             }
+            self.record_final_status(
+                transfer_id,
+                d.token,
+                "cancelled",
+                d.size,
+                0,
+                None,
+                Some("cancelled".to_string()),
+            )
+            .await;
         }
         if let Some(u) = self.active_uploads.lock().await.remove(transfer_id) {
             u.is_cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -479,6 +601,20 @@ impl DataServer {
             if let Some(handle) = u.abort_handle.lock().await.take() {
                 handle.abort();
             }
+            u.writer_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+            u.writer_done.notify_waiters();
+            let committed = u.bytes_committed.load(std::sync::atomic::Ordering::SeqCst);
+            let _ = tokio::fs::remove_file(&u.temp_path).await;
+            self.record_final_status(
+                transfer_id,
+                u.token,
+                "cancelled",
+                u.size,
+                committed,
+                None,
+                Some("cancelled".to_string()),
+            )
+            .await;
         }
     }
 
@@ -614,15 +750,87 @@ impl DataServer {
         // Routing:
         // POST /coudrop/v2/upload/{id}
         // GET  /coudrop/v2/download/{id}
+        // GET  /coudrop/v2/status/{id}
         if method == "POST" && path.starts_with("/coudrop/v2/upload/") {
             let transfer_id = &path["/coudrop/v2/upload/".len()..];
             self.handle_upload(stream, transfer_id, &token, offset, content_length, &header_buf[header_end + 4..]).await;
         } else if method == "GET" && path.starts_with("/coudrop/v2/download/") {
             let transfer_id = &path["/coudrop/v2/download/".len()..];
             self.handle_download(stream, transfer_id, &token, offset).await;
+        } else if method == "GET" && path.starts_with("/coudrop/v2/status/") {
+            let transfer_id = &path["/coudrop/v2/status/".len()..];
+            self.handle_status(stream, transfer_id, &token).await;
         } else {
             let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n").await;
         }
+    }
+
+    async fn handle_status<S>(&self, mut stream: S, transfer_id: &str, token: &str)
+    where
+        S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send,
+    {
+        if let Some(upload) = self.active_uploads.lock().await.get(transfer_id).cloned() {
+            if upload.token != token {
+                let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n").await;
+                return;
+            }
+            let sha = upload.completed_sha256.lock().await.clone();
+            let err = upload.writer_error.lock().await.clone();
+            let committed = upload.bytes_committed.load(std::sync::atomic::Ordering::SeqCst);
+            let disk_len = tokio::fs::metadata(&upload.temp_path).await.map(|m| m.len()).unwrap_or(0);
+            let offset = if committed > 0 {
+                std::cmp::min(committed, disk_len)
+            } else {
+                disk_len
+            };
+            let bounded_offset = if upload.size > 0 {
+                std::cmp::min(offset, upload.size)
+            } else {
+                offset
+            };
+            let status = if upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+                "cancelled"
+            } else if err.is_some() {
+                "failed"
+            } else {
+                "in_progress"
+            };
+            let body = serde_json::json!({
+                "status": status,
+                "offset": bounded_offset,
+                "totalBytes": upload.size,
+                "completed": sha.is_some(),
+                "sha256": sha,
+                "error": err,
+            })
+            .to_string();
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(resp.as_bytes()).await;
+            let _ = stream.flush().await;
+            return;
+        }
+
+        if let Some(final_st) = self.recent_statuses.lock().await.get(transfer_id).cloned() {
+            if final_st.token != token {
+                let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n").await;
+                return;
+            }
+            let body = serde_json::to_string(&final_st).unwrap_or_else(|_| "{}".to_string());
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(resp.as_bytes()).await;
+            let _ = stream.flush().await;
+            return;
+        }
+
+        let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n").await;
     }
 
     async fn handle_upload<S>(
@@ -641,6 +849,23 @@ impl DataServer {
             match uploads.get(transfer_id).cloned() {
                 Some(u) => u,
                 None => {
+                    drop(uploads);
+                    if let Some(final_st) = self.recent_statuses.lock().await.get(transfer_id).cloned() {
+                        if final_st.token != token {
+                            let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n").await;
+                            return;
+                        }
+                        if final_st.completed {
+                            let hash_header = final_st.sha256.unwrap_or_default();
+                            let resp = format!(
+                                "HTTP/1.1 200 OK\r\nX-Coudrop-Sha256: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                                hash_header
+                            );
+                            let _ = stream.write_all(resp.as_bytes()).await;
+                            let _ = stream.flush().await;
+                            return;
+                        }
+                    }
                     let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n").await;
                     return;
                 }
@@ -653,26 +878,108 @@ impl DataServer {
             return;
         }
 
-        let total_bytes = content_length.unwrap_or(upload.size);
-        let chunk_size = adaptive_chunk_size(total_bytes);
+        if upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+            let _ = stream.write_all(b"HTTP/1.1 409 Conflict\r\nX-Coudrop-Error: transfer_cancelled\r\nConnection: close\r\n\r\n").await;
+            return;
+        }
 
-        let file = match tokio::fs::OpenOptions::new()
+        // Prevent two concurrent HTTP POST streams from mutating the same temp file simultaneously.
+        let _in_flight_guard = match tokio::time::timeout(
+            std::time::Duration::from_millis(1500),
+            upload.upload_in_flight.lock(),
+        )
+        .await
+        {
+            Ok(g) => g,
+            Err(_) => {
+                eprintln!("[coudrop-server] 409 Conflict: concurrent upload already active for {}", transfer_id);
+                let _ = stream.write_all(b"HTTP/1.1 409 Conflict\r\nX-Coudrop-Error: upload_already_in_progress\r\nConnection: close\r\n\r\n").await;
+                return;
+            }
+        };
+
+        if upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+            let _ = stream.write_all(b"HTTP/1.1 409 Conflict\r\nX-Coudrop-Error: transfer_cancelled\r\nConnection: close\r\n\r\n").await;
+            return;
+        }
+
+        // Idempotent retry: if upload already completed previously, immediately re-ack with stored SHA-256.
+        if let Some(existing_hash) = upload.completed_sha256.lock().await.clone() {
+            if offset >= upload.size {
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nX-Coudrop-Sha256: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    existing_hash
+                );
+                let _ = stream.write_all(resp.as_bytes()).await;
+                let _ = stream.flush().await;
+                return;
+            }
+        }
+
+        let existing_len = tokio::fs::metadata(&upload.temp_path).await.map(|m| m.len()).unwrap_or(0);
+        if offset > existing_len || (upload.size > 0 && offset > upload.size) {
+            let resp = format!(
+                "HTTP/1.1 416 Range Not Satisfiable\r\nX-Coudrop-Committed-Offset: {}\r\nConnection: close\r\n\r\n",
+                existing_len
+            );
+            let _ = stream.write_all(resp.as_bytes()).await;
+            let _ = stream.flush().await;
+            return;
+        }
+
+        upload.writer_finished.store(false, std::sync::atomic::Ordering::SeqCst);
+        *upload.writer_error.lock().await = None;
+
+        // Compute file-level expectation vs this HTTP request's Content-Length (which is `fileSize - offset` on resume).
+        let total_file_bytes = if upload.size > 0 {
+            upload.size
+        } else {
+            offset.saturating_add(content_length.unwrap_or(0))
+        };
+        let request_body_bytes = content_length.unwrap_or_else(|| total_file_bytes.saturating_sub(offset));
+        let target_end_offset = if total_file_bytes > 0 {
+            std::cmp::min(total_file_bytes, offset.saturating_add(request_body_bytes))
+        } else {
+            offset.saturating_add(request_body_bytes)
+        };
+        let chunk_size = adaptive_chunk_size(total_file_bytes);
+
+        let mut file = match tokio::fs::OpenOptions::new()
             .write(true)
             .create(true)
-            .truncate(offset == 0)
-            .append(offset > 0)
             .open(&upload.temp_path)
             .await
         {
             Ok(f) => f,
             Err(e) => {
                 eprintln!("[coudrop-server] Error opening temp file {:?}: {}", upload.temp_path, e);
+                *upload.writer_error.lock().await = Some(format!("open_error: {e}"));
+                upload.writer_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+                upload.writer_done.notify_waiters();
                 let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n").await;
                 return;
             }
         };
 
-        let mut buffered_file = tokio::io::BufWriter::with_capacity(chunk_size, file);
+        if let Err(e) = file.set_len(offset).await {
+            eprintln!("[coudrop-server] Error truncating temp file {:?} to offset {}: {}", upload.temp_path, offset, e);
+            *upload.writer_error.lock().await = Some(format!("seek_error: {e}"));
+            upload.writer_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+            upload.writer_done.notify_waiters();
+            let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n").await;
+            return;
+        }
+        if offset > 0 {
+            if let Err(e) = file.seek(std::io::SeekFrom::Start(offset)).await {
+                eprintln!("[coudrop-server] Error seeking temp file {:?} to offset {}: {}", upload.temp_path, offset, e);
+                *upload.writer_error.lock().await = Some(format!("seek_error: {e}"));
+                upload.writer_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+                upload.writer_done.notify_waiters();
+                let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n").await;
+                return;
+            }
+        }
+
         let mut digest_ctx = ring::digest::Context::new(&SHA256);
         if offset > 0 && upload.temp_path.exists() {
             if let Ok(mut pre_f) = tokio::fs::File::open(&upload.temp_path).await {
@@ -691,33 +998,57 @@ impl DataServer {
                 }
             }
         }
+        upload.bytes_committed.store(offset, std::sync::atomic::Ordering::SeqCst);
+
+        let mut buffered_file = tokio::io::BufWriter::with_capacity(chunk_size, file);
         let mut body_bytes_read = offset;
 
-        // Process leftover bytes from initial buffer
-        if !leftover.is_empty() {
-            if buffered_file.write_all(leftover).await.is_err() {
-                return;
+        // Process leftover bytes already read alongside HTTP headers, bounded strictly to remaining expected bytes
+        if !leftover.is_empty() && (total_file_bytes == 0 || body_bytes_read < target_end_offset) {
+            let max_take = if total_file_bytes > 0 {
+                std::cmp::min(leftover.len() as u64, target_end_offset - body_bytes_read) as usize
+            } else {
+                leftover.len()
+            };
+            if max_take > 0 {
+                if let Err(e) = buffered_file.write_all(&leftover[..max_take]).await {
+                    *upload.writer_error.lock().await = Some(format!("write_error: {e}"));
+                    upload.writer_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+                    upload.writer_done.notify_waiters();
+                    let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n").await;
+                    return;
+                }
+                digest_ctx.update(&leftover[..max_take]);
+                body_bytes_read += max_take as u64;
+                upload.bytes_committed.store(body_bytes_read, std::sync::atomic::Ordering::SeqCst);
             }
-            digest_ctx.update(leftover);
-            body_bytes_read += leftover.len() as u64;
         }
 
         // Bounded producer-consumer channel: decouples high-speed socket reads from disk writes + hashing.
-        // A depth of 4 provides smooth pipelined execution while bounding in-flight memory to ~4 MB.
         let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(4);
+        let bytes_committed_writer = upload.bytes_committed.clone();
+        let initial_committed = body_bytes_read;
 
         let writer_handle = tokio::spawn(async move {
             let mut file = buffered_file;
             let mut digest = digest_ctx;
+            let mut written_total = initial_committed;
             while let Some(chunk) = rx.recv().await {
                 if let Err(e) = file.write_all(&chunk).await {
                     return Err(format!("Disk write error: {e}"));
                 }
                 digest.update(&chunk);
+                written_total += chunk.len() as u64;
+                bytes_committed_writer.store(written_total, std::sync::atomic::Ordering::SeqCst);
             }
             if let Err(e) = file.flush().await {
                 return Err(format!("Disk flush error: {e}"));
             }
+            let inner = file.into_inner();
+            if let Err(e) = inner.sync_all().await {
+                return Err(format!("Disk sync error: {e}"));
+            }
+            drop(inner);
             Ok(hex_encode(digest.finish().as_ref()))
         });
         *upload.abort_handle.lock().await = Some(writer_handle.abort_handle());
@@ -725,7 +1056,7 @@ impl DataServer {
         let mut speed_estimator = RollingSpeedEstimator::new(1.5);
         let mut last_progress_emit = std::time::Instant::now();
 
-        while total_bytes == 0 || body_bytes_read < total_bytes {
+        while (total_file_bytes == 0 && content_length.is_none()) || body_bytes_read < target_end_offset {
             if upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
                 break;
             }
@@ -739,11 +1070,14 @@ impl DataServer {
                 break;
             }
 
-            let to_read = if total_bytes > 0 {
-                std::cmp::min(chunk_size as u64, total_bytes - body_bytes_read) as usize
+            let to_read = if total_file_bytes > 0 || content_length.is_some() {
+                std::cmp::min(chunk_size as u64, target_end_offset - body_bytes_read) as usize
             } else {
                 chunk_size
             };
+            if to_read == 0 {
+                break;
+            }
             let mut buf = vec![0u8; to_read];
             let n = match stream.read(&mut buf).await {
                 Ok(0) => break,
@@ -761,13 +1095,13 @@ impl DataServer {
             if now.duration_since(last_progress_emit).as_secs_f64() >= 0.25 {
                 let is_p = upload.is_paused.load(std::sync::atomic::Ordering::SeqCst);
                 let speed = if is_p { 0 } else { speed_estimator.update(body_bytes_read, now) };
-                let progress = if total_bytes > 0 {
-                    (body_bytes_read as f64 / total_bytes as f64).min(0.99)
+                let progress = if total_file_bytes > 0 {
+                    (body_bytes_read as f64 / total_file_bytes as f64).min(0.99)
                 } else {
                     0.0
                 };
-                let eta = if !is_p && speed > 0 && total_bytes > body_bytes_read {
-                    Some((total_bytes - body_bytes_read) / speed)
+                let eta = if !is_p && speed > 0 && total_file_bytes > body_bytes_read {
+                    Some((total_file_bytes - body_bytes_read) / speed)
                 } else {
                     None
                 };
@@ -777,7 +1111,7 @@ impl DataServer {
                         transfer_id: Some(upload.transfer_id.clone()),
                         name: upload.name.clone(),
                         bytes_read: body_bytes_read,
-                        total_bytes,
+                        total_bytes: total_file_bytes,
                         progress,
                         speed_bytes_per_sec: Some(speed),
                         time_remaining_seconds: eta,
@@ -791,37 +1125,52 @@ impl DataServer {
 
         drop(tx); // EOF to writer
 
+        let writer_res = writer_handle.await;
+        *upload.abort_handle.lock().await = None;
+
         if upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
-            let _ = writer_handle.await;
             let _ = tokio::fs::remove_file(&upload.temp_path).await;
+            upload.writer_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+            upload.writer_done.notify_waiters();
             return;
         }
 
-        match writer_handle.await {
+        match writer_res {
             Ok(Ok(hash_str)) => {
-                if total_bytes > 0 && body_bytes_read < total_bytes {
-                    eprintln!("[coudrop-server] Upload stream interrupted: received {}/{} bytes", body_bytes_read, total_bytes);
-                    let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\nX-Coudrop-Error: incomplete_stream\r\nConnection: close\r\n\r\n").await;
+                if total_file_bytes > 0 && body_bytes_read < total_file_bytes {
+                    eprintln!(
+                        "[coudrop-server] Upload stream interrupted: received {}/{} bytes (preserving partial temp file for resume)",
+                        body_bytes_read, total_file_bytes
+                    );
+                    let resp = format!(
+                        "HTTP/1.1 400 Bad Request\r\nX-Coudrop-Error: incomplete_stream\r\nX-Coudrop-Committed-Offset: {}\r\nConnection: close\r\n\r\n",
+                        upload.bytes_committed.load(std::sync::atomic::Ordering::SeqCst)
+                    );
+                    let _ = stream.write_all(resp.as_bytes()).await;
                     let _ = stream.flush().await;
-                    return;
+                } else {
+                    *upload.completed_sha256.lock().await = Some(hash_str.clone());
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nX-Coudrop-Sha256: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                        hash_str
+                    );
+                    let _ = stream.write_all(resp.as_bytes()).await;
+                    let _ = stream.flush().await;
                 }
-                *upload.completed_sha256.lock().await = Some(hash_str.clone());
-                let resp = format!(
-                    "HTTP/1.1 200 OK\r\nX-Coudrop-Sha256: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                    hash_str
-                );
-                let _ = stream.write_all(resp.as_bytes()).await;
-                let _ = stream.flush().await;
             }
             Ok(Err(err)) => {
                 eprintln!("[coudrop-server] Writer error for upload {}: {}", transfer_id, err);
+                *upload.writer_error.lock().await = Some(err);
                 let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n").await;
             }
             Err(e) => {
                 eprintln!("[coudrop-server] Writer task failed for upload {}: {}", transfer_id, e);
+                *upload.writer_error.lock().await = Some(format!("writer_panicked: {e}"));
                 let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n").await;
             }
         }
+        upload.writer_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+        upload.writer_done.notify_waiters();
     }
 
     async fn handle_download<S>(
@@ -850,6 +1199,13 @@ impl DataServer {
             return;
         }
 
+        download.started.store(true, std::sync::atomic::Ordering::SeqCst);
+
+        if download.size > 0 && offset > download.size {
+            let _ = stream.write_all(b"HTTP/1.1 416 Range Not Satisfiable\r\nConnection: close\r\n\r\n").await;
+            return;
+        }
+
         let mut file = match tokio::fs::File::open(&download.path).await {
             Ok(f) => f,
             Err(e) => {
@@ -858,6 +1214,15 @@ impl DataServer {
                 return;
             }
         };
+
+        if download.size > 0 && offset == download.size {
+            let resp_header = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 0\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(resp_header.as_bytes()).await;
+            let _ = stream.flush().await;
+            return;
+        }
 
         if offset > 0 {
             if file.seek(std::io::SeekFrom::Start(offset)).await.is_err() {
@@ -1002,6 +1367,8 @@ impl DataServer {
 
         let _ = stream.flush().await;
 
+        *download.abort_handle.lock().await = None;
+
         if download.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
             let _ = reader_handle.await;
             return;
@@ -1120,6 +1487,204 @@ mod tests {
         // Verify incremental sha256
         let computed = hash_future.lock().await.clone().unwrap();
         assert!(!computed.is_empty());
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_dataserver_concurrent_upload_rejected_with_409() {
+        let server = DataServer::start(None, 0, None).await.expect("start server");
+        let port = server.port();
+        let temp_dir = std::env::temp_dir().join(format!("coudrop_concurrent_{}", port));
+        let _ = std::fs::create_dir_all(&temp_dir);
+
+        let upload_temp = temp_dir.join("concurrent.tmp");
+        let token = "tok_concurrent_1234567890abcdef".to_string();
+        server
+            .register_upload(
+                "tx_conc_1".to_string(),
+                "video.mp4".to_string(),
+                upload_temp.clone(),
+                token.clone(),
+                1024,
+                String::new(),
+            )
+            .await;
+
+        // Client 1 opens streaming POST and holds upload lock without finishing body
+        let mut client1 = TcpStream::connect(("127.0.0.1", port)).await.expect("c1 connect");
+        let req1 = format!(
+            "POST /coudrop/v2/upload/tx_conc_1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nContent-Length: 1024\r\nConnection: close\r\n\r\n",
+            port, token
+        );
+        client1.write_all(req1.as_bytes()).await.unwrap();
+        client1.write_all(&vec![b'A'; 64]).await.unwrap();
+        client1.flush().await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+
+        // Client 2 attempts concurrent POST on same transferId -> must receive 409 Conflict
+        let mut client2 = TcpStream::connect(("127.0.0.1", port)).await.expect("c2 connect");
+        let req2 = format!(
+            "POST /coudrop/v2/upload/tx_conc_1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nContent-Length: 1024\r\nConnection: close\r\n\r\n",
+            port, token
+        );
+        client2.write_all(req2.as_bytes()).await.unwrap();
+        client2.flush().await.unwrap();
+
+        let mut resp2 = Vec::new();
+        client2.read_to_end(&mut resp2).await.unwrap();
+        let resp2_str = String::from_utf8_lossy(&resp2);
+        assert!(resp2_str.contains("409 Conflict"), "expected 409 Conflict, got: {resp2_str}");
+
+        drop(client1);
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_dataserver_resumable_upload_offset_and_status_endpoint() {
+        let server = DataServer::start(None, 0, None).await.expect("start server");
+        let port = server.port();
+        let temp_dir = std::env::temp_dir().join(format!("coudrop_resume_{}", port));
+        let _ = std::fs::create_dir_all(&temp_dir);
+
+        let upload_temp = temp_dir.join("resumed.tmp");
+        let token = "tok_resume_1234567890abcdef1234".to_string();
+        let mut payload = vec![0u8; 4096];
+        for (i, b) in payload.iter_mut().enumerate() {
+            *b = (i % 251) as u8;
+        }
+        let mut expected_ctx = ring::digest::Context::new(&SHA256);
+        expected_ctx.update(&payload);
+        let expected_sha = hex_encode(expected_ctx.finish().as_ref());
+
+        let hash_future = server
+            .register_upload(
+                "tx_resume_1".to_string(),
+                "movie.mp4".to_string(),
+                upload_temp.clone(),
+                token.clone(),
+                payload.len() as u64,
+                expected_sha.clone(),
+            )
+            .await;
+
+        // 1. Interrupted upload: claims Content-Length 4096 but disconnects after 1500 bytes
+        {
+            let mut client1 = TcpStream::connect(("127.0.0.1", port)).await.expect("c1");
+            let req1 = format!(
+                "POST /coudrop/v2/upload/tx_resume_1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                port, token, payload.len()
+            );
+            client1.write_all(req1.as_bytes()).await.unwrap();
+            client1.write_all(&payload[..1500]).await.unwrap();
+            client1.flush().await.unwrap();
+            client1.shutdown().await.unwrap();
+
+            let mut resp1 = Vec::new();
+            client1.read_to_end(&mut resp1).await.unwrap();
+            let s1 = String::from_utf8_lossy(&resp1);
+            assert!(s1.contains("400 Bad Request") && s1.contains("incomplete_stream"), "got: {s1}");
+        }
+
+        // 2. Query /coudrop/v2/status/{id}
+        let mut st_client = TcpStream::connect(("127.0.0.1", port)).await.expect("status");
+        let st_req = format!(
+            "GET /coudrop/v2/status/tx_resume_1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nConnection: close\r\n\r\n",
+            port, token
+        );
+        st_client.write_all(st_req.as_bytes()).await.unwrap();
+        st_client.flush().await.unwrap();
+        let mut st_resp = Vec::new();
+        st_client.read_to_end(&mut st_resp).await.unwrap();
+        let st_str = String::from_utf8_lossy(&st_resp);
+        assert!(st_str.contains("\"offset\":1500"), "status must report committed offset 1500, got: {st_str}");
+        assert!(st_str.contains("\"completed\":false"));
+
+        // 3. Resume remaining bytes from offset=1500 with Content-Length = 4096 - 1500
+        let remaining = &payload[1500..];
+        let mut client2 = TcpStream::connect(("127.0.0.1", port)).await.expect("c2");
+        let req2 = format!(
+            "POST /coudrop/v2/upload/tx_resume_1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nX-Coudrop-Offset: 1500\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            port, token, remaining.len()
+        );
+        client2.write_all(req2.as_bytes()).await.unwrap();
+        client2.write_all(remaining).await.unwrap();
+        client2.flush().await.unwrap();
+
+        let mut resp2 = Vec::new();
+        client2.read_to_end(&mut resp2).await.unwrap();
+        let s2 = String::from_utf8_lossy(&resp2);
+        assert!(s2.contains("200 OK"), "resumed upload should return 200 OK, got: {s2}");
+
+        assert_eq!(std::fs::read(&upload_temp).unwrap(), payload);
+        let computed = hash_future.lock().await.clone().unwrap();
+        assert_eq!(computed, expected_sha, "resumed full-file SHA-256 must match");
+
+        // 4. Record final completed status and verify /status reflects terminal completed state
+        server
+            .record_final_status(
+                "tx_resume_1",
+                token.clone(),
+                "completed",
+                payload.len() as u64,
+                payload.len() as u64,
+                Some(expected_sha.clone()),
+                None,
+            )
+            .await;
+        let _ = server.remove_upload("tx_resume_1").await;
+
+        let mut st2 = TcpStream::connect(("127.0.0.1", port)).await.expect("status2");
+        st2.write_all(st_req.as_bytes()).await.unwrap();
+        st2.flush().await.unwrap();
+        let mut st2_resp = Vec::new();
+        st2.read_to_end(&mut st2_resp).await.unwrap();
+        let st2_str = String::from_utf8_lossy(&st2_resp);
+        assert!(st2_str.contains("\"completed\":true"), "got: {st2_str}");
+        assert!(st2_str.contains(&expected_sha));
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_dataserver_download_range_boundary() {
+        let server = DataServer::start(None, 0, None).await.expect("start server");
+        let port = server.port();
+        let temp_dir = std::env::temp_dir().join(format!("coudrop_dl_range_{}", port));
+        let _ = std::fs::create_dir_all(&temp_dir);
+        let file_path = temp_dir.join("sample.bin");
+        let payload = b"0123456789";
+        std::fs::write(&file_path, payload).unwrap();
+
+        let token = "tok_dl_range_1234567890abcdef".to_string();
+        server
+            .register_download("tx_dl_1".to_string(), "sample.bin".to_string(), file_path.clone(), token.clone(), payload.len() as u64)
+            .await;
+
+        // Exact end offset returns 200 OK empty instead of invalid Content-Range 10-9/10
+        let mut c_eof = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let req_eof = format!(
+            "GET /coudrop/v2/download/tx_dl_1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nRange: bytes=10-\r\nConnection: close\r\n\r\n",
+            port, token
+        );
+        c_eof.write_all(req_eof.as_bytes()).await.unwrap();
+        c_eof.flush().await.unwrap();
+        let mut r_eof = Vec::new();
+        c_eof.read_to_end(&mut r_eof).await.unwrap();
+        let s_eof = String::from_utf8_lossy(&r_eof);
+        assert!(s_eof.contains("200 OK") && s_eof.contains("Content-Length: 0"), "got: {s_eof}");
+
+        // Out-of-bounds offset returns 416
+        let mut c_oob = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let req_oob = format!(
+            "GET /coudrop/v2/download/tx_dl_1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nRange: bytes=99-\r\nConnection: close\r\n\r\n",
+            port, token
+        );
+        c_oob.write_all(req_oob.as_bytes()).await.unwrap();
+        c_oob.flush().await.unwrap();
+        let mut r_oob = Vec::new();
+        c_oob.read_to_end(&mut r_oob).await.unwrap();
+        assert!(String::from_utf8_lossy(&r_oob).contains("416 Range Not Satisfiable"));
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

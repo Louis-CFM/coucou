@@ -2,7 +2,7 @@
   "name": "coucou-windows",
   "author": "Madhan Kumar",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.6.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,11 +10,12 @@
     "dev:settings": "vite --open /settings.html",
     "test:browser": "vite --open /settings.html",
     "build": "tsc --noEmit && vite build",
+    "build:hook": "cargo build --release --manifest-path hook/Cargo.toml",
     "preview": "vite preview",
     "test": "node --import ./tests/setup.mjs --test \"tests/**/*.test.mjs\"",
     "icons": "node scripts/gen-icons.mjs",
     "tauri": "tauri",
-    "pack": "tauri build && node scripts/pack.mjs"
+    "pack": "pnpm run build:hook && tauri build && node scripts/pack.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

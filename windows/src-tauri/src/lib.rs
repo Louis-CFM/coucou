@@ -45,10 +45,12 @@ mod secrets;
 mod session_window;
 mod settings;
 mod shortcuts;
+mod single_instance;
 mod smart_notch;
 mod sounds;
 mod speech;
 mod spotify;
+mod startup;
 mod tray;
 mod update;
 mod voice;
@@ -63,7 +65,8 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_autostart::{ManagerExt, MacosLauncher};
+#[cfg(not(windows))]
+use tauri_plugin_autostart::{MacosLauncher};
 
 use chat::{Chat, ChatContext, ChatReply, ModelInfo};
 use files::DroppedFile;
@@ -131,6 +134,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         settings.phone_diffs = current.phone_diffs;
         settings.phone_usage = current.phone_usage;
         settings.phone_recap = current.phone_recap;
+        settings.phone_launch = current.phone_launch;
         settings.phone_services = current.phone_services.clone();
         settings.phone_relay = current.phone_relay;
         settings.phone_relay_url = current.phone_relay_url.clone();
@@ -148,10 +152,8 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         log::line(format!("could not save settings: {err}"));
     }
     if autostart_changed {
-        let manager = app.autolaunch();
-        let result = if settings.autostart { manager.enable() } else { manager.disable() };
-        if let Err(err) = result {
-            eprintln!("[coucou] autostart: {err}");
+        if let Err(err) = startup::set_enabled(&app, settings.autostart) {
+            log::line(format!("[startup] failed to apply autostart setting: {err}"));
         }
     }
     if screen_changed {
@@ -933,7 +935,8 @@ pub fn show_hub(app: &AppHandle, page: Option<&str>) {
 }
 
 /// The argument the login item starts Coucou with.
-const AUTOSTART_ARG: &str = "--autostart";
+pub(crate) const AUTOSTART_ARG: &str = "--autostart";
+static STARTUP_FINISHED: AtomicBool = AtomicBool::new(false);
 
 /// Coucou started with the computer, not opened by the user: the window stays hidden.
 pub fn launched_at_login() -> bool {
@@ -945,29 +948,123 @@ fn open_settings_window(app: AppHandle, page: Option<String>) {
     show_hub(&app, Some(page.as_deref().unwrap_or("general")));
 }
 
+#[tauri::command]
+fn log_client_error(source: String, detail: String) {
+    log::line(format!("[webview:{source}] {detail}"));
+}
+
+fn install_panic_hook() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current();
+        let thread_name = thread.name().unwrap_or("unnamed");
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "unknown location".to_string());
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "non-string panic payload".to_string()
+        };
+        let summary = format!(
+            "[crash] thread='{thread_name}' panicked at {location}: {payload}"
+        );
+        log::line(&summary);
+        #[cfg(windows)]
+        {
+            let during_startup = !STARTUP_FINISHED.load(Ordering::Acquire);
+            if during_startup && (thread_name == "main" || !launched_at_login()) {
+                platform::show_fatal_dialog(
+                    "Coucou — Startup Crash",
+                    &format!(
+                        "Coucou encountered an unexpected error during startup and had to close.\r\n\r\n{}\r\n\r\nDiagnostics log: {}",
+                        log::sanitize(&summary),
+                        log::log_path().display()
+                    ),
+                );
+            }
+        }
+        default_hook(info);
+    }));
+}
+
 pub fn run() {
+    install_panic_hook();
+
+    let exe_str = std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| "<unknown>".into());
+    log::line(format!(
+        "--- Coucou {} booting (os={}, arch={}, autostart={}, config_dir={}, local_dir={}, exe={}) ---",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        launched_at_login(),
+        settings::config_dir().display(),
+        settings::local_dir().display(),
+        exe_str,
+    ));
+
+    #[cfg(windows)]
+    let _single_instance_guard = match single_instance::acquire_or_forward() {
+        Some(guard) => guard,
+        None => return,
+    };
+
+    #[cfg(windows)]
+    match tauri::webview_version() {
+        Ok(ver) if !ver.trim().is_empty() => {
+            log::line(format!("[boot] WebView2 runtime detected: {ver}"));
+        }
+        Ok(_) => {
+            log::line("[boot] fatal: WebView2 version string is empty");
+            platform::prompt_webview2_missing(&log::log_path());
+            std::process::exit(1);
+        }
+        Err(err) => {
+            log::line(format!("[boot] fatal: Microsoft Edge WebView2 Runtime unavailable: {err}"));
+            platform::prompt_webview2_missing(&log::log_path());
+            std::process::exit(1);
+        }
+    }
+
     platform::prepare_environment();
     let loaded = settings::load();
     i18n::set_picked(&loaded.language);
+    log::line(format!(
+        "[boot] settings loaded (autostart={}, onboarding_pending={})",
+        loaded.autostart,
+        loaded.needs_companion_onboarding()
+    ));
     let gate = Arc::new(PollGate::new());
 
-    let mut builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            // `coucou --shortcut <action>`: what a desktop's own keyboard
-            // settings run where we can't listen for keys ourselves (Wayland).
-            match shortcuts::from_args(&argv) {
-                Some(action) => shortcuts::dispatch(app, action),
-                // Opening Coucou again (its shortcut, the Start menu) shows its window.
-                None => show_hub(app, None),
-            }
-        }))
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_ARG])));
+    let mut builder = tauri::Builder::default();
+    #[cfg(not(windows))]
+    {
+        builder = builder
+            .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+                // `coucou --shortcut <action>`: what a desktop's own keyboard
+                // settings run where we can't listen for keys ourselves (Wayland).
+                match shortcuts::from_args(&argv) {
+                    Some(action) => shortcuts::dispatch(app, action),
+                    None if argv.iter().any(|a| a == AUTOSTART_ARG) => {
+                        log::line("[single-instance] ignored duplicate --autostart activation");
+                    }
+                    // Opening Coucou again (its shortcut, the Start menu) shows its window.
+                    None => show_hub(app, None),
+                }
+            }))
+            .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_ARG])));
+    }
     // Where no global shortcut can work, the plugin isn't even started.
     if platform::global_shortcuts_blocked().is_none() {
         builder = builder.plugin(shortcuts::plugin());
     }
 
-    builder
+    let builder = builder
         .manage(Shared {
             settings: Mutex::new(loaded.clone()),
             gate: gate.clone(),
@@ -1071,6 +1168,9 @@ pub fn run() {
             phone_link::phone_usage_set_enabled,
             phone_link::phone_recap_status,
             phone_link::phone_recap_set_enabled,
+            phone_link::phone_launch_status,
+            phone_link::phone_launch_set_enabled,
+            phone_link::phone_link_publish_projects,
             phone_link::phone_relay_status,
             phone_link::phone_relay_set,
             phone_link::phone_relay_set_access,
@@ -1208,12 +1308,36 @@ pub fn run() {
             clipboard::clipboard_set_monitoring,
             clipboard::clipboard_is_monitoring,
             clipboard::clipboard_get_image_data,
+            log_client_error,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
+            log::line("[boot] setup starting");
             secrets::warm_up();
+            clipboard::start(&handle);
             app.manage(phone_link::PhoneLink::new(handle.clone()));
-            tray::build(&handle)?;
+            if let Err(err) = tray::build(&handle) {
+                log::line(format!("[tray] initial tray creation failed (will retry): {err}"));
+                let retry_handle = handle.clone();
+                std::thread::Builder::new()
+                    .name("coucou-tray-retry".into())
+                    .spawn(move || {
+                        for delay_secs in [2u64, 4, 8, 12] {
+                            std::thread::sleep(std::time::Duration::from_secs(delay_secs));
+                            let h = retry_handle.clone();
+                            let (tx, rx) = std::sync::mpsc::channel();
+                            let _ = retry_handle.run_on_main_thread(move || {
+                                let ok = tray::build(&h).is_ok();
+                                let _ = tx.send(ok);
+                            });
+                            if rx.recv().unwrap_or(false) {
+                                log::line("[tray] tray icon created on retry");
+                                break;
+                            }
+                        }
+                    })
+                    .ok();
+            }
             // Before the island: see create_settings_window.
             create_settings_window(&handle);
             // Same rule for Mochi's desktop window and the dictation pill.
@@ -1272,24 +1396,47 @@ pub fn run() {
             presence::start(&handle);
             smart_notch::start(&handle);
             shortcuts::apply(&handle, &loaded.shortcuts);
-            clipboard::start(&handle);
             // New versions: nothing goes to GitHub until the user agrees (update.rs).
             update::start(handle.clone());
-            if loaded.autostart {
-                // Login items written before 0.5 start Coucou without --autostart:
-                // writing it again adds it, so the window stays hidden at login.
-                let _ = handle.autolaunch().enable();
+            if let Some(os_autostart) = startup::sync_at_launch(&handle, loaded.autostart) {
+                let shared_state = handle.state::<Shared>();
+                let mut settings = shared_state.settings.lock().unwrap_or_else(|e| e.into_inner());
+                if settings.autostart != os_autostart {
+                    settings.autostart = os_autostart;
+                    if let Err(err) = settings::save(&settings) {
+                        log::line(format!("[startup] failed to sync OS autostart state to settings: {err}"));
+                    }
+                }
             }
+            #[cfg(windows)]
+            single_instance::attach(&handle);
             let open_window = flow::get(&handle).map(|f| f.store.lock().unwrap().prefs.open_at_launch).unwrap_or(true);
             let needs_onboarding = handle.state::<Shared>().settings.lock().unwrap().needs_companion_onboarding();
             if open_window && !needs_onboarding && !launched_at_login() {
                 show_hub(&handle, None);
             }
+            STARTUP_FINISHED.store(true, Ordering::Release);
+            log::line("[boot] setup completed");
             Ok(())
-        })
-        .build(tauri::generate_context!())
-        .expect("error while building Coucou")
-        .run(|app, event| {
+        });
+
+    let app = match builder.build(tauri::generate_context!()) {
+        Ok(app) => app,
+        Err(err) => {
+            let detail = format!("Failed to initialize Coucou window/WebView2 runtime: {err}");
+            log::line(format!("[boot] fatal build error: {detail}"));
+            #[cfg(windows)]
+            platform::show_fatal_dialog(
+                "Coucou — Startup Failed",
+                &format!(
+                    "{detail}\r\n\r\nMake sure Microsoft Edge WebView2 Runtime is installed and restart Coucou.\r\n\r\nDiagnostics log: {}",
+                    log::log_path().display()
+                ),
+            );
+            std::process::exit(1);
+        }
+    };
+    app.run(|app, event| {
             // Withdraw the phone link's announcement on the local network before the process ends.
             if let tauri::RunEvent::Exit = event {
                 phone_link::stop_on_exit(app);

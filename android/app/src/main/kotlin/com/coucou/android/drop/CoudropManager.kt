@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 data class ActiveTransferUiState(
     val record: CoudropRecord,
@@ -18,13 +19,15 @@ data class ActiveTransferUiState(
 )
 
 /**
- * Top-level coordinator for Coudrop on Android: links Sender, Receiver, and HistoryStore with UI.
+ * Top-level coordinator for Coudrop on Android: links Sender, Receiver, TransferCoordinator,
+ * CoudropTransferService, reliable terminal message outbox, and HistoryStore with UI.
  */
 class CoudropManager(
     private val context: Context,
     private val linkProvider: () -> DesktopLink?,
     val historyStore: CoudropHistoryStore = CoudropHistoryStore(context),
     val notifications: TransferNotificationManager = TransferNotificationManager(context),
+    val coordinator: TransferCoordinator = TransferCoordinator(),
 ) {
     private val _activeTransfers = MutableStateFlow<Map<String, ActiveTransferUiState>>(emptyMap())
     val activeTransfers: StateFlow<Map<String, ActiveTransferUiState>> = _activeTransfers.asStateFlow()
@@ -33,29 +36,112 @@ class CoudropManager(
     val history: StateFlow<List<CoudropRecord>> = _history.asStateFlow()
 
     private val activeMap = ConcurrentHashMap<String, ActiveTransferUiState>()
+    private val outboxExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "coucou-coudrop-outbox").apply { isDaemon = true }
+    }
+    internal val outbox = DropControlOutbox()
+
+    private fun sendOrQueueControl(key: String, sendFn: (DesktopLink) -> Boolean) {
+        outbox.sendOrQueue(key, linkProvider(), sendFn)
+    }
+
+    /**
+     * Flushes any pending terminal/control acknowledgements (`dropDone`, `dropReject`, `dropCancel`)
+     * that could not be transmitted while the phone was sleeping or reconnecting.
+     */
+    fun onLinkConnected() {
+        if (outbox.pendingCount() == 0) return
+        outboxExecutor.execute {
+            outbox.flush(linkProvider())
+        }
+    }
+
+    private fun syncForegroundService() {
+        val snapshot = activeMap.values.toList()
+        val activeCount = snapshot.size
+        val transferringCount = snapshot.count { !it.isPaused }
+        val summary = when {
+            activeCount == 0 -> ""
+            activeCount == 1 -> snapshot.first().record.name
+            else -> "$activeCount files in progress"
+        }
+        CoudropTransferService.syncState(
+            context = context,
+            activeCount = activeCount,
+            transferringCount = transferringCount,
+            summary = summary,
+        )
+    }
 
     val receiver = FileTransferReceiver(
         context = context,
         link = linkProvider,
         notifications = notifications,
         historyStore = historyStore,
+        coordinator = coordinator,
         onTransferProgress = { record, progress ->
-            val state = ActiveTransferUiState(record, progress)
+            val coordEntry = coordinator.get(record.id)
+            if (coordEntry?.phase?.isTerminal == true) return@FileTransferReceiver
+            val existing = activeMap[record.id]
+            val paused = existing?.isPaused == true || coordEntry?.phase == TransferPhase.PAUSED
+            val effectiveRecord = if (paused) record.copy(status = TransferStatus.PAUSED) else record
+            val state = ActiveTransferUiState(
+                record = effectiveRecord,
+                progress = if (existing != null) maxOf(existing.progress, progress) else progress,
+                speedMBps = if (paused) 0.0 else (existing?.speedMBps ?: 0.0),
+                isPaused = paused,
+            )
             activeMap[record.id] = state
             _activeTransfers.value = HashMap(activeMap)
+            syncForegroundService()
         },
         onTransferComplete = { record ->
             activeMap.remove(record.id)
             _activeTransfers.value = HashMap(activeMap)
             reloadHistory()
+            syncForegroundService()
         },
         onTransferFailed = { id, _reason ->
-            activeMap.remove(id)
+            val removed = activeMap.remove(id)
             _activeTransfers.value = HashMap(activeMap)
+            if (removed != null && !coordinator.isCompleted(id)) {
+                val coordPhase = coordinator.get(id)?.phase
+                val status = if (coordPhase == TransferPhase.CANCELLED) TransferStatus.CANCELLED else TransferStatus.FAILED
+                if (historyStore.getRecord(id) == null) {
+                    historyStore.addRecord(removed.record.copy(status = status))
+                } else {
+                    historyStore.updateStatus(id, status)
+                }
+            }
             reloadHistory()
+            syncForegroundService()
+        },
+        reliableDone = { transferId, sha256 ->
+            sendOrQueueControl("done:$transferId") { it.dropDone(transferId, sha256) }
+        },
+        reliableReject = { transferId, reason ->
+            sendOrQueueControl("reject:$transferId") { it.dropReject(transferId, reason) }
+        },
+        reliableCancel = { transferId, reason ->
+            sendOrQueueControl("cancel:$transferId") { it.dropCancel(transferId, reason) }
         },
     )
-    val sender = FileTransferSender(context, linkProvider, notifications)
+
+    val sender = FileTransferSender(
+        context = context,
+        link = linkProvider,
+        notifications = notifications,
+        coordinator = coordinator,
+        reliableDone = { transferId, sha256 ->
+            sendOrQueueControl("done:$transferId") { it.dropDone(transferId, sha256) }
+        },
+        reliableReject = { transferId, reason ->
+            sendOrQueueControl("reject:$transferId") { it.dropReject(transferId, reason) }
+        },
+        reliableCancel = { transferId, reason ->
+            sendOrQueueControl("cancel:$transferId") { it.dropCancel(transferId, reason) }
+        },
+    )
 
     init {
         reloadHistory()
@@ -66,27 +152,47 @@ class CoudropManager(
     }
 
     fun sendUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
         sender.sendUris(
             uris = uris,
             onProgress = { record, progress, speed ->
-                val state = ActiveTransferUiState(record, progress, speed)
+                val coordEntry = coordinator.get(record.id)
+                if (coordEntry?.phase?.isTerminal == true) return@sendUris
+                val existing = activeMap[record.id]
+                val paused = existing?.isPaused == true || coordEntry?.phase == TransferPhase.PAUSED
+                val effectiveRecord = if (paused) record.copy(status = TransferStatus.PAUSED) else record
+                val state = ActiveTransferUiState(
+                    record = effectiveRecord,
+                    progress = if (existing != null) maxOf(existing.progress, progress) else progress,
+                    speedMBps = if (paused) 0.0 else speed,
+                    isPaused = paused,
+                )
                 activeMap[record.id] = state
                 _activeTransfers.value = HashMap(activeMap)
+                syncForegroundService()
             },
             onComplete = { record ->
                 activeMap.remove(record.id)
                 _activeTransfers.value = HashMap(activeMap)
                 historyStore.addRecord(record)
                 reloadHistory()
+                syncForegroundService()
             },
-            onError = { id, err ->
+            onError = { id, _err ->
                 val existing = activeMap.remove(id)
                 _activeTransfers.value = HashMap(activeMap)
-                if (existing != null) {
-                    val failedRecord = existing.record.copy(status = TransferStatus.FAILED)
-                    historyStore.addRecord(failedRecord)
+                if (existing != null && !coordinator.isCompleted(id)) {
+                    val coordPhase = coordinator.get(id)?.phase
+                    val status = if (coordPhase == TransferPhase.CANCELLED) TransferStatus.CANCELLED else TransferStatus.FAILED
+                    val finalRecord = existing.record.copy(status = status)
+                    if (historyStore.getRecord(id) == null) {
+                        historyStore.addRecord(finalRecord)
+                    } else {
+                        historyStore.updateStatus(id, status)
+                    }
                     reloadHistory()
                 }
+                syncForegroundService()
             },
         )
     }
@@ -100,12 +206,26 @@ class CoudropManager(
     }
 
     fun onReject(transferId: String, reason: String) {
-        sender.onReject(transferId, reason)
-        receiver.onCancel(ServerMsg.DropCancel(transferId, reason))
-        activeMap.remove(transferId)
+        if (coordinator.isCompleted(transferId)) return
+        if (!coordinator.transition(transferId, TransferPhase.FAILED, reason = reason)) {
+            if (coordinator.isTerminal(transferId)) return
+        }
+        val entry = coordinator.get(transferId)
+        if (entry == null || entry.owner == TransferOwner.SENDER) {
+            sender.onReject(transferId, reason)
+        }
+        if (entry == null || entry.owner == TransferOwner.RECEIVER) {
+            receiver.onRemoteCancel(transferId, reason)
+        }
+        val removed = activeMap.remove(transferId)
         _activeTransfers.value = HashMap(activeMap)
-        historyStore.updateStatus(transferId, TransferStatus.FAILED)
+        if (historyStore.getRecord(transferId) != null) {
+            historyStore.updateStatus(transferId, TransferStatus.FAILED)
+        } else if (removed != null) {
+            historyStore.addRecord(removed.record.copy(status = TransferStatus.FAILED))
+        }
         reloadHistory()
+        syncForegroundService()
     }
 
     fun onDone(transferId: String, sha256: String) {
@@ -114,63 +234,111 @@ class CoudropManager(
     }
 
     fun pause(transferId: String) {
-        sender.pause(transferId)
-        receiver.pause(transferId)
+        val entry = coordinator.get(transferId)
+        if (entry?.phase?.isTerminal == true) return
+        coordinator.transition(transferId, TransferPhase.PAUSED)
+        if (entry == null || entry.owner == TransferOwner.SENDER) sender.pause(transferId)
+        if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.pause(transferId)
         linkProvider()?.dropPause(transferId)
         activeMap[transferId]?.let { state ->
             val pausedRecord = state.record.copy(status = TransferStatus.PAUSED)
             activeMap[transferId] = state.copy(record = pausedRecord, isPaused = true, speedMBps = 0.0)
             _activeTransfers.value = HashMap(activeMap)
         }
+        syncForegroundService()
+    }
+
+    fun pauseAllActive() {
+        for (id in activeMap.keys.toList()) {
+            pause(id)
+        }
     }
 
     fun resume(transferId: String) {
-        sender.resume(transferId)
-        receiver.resume(transferId)
+        val entry = coordinator.get(transferId)
+        if (entry?.phase?.isTerminal == true) return
+        coordinator.transition(transferId, TransferPhase.TRANSFERRING)
+        if (entry == null || entry.owner == TransferOwner.SENDER) sender.resume(transferId)
+        if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.resume(transferId)
         linkProvider()?.dropResume(transferId)
         activeMap[transferId]?.let { state ->
             val resumedRecord = state.record.copy(status = TransferStatus.IN_PROGRESS)
             activeMap[transferId] = state.copy(record = resumedRecord, isPaused = false)
             _activeTransfers.value = HashMap(activeMap)
         }
+        syncForegroundService()
     }
 
     fun onRemotePause(transferId: String, origin: String = "windows") {
-        sender.pause(transferId)
-        receiver.pause(transferId)
+        val entry = coordinator.get(transferId)
+        if (entry?.phase?.isTerminal == true) return
+        coordinator.transition(transferId, TransferPhase.PAUSED)
+        if (entry == null || entry.owner == TransferOwner.SENDER) sender.pause(transferId)
+        if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.pause(transferId)
         activeMap[transferId]?.let { state ->
             val pausedRecord = state.record.copy(status = TransferStatus.PAUSED)
             activeMap[transferId] = state.copy(record = pausedRecord, isPaused = true, speedMBps = 0.0)
             _activeTransfers.value = HashMap(activeMap)
         }
+        syncForegroundService()
     }
 
     fun onRemoteResume(transferId: String, origin: String = "windows", offset: Long = 0L) {
-        sender.resume(transferId)
-        receiver.resume(transferId)
+        val entry = coordinator.get(transferId)
+        if (entry?.phase?.isTerminal == true) return
+        coordinator.transition(transferId, TransferPhase.TRANSFERRING)
+        if (entry == null || entry.owner == TransferOwner.SENDER) sender.resume(transferId)
+        if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.resume(transferId)
         activeMap[transferId]?.let { state ->
             val resumedRecord = state.record.copy(status = TransferStatus.IN_PROGRESS)
             activeMap[transferId] = state.copy(record = resumedRecord, isPaused = false)
             _activeTransfers.value = HashMap(activeMap)
         }
+        syncForegroundService()
     }
 
     fun onRemoteCancel(transferId: String, reason: String = "cancelled", origin: String = "windows") {
-        sender.onRemoteCancel(transferId, reason)
-        receiver.onRemoteCancel(transferId, reason)
-        activeMap.remove(transferId)
+        if (coordinator.isCompleted(transferId)) return
+        if (!coordinator.transition(transferId, TransferPhase.CANCELLED, reason = reason)) {
+            if (coordinator.isTerminal(transferId)) return
+        }
+        val entry = coordinator.get(transferId)
+        if (entry == null || entry.owner == TransferOwner.SENDER) sender.onRemoteCancel(transferId, reason)
+        if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.onRemoteCancel(transferId, reason)
+        val removed = activeMap.remove(transferId)
         _activeTransfers.value = HashMap(activeMap)
-        historyStore.updateStatus(transferId, TransferStatus.CANCELLED)
+        if (historyStore.getRecord(transferId) != null) {
+            historyStore.updateStatus(transferId, TransferStatus.CANCELLED)
+        } else if (removed != null) {
+            historyStore.addRecord(removed.record.copy(status = TransferStatus.CANCELLED))
+        }
         reloadHistory()
+        syncForegroundService()
     }
 
     fun cancel(transferId: String) {
-        sender.cancel(transferId)
-        receiver.cancel(transferId)
-        activeMap.remove(transferId)
+        val entry = coordinator.get(transferId)
+        if (entry?.phase?.isTerminal == true) return
+        if (entry != null && !coordinator.transition(transferId, TransferPhase.CANCELLED, reason = "user_cancelled")) {
+            return
+        }
+        when (entry?.owner) {
+            TransferOwner.SENDER -> sender.cancel(transferId)
+            TransferOwner.RECEIVER -> receiver.cancel(transferId)
+            null -> {
+                sender.cancel(transferId)
+                receiver.cancel(transferId)
+            }
+        }
+        val removed = activeMap.remove(transferId)
         _activeTransfers.value = HashMap(activeMap)
-        historyStore.updateStatus(transferId, TransferStatus.CANCELLED)
+        if (historyStore.getRecord(transferId) != null) {
+            historyStore.updateStatus(transferId, TransferStatus.CANCELLED)
+        } else if (removed != null) {
+            historyStore.addRecord(removed.record.copy(status = TransferStatus.CANCELLED))
+        }
         reloadHistory()
+        syncForegroundService()
     }
 
     fun clearHistory() {

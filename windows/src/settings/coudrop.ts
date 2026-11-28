@@ -26,6 +26,7 @@ export function coudropSettingsSection(
 ): HTMLElement {
   const section = h("section", { class: "coudrop-settings-section" });
   const note = h("div", { class: "hint" });
+  let sendInFlight = false;
 
   // Native hidden file picker for sending files directly from settings
   const fileInput = h("input", {
@@ -35,6 +36,10 @@ export function coudropSettingsSection(
   }) as HTMLInputElement;
 
   fileInput.addEventListener("change", () => {
+    if (sendInFlight) {
+      fileInput.value = "";
+      return;
+    }
     if (fileInput.files && fileInput.files.length > 0) {
       const files = Array.from(fileInput.files);
       const paths = files
@@ -42,11 +47,15 @@ export function coudropSettingsSection(
         .filter(Boolean);
       fileInput.value = "";
       if (paths.length > 0) {
-        void Bridge.coudropSendFiles(paths).then(() => {
-          note.textContent = `Sending ${paths.length} file(s) to phone...`;
-        }).catch((err) => {
-          note.textContent = String(err);
-        });
+        sendInFlight = true;
+        note.textContent = `Sending ${paths.length} file(s) to phone...`;
+        void Bridge.coudropSendFiles(paths)
+          .catch((err) => {
+            note.textContent = String(err);
+          })
+          .finally(() => {
+            sendInFlight = false;
+          });
       }
     }
   });

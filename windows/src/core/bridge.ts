@@ -152,6 +152,11 @@ export interface PhoneDetailsStatus {
   enabled: boolean;
 }
 
+/** Starting a Claude Code session from the phone: the switch (off by default). */
+export interface PhoneLaunchStatus {
+  enabled: boolean;
+}
+
 /** Chat from the phone: the switch and the models the phone may use ("provider/model"). */
 export interface PhoneChatStatus {
   enabled: boolean;
@@ -304,7 +309,7 @@ export const Bridge = {
       return {
         settings: storedSettings,
         screen: { x: 0, y: 0, width: window.innerWidth || 1920, height: window.innerHeight || 1080, scale: window.devicePixelRatio || 1 },
-        version: "0.6.1",
+        version: "0.6.2",
         hookPath: "",
         cursorPoll: false,
         battery: {
@@ -517,6 +522,11 @@ export const Bridge = {
   phoneRecapStatus: () => call<PhoneRecapStatus>("phone_recap_status"),
   phoneRecapSetEnabled: (enabled: boolean) => callOrThrow<PhoneRecapStatus>("phone_recap_set_enabled", { enabled }),
   phoneLinkPublishRecap: (recap: PhoneLinkRecap | null) => call<void>("phone_link_publish_recap", { recap: recap ?? {} }),
+  phoneLaunchStatus: () => call<PhoneLaunchStatus>("phone_launch_status"),
+  /** "Let the phone start Claude Code sessions" (settings window only). */
+  phoneLaunchSetEnabled: (enabled: boolean) => callOrThrow<PhoneLaunchStatus>("phone_launch_set_enabled", { enabled }),
+  /** The island's projects, as paths: Rust tells a phone their folder names only, and keeps the paths. */
+  phoneLinkPublishProjects: (projects: string[]) => call<void>("phone_link_publish_projects", { projects }),
   phoneChatStatus: () => call<PhoneChatStatus>("phone_chat_status"),
   /** Off by default; only from the switch in Settings. Phones are reconnected so they learn about it. */
   phoneChatSetEnabled: (enabled: boolean) => callOrThrow<PhoneChatStatus>("phone_chat_set_enabled", { enabled }),
@@ -728,6 +738,9 @@ export const Bridge = {
     call<boolean>("companion_ai_cancel", { requestId }),
   companionProbeHealth: (provider: string, endpoint?: string) =>
     call<any>("companion_probe_health", { provider, endpoint }),
+
+  logClientError: (source: string, detail: string) =>
+    call<void>("log_client_error", { source, detail }),
 };
 
 export interface UserIdentityDto {

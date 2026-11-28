@@ -509,3 +509,105 @@ test("Bidirectional cancellation and error sanitization guarantees", async () =>
 
   unsubscribe();
 });
+
+test("Terminal state immutability, transferId isolation, and cache-path sanitization", async () => {
+  nearbyTransferManager.clear();
+  let latest = null;
+  const unsubscribe = subscribeActiveTransfer((transfer) => {
+    latest = transfer;
+  });
+
+  // 1. Start and finish a transfer cleanly
+  emit("coudrop-transfer-started", {
+    transferId: "tx-immutable-done",
+    name: "clip.mp4",
+    totalBytes: 100_000,
+    direction: "send",
+  });
+  emit("coudrop-progress", {
+    transferId: "tx-immutable-done",
+    bytesRead: 90_000,
+    totalBytes: 100_000,
+  });
+  emit("coudrop-file-sent", {
+    transferId: "tx-immutable-done",
+    name: "clip.mp4",
+    size: 100_000,
+  });
+  assert.equal(latest.status, "completed");
+  assert.equal(latest.progress, 1.0);
+
+  // Delayed/stale cancel, reject, pause, progress, and duplicate start for same ID MUST NOT alter completed state
+  emit("coudrop-cancel", {
+    transferId: "tx-immutable-done",
+    origin: "phone",
+    reason: "cancelled_by_user",
+  });
+  emit("coudrop-reject", {
+    transferId: "tx-immutable-done",
+    reason: "network_error: socket closed",
+  });
+  emit("coudrop-transfer-paused", { transferId: "tx-immutable-done" });
+  emit("coudrop-progress", {
+    transferId: "tx-immutable-done",
+    bytesRead: 50_000,
+    totalBytes: 100_000,
+  });
+  emit("coudrop-transfer-started", {
+    transferId: "tx-immutable-done",
+    name: "clip.mp4",
+    totalBytes: 100_000,
+    direction: "send",
+  });
+  assert.equal(latest.status, "completed", "Completed transfer must stay immutable");
+  assert.equal(latest.progress, 1.0);
+
+  // Calling cancelTransfer on already-completed transfer must be a no-op
+  const cancelsBefore = sent("coudrop_cancel_transfer").length;
+  await cancelTransfer("tx-immutable-done");
+  assert.equal(sent("coudrop_cancel_transfer").length, cancelsBefore, "Must not send cancel IPC for completed transfer");
+  assert.equal(latest.status, "completed");
+
+  // 2. Mismatched transferId events must not affect active transfer
+  simulateTransfer({
+    id: "tx-active-real",
+    direction: "receive",
+    itemName: "real.bin",
+    totalBytes: 20_000,
+    bytesTransferred: 10_000,
+    progress: 0.5,
+    status: "in_progress",
+  });
+  emit("coudrop-cancel", {
+    transferId: "tx-stale-other",
+    origin: "phone",
+    reason: "cancelled_by_user",
+  });
+  emit("coudrop-file-received", {
+    transferId: "tx-stale-other",
+    name: "wrong.bin",
+    size: 500,
+  });
+  emit("coudrop-reject", {
+    transferId: "tx-stale-other",
+    reason: "io_error",
+  });
+  assert.equal(latest.id, "tx-active-real");
+  assert.equal(latest.status, "in_progress");
+  assert.equal(latest.progress, 0.5);
+
+  // 3. Android cache FileNotFoundException must sanitize cleanly without showing raw filesystem path
+  emit("coudrop-reject", {
+    transferId: "tx-active-real",
+    reason: "download_error: java.io.FileNotFoundException: /data/user/0/com.coucou.android/cache/coudrop_123.tmp",
+  });
+  assert.equal(latest.status, "failed");
+  assert.equal(latest.errorMessage, "Transfer storage error on phone");
+
+  // 4. Bare empty cancel without origin maps to failed, never falsely 'Cancelled from phone'
+  simulateTransfer({ id: "tx-empty-cancel", itemName: "x.bin", totalBytes: 1000 });
+  emit("coudrop-cancel", {});
+  assert.equal(latest.status, "failed");
+
+  unsubscribe();
+});

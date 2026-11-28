@@ -20,6 +20,14 @@
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Finding Android's offline speech engine (API 30+ package visibility) when Spoken alerts is turned on in Settings. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".app.CoucouApp"
@@ -72,6 +80,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a private, user-initiated connection to the user's own computer so agent approval requests arrive as notifications." />
         </service>
+
+        <service
+            android:name=".drop.CoudropTransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver android:name=".app.ActionReceiver" android:exported="false" />
 

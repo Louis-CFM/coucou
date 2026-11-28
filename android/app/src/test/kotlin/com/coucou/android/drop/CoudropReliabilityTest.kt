@@ -1,0 +1,251 @@
+package com.coucou.android.drop
+
+import com.coucou.android.link.ApprovalBook
+import com.coucou.android.link.DesktopLink
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.io.path.createTempDirectory
+
+class CoudropReliabilityTest {
+    private fun entry(
+        id: String,
+        owner: TransferOwner = TransferOwner.RECEIVER,
+        direction: TransferDirection = TransferDirection.INCOMING,
+        phase: TransferPhase = TransferPhase.INITIALIZING,
+        sourceKey: String = "",
+    ) = TransferEntry(
+        id = id,
+        direction = direction,
+        owner = owner,
+        name = "1795597665002730.mp4",
+        size = 102_400_000L,
+        phase = phase,
+        sourceKey = sourceKey,
+    )
+
+    @Test
+    fun stateMachineEnforcesValidLifecycleAndTerminalImmutability() {
+        val coord = TransferCoordinator()
+        assertNull(coord.registerIfAbsent(entry("tx_1", phase = TransferPhase.QUEUED)))
+
+        assertTrue(coord.transition("tx_1", TransferPhase.INITIALIZING))
+        assertTrue(coord.transition("tx_1", TransferPhase.CONNECTING))
+        assertTrue(coord.transition("tx_1", TransferPhase.TRANSFERRING))
+        assertTrue(coord.transition("tx_1", TransferPhase.PAUSED))
+        assertTrue(coord.transition("tx_1", TransferPhase.RESUMING))
+        assertTrue(coord.transition("tx_1", TransferPhase.TRANSFERRING))
+        assertTrue(coord.transition("tx_1", TransferPhase.VERIFYING))
+        assertTrue(coord.transition("tx_1", TransferPhase.COMPLETED, sha256 = "deadbeef"))
+
+        // Completed is immutable against late cancel, reject, or rewind
+        assertFalse(coord.transition("tx_1", TransferPhase.CANCELLED, reason = "sleep_disconnect"))
+        assertFalse(coord.transition("tx_1", TransferPhase.FAILED, reason = "socket_timeout"))
+        assertFalse(coord.transition("tx_1", TransferPhase.TRANSFERRING))
+        assertEquals(TransferPhase.COMPLETED, coord.get("tx_1")?.phase)
+        assertEquals("deadbeef", coord.get("tx_1")?.sha256)
+
+        // Cancelled is immutable against late completion
+        assertNull(coord.registerIfAbsent(entry("tx_2", phase = TransferPhase.TRANSFERRING)))
+        assertTrue(coord.transition("tx_2", TransferPhase.CANCELLED, reason = "user_cancelled"))
+        assertFalse(coord.transition("tx_2", TransferPhase.COMPLETED, sha256 = "cafe"))
+        assertEquals(TransferPhase.CANCELLED, coord.get("tx_2")?.phase)
+
+        // Failed is immutable against late completion
+        assertNull(coord.registerIfAbsent(entry("tx_3", phase = TransferPhase.TRANSFERRING)))
+        assertTrue(coord.transition("tx_3", TransferPhase.FAILED, reason = "io_error"))
+        assertFalse(coord.transition("tx_3", TransferPhase.COMPLETED))
+        assertEquals(TransferPhase.FAILED, coord.get("tx_3")?.phase)
+    }
+
+    @Test
+    fun duplicateOfferAndSourceUriAreRejectedIdempotently() {
+        val coord = TransferCoordinator()
+        assertNull(coord.registerIfAbsent(entry("offer_1", phase = TransferPhase.TRANSFERRING)))
+        val duplicate = coord.registerIfAbsent(entry("offer_1", phase = TransferPhase.INITIALIZING))
+        assertNotNull(duplicate)
+        assertEquals(TransferPhase.TRANSFERRING, duplicate?.phase)
+        assertEquals(1, coord.activeCount())
+
+        // Duplicate source URI within active transfer or short debounce window is blocked
+        val uriKey = "content://media/external/video/media/991"
+        assertNull(
+            coord.registerIfAbsent(
+                entry(
+                    id = "send_1",
+                    owner = TransferOwner.SENDER,
+                    direction = TransferDirection.OUTGOING,
+                    phase = TransferPhase.TRANSFERRING,
+                    sourceKey = uriKey,
+                ),
+            ),
+        )
+        assertTrue(coord.isDuplicateActiveSource(uriKey, nowMs = System.currentTimeMillis()))
+
+        // Once terminal AND outside 1.5s double-tap window, intentional resend succeeds
+        assertTrue(coord.transition("send_1", TransferPhase.COMPLETED, sha256 = "1234"))
+        assertFalse(coord.isDuplicateActiveSource(uriKey, nowMs = System.currentTimeMillis() + 5_000L))
+    }
+
+    @Test
+    fun monotonicProgressNeverUnpausesOrOverflowsBeforeCompletion() {
+        val coord = TransferCoordinator()
+        coord.registerIfAbsent(entry("prog_1", phase = TransferPhase.TRANSFERRING))
+        val p1 = coord.updateProgress("prog_1", 50_000_000L, 0.5f)
+        assertEquals(0.5f, p1!!.progress, 0.0001f)
+
+        // Even if full bytes arrive before verification, progress caps at 0.99f until COMPLETED
+        val pMax = coord.updateProgress("prog_1", 102_400_000L, 1.0f)
+        assertEquals(0.99f, pMax!!.progress, 0.0001f)
+
+        // Regressive byte tick cannot pull progress backwards
+        val pRegress = coord.updateProgress("prog_1", 10_000L, 0.05f)
+        assertEquals(0.99f, pRegress!!.progress, 0.0001f)
+        assertEquals(102_400_000L, pRegress.bytesTransferred)
+
+        // Pause must not be overwritten by buffered progress updates
+        assertTrue(coord.transition("prog_1", TransferPhase.PAUSED))
+        val whilePaused = coord.updateProgress("prog_1", 102_400_000L, 0.99f)
+        assertEquals(TransferPhase.PAUSED, whilePaused?.phase)
+    }
+
+    @Test
+    fun receiverTempFilesAreIsolatedPerTransferId() {
+        val cacheDir = File("build/tmp/coudrop_test_cache")
+        val f1 = FileTransferReceiver.tempFileFor(cacheDir, "drop_aaa111")
+        val f2 = FileTransferReceiver.tempFileFor(cacheDir, "drop_bbb222")
+        assertNotEquals(f1.name, f2.name)
+        assertTrue(f1.name.contains("drop_aaa111"))
+        assertTrue(f2.name.contains("drop_bbb222"))
+    }
+
+    @Test
+    fun senderResumeHashingComputesExactFullFileSha256() {
+        val payload = ByteArray(700 * 1024) { idx -> ((idx * 31 + 7) and 0xFF).toByte() }
+        val expectedSha = MessageDigest.getInstance("SHA-256")
+            .digest(payload)
+            .joinToString("") { "%02x".format(it) }
+
+        val resumeOffset = 311_296L
+        val resumedDigest = MessageDigest.getInstance("SHA-256")
+        val stream = ByteArrayInputStream(payload)
+        FileTransferSender.advanceStreamWithDigest(stream, resumeOffset, resumedDigest)
+
+        val tailBuf = ByteArray(64 * 1024)
+        var n: Int
+        while (stream.read(tailBuf).also { n = it } != -1) {
+            resumedDigest.update(tailBuf, 0, n)
+        }
+        val resumedSha = resumedDigest.digest().joinToString("") { "%02x".format(it) }
+
+        assertEquals(expectedSha, resumedSha)
+    }
+
+    @Test
+    fun parseServerStatusJsonRecognizesCompletedFailedAndOffsets() {
+        val inProg = FileTransferSender.parseServerStatusJson(
+            """{"status":"in_progress","offset":4096,"totalBytes":10000,"completed":false,"sha256":null,"error":null}""",
+        )
+        assertNotNull(inProg)
+        assertEquals("in_progress", inProg?.status)
+        assertEquals(4096L, inProg?.offset)
+        assertFalse(inProg!!.completed)
+        assertNull(inProg.sha256)
+
+        val done = FileTransferSender.parseServerStatusJson(
+            """{"status":"completed","offset":10000,"totalBytes":10000,"completed":true,"sha256":"abc123","error":null}""",
+        )
+        assertTrue(done!!.completed)
+        assertEquals("abc123", done.sha256)
+
+        assertNull(FileTransferSender.parseServerStatusJson("not-json"))
+    }
+
+    @Test
+    fun outboxQueuesTerminalAcksDuringSleepDisconnectAndFlushesOnReconnect() {
+        val sentMessages = CopyOnWriteArrayList<String>()
+        var online = false
+        val fakeLink = object : DesktopLink {
+            override val approvals = ApprovalBook(clockMs = { 0L })
+            override fun start() {}
+            override fun checkNow() {}
+            override fun retryNow() {}
+            override fun decide(fingerprint: String, allow: Boolean) = false
+            override fun answer(fingerprint: String, picks: List<List<String>>) = false
+            override fun getDiff(pillId: String, fileId: Long) = false
+            override fun chatModels() {}
+            override fun chatSend(id: String, model: String, text: String) = false
+            override fun chatCancel(id: String) {}
+            override fun chatReset() {}
+            override val desktopHost = "127.0.0.1"
+            override val certSha256 = ""
+            override fun dropAccept(transferId: String) = false
+            override fun dropAccept(transferId: String, protocolVersion: Int, dataPort: Int, token: String, offset: Long) = false
+            override fun dropReject(transferId: String, reason: String) =
+                online && sentMessages.add("reject:$transferId:$reason")
+            override fun dropProgress(transferId: String, bytes: Long, total: Long) = false
+            override fun dropDone(transferId: String, sha256: String) =
+                online && sentMessages.add("done:$transferId:$sha256")
+            override fun dropCancel(transferId: String, reason: String) =
+                online && sentMessages.add("cancel:$transferId:$reason")
+            override fun dropPause(transferId: String) = false
+            override fun dropResume(transferId: String, offset: Long) = false
+            override fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String) = false
+            override fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String, protocolVersion: Int, dataPort: Int, token: String) = false
+            override fun dropChunk(transferId: String, index: Int, total: Int, data: String) = false
+            override fun stop() {}
+        }
+
+        val outbox = DropControlOutbox()
+        // Link is down / sleeping: queueing must store messages instead of dropping them
+        assertFalse(outbox.sendOrQueue("done:tx_sleep", fakeLink) { it.dropDone("tx_sleep", "hash_ok") })
+        assertFalse(outbox.sendOrQueue("reject:tx_err", null) { it.dropReject("tx_err", "timeout") })
+        assertEquals(2, outbox.pendingCount())
+        assertTrue(sentMessages.isEmpty())
+
+        // Phone wakes and LinkClient reconnects: flush delivers all pending terminal acks
+        online = true
+        val flushed = outbox.flush(fakeLink)
+        assertEquals(2, flushed)
+        assertEquals(0, outbox.pendingCount())
+        assertTrue(sentMessages.contains("done:tx_sleep:hash_ok"))
+        assertTrue(sentMessages.contains("reject:tx_err:timeout"))
+    }
+
+    @Test
+    fun historyStorePreservesCompletedStatusAgainstLateCancelOrFailure() {
+        val dir = createTempDirectory("coudrop_hist_test").toFile()
+        try {
+            val store = CoudropHistoryStore(dir)
+            val rec = CoudropRecord(
+                id = "tx_hist_1",
+                name = "archive.zip",
+                size = 500_000L,
+                direction = TransferDirection.INCOMING,
+                status = TransferStatus.COMPLETED,
+                timestampMs = 1_700_000_000_000L,
+                sha256 = "sha_verified",
+            )
+            store.addRecord(rec)
+
+            // Late sleep disconnect or stale cancel must never downgrade COMPLETED record
+            store.updateStatus("tx_hist_1", TransferStatus.CANCELLED)
+            store.updateStatus("tx_hist_1", TransferStatus.FAILED)
+
+            val saved = store.getRecord("tx_hist_1")
+            assertNotNull(saved)
+            assertEquals(TransferStatus.COMPLETED, saved?.status)
+            assertEquals("sha_verified", saved?.sha256)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}

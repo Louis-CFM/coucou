@@ -12,6 +12,19 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   RMDir /r "$LOCALAPPDATA\Coucou\bin"
-  RMDir /r "$LOCALAPPDATA\Coucou\inbox"
-  Delete "$LOCALAPPDATA\Coucou\coucou.log"
+  ${If} $UpdateMode <> 1
+    RMDir /r "$LOCALAPPDATA\Coucou\inbox"
+    Delete "$LOCALAPPDATA\Coucou\coucou.log"
+    Delete "$LOCALAPPDATA\Coucou\coucou.log.1"
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"
+    ${If} $DeleteAppDataCheckboxState = 1
+      RMDir /r "$LOCALAPPDATA\fr.louisraille.coucou"
+    ${EndIf}
+  ${EndIf}
 !macroend

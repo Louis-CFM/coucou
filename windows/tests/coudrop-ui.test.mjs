@@ -146,3 +146,28 @@ test("Coucou File Drop - Offline device blocks drop transfer with user feedback"
 
   globalThis.alert = originalAlert;
 });
+
+test("Coucou File Drop - Duplicate rapid drops deduplicate into a single transfer initiation", () => {
+  State.coudropConnected = true;
+  State.coudropConnectedDevice = "Pixel 9";
+  State.coudropProgress = null;
+
+  const mockActions = {
+    openSettings: () => {},
+    close: () => {},
+    switchView: () => {},
+  };
+
+  const view = buildCoudrop(mockActions);
+  view.sync();
+
+  const beforeCalls = sent("coudrop_send_files").length;
+  const dupPaths = ["C:\\Users\\User\\Videos\\large_recording.mp4"];
+
+  // Simulate duplicate drop events arriving back-to-back before IPC event updates active transfer
+  view.onFileDrop(dupPaths);
+  view.onFileDrop(dupPaths);
+
+  const delta = sent("coudrop_send_files").length - beforeCalls;
+  assert.equal(delta, 1, "Back-to-back duplicate drop events must dispatch only one coudrop_send_files call");
+});

@@ -58,8 +58,7 @@ pub fn install(app: &AppHandle) {
             crate::files::allow_dropped(paths.iter().cloned());
             crate::log::line(format!("webview_drop: successfully resolved {} dropped file(s): {:?}", paths.len(), paths));
             let payload = FileDrop { kind: "drop", paths };
-            let _ = handle.emit_to(WINDOW_LABEL, "file-drag", payload.clone());
-            let _ = handle.emit("file-drag", payload);
+            let _ = handle.emit_to(WINDOW_LABEL, "file-drag", payload);
             Ok(())
         }));
         let mut token = 0i64;

@@ -116,7 +116,7 @@ enum class PillKind { PRIMARY, SECONDARY, DANGER }
 @Composable
 fun PillButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: PillKind = PillKind.SECONDARY,
-    enabled: Boolean = true, onDark: Boolean = false, icon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true, onDark: Boolean = false, icon: (@Composable () -> Unit)? = null, sidePadding: Dp = 20.dp,
 ) {
     val t = tokens()
     // [onDark]: on a hero surface (the hero panel, a sheet, the island): the tokens in force there, dark on the island whatever the theme.
@@ -133,7 +133,7 @@ fun PillButton(
     }
     Row(
         modifier.alpha(if (enabled) 1f else 0.4f).heightIn(min = Spacing.MIN_TOUCH.dp).clip(CircleShape).background(bg.c())
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = sidePadding, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

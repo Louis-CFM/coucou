@@ -69,6 +69,10 @@ class CoudropShareActivity : Activity() {
             return
         }
 
+        if (model.linkState != LinkState.CONNECTED) {
+            model.resume()
+        }
+
         if (model.linkState == LinkState.CONNECTED) {
             model.coudropManager.sendUris(uris)
             Toast.makeText(this, "Sending to ${model.desktopName ?: "computer"}...", Toast.LENGTH_SHORT).show()

@@ -34,8 +34,10 @@ data class CoudropRecord(
 /**
  * Persists recent Coudrop file transfers in private app storage.
  */
-class CoudropHistoryStore(private val context: Context) {
-    private val file = File(context.filesDir, "coudrop_history.json")
+class CoudropHistoryStore internal constructor(storageDir: File) {
+    constructor(context: Context) : this(context.filesDir)
+
+    private val file = File(storageDir, "coudrop_history.json")
     private val lock = Any()
     private val maxItems = 50
 
@@ -57,12 +59,26 @@ class CoudropHistoryStore(private val context: Context) {
             val idx = list.indexOfFirst { it.id == id }
             if (idx >= 0) {
                 val old = list[idx]
+                // Terminal states are strictly immutable once settled (COMPLETED, FAILED, CANCELLED)
+                val alreadyTerminal =
+                    old.status == TransferStatus.COMPLETED ||
+                        old.status == TransferStatus.FAILED ||
+                        old.status == TransferStatus.CANCELLED
+                if (alreadyTerminal && old.status != status) {
+                    return
+                }
                 list[idx] = old.copy(
                     status = status,
                     sha256 = if (sha256.isNotBlank()) sha256 else old.sha256,
                 )
                 save(list)
             }
+        }
+    }
+
+    fun getRecord(id: String): CoudropRecord? {
+        synchronized(lock) {
+            return load().firstOrNull { it.id == id }
         }
     }
 

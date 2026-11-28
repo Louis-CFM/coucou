@@ -115,9 +115,16 @@ impl ClipboardStore {
 // ── Module-level singleton ───────────────────────────────────────────────────
 
 static STORE: std::sync::OnceLock<Arc<ClipboardStore>> = std::sync::OnceLock::new();
+static LOADED: std::sync::Once = std::sync::Once::new();
 
 fn store() -> &'static Arc<ClipboardStore> {
-    STORE.get().expect("clipboard store not initialised")
+    let s = STORE.get_or_init(|| {
+        let dir = crate::settings::local_dir().join("Clipboard");
+        let _ = std::fs::create_dir_all(dir.join("images"));
+        Arc::new(ClipboardStore::new(dir))
+    });
+    LOADED.call_once(|| s.load());
+    s
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -354,10 +361,12 @@ mod win {
 
     pub fn start_listener(app: AppHandle) {
         let _ = APP_HANDLE.set(app);
-        std::thread::Builder::new()
+        if let Err(err) = std::thread::Builder::new()
             .name("coucou-clipboard".into())
             .spawn(listener_thread)
-            .expect("failed to start clipboard listener thread");
+        {
+            crate::log::line(format!("[clipboard] failed to start listener thread: {err}"));
+        }
     }
 
     fn listener_thread() {
@@ -522,11 +531,7 @@ fn push_item(item: ClipboardItem) {
 
 /// Called from lib.rs at startup. Initialises the store and starts the monitor.
 pub fn start(app: &AppHandle) {
-    let dir = crate::settings::local_dir().join("Clipboard");
-    let _ = std::fs::create_dir_all(&dir.join("images"));
-    let store = Arc::new(ClipboardStore::new(dir));
-    store.load();
-    STORE.set(store).ok();
+    let _ = store();
 
     #[cfg(windows)]
     win::start_listener(app.clone());
@@ -671,4 +676,20 @@ pub fn clipboard_get_image_data(id: String) -> Option<ImageDataResult> {
         size_bytes,
         format: format.into(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn store_initializes_lazily_without_panicking() {
+        let dir = std::env::temp_dir().join(format!("coucou-clip-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::env::set_var("LOCALAPPDATA", &dir);
+        // Accessing `store()` before `start()` must never panic.
+        let s = store();
+        assert_eq!(s.history.lock().unwrap().items.len(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -22,7 +22,7 @@ use ::windows::Win32::Security::{
     TOKEN_USER,
 };
 use ::windows::Win32::System::Com::{
-    CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
 };
 use ::windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
@@ -40,13 +40,15 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_CONTROL, VK_LBUTTON, VK_MENU, VK_SHIFT,
 };
 use ::windows::Win32::UI::Shell::{
+    FOLDERID_LocalAppData, FOLDERID_RoamingAppData, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
     ShellExecuteExW, SHELLEXECUTEINFOW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC,
 };
 use ::windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumChildWindows, EnumWindows, GetClassNameW, GetCursorPos,
     GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId,
-    IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, ShowWindow,
-    GWL_EXSTYLE, GW_OWNER, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    IsIconic, IsWindow, IsWindowVisible, MessageBoxW, SetForegroundWindow, SetWindowLongPtrW,
+    ShowWindow, GWL_EXSTYLE, GW_OWNER, IDYES, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
+    MB_YESNO, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
 };
 
@@ -64,20 +66,107 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
-/// %APPDATA%\Coucou — preferences.
-pub fn config_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
+const WEBVIEW2_BOOTSTRAPPER_URL: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+
+fn known_folder_dir(folder_id: &::windows::core::GUID) -> Option<PathBuf> {
+    unsafe {
+        SHGetKnownFolderPath(folder_id, KNOWN_FOLDER_FLAG(0), None)
+            .ok()
+            .and_then(|pwstr| {
+                let s = pwstr.to_string().ok();
+                CoTaskMemFree(Some(pwstr.0.cast()));
+                s.filter(|p| !p.trim().is_empty()).map(PathBuf::from)
+            })
+    }
+}
+
+fn non_empty_env(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("Coucou")
+}
+
+pub(crate) fn resolve_app_dir(
+    env_dir: Option<PathBuf>,
+    known_dir: Option<PathBuf>,
+    profile_dir: Option<PathBuf>,
+    profile_sub: &[&str],
+    temp_dir: PathBuf,
+) -> PathBuf {
+    if let Some(p) = env_dir.or(known_dir) {
+        return p.join("Coucou");
+    }
+    if let Some(mut p) = profile_dir {
+        for part in profile_sub {
+            p.push(part);
+        }
+        return p.join("Coucou");
+    }
+    temp_dir.join("Coucou")
+}
+
+/// %APPDATA%\Coucou — preferences. Falls back to Known Folders, USERPROFILE, or TEMP (never read-only CWD `.`).
+pub fn config_dir() -> PathBuf {
+    resolve_app_dir(
+        non_empty_env("APPDATA"),
+        known_folder_dir(&FOLDERID_RoamingAppData),
+        non_empty_env("USERPROFILE"),
+        &["AppData", "Roaming"],
+        std::env::temp_dir(),
+    )
 }
 
 /// %LOCALAPPDATA%\Coucou — where coucou-hook.exe, the inbox and the log live.
 pub fn local_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("Coucou")
+    resolve_app_dir(
+        non_empty_env("LOCALAPPDATA"),
+        known_folder_dir(&FOLDERID_LocalAppData),
+        non_empty_env("USERPROFILE"),
+        &["AppData", "Local"],
+        std::env::temp_dir(),
+    )
+}
+
+/// Shows a native Windows error box when Coucou cannot open its UI (never shown in unit tests).
+pub fn show_fatal_dialog(title: &str, body: &str) {
+    if cfg!(test) {
+        return;
+    }
+    let title_w = HSTRING::from(title);
+    let body_w = HSTRING::from(body);
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(body_w.as_ptr()),
+            PCWSTR(title_w.as_ptr()),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST,
+        );
+    }
+}
+
+/// Prompts the user to download/install WebView2 Runtime instead of hanging invisibly when WebView2 is absent.
+pub fn prompt_webview2_missing(log_path: &std::path::Path) {
+    if cfg!(test) {
+        return;
+    }
+    let title_w = HSTRING::from("Coucou — Microsoft Edge WebView2 Required");
+    let body_w = HSTRING::from(format!(
+        "Coucou could not find a working Microsoft Edge WebView2 Runtime on this PC.\r\n\r\n\
+         Would you like to open the official Microsoft WebView2 installer download page?\r\n\r\n\
+         Diagnostics log: {}",
+        log_path.display()
+    ));
+    let choice = unsafe {
+        MessageBoxW(
+            None,
+            PCWSTR(body_w.as_ptr()),
+            PCWSTR(title_w.as_ptr()),
+            MB_YESNO | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST,
+        )
+    };
+    if choice == IDYES {
+        open_url(WEBVIEW2_BOOTSTRAPPER_URL);
+    }
 }
 
 /// Where a saved image goes, best first: Pictures (also where OneDrive moves
@@ -1048,5 +1137,18 @@ mod tests {
         assert!(pipe_client_is_same_user(server.as_raw_handle()));
         drop(client);
         drop(server);
+    }
+
+    #[test]
+    fn resolve_app_dir_never_falls_back_to_cwd() {
+        let temp = PathBuf::from(r"C:\Temp");
+        assert_eq!(
+            resolve_app_dir(None, None, Some(PathBuf::from(r"C:\Users\Alex")), &["AppData", "Local"], temp.clone()),
+            PathBuf::from(r"C:\Users\Alex\AppData\Local\Coucou")
+        );
+        assert_eq!(
+            resolve_app_dir(None, None, None, &["AppData", "Roaming"], temp),
+            PathBuf::from(r"C:\Temp\Coucou")
+        );
     }
 }

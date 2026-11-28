@@ -269,4 +269,20 @@ async function main() {
   }
 }
 
-void main();
+window.addEventListener("error", (ev) => {
+  const msg = ev.error instanceof Error ? (ev.error.stack || ev.error.message) : (ev.message || "Unknown error");
+  void Bridge.logClientError("island-error", msg);
+});
+
+window.addEventListener("unhandledrejection", (ev) => {
+  const reason = ev.reason instanceof Error ? (ev.reason.stack || ev.reason.message) : String(ev.reason);
+  void Bridge.logClientError("island-rejection", reason);
+});
+
+void main().catch((err) => {
+  const detail = err instanceof Error ? (err.stack || err.message) : String(err);
+  console.error("[coucou] fatal boot error:", err);
+  void Bridge.logClientError("island-boot", detail);
+  // Reveal the native window instead of leaving Coucou invisibly stuck on startup failure.
+  if (IS_TAURI) void Bridge.islandReady();
+});

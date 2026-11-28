@@ -301,6 +301,7 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
       diffsBlock(makeToggle),
       usageBlock(makeToggle),
       recapBlock(makeToggle),
+      launchBlock(makeToggle),
     );
 
     detail.append(
@@ -639,6 +640,21 @@ function recapBlock(makeToggle: Toggle): HTMLElement {
     makeToggle,
     Bridge.phoneRecapStatus,
     Bridge.phoneRecapSetEnabled,
+  );
+}
+
+/**
+ * Starting a Claude Code session from the phone: off until the user turns it on. The phone picks one of the projects of the island's
+ * "New Claude Code session" card (it is told their folder names, never a path) and sends what Claude should do; the terminal opens here
+ * as from that card. Rust re-reads this switch for every connection and for every request.
+ */
+function launchBlock(makeToggle: Toggle): HTMLElement {
+  return settingToggleRow(
+    t("Let the phone start Claude Code sessions"),
+    t("From the phone you pick one of your recent projects and say what Claude should do; your terminal opens here with Claude Code, as from the island. The phone sees the projects' folder names only and asks for your fingerprint or screen lock each time."),
+    makeToggle,
+    Bridge.phoneLaunchStatus,
+    Bridge.phoneLaunchSetEnabled,
   );
 }
 

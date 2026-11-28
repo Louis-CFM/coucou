@@ -42,6 +42,8 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
   const root = h("div", { class: "view coudrop-root" });
   let listenersBound = false;
   let isSending = false;
+  let sendInFlight = false;
+  let pickInFlight = false;
   let isCardDragOver = false;
   let cardDragDepth = 0;
 
@@ -131,36 +133,34 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
     });
 
     subscribeActiveTransfer((active) => {
-      const currentlyActive = active !== null;
+      const activeInFlight = active !== null && (active.status === "in_progress" || active.status === "paused");
+      const currentlyActive = sendInFlight || activeInFlight;
       if (isSending !== currentlyActive) {
         isSending = currentlyActive;
         sync();
       }
     });
 
-    void onEvent<CoudropReceivedFile>("coudrop-file-received", (file: CoudropReceivedFile) => {
+    const recordCompletedFile = (file: CoudropReceivedFile) => {
       isSending = false;
       State.coudropProgress = null;
       if (file && file.name && typeof file.size === "number" && Number.isFinite(file.size)) {
         State.coudropHistoryCleared = false;
-        State.coudropReceivedFiles.unshift(file);
+        const alreadyHead = State.coudropReceivedFiles.find(
+          (entry) => entry.name === file.name && entry.path === file.path && entry.size === file.size,
+        );
+        if (!alreadyHead) {
+          State.coudropReceivedFiles.unshift(file);
+        }
         State.coudropLastReceivedFile = file;
       }
       Sound.play("done");
       sync();
-    });
+    };
 
-    void onEvent<CoudropReceivedFile>("coudrop-file-sent", (file: CoudropReceivedFile) => {
-      isSending = false;
-      State.coudropProgress = null;
-      if (file && file.name && typeof file.size === "number" && Number.isFinite(file.size)) {
-        State.coudropHistoryCleared = false;
-        State.coudropReceivedFiles.unshift(file);
-        State.coudropLastReceivedFile = file;
-      }
-      Sound.play("done");
-      sync();
-    });
+    void onEvent<CoudropReceivedFile>("coudrop-file-received", recordCompletedFile);
+
+    void onEvent<CoudropReceivedFile>("coudrop-file-sent", recordCompletedFile);
 
     void onEvent("coudrop-cancel", () => {
       isSending = false;
@@ -178,6 +178,9 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
   async function sendFiles(paths: string[]) {
     if (!paths || paths.length === 0) return;
 
+    // Synchronously reject re-entrant calls before async transfer events arrive.
+    if (sendInFlight) return;
+
     // Filter valid path strings
     const validPaths = paths
       .map((p) => (typeof p === "string" ? p.trim() : ""))
@@ -191,12 +194,13 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
     }
 
     const currentTransfer = getActiveTransfer();
-    if (currentTransfer !== null) {
+    if (currentTransfer !== null && (currentTransfer.status === "in_progress" || currentTransfer.status === "paused")) {
       Sound.play("deny");
       alert(tl("A file transfer is already in progress."));
       return;
     }
 
+    sendInFlight = true;
     isSending = true;
     Sound.play("blip");
     sync();
@@ -209,6 +213,7 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
         pct += 10;
         if (pct >= 100) {
           clearInterval(fakeTimer);
+          sendInFlight = false;
           isSending = false;
           State.coudropProgress = null;
           State.coudropReceivedFiles.unshift({
@@ -238,6 +243,7 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
       const msg = err instanceof Error ? err.message : String(err);
       alert(msg || tl("File transfer could not be completed."));
     } finally {
+      sendInFlight = false;
       isSending = false;
       State.coudropProgress = null;
       sync();
@@ -245,7 +251,9 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
   }
 
   async function chooseAndSendFiles() {
+    if (pickInFlight) return;
     if (IS_TAURI) {
+      pickInFlight = true;
       try {
         const paths = await Bridge.coudropPickFiles();
         if (paths && paths.length > 0) {
@@ -253,6 +261,8 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
         }
       } catch (err) {
         console.error("[coudrop] Failed to pick files:", err);
+      } finally {
+        pickInFlight = false;
       }
     } else {
       fileInput.click();

@@ -34,6 +34,7 @@ let answersEnabled = false;
 let diffsEnabled = false;
 let usageEnabled = false;
 let recapEnabled = false;
+let launchEnabled = false;
 let servicesList = ["integration_github", "integration_notion"];
 let chatStatus = { enabled: true, models: ["google/gemini-2.5-flash"] };
 
@@ -92,6 +93,11 @@ internals.invoke = async (cmd, args) => {
     case "phone_recap_set_enabled":
       recapEnabled = args.enabled;
       return { enabled: recapEnabled };
+    case "phone_launch_status":
+      return { enabled: launchEnabled };
+    case "phone_launch_set_enabled":
+      launchEnabled = args.enabled;
+      return { enabled: launchEnabled };
     case "phone_services_status":
       return { services: servicesList };
     case "phone_services_set":
@@ -153,6 +159,7 @@ beforeEach(() => {
   diffsEnabled = false;
   usageEnabled = false;
   recapEnabled = false;
+  launchEnabled = false;
   servicesList = ["integration_github", "integration_notion"];
   chatStatus = { enabled: true, models: ["google/gemini-2.5-flash"] };
   globalThis.window.location = { hash: "" };
@@ -184,8 +191,8 @@ test("renders compact hero status and expands full controls when Phone link is e
   // Detail sections now exist
   assert.ok(el.querySelector(".phone-services-grid"), "service visibility grid rendered");
   const allSwitches = el.find(".switch");
-  // 1 (Phone link) + 5 (Privacy & approvals) + 1 (AI chat) = 7 switches
-  assert.equal(allSwitches.length, 7);
+  // 1 (Phone link) + 6 (Privacy & approvals) + 1 (AI chat) = 8 switches
+  assert.equal(allSwitches.length, 8);
 });
 
 test("pairing drawer expands, toggles, copies link with hint, and regenerates code", async () => {
@@ -251,12 +258,14 @@ test("network disclosure, privacy toggles, service checkboxes, AI providers, and
   switches[3].fire("click"); // diffs
   switches[4].fire("click"); // usage
   switches[5].fire("click"); // recap
+  switches[6].fire("click"); // launch
   await settle();
   assert.equal(sent("phone_details_set_enabled").at(-1).enabled, true);
   assert.equal(sent("phone_answers_set_enabled").at(-1).enabled, true);
   assert.equal(sent("phone_diffs_set_enabled").at(-1).enabled, true);
   assert.equal(sent("phone_usage_set_enabled").at(-1).enabled, true);
   assert.equal(sent("phone_recap_set_enabled").at(-1).enabled, true);
+  assert.equal(sent("phone_launch_set_enabled").at(-1).enabled, true);
 
   // 3. Service checkboxes
   const serviceInputs = el.querySelector(".phone-services-grid").find("input");

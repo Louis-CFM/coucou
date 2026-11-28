@@ -89,11 +89,48 @@ function logDebug(tag: string, details: Record<string, unknown>): void {
 
 class NearbyTransferManager {
   private activeTransfer: ActiveNearbyTransfer | null = null;
+  private terminalIds = new Set<string>();
   private listeners = new Set<TransferListener>();
   private dismissTimer: number | null = null;
   private throttleTimer: number | null = null;
   private lastNotifyTime = 0;
   private initialized = false;
+
+  private isTerminalStatus(status: TransferStatus): boolean {
+    return status === "completed" || status === "cancelled" || status === "failed";
+  }
+
+  private markTerminal(id: string | undefined): void {
+    if (!id || id === "nearby-transfer") return;
+    if (this.terminalIds.has(id)) {
+      this.terminalIds.delete(id);
+    }
+    this.terminalIds.add(id);
+    if (this.terminalIds.size > 100) {
+      const oldest = this.terminalIds.values().next().value;
+      if (oldest !== undefined) {
+        this.terminalIds.delete(oldest);
+      }
+    }
+  }
+
+  private shouldIgnoreEvent(incomingId: string | undefined, options: { allowStart?: boolean } = {}): boolean {
+    const allowStart = options.allowStart === true;
+    if (incomingId && this.terminalIds.has(incomingId)) {
+      return true;
+    }
+    const current = this.activeTransfer;
+    if (!current) {
+      return false;
+    }
+    if (!allowStart && this.isTerminalStatus(current.status)) {
+      return true;
+    }
+    if (incomingId && incomingId !== current.id && !this.isTerminalStatus(current.status) && !allowStart) {
+      return true;
+    }
+    return false;
+  }
 
   constructor() {
     this.init();
@@ -168,6 +205,8 @@ class NearbyTransferManager {
     if (!rawReason) return "Connection interrupted";
     if (rawReason.includes("state: 2") || rawReason.includes("IllegalStateException") || rawReason.includes("STATE_OPEN_REQUEST_BODY")) {
       return "Transfer interrupted";
+    } else if (rawReason.includes("FileNotFoundException") || rawReason.includes("/data/user/") || rawReason.includes("cache/coudrop_")) {
+      return "Transfer storage error on phone";
     } else if (rawReason.includes("insufficient_storage")) {
       return "Not enough phone storage";
     } else if (rawReason.includes("checksum_mismatch")) {
@@ -204,8 +243,21 @@ class NearbyTransferManager {
       total?: number;
       direction?: TransferDirection;
     }>("coudrop-transfer-started", (payload) => {
-      this.clearDismissTimer();
       const id = payload.transferId || payload.id || "nearby-transfer";
+      if (this.shouldIgnoreEvent(payload.transferId || payload.id, { allowStart: true })) {
+        return;
+      }
+      // If another transfer is genuinely in-flight on the UI, do not silently replace it with a duplicate/stale start
+      if (
+        this.activeTransfer &&
+        this.activeTransfer.id !== id &&
+        (this.activeTransfer.status === "in_progress" || this.activeTransfer.status === "paused")
+      ) {
+        logDebug("TRANSFER_START_IGNORED", { activeId: this.activeTransfer.id, incomingId: id });
+        return;
+      }
+
+      this.clearDismissTimer();
       const name = payload.name || payload.fileName || "File";
       const total = typeof payload.totalBytes === "number" && Number.isFinite(payload.totalBytes)
         ? payload.totalBytes
@@ -215,7 +267,11 @@ class NearbyTransferManager {
       const direction = payload.direction || "send";
 
       // If this transfer is ALREADY active with progress in flight, do NOT wipe progress!
-      if (this.activeTransfer && this.activeTransfer.id === id && this.activeTransfer.status === "in_progress") {
+      if (
+        this.activeTransfer &&
+        this.activeTransfer.id === id &&
+        (this.activeTransfer.status === "in_progress" || this.activeTransfer.status === "paused")
+      ) {
         logDebug("TRANSFER_INITIALIZED", {
           transferId: id,
           action: "preserve_active_progress",
@@ -276,19 +332,20 @@ class NearbyTransferManager {
     }>("coudrop-progress", (prog) => {
       if (!prog) return;
 
-      // Terminal state guard: strictly ignore late progress events if transfer is already terminal
-      if (
-        this.activeTransfer &&
-        (this.activeTransfer.status === "completed" ||
-          this.activeTransfer.status === "cancelled" ||
-          this.activeTransfer.status === "failed")
-      ) {
+      const incomingId = prog.transferId || prog.id;
+      if (this.shouldIgnoreEvent(incomingId)) {
+        if (this.activeTransfer && incomingId && incomingId !== this.activeTransfer.id) {
+          logDebug("PROGRESS_STATE_REJECTED", {
+            reason: "mismatched_transfer_id",
+            activeId: this.activeTransfer.id,
+            incomingId,
+          });
+        }
         return;
       }
 
       this.clearDismissTimer();
 
-      const incomingId = prog.transferId || prog.id;
       const incomingName = prog.name || prog.fileName;
 
       // Extract bytes transferred from any supported property alias
@@ -444,52 +501,55 @@ class NearbyTransferManager {
 
     // 2b. Transfer paused
     void onEvent<{ transferId?: string }>("coudrop-transfer-paused", (payload) => {
+      if (this.shouldIgnoreEvent(payload?.transferId) || !this.activeTransfer) return;
       this.clearDismissTimer();
-      if (this.activeTransfer) {
-        logDebug("TRANSFER_PAUSED", { transferId: payload?.transferId || this.activeTransfer.id });
-        this.activeTransfer = {
-          ...this.activeTransfer,
-          status: "paused",
-          isPaused: true,
-          speedBytesPerSec: 0,
-        };
-        this.notifyImmediate();
-      }
+      logDebug("TRANSFER_PAUSED", { transferId: payload?.transferId || this.activeTransfer.id });
+      this.activeTransfer = {
+        ...this.activeTransfer,
+        status: "paused",
+        isPaused: true,
+        speedBytesPerSec: 0,
+      };
+      this.notifyImmediate();
     });
 
     // 2c. Transfer resumed
     void onEvent<{ transferId?: string }>("coudrop-transfer-resumed", (payload) => {
+      if (this.shouldIgnoreEvent(payload?.transferId) || !this.activeTransfer) return;
       this.clearDismissTimer();
-      if (this.activeTransfer) {
-        logDebug("TRANSFER_RESUMED", { transferId: payload?.transferId || this.activeTransfer.id });
-        this.activeTransfer = {
-          ...this.activeTransfer,
-          status: "in_progress",
-          isPaused: false,
-          lastProgressUpdate: Date.now(),
-        };
-        this.notifyImmediate();
-      }
+      logDebug("TRANSFER_RESUMED", { transferId: payload?.transferId || this.activeTransfer.id });
+      this.activeTransfer = {
+        ...this.activeTransfer,
+        status: "in_progress",
+        isPaused: false,
+        lastProgressUpdate: Date.now(),
+      };
+      this.notifyImmediate();
     });
 
-    // 3. Desktop -> Android: Verified completion
-    void onEvent<{ name: string; path?: string; size: number }>("coudrop-file-sent", (file) => {
+    const handleVerifiedCompletion = (
+      direction: TransferDirection,
+      file: { transferId?: string; name: string; path?: string; size: number },
+    ) => {
+      const targetId = file?.transferId || this.activeTransfer?.id || "nearby-transfer";
+      if (this.shouldIgnoreEvent(file?.transferId)) return;
       this.clearDismissTimer();
       const size = typeof file.size === "number" && Number.isFinite(file.size) ? file.size : 0;
       const prevProgress = this.activeTransfer?.progress ?? 0;
 
       logDebug("TRANSFER_COMPLETED", {
-        transferId: this.activeTransfer?.id,
-        direction: "send",
+        transferId: targetId,
+        direction,
         name: file.name,
         size,
         previousProgress: prevProgress,
         finalProgress: 1.0,
       });
 
+      this.markTerminal(targetId);
       this.activeTransfer = {
-        id: this.activeTransfer?.id || "nearby-transfer",
-        direction: "send",
+        id: targetId,
+        direction,
         deviceName: this.resolveDeviceName(),
         device: "phone",
         itemName: file.name,
@@ -497,6 +557,8 @@ class NearbyTransferManager {
         bytesTransferred: size > 0 ? size : (this.activeTransfer?.bytesTransferred || 0),
         progress: 1.0, // Signals 100% verified completion check
         status: "completed",
+        isPaused: false,
+        speedBytesPerSec: 0,
         startTime: this.activeTransfer?.startTime || Date.now(),
         lastProgressUpdate: Date.now(),
       };
@@ -504,131 +566,117 @@ class NearbyTransferManager {
 
       // Gracefully settle and dismiss after 3.5 seconds
       this.dismissTimer = window.setTimeout(() => {
-        logDebug("ACTIVITY_UNMOUNTED", { transferId: this.activeTransfer?.id, reason: "completion_dismiss" });
-        this.activeTransfer = null;
-        this.notifyImmediate();
+        if (this.activeTransfer?.id === targetId) {
+          logDebug("ACTIVITY_UNMOUNTED", { transferId: targetId, reason: "completion_dismiss" });
+          this.activeTransfer = null;
+          this.notifyImmediate();
+        }
       }, 3500);
+    };
+
+    // 3. Desktop -> Android: Verified completion
+    void onEvent<{ transferId?: string; name: string; path?: string; size: number }>("coudrop-file-sent", (file) => {
+      handleVerifiedCompletion("send", file);
     });
 
     // 4. Android -> Desktop: Verified completion
-    void onEvent<{ name: string; path?: string; size: number }>("coudrop-file-received", (file) => {
-      this.clearDismissTimer();
-      const size = typeof file.size === "number" && Number.isFinite(file.size) ? file.size : 0;
-      const prevProgress = this.activeTransfer?.progress ?? 0;
-
-      logDebug("TRANSFER_COMPLETED", {
-        transferId: this.activeTransfer?.id,
-        direction: "receive",
-        name: file.name,
-        size,
-        previousProgress: prevProgress,
-        finalProgress: 1.0,
-      });
-
-      this.activeTransfer = {
-        id: this.activeTransfer?.id || "nearby-transfer",
-        direction: "receive",
-        deviceName: this.resolveDeviceName(),
-        device: "phone",
-        itemName: file.name,
-        totalBytes: size > 0 ? size : (this.activeTransfer?.totalBytes || 0),
-        bytesTransferred: size > 0 ? size : (this.activeTransfer?.bytesTransferred || 0),
-        progress: 1.0, // Signals 100% verified completion check
-        status: "completed",
-        startTime: this.activeTransfer?.startTime || Date.now(),
-        lastProgressUpdate: Date.now(),
-      };
-      this.notifyImmediate();
-
-      // Gracefully settle and dismiss after 3.5 seconds
-      this.dismissTimer = window.setTimeout(() => {
-        logDebug("ACTIVITY_UNMOUNTED", { transferId: this.activeTransfer?.id, reason: "completion_dismiss" });
-        this.activeTransfer = null;
-        this.notifyImmediate();
-      }, 3500);
+    void onEvent<{ transferId?: string; name: string; path?: string; size: number }>("coudrop-file-received", (file) => {
+      handleVerifiedCompletion("receive", file);
     });
 
     // 5. Transfer cancelled
     void onEvent<{ transferId?: string; reason?: string; origin?: string }>("coudrop-cancel", (payload) => {
+      const targetId = payload?.transferId || this.activeTransfer?.id;
+      if (this.shouldIgnoreEvent(payload?.transferId) || !this.activeTransfer) return;
       this.clearDismissTimer();
-      if (this.activeTransfer) {
-        const rawReason = payload?.reason || "";
-        const rawOrigin = (payload?.origin || "").toLowerCase();
-        const cancelOrigin: "phone" | "desktop" | "system" =
-          rawOrigin === "desktop" || rawOrigin === "windows" || rawReason.includes("desktop")
-            ? "desktop"
-            : rawOrigin === "phone" || rawOrigin === "android" || rawReason.includes("phone")
-            ? "phone"
-            : "phone";
+      this.markTerminal(targetId);
 
-        const isExplicitUserCancel =
-          rawReason === "user_cancelled" ||
-          rawReason === "cancelled_by_user" ||
-          rawReason === "cancelled_by_desktop" ||
-          rawReason === "cancelled_by_phone" ||
-          rawReason === "cancelled" ||
-          rawReason === "" ||
-          payload?.origin !== undefined;
+      const rawReason = payload?.reason || "";
+      const rawOrigin = (payload?.origin || "").toLowerCase();
+      const cancelOrigin: "phone" | "desktop" | "system" =
+        rawOrigin === "desktop" || rawOrigin === "windows" || rawReason.includes("desktop")
+          ? "desktop"
+          : rawOrigin === "phone" || rawOrigin === "android" || rawReason.includes("phone")
+          ? "phone"
+          : "phone";
 
-        if (isExplicitUserCancel) {
-          const cancelMsg = cancelOrigin === "desktop" ? "Cancelled from PC" : "Cancelled from phone";
-          logDebug("TRANSFER_CANCELLED", { transferId: this.activeTransfer.id, rawReason, origin: cancelOrigin });
-          this.activeTransfer = {
-            ...this.activeTransfer,
-            status: "cancelled",
-            cancelOrigin,
-            errorMessage: cancelMsg,
-            isPaused: false,
-            speedBytesPerSec: 0,
-          };
-          this.notifyImmediate();
-          this.dismissTimer = window.setTimeout(() => {
-            logDebug("ACTIVITY_UNMOUNTED", { transferId: this.activeTransfer?.id, reason: "cancel_dismiss" });
+      const isExplicitUserCancel =
+        rawReason === "user_cancelled" ||
+        rawReason === "cancelled_by_user" ||
+        rawReason === "cancelled_by_desktop" ||
+        rawReason === "cancelled_by_phone" ||
+        rawReason === "cancelled" ||
+        payload?.origin !== undefined;
+
+      const settledId = this.activeTransfer.id;
+      if (isExplicitUserCancel) {
+        const cancelMsg = cancelOrigin === "desktop" ? "Cancelled from PC" : "Cancelled from phone";
+        logDebug("TRANSFER_CANCELLED", { transferId: settledId, rawReason, origin: cancelOrigin });
+        this.activeTransfer = {
+          ...this.activeTransfer,
+          status: "cancelled",
+          cancelOrigin,
+          errorMessage: cancelMsg,
+          isPaused: false,
+          speedBytesPerSec: 0,
+        };
+        this.notifyImmediate();
+        this.dismissTimer = window.setTimeout(() => {
+          if (this.activeTransfer?.id === settledId) {
+            logDebug("ACTIVITY_UNMOUNTED", { transferId: settledId, reason: "cancel_dismiss" });
             this.activeTransfer = null;
             this.notifyImmediate();
-          }, 3000);
-        } else {
-          // Failure or abort masquerading as cancel: map accurately to failed!
-          const friendlyReason = this.mapErrorReason(rawReason);
-          logDebug("TRANSFER_FAILED", { transferId: this.activeTransfer.id, rawReason, friendlyReason });
-          this.activeTransfer = {
-            ...this.activeTransfer,
-            status: "failed",
-            errorMessage: friendlyReason,
-            isPaused: false,
-            speedBytesPerSec: 0,
-          };
-          this.notifyImmediate();
-          this.dismissTimer = window.setTimeout(() => {
-            logDebug("ACTIVITY_UNMOUNTED", { transferId: this.activeTransfer?.id, reason: "failed_dismiss" });
+          }
+        }, 3000);
+      } else {
+        // Failure or abort masquerading as cancel: map accurately to failed!
+        const friendlyReason = this.mapErrorReason(rawReason);
+        logDebug("TRANSFER_FAILED", { transferId: settledId, rawReason, friendlyReason });
+        this.activeTransfer = {
+          ...this.activeTransfer,
+          status: "failed",
+          errorMessage: friendlyReason,
+          isPaused: false,
+          speedBytesPerSec: 0,
+        };
+        this.notifyImmediate();
+        this.dismissTimer = window.setTimeout(() => {
+          if (this.activeTransfer?.id === settledId) {
+            logDebug("ACTIVITY_UNMOUNTED", { transferId: settledId, reason: "failed_dismiss" });
             this.activeTransfer = null;
             this.notifyImmediate();
-          }, 6500);
-        }
+          }
+        }, 6500);
       }
     });
 
     // 6. Transfer rejected / failed
     void onEvent<{ transferId?: string; reason?: string }>("coudrop-reject", (payload) => {
+      const targetId = payload?.transferId || this.activeTransfer?.id;
+      if (this.shouldIgnoreEvent(payload?.transferId) || !this.activeTransfer) return;
       this.clearDismissTimer();
-      if (this.activeTransfer) {
-        const rawReason = payload?.reason || "";
-        const friendlyReason = this.mapErrorReason(rawReason);
+      this.markTerminal(targetId);
+      const rawReason = payload?.reason || "";
+      const friendlyReason = this.mapErrorReason(rawReason);
+      const settledId = this.activeTransfer.id;
 
-        logDebug("TRANSFER_FAILED", { transferId: this.activeTransfer.id, rawReason, friendlyReason });
-        this.activeTransfer = {
-          ...this.activeTransfer,
-          status: "failed",
-          errorMessage: friendlyReason,
-        };
-        this.notifyImmediate();
-        // Give the user ample time to read why the transfer failed (6.5s)
-        this.dismissTimer = window.setTimeout(() => {
-          logDebug("ACTIVITY_UNMOUNTED", { transferId: this.activeTransfer?.id, reason: "failed_dismiss" });
+      logDebug("TRANSFER_FAILED", { transferId: settledId, rawReason, friendlyReason });
+      this.activeTransfer = {
+        ...this.activeTransfer,
+        status: "failed",
+        errorMessage: friendlyReason,
+        isPaused: false,
+        speedBytesPerSec: 0,
+      };
+      this.notifyImmediate();
+      // Give the user ample time to read why the transfer failed (6.5s)
+      this.dismissTimer = window.setTimeout(() => {
+        if (this.activeTransfer?.id === settledId) {
+          logDebug("ACTIVITY_UNMOUNTED", { transferId: settledId, reason: "failed_dismiss" });
           this.activeTransfer = null;
           this.notifyImmediate();
-        }, 6500);
-      }
+        }
+      }, 6500);
     });
 
     // 7. Device connected / disconnected sync
@@ -665,36 +713,45 @@ class NearbyTransferManager {
   }
 
   async pause(transferId?: string): Promise<void> {
-    if (this.activeTransfer) {
-      this.activeTransfer = {
-        ...this.activeTransfer,
-        status: "paused",
-        isPaused: true,
-        speedBytesPerSec: 0,
-      };
-      this.notifyImmediate();
-    }
+    if (!this.activeTransfer || this.isTerminalStatus(this.activeTransfer.status)) return;
+    if (transferId && transferId !== this.activeTransfer.id) return;
+    this.activeTransfer = {
+      ...this.activeTransfer,
+      status: "paused",
+      isPaused: true,
+      speedBytesPerSec: 0,
+    };
+    this.notifyImmediate();
     await Bridge.coudropPauseTransfer(transferId ?? this.activeTransfer?.id);
   }
 
   async resume(transferId?: string): Promise<void> {
-    if (this.activeTransfer) {
-      this.activeTransfer = {
-        ...this.activeTransfer,
-        status: "in_progress",
-        isPaused: false,
-        lastProgressUpdate: Date.now(),
-      };
-      this.notifyImmediate();
-    }
+    if (!this.activeTransfer || this.isTerminalStatus(this.activeTransfer.status)) return;
+    if (transferId && transferId !== this.activeTransfer.id) return;
+    this.activeTransfer = {
+      ...this.activeTransfer,
+      status: "in_progress",
+      isPaused: false,
+      lastProgressUpdate: Date.now(),
+    };
+    this.notifyImmediate();
     await Bridge.coudropResumeTransfer(transferId ?? this.activeTransfer?.id);
   }
 
   async cancel(transferId?: string): Promise<void> {
-    this.clearDismissTimer();
     const current = this.activeTransfer;
-    if (this.activeTransfer) {
-      logDebug("TRANSFER_CANCELLED", { transferId: this.activeTransfer.id, source: "user_cancel" });
+    const id = transferId ?? current?.id;
+    if (current && this.isTerminalStatus(current.status) && (!transferId || transferId === current.id)) {
+      return;
+    }
+    if (id && this.terminalIds.has(id)) {
+      return;
+    }
+    this.clearDismissTimer();
+    this.markTerminal(id);
+    if (this.activeTransfer && (!id || id === this.activeTransfer.id)) {
+      const settledId = this.activeTransfer.id;
+      logDebug("TRANSFER_CANCELLED", { transferId: settledId, source: "user_cancel" });
       this.activeTransfer = {
         ...this.activeTransfer,
         status: "cancelled",
@@ -705,12 +762,13 @@ class NearbyTransferManager {
       };
       this.notifyImmediate();
       this.dismissTimer = window.setTimeout(() => {
-        this.activeTransfer = null;
-        this.notifyImmediate();
+        if (this.activeTransfer?.id === settledId) {
+          this.activeTransfer = null;
+          this.notifyImmediate();
+        }
       }, 3000);
     }
 
-    const id = transferId ?? current?.id;
     await Bridge.coudropCancelTransfer(id);
     if (current?.direction === "receive") {
       await Bridge.coudropCancel();
@@ -722,8 +780,10 @@ class NearbyTransferManager {
   /** Manual simulation helper for automated testing */
   simulateTransfer(mock: Partial<ActiveNearbyTransfer>): void {
     this.clearDismissTimer();
+    const id = mock.id || "test-transfer";
+    this.terminalIds.delete(id);
     this.activeTransfer = {
-      id: mock.id || "test-transfer",
+      id,
       direction: mock.direction || "send",
       deviceName: mock.deviceName || "RMX5003",
       device: mock.device || "phone",
@@ -744,6 +804,7 @@ class NearbyTransferManager {
       window.clearTimeout(this.throttleTimer);
       this.throttleTimer = null;
     }
+    this.terminalIds.clear();
     this.activeTransfer = null;
     this.notifyImmediate();
   }

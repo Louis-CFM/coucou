@@ -2,6 +2,81 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.6.2",
+      "items": [
+        {
+          "icon": "phone",
+          "title": {
+            "en": "Start Claude Code from your phone",
+            "zh-Hans": "用手机启动 Claude Code",
+            "hi": "फ़ोन से Claude Code शुरू करें",
+            "es": "Inicia Claude Code desde tu teléfono",
+            "ar": "شغّل Claude Code من هاتفك",
+            "fr": "Lance Claude Code depuis ton téléphone",
+            "bn": "ফোন থেকে Claude Code চালু করুন",
+            "pt-BR": "Inicie o Claude Code pelo celular",
+            "ru": "Запускайте Claude Code с телефона",
+            "id": "Mulai Claude Code dari ponselmu",
+            "de": "Claude Code vom Handy starten",
+            "tr": "Claude Code'u telefonundan başlat",
+            "ko": "휴대폰에서 Claude Code 시작",
+            "ja": "スマホから Claude Code を開始"
+          },
+          "detail": {
+            "en": "With Coucou for Android 0.6.0. Off by default: Settings → Android phone.",
+            "zh-Hans": "需要 Coucou Android 0.6.0。默认关闭：设置 → Android 手机。",
+            "hi": "Coucou Android 0.6.0 के साथ। डिफ़ॉल्ट रूप से बंद: सेटिंग्स → Android फ़ोन।",
+            "es": "Con Coucou para Android 0.6.0. Desactivado por defecto: Ajustes → Teléfono Android.",
+            "ar": "مع Coucou لـ Android 0.6.0. متوقف افتراضيًا: الإعدادات ← هاتف Android.",
+            "fr": "Avec Coucou pour Android 0.6.0. Désactivé par défaut : Réglages → Téléphone Android.",
+            "bn": "Coucou Android 0.6.0 দিয়ে। ডিফল্টভাবে বন্ধ: সেটিংস → Android ফোন।",
+            "pt-BR": "Com o Coucou para Android 0.6.0. Desligado por padrão: Ajustes → Celular Android.",
+            "ru": "С Coucou для Android 0.6.0. По умолчанию выключено: Настройки → Телефон Android.",
+            "id": "Dengan Coucou untuk Android 0.6.0. Mati secara bawaan: Pengaturan → Ponsel Android.",
+            "de": "Mit Coucou für Android 0.6.0. Standardmäßig aus: Einstellungen → Android-Telefon.",
+            "tr": "Android için Coucou 0.6.0 ile. Varsayılan olarak kapalı: Ayarlar → Android telefon.",
+            "ko": "Android용 Coucou 0.6.0과 함께. 기본값은 꺼짐: 설정 → Android 휴대폰.",
+            "ja": "Android 版 Coucou 0.6.0 で。初期設定はオフ：設定 → Android スマートフォン。"
+          }
+        },
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Reliable Windows launch and startup",
+            "zh-Hans": "更可靠的 Windows 启动与自启",
+            "hi": "विश्वसनीय Windows लॉन्च और स्टार्टअप",
+            "es": "Inicio de Windows más confiable",
+            "ar": "تشغيل وبدء Windows بموثوقية أعلى",
+            "fr": "Démarrage Windows plus fiable",
+            "bn": "নির্ভরযোগ্য Windows লঞ্চ ও স্টার্টআপ",
+            "pt-BR": "Inicialização no Windows mais confiável",
+            "ru": "Надёжный запуск и автозапуск Windows",
+            "id": "Peluncuran dan startup Windows andal",
+            "de": "Zuverlässiger Windows-Start",
+            "tr": "Güvenilir Windows başlatma ve açılış",
+            "ko": "안정적인 Windows 실행 및 시작",
+            "ja": "安定した Windows 起動と自動起動"
+          },
+          "detail": {
+            "en": "Safer WebView2 startup checks, single-instance handoff, and diagnostic logs.",
+            "zh-Hans": "强化 WebView2 启动检查、单实例切换及启动诊断日志。",
+            "hi": "सुरक्षित WebView2 स्टार्टअप जांच, सिंगल-इंस्टेंस हैंडऑफ़ और डायग्नोस्टिक लॉग।",
+            "es": "Comprobación segura de WebView2, instancia única y registros de diagnóstico.",
+            "ar": "فحص تشغيل WebView2 وإدارة النسخة الواحدة وسجلات التشخيص.",
+            "fr": "Vérification WebView2, instance unique plus sûre et journaux de diagnostic.",
+            "bn": "নিরাপদ WebView2 পরীক্ষা, সিঙ্গল-ইনস্ট্যান্স হ্যান্ডঅফ এবং ডায়াগনস্টিক লগ।",
+            "pt-BR": "Verificação WebView2, instância única mais segura e logs de diagnóstico.",
+            "ru": "Проверки WebView2, передача единого окна и диагностические логи.",
+            "id": "Pemeriksaan WebView2 lebih aman, satu instans, dan log diagnostik.",
+            "de": "Sichere WebView2-Prüfung, Einzelinstanz-Weitergabe und Diagnoseprotokolle.",
+            "tr": "Güvenli WebView2 denetimi, tek örnek devri ve tanılama günlükleri.",
+            "ko": "안전한 WebView2 검사, 단일 인스턴스 전환 및 진단 로그 지원.",
+            "ja": "WebView2 起動チェック、単一インスタンス引き継ぎ、診断ログを強化しました。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.1",
       "items": [
         {
@@ -117,20 +192,20 @@
         {
           "icon": "terminal",
           "title": {
-            "en": "Start a session from the notch",
-            "zh-Hans": "从刘海直接开始会话",
-            "hi": "नॉच से सत्र शुरू करें",
-            "es": "Inicia una sesión desde el notch",
-            "ar": "ابدأ جلسة من النوتش",
-            "fr": "Lance une session depuis le notch",
-            "bn": "নচ থেকে সেশন শুরু করুন",
-            "pt-BR": "Inicie uma sessão pelo notch",
-            "ru": "Новая сессия прямо из выреза",
-            "id": "Mulai sesi dari notch",
-            "de": "Eine Sitzung aus der Notch starten",
-            "tr": "Çentikten oturum başlat",
-            "ko": "노치에서 세션 시작",
-            "ja": "ノッチからセッションを開始"
+            "en": "Start a session from the island",
+            "zh-Hans": "从岛上直接开始会话",
+            "hi": "आइलैंड से सत्र शुरू करें",
+            "es": "Inicia una sesión desde la isla",
+            "ar": "ابدأ جلسة من الجزيرة",
+            "fr": "Lance une session depuis l'île",
+            "bn": "আইল্যান্ড থেকে সেশন শুরু করুন",
+            "pt-BR": "Inicie uma sessão pela ilha",
+            "ru": "Новая сессия прямо с острова",
+            "id": "Mulai sesi dari island",
+            "de": "Eine Sitzung von der Insel starten",
+            "tr": "Adadan oturum başlat",
+            "ko": "아일랜드에서 세션 시작",
+            "ja": "アイランドからセッションを開始"
           },
           "detail": {
             "en": "Pick a project, say what to do: your terminal opens with Claude Code and your words.",

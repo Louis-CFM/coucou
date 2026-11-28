@@ -140,10 +140,11 @@ pub fn setup(handle: &tauri::AppHandle) {
         initial.has_battery, initial.percent, initial.charging
     ));
 
-    std::thread::Builder::new()
+    if let Err(err) = std::thread::Builder::new()
         .name("coucou-power-monitor".into())
         .spawn(move || {
-            let mut last_status: Option<BatteryStatusDto> = Some(initial);
+            let mut last_status: Option<BatteryStatusDto> = Some(initial.clone());
+            let mut last_logged = (initial.has_battery, initial.percent, initial.charging, initial.ac_connected);
 
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(1000));
@@ -154,17 +155,23 @@ pub fn setup(handle: &tauri::AppHandle) {
                     };
 
                     if changed {
-                        crate::log::line(format!(
-                            "[coucou] power status changed: {}% (charging: {}, ac: {})",
-                            status.percent, status.charging, status.ac_connected
-                        ));
+                        let log_key = (status.has_battery, status.percent, status.charging, status.ac_connected);
+                        if log_key != last_logged {
+                            crate::log::line(format!(
+                                "[coucou] power status changed: {}% (charging: {}, ac: {})",
+                                status.percent, status.charging, status.ac_connected
+                            ));
+                            last_logged = log_key;
+                        }
                         last_status = Some(status.clone());
                         let _ = handle.emit("battery-changed", &status);
                     }
                 }
             }
         })
-        .expect("failed to spawn power monitor thread");
+    {
+        crate::log::line(format!("[coucou] failed to spawn power monitor thread: {err}"));
+    }
 }
 
 #[cfg(test)]

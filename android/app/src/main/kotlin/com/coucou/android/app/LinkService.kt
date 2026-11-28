@@ -16,12 +16,19 @@ class LinkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val model = (application as CoucouApp).model
+        if (!model.isPaired) {
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val notification = model.notifier.ongoing(model)
         // The specialUse type exists from Android 14; older versions reject an unknown type.
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(Notifications.ONGOING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(Notifications.ONGOING_ID, notification)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(Notifications.ONGOING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(Notifications.ONGOING_ID, notification)
+            }
         }
         model.resume()
         return START_STICKY
