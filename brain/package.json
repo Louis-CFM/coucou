@@ -22,7 +22,7 @@
   "author": "Louis Raillé",
   "type": "module",
   "bin": {
-    "brain": "./dist/cli.js"
+    "brain": "dist/cli.js"
   },
   "files": [
     "dist",
