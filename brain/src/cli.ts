@@ -1461,11 +1461,15 @@ mochi
   .description("Run a Mochi now")
   .option("--json", "Output JSON (Coucou app)")
   .option("--scheduled", "Count it as a scheduled run (Coucou shows it in the notch when it ends)")
-  .action(async (id: string, opts: { json?: boolean; scheduled?: boolean }) => {
+  .option("--mail <base64>", "For a mail Mochi: the mail, as JSON in base64 {from, subject, date, text, account, mailbox, messageId}")
+  .action(async (id: string, opts: { json?: boolean; scheduled?: boolean; mail?: string }) => {
     const config = loadConfig();
     const { runMochi } = await import("./mochis.js");
     let r;
-    try { r = runMochi(config, id, { trigger: opts.scheduled ? "schedule" : "manual" }); }
+    try {
+      const mail = opts.mail ? JSON.parse(Buffer.from(opts.mail, "base64").toString("utf8")) : undefined;
+      r = runMochi(config, id, { trigger: mail ? "mail" : opts.scheduled ? "schedule" : "manual", mail });
+    }
     catch (e) { if (opts.json) { console.log(JSON.stringify({ status: "error", error: (e as Error).message })); return; } throw e; }
     if (opts.json) { console.log(JSON.stringify(r)); return; }
     if (r.status === "ok") console.log(r.output);

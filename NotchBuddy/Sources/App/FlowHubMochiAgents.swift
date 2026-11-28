@@ -7,10 +7,28 @@ import SwiftUI
 // Phase 0: a Mochi reads (your recent conversations, new memories, open tasks) and writes a result;
 // it can't act. Each one is a Markdown file in ~/CoucouBrain/mochis/, readable and editable by hand.
 
+/// The mail a mail Mochi answered (its text stays in Mail).
+struct BrainMochiMailRef: Decodable, Equatable {
+    let from: String
+    let subject: String
+    let date: String?
+    let account: String?
+    let mailbox: String?
+    let messageId: Int?
+
+    /// Enough of the message to open a reply to it in Mail.
+    var message: MailMessage? {
+        guard let account, let mailbox, let messageId else { return nil }
+        return MailMessage(messageId: messageId, account: account, mailbox: mailbox, sender: from,
+                           subject: subject, date: Date(), isRead: true)
+    }
+}
+
 struct BrainMochiRun: Decodable, Identifiable {
     let t: String
     let trigger: String
     let status: String
+    let input: BrainMochiMailRef?
     let ms: Int
     let file: String?
     let error: String?
@@ -20,6 +38,10 @@ struct BrainMochiRun: Decodable, Identifiable {
 struct BrainMochi: Decodable, Identifiable {
     let id: String
     let name: String
+    /// "brief" (its schedule) or "mail" (a mail that arrived)
+    let kind: String?
+    /// For a mail Mochi: "vip", "all", or words the sender or subject must contain
+    let mail: String?
     let color: String
     let outfit: String
     let schedule: String
@@ -39,6 +61,8 @@ struct BrainMochi: Decodable, Identifiable {
 struct BrainMochiFull: Decodable {
     let id: String
     let name: String
+    let kind: String?
+    let mail: String?
     let instructions: String
     let color: String
     let outfit: String
@@ -142,7 +166,8 @@ struct HubMochisTeamPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: m.name).font(.system(size: 16, weight: .bold))
                     HStack(spacing: 8) {
-                        MochiTag(text: Self.scheduleText(m.schedule), color: HubTheme.secondary)
+                        MochiTag(text: m.kind == "mail" ? Self.mailText(m.mail ?? "vip") : Self.scheduleText(m.schedule),
+                                 color: HubTheme.secondary)
                         MochiTag(text: Self.levelText(m.level), color: Color(hex: "#34D399"))
                         MochiTag(text: String(format: String(localized: "hub.mochis.budget"), m.runsToday, m.budget), color: HubTheme.secondary)
                     }
@@ -208,6 +233,11 @@ struct HubMochisTeamPage: View {
             parts.append(String(localized: "hub.mochis.status-never"))
         }
         if let next = m.next { parts.append(String(format: String(localized: "hub.mochis.status-next"), Self.when(next))) }
+        // a mail Mochi listens only while Mail is open (Coucou never opens it)
+        if m.kind == "mail", m.enabled,
+           !NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == "com.apple.mail" }) {
+            parts.append(String(localized: "hub.mochis.mail-closed"))
+        }
         return parts.joined(separator: " · ")
     }
 
@@ -226,6 +256,14 @@ struct HubMochisTeamPage: View {
         case "daily":    return String(format: String(localized: "hub.mochis.schedule-daily"), time)
         case "weekdays": return String(format: String(localized: "hub.mochis.schedule-weekdays"), time)
         default:         return String(localized: "hub.mochis.schedule-manual")
+        }
+    }
+
+    static func mailText(_ filter: String) -> String {
+        switch filter.lowercased() {
+        case "vip":        return String(localized: "hub.mochis.mail-vip")
+        case "all", "tous": return String(localized: "hub.mochis.mail-all")
+        default:           return String(format: String(localized: "hub.mochis.mail-words %@"), filter)
         }
     }
 
@@ -292,7 +330,9 @@ struct HubMochisResultsPage: View {
                         .frame(width: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: e.mochi.name).font(.system(size: 14, weight: .semibold)).foregroundColor(HubTheme.text)
-                        Text(HubMochisTeamPage.when(e.run.t)).font(.system(size: 12)).foregroundColor(HubTheme.secondary)
+                        Text((e.run.input.map { String(format: String(localized: "hub.mochis.reply-to %@ %@"), $0.from, $0.subject) + " · " } ?? "")
+                             + HubMochisTeamPage.when(e.run.t))
+                            .font(.system(size: 12)).foregroundColor(HubTheme.secondary).lineLimit(1)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -307,6 +347,12 @@ struct HubMochisResultsPage: View {
                 HubDivider()
                 MochiMarkdown(text: text)
                     .transition(.opacity.combined(with: .move(edge: .top)))
+                if let message = e.run.input?.message {
+                    Button(String(localized: "mochi.card.open-draft")) {
+                        MailController.shared.replyWithDraft(message, draft: text.trimmingCharacters(in: .whitespacesAndNewlines))
+                    }
+                    .buttonStyle(HubButtonStyle(primary: true))
+                }
             }
         }
     }
@@ -315,7 +361,8 @@ struct HubMochisResultsPage: View {
 // MARK: - Creating and editing a Mochi
 
 struct MochiDraft: Identifiable {
-    enum When: String, CaseIterable { case manual, daily, weekdays }
+    enum When: String, CaseIterable { case manual, daily, weekdays, mail }
+    enum MailFilter: String, CaseIterable { case vip, all, words }
     let id = UUID()
     var mochiId: String?
     var name = ""
@@ -326,12 +373,23 @@ struct MochiDraft: Identifiable {
     var outfit = "none"
     var budget = 3
     var access = "subscription"
+    var mailFilter: MailFilter = .vip
+    var mailWords = ""
 
     init() {}
 
     init(_ m: BrainMochiFull) {
         mochiId = m.id; name = m.name; instructions = m.instructions
         color = m.color; outfit = m.outfit; budget = m.budget; access = m.access
+        if m.kind == "mail" {
+            when = .mail
+            switch (m.mail ?? "vip").lowercased() {
+            case "vip": mailFilter = .vip
+            case "all", "tous": mailFilter = .all
+            default: mailFilter = .words; mailWords = m.mail ?? ""
+            }
+            return
+        }
         let parts = m.schedule.split(separator: " ")
         if parts.count == 2, let w = When(rawValue: String(parts[0])) {
             when = w
@@ -343,14 +401,18 @@ struct MochiDraft: Identifiable {
     }
 
     var schedule: String {
-        guard when != .manual else { return "manual" }
+        guard when != .manual, when != .mail else { return "manual" }
         let c = Calendar.current.dateComponents([.hour, .minute], from: time)
         return String(format: "%@ %02d:%02d", when.rawValue, c.hour ?? 8, c.minute ?? 30)
     }
 
     var json: [String: Any] {
         var d: [String: Any] = ["name": name, "instructions": instructions, "schedule": schedule,
-                                "color": color, "outfit": outfit, "budget": budget, "access": access]
+                                "color": color, "outfit": outfit, "budget": budget, "access": access,
+                                "kind": when == .mail ? "mail" : "brief"]
+        if when == .mail {
+            d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
+        }
         if let mochiId { d["id"] = mochiId }
         return d
     }
@@ -379,7 +441,8 @@ private struct MochiEditor: View {
             field(String(localized: "hub.mochis.field-instructions")) {
                 ZStack(alignment: .topLeading) {
                     if draft.instructions.isEmpty {
-                        Text(String(localized: "hub.mochis.field-instructions-placeholder"))
+                        Text(draft.when == .mail ? String(localized: "hub.mochis.field-instructions-mail")
+                                                 : String(localized: "hub.mochis.field-instructions-placeholder"))
                             .font(.system(size: 13))
                             .foregroundColor(HubTheme.muted)
                             .padding(.horizontal, 12).padding(.vertical, 9)
@@ -400,16 +463,39 @@ private struct MochiEditor: View {
                         Text(String(localized: "hub.mochis.schedule-manual")).tag(MochiDraft.When.manual)
                         Text(String(localized: "hub.mochis.when-daily")).tag(MochiDraft.When.daily)
                         Text(String(localized: "hub.mochis.when-weekdays")).tag(MochiDraft.When.weekdays)
+                        Text(String(localized: "hub.mochis.when-mail")).tag(MochiDraft.When.mail)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .fixedSize()
-                    if draft.when != .manual {
+                    if draft.when == .daily || draft.when == .weekdays {
                         DatePicker("", selection: $draft.time, displayedComponents: .hourAndMinute)
                             .labelsHidden()
                             .fixedSize()
                     }
                 }
+            }
+            if draft.when == .mail {
+                field(String(localized: "hub.mochis.field-which-mails")) {
+                    HStack(spacing: 12) {
+                        Picker("", selection: $draft.mailFilter) {
+                            Text(String(localized: "hub.mochis.mail-vip")).tag(MochiDraft.MailFilter.vip)
+                            Text(String(localized: "hub.mochis.mail-all")).tag(MochiDraft.MailFilter.all)
+                            Text(String(localized: "hub.mochis.mail-containing")).tag(MochiDraft.MailFilter.words)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                        if draft.mailFilter == .words {
+                            HubField(placeholder: String(localized: "hub.mochis.mail-words-placeholder"), text: $draft.mailWords)
+                                .frame(maxWidth: 220)
+                        }
+                    }
+                }
+                Text(String(localized: "hub.mochis.mail-note"))
+                    .font(.system(size: 11.5))
+                    .foregroundColor(HubTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .top, spacing: 28) {
                 field(String(localized: "hub.mochis.field-color")) {
@@ -474,7 +560,8 @@ private struct MochiEditor: View {
                 .buttonStyle(HubButtonStyle(primary: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(saving || draft.name.trimmingCharacters(in: .whitespaces).isEmpty
-                          || draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                          || (draft.when != .mail && draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                          || (draft.when == .mail && draft.mailFilter == .words && draft.mailWords.trimmingCharacters(in: .whitespaces).isEmpty))
             }
         }
         .padding(24)

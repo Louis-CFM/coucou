@@ -26,6 +26,7 @@ import { getFirstRequests, readAllConversations } from "./rawindex.js";
 import { isProgrammatic } from "./patterns.js";
 import { usageReport } from "./usage.js";
 import { maskSecrets } from "./mask.js";
+import { searchFts } from "./fts.js";
 
 export type MochiLevel = "lire" | "brouillon" | "demander";
 export type MochiAccess = "subscription" | "api";
@@ -33,7 +34,11 @@ export type MochiAccess = "subscription" | "api";
 export interface Mochi {
   id: string;
   name: string;
-  kind: "brief";            // the context it gets (phase 0: the brief)
+  /** What starts it and what it reads: "brief" = its schedule, your memory; "mail" = a mail that
+   *  arrived (Coucou reads Mail and hands it over), the memory that relates to it. */
+  kind: "brief" | "mail";
+  /** For a mail Mochi: which mails ("vip", "all", or words the sender or subject must contain) */
+  mail: string;
   color: string;
   outfit: string;
   schedule: string;         // "daily 08:30", "weekdays 08:30", "manual"
@@ -46,9 +51,22 @@ export interface Mochi {
   file: string;
 }
 
+/** A mail handed to a mail Mochi by Coucou (the app read it in Mail). */
+export interface MailInput {
+  from: string;
+  subject: string;
+  date?: string;
+  text: string;
+  account?: string;
+  mailbox?: string;
+  messageId?: number;
+}
+
 export interface MochiRun {
   t: string;                // start, ISO
-  trigger: "schedule" | "manual";
+  trigger: "schedule" | "manual" | "mail";
+  /** For a mail run: the mail it answered (its text is not kept here) */
+  input?: Omit<MailInput, "text">;
   status: "ok" | "error" | "skipped";
   ms: number;
   file?: string;            // the result (Markdown)
@@ -126,6 +144,26 @@ No introduction, no conclusion.`;
   });
 }
 
+export function defaultMailInstructions(config: BrainConfig): string {
+  return french(config)
+    ? `Écris un brouillon de réponse à ce mail, prêt à envoyer après relecture.
+
+- Dans la langue du mail, avec mon ton habituel (tutoiement si l'expéditeur me tutoie).
+- Court : 3 à 8 lignes, pas de formule creuse.
+- Appuie-toi sur ce que ma mémoire dit de cette personne, de ce projet et de mes règles (tarifs, disponibilités, préférences).
+- S'il manque une information que toi seul ne peux pas deviner, mets-la entre [crochets] pour que je la complète.
+
+Réponds uniquement par le texte du mail, sans objet ni explication.`
+    : `Write a draft reply to this mail, ready to send once I've read it.
+
+- In the mail's language, in my usual tone.
+- Short: 3 to 8 lines, no empty phrases.
+- Use what my memory says about this person, this project and my rules (prices, availability, preferences).
+- If a fact is missing that you can't guess, put it in [brackets] for me to fill in.
+
+Answer with the mail's text only, no subject, no explanation.`;
+}
+
 /** The first time, write the default Mochi (the morning brief, off). */
 export function ensureDefaults(config: BrainConfig): void {
   const dir = mochisDir(config);
@@ -142,7 +180,8 @@ function readMochi(file: string): Mochi | null {
     return {
       id,
       name: String(data.name ?? id),
-      kind: "brief",
+      kind: data.kind === "mail" ? "mail" : "brief",
+      mail: String(data.mail ?? "vip"),
       color: /^#[0-9a-f]{6}$/i.test(String(data.color)) ? String(data.color) : "#22D3EE",
       outfit: String(data.outfit ?? "none"),
       schedule: String(data.schedule ?? "manual"),
@@ -186,6 +225,8 @@ export interface MochiInput {
   id?: string;
   name: string;
   instructions: string;
+  kind?: "brief" | "mail";
+  mail?: string;
   schedule?: string;
   color?: string;
   outfit?: string;
@@ -200,8 +241,12 @@ export interface MochiInput {
 export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   const name = input.name.trim().slice(0, 60);
   if (!name) throw new Error("un Mochi a besoin d'un nom");
-  if (!input.instructions.trim()) throw new Error("un Mochi a besoin d'instructions");
-  const schedule = input.schedule && (parseSchedule(input.schedule) || input.schedule === "manual") ? input.schedule : "manual";
+  const kind = input.kind ?? (input.id ? loadMochi(config, input.id)?.kind : undefined) ?? "brief";
+  // a mail Mochi left without instructions answers the way the default says
+  const instructions = input.instructions.trim() || (kind === "mail" ? defaultMailInstructions(config) : "");
+  if (!instructions) throw new Error("un Mochi a besoin d'instructions");
+  const schedule = kind === "mail" ? "manual"
+    : input.schedule && (parseSchedule(input.schedule) || input.schedule === "manual") ? input.schedule : "manual";
   ensureDefaults(config);
   const dir = mochisDir(config);
   const old = input.id ? loadMochi(config, input.id) : null;
@@ -211,19 +256,20 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
     const base = id;
     for (let i = 2; fs.existsSync(path.join(dir, `${id}.md`)); i++) id = `${base}-${i}`;
   }
-  const fm = {
+  const fm: Record<string, unknown> = {
     name,
-    kind: "brief",
+    kind,
     color: /^#[0-9a-f]{6}$/i.test(input.color ?? "") ? input.color : old?.color ?? "#22D3EE",
     outfit: input.outfit ?? old?.outfit ?? "none",
     schedule,
-    level: input.level ?? old?.level ?? "lire",
+    level: kind === "mail" ? "brouillon" : input.level ?? old?.level ?? "lire",
     budget: Math.max(1, Math.min(24, Math.round(input.budget ?? old?.budget ?? 3))),
     model: input.model ?? old?.model ?? "sonnet",
     access: input.access ?? old?.access ?? "subscription",
     enabled: input.enabled ?? old?.enabled ?? false,
   };
-  fs.writeFileSync(path.join(dir, `${id}.md`), matter.stringify(`\n${input.instructions.trim()}\n`, fm), "utf8");
+  if (kind === "mail") fm.mail = (input.mail ?? old?.mail ?? "vip").trim() || "vip";
+  fs.writeFileSync(path.join(dir, `${id}.md`), matter.stringify(`\n${instructions}\n`, fm), "utf8");
   return loadMochi(config, id)!;
 }
 
@@ -302,7 +348,7 @@ export function isRunning(config: BrainConfig, id: string, now = new Date()): bo
 
 /** Should this Mochi run now? On, scheduled, today's time passed, no run since, budget left. */
 export function isDue(m: Mochi, runs: MochiRun[], now: Date): boolean {
-  if (!m.enabled) return false;
+  if (!m.enabled || m.kind !== "brief") return false;   // a mail Mochi waits for its mails
   const s = parseSchedule(m.schedule);
   if (!s) return false;
   const slot = slotToday(s, now);
@@ -394,7 +440,34 @@ export function briefContext(config: BrainConfig, since: Date, now: Date): strin
   return maskSecrets(parts.join("\n\n")).text;
 }
 
-export function buildPrompt(config: BrainConfig, m: Mochi, since: Date, now: Date): string {
+/** What a mail Mochi reads: the mail, then the memories that relate to it and your preferences. */
+export function mailContext(config: BrainConfig, mail: MailInput): string {
+  const parts: string[] = [];
+  parts.push(`## Le mail\nDe : ${mail.from}\nObjet : ${mail.subject}${mail.date ? `\nDate : ${mail.date}` : ""}\n\n${mail.text.slice(0, 6000)}`);
+  let related: { project: string; kind: string; text: string }[] = [];
+  try {
+    related = searchFts(config, `${mail.subject} ${mail.from} ${mail.text.slice(0, 400)}`, { limit: 12, threshold: -0.1, excludeMesures: true })
+      .map(r => ({ project: r.sourceProject.replace(/^proj_/, ""), kind: r.kind, text: r.texte }));
+  } catch { /* no index */ }
+  parts.push(`## Ce que ma mémoire sait qui s'y rapporte (${related.length})\n` + (related.length
+    ? related.map(r => `- [${r.project}] [${r.kind}] ${cut(r.text, 240)}`).join("\n") : "- rien"));
+  const prefs = allElements(config).filter(x => x.project === "louis" && x.el.statut !== "❌").slice(0, 20);
+  parts.push(`## Mes préférences\n` + (prefs.length ? prefs.map(x => `- ${cut(x.el.texte, 200)}`).join("\n") : "- aucune"));
+  return maskSecrets(parts.join("\n\n")).text;
+}
+
+export function buildPrompt(config: BrainConfig, m: Mochi, since: Date, now: Date, mail?: MailInput): string {
+  if (m.kind === "mail") {
+    if (!mail) throw new Error("ce Mochi répond à un mail : il faut lui en donner un");
+    return [
+      "<!-- coucou-brain-internal -->",
+      `Aujourd'hui : ${localDay(now)}.`,
+      "# Ce que tu dois faire",
+      m.instructions,
+      "# Le mail et ma mémoire",
+      mailContext(config, mail),
+    ].join("\n\n");
+  }
   return [
     "<!-- coucou-brain-internal -->",
     `Aujourd'hui : ${localDay(now)}. Période couverte : depuis ${since.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
@@ -461,11 +534,12 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
 
 export interface RunResult extends MochiRun { output?: string }
 
-export function runMochi(config: BrainConfig, id: string, opts: { trigger?: MochiRun["trigger"]; now?: Date; llm?: MochiLLM } = {}): RunResult {
+export function runMochi(config: BrainConfig, id: string, opts: { trigger?: MochiRun["trigger"]; now?: Date; llm?: MochiLLM; mail?: MailInput } = {}): RunResult {
   const now = opts.now ?? new Date();
-  const trigger = opts.trigger ?? "manual";
+  const trigger = opts.trigger ?? (opts.mail ? "mail" : "manual");
   const m = loadMochi(config, id);
   if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  const input = opts.mail ? (({ text: _t, ...meta }) => meta)(opts.mail) : undefined;
   const runs = readRuns(config, id);
   if (isRunning(config, id, now)) return { t: now.toISOString(), trigger, status: "skipped", ms: 0, error: "déjà en cours" };
   if (runsToday(runs, now) >= m.budget) {
@@ -482,16 +556,16 @@ export function runMochi(config: BrainConfig, id: string, opts: { trigger?: Moch
     const lastOk = [...runs].reverse().find(r => r.status === "ok");
     const floor = now.getTime() - 72 * 3_600_000;
     const since = new Date(lastOk ? Math.max(Date.parse(lastOk.t), floor) : now.getTime() - 24 * 3_600_000);
-    const output = (opts.llm ?? claudeLLM(config))(buildPrompt(config, m, since, now), m).trim();
+    const output = (opts.llm ?? claudeLLM(config))(buildPrompt(config, m, since, now, opts.mail), m).trim();
     if (!output) throw new Error("réponse vide");
-    const stamp = `${localDay(now)}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+    const stamp = `${localDay(now)}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}${String(now.getSeconds()).padStart(2, "0")}`;
     const file = path.join(dir, `${stamp}.md`);
     fs.writeFileSync(file, output + "\n", "utf8");
-    const r: RunResult = { t: now.toISOString(), trigger, status: "ok", ms: Date.now() - t0, file };
+    const r: RunResult = { t: now.toISOString(), trigger, status: "ok", ms: Date.now() - t0, file, ...(input ? { input } : {}) };
     logRun(config, id, r);
     return { ...r, output };
   } catch (e) {
-    const r: MochiRun = { t: now.toISOString(), trigger, status: "error", ms: Date.now() - t0, error: (e as Error).message.slice(0, 300) };
+    const r: MochiRun = { t: now.toISOString(), trigger, status: "error", ms: Date.now() - t0, error: (e as Error).message.slice(0, 300), ...(input ? { input } : {}) };
     logRun(config, id, r);
     return r;
   } finally {

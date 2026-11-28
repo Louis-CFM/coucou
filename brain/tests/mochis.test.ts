@@ -154,3 +154,26 @@ describe("creating Mochis", () => {
     expect(fs.readdirSync(path.join(dir, ".state", "mochis-trash"))).toHaveLength(1);
   });
 });
+
+describe("mail Mochis", () => {
+  it("answers a mail from the memory that relates to it, never on a schedule", async () => {
+    const { saveMochi, runMochi, isDue, loadMochi } = await import("../src/mochis.js");
+    loadMochis(config);
+    const m = saveMochi(config, { name: "Réponses clients", instructions: "", kind: "mail", mail: "vip", enabled: true });
+    expect(m).toMatchObject({ kind: "mail", mail: "vip", level: "brouillon", schedule: "manual" });
+    expect(m.instructions).toContain("brouillon de réponse");                 // the default answer
+    expect(isDue(loadMochi(config, m.id)!, [], at("2026-11-28T09:00:00"))).toBe(false);
+    const prompts: string[] = [];
+    const r = runMochi(config, m.id, {
+      now: at("2026-11-28T10:00:00"),
+      llm: p => { prompts.push(p); return "Salut Pratap,\n\nOui, je peux le faire pour [prix]."; },
+      mail: { from: "Pratap <p@x.in>", subject: "Charging page", text: "Can you build the page?", account: "Gmail", mailbox: "INBOX", messageId: 42 },
+    });
+    expect(r).toMatchObject({ status: "ok", trigger: "mail", input: { from: "Pratap <p@x.in>", subject: "Charging page", messageId: 42 } });
+    expect((r as { input: Record<string, unknown> }).input.text).toBeUndefined();   // the mail's text is not logged
+    expect(prompts[0]).toContain("Objet : Charging page");
+    expect(prompts[0]).toContain("Can you build the page?");
+    expect(() => runMochi(config, m.id, { llm: () => "x" })).not.toThrow();
+    expect(readRuns(config, m.id).at(-1)).toMatchObject({ status: "error" });       // no mail given: an error, logged
+  });
+});

@@ -6,7 +6,11 @@ import SwiftUI
 // When a Mochi finishes on its own (its scheduled run, started by launchd while Coucou may be
 // anywhere), Mochi says so in the notch: who finished, the first line of what it wrote, Read.
 // Watching costs nothing at rest: FSEvents wakes Coucou only when brain writes in
-// ~/CoucouBrain/.state/mochis/.
+// ~/CoucouBrain/.state/mochis/ or a Mochi's file changes in ~/CoucouBrain/mochis/.
+//
+// Mail Mochis: Coucou already reads Mail (MailController); each new mail a mail Mochi listens to
+// (VIPs, all, or a sender or subject it names) goes to brain, which writes a draft reply. The
+// notch shows it: Open the draft puts it in Mail's reply window. Nothing is ever sent.
 
 @MainActor
 final class MochiCenter: ObservableObject {
@@ -20,7 +24,18 @@ final class MochiCenter: ObservableObject {
         /// Its skin: the Mochi in the notch takes its colour and outfit, the card its light.
         let color: String
         let outfit: String
+        /// A mail Mochi's draft: the mail it answers
+        var mail: MailMessage? = nil
     }
+
+    /// The Mochis, as brain lists them (reloaded when a Mochi's file changes).
+    @Published private(set) var mochis: [BrainMochi] = []
+    /// A mail Mochi is on: MailController reads the inboxes for it.
+    var listensToMail: Bool { mochis.contains { $0.kind == "mail" && $0.enabled } }
+    private var mailQueue: [(mochi: BrainMochi, message: MailMessage)] = []
+    private var answering = false
+    private static let mailSinceKey = "mochiMailSince"
+    private static let mailSeenKey = "mochiMailSeen"
 
     /// The finished run the notch card shows.
     @Published private(set) var finished: Finished?
@@ -36,10 +51,16 @@ final class MochiCenter: ObservableObject {
         // brain creates it on the first run; created empty here so it can be watched from now on
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         check(announce: false)   // runs already there are not news
+        reloadMochis()
         let callback: FSEventStreamCallback = { _, _, _, _, _, _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { MochiCenter.shared.check(announce: true) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                MochiCenter.shared.check(announce: true)
+                MochiCenter.shared.reloadMochis()
+            } }
         }
-        guard let s = FSEventStreamCreate(nil, callback, nil, [dir.path] as CFArray,
+        let files = Self.brain.appendingPathComponent("mochis")
+        try? FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        guard let s = FSEventStreamCreate(nil, callback, nil, [dir.path, files.path] as CFArray,
                                           FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 2.0,
                                           FSEventStreamCreateFlags(kFSEventStreamCreateFlagNoDefer)) else { return }
         FSEventStreamSetDispatchQueue(s, DispatchQueue.main)
@@ -86,6 +107,88 @@ final class MochiCenter: ObservableObject {
         NotificationCenter.default.post(name: .hookExpand, object: IslandView.mochi)
         NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.proud)
         SoundEngine.shared.play("pop")
+    }
+
+    /// Which Mochis exist and which are on (a mail Mochi turned on starts the reading of Mail).
+    func reloadMochis() {
+        Task {
+            guard let list = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) else { return }
+            let before = listensToMail
+            mochis = list.mochis
+            // a mail Mochi turned off forgets when it started: turned on again, it starts from then
+            var since = UserDefaults.standard.dictionary(forKey: Self.mailSinceKey) as? [String: Double] ?? [:]
+            for m in list.mochis where m.kind == "mail" && !m.enabled { since[m.id] = nil }
+            UserDefaults.standard.set(since, forKey: Self.mailSinceKey)
+            if listensToMail != before { MailController.shared.triageSettingsChanged() }
+        }
+    }
+
+    // MARK: Mail Mochis
+
+    /// The latest messages of the inboxes (MailController, every minute while Mail is open):
+    /// each new one a mail Mochi listens to is answered, once, in turn.
+    func mailArrived(_ messages: [MailMessage]) {
+        let listening = mochis.filter { $0.kind == "mail" && $0.enabled }
+        guard !listening.isEmpty else { return }
+        let d = UserDefaults.standard
+        var since = d.dictionary(forKey: Self.mailSinceKey) as? [String: Double] ?? [:]
+        var seen = d.stringArray(forKey: Self.mailSeenKey) ?? []
+        let seenSet = Set(seen)
+        let vip = MailTriageStore.shared.settings.vip
+        for m in listening {
+            // only mails that arrive after the Mochi was turned on (never the whole inbox)
+            if since[m.id] == nil { since[m.id] = Date().timeIntervalSince1970 }
+            let start = Date(timeIntervalSince1970: since[m.id] ?? 0)
+            let fresh = messages.filter { $0.date >= start && !seenSet.contains("\(m.id)|\($0.id)") }
+                .filter { Self.listens(m.mail ?? "vip", to: $0, vip: vip) }
+                .sorted { $0.date < $1.date }
+                .prefix(5)
+            for message in fresh {
+                seen.append("\(m.id)|\(message.id)")
+                mailQueue.append((m, message))
+            }
+        }
+        d.set(since, forKey: Self.mailSinceKey)
+        d.set(Array(seen.suffix(1000)), forKey: Self.mailSeenKey)
+        answerNext()
+    }
+
+    static func listens(_ filter: String, to m: MailMessage, vip: [String]) -> Bool {
+        switch filter.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "all", "tous", "": return true
+        case "vip": return MailTriage.isVIP(MailFacts(sender: m.sender, subject: m.subject, account: m.account), vip) != nil
+        case let words:
+            return m.sender.lowercased().contains(words) || m.subject.lowercased().contains(words)
+        }
+    }
+
+    /// One mail at a time: read its text in Mail, hand it to brain, show the draft.
+    private func answerNext() {
+        guard !answering, !mailQueue.isEmpty else { return }
+        answering = true
+        let job = mailQueue.removeFirst()
+        Task {
+            defer { answering = false; answerNext() }
+            let text = await MailController.shared.readText(job.message, limit: 6000)
+            let iso = ISO8601DateFormatter().string(from: job.message.date)
+            let mail: [String: Any] = ["from": job.message.sender, "subject": job.message.subject, "date": iso, "text": text,
+                                       "account": job.message.account, "mailbox": job.message.mailbox, "messageId": job.message.messageId]
+            guard let data = try? JSONSerialization.data(withJSONObject: mail),
+                  let run = try? await BrainRunner.shared.run(["mochi", "run", job.mochi.id, "--json", "--mail", data.base64EncodedString()],
+                                                            as: BrainMochiRun.self),
+                  run.status == "ok", let file = run.file else { return }
+            finished = Finished(id: job.mochi.id, name: job.mochi.name, preview: Self.preview(of: file), file: file,
+                                color: job.mochi.color, outfit: job.mochi.outfit, mail: job.message)
+            tryShow(attempts: 20)
+        }
+    }
+
+    /// The draft in Mail's reply window (and on the clipboard).
+    func openDraft() {
+        guard let f = finished, let message = f.mail,
+              let draft = try? String(contentsOfFile: f.file, encoding: .utf8) else { return }
+        MailController.shared.replyWithDraft(message, draft: draft.trimmingCharacters(in: .whitespacesAndNewlines))
+        close()
     }
 
     func read() {
@@ -152,7 +255,8 @@ struct MochiResultCardView: View {
             CardBackground(wash: .custom(Color(hex: center.finished?.color ?? "#6366F1").opacity(0.5)))
             VStack(alignment: .leading, spacing: 6) {
                 if let f = center.finished {
-                    Text(String(format: String(localized: "mochi.card.title %@"), f.name))
+                    Text(f.mail.map { String(format: String(localized: "mochi.card.draft-title %@ %@"), f.name, $0.senderName) }
+                         ?? String(format: String(localized: "mochi.card.title %@"), f.name))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(Color(hex: "#F1F2F4"))
                         .lineLimit(1)
@@ -162,7 +266,12 @@ struct MochiResultCardView: View {
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
-                        PrimaryButton(verbatim: String(localized: "mochi.card.read")) { center.read() }
+                        if f.mail != nil {
+                            PrimaryButton(verbatim: String(localized: "mochi.card.open-draft")) { center.openDraft() }
+                            SecondaryButton(verbatim: String(localized: "mochi.card.read")) { center.read() }
+                        } else {
+                            PrimaryButton(verbatim: String(localized: "mochi.card.read")) { center.read() }
+                        }
                         SecondaryButton(verbatim: String(localized: "mochi.card.later")) { center.later() }
                     }
                     .padding(.top, 2)

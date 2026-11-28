@@ -49736,6 +49736,279 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "儲存" } }
       }
     },
+    "mochi.card.draft-title %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أعدّ %@ ردًّا على %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%@ %@-কে উত্তর লিখেছে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%@ hat eine Antwort an %@ vorbereitet" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ drafted a reply to %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ preparó una respuesta a %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ a préparé une réponse à %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%@ ने %@ के लिए जवाब तैयार किया" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%@ menyiapkan balasan untuk %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ が %@ への返信を用意しました" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@이(가) %@에게 보낼 답장을 준비했어요" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%@ preparou uma resposta para %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%@ подготовил ответ для %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%@ ร่างคำตอบถึง %@ แล้ว" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%@, %@ için bir yanıt hazırladı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 起草了给 %@ 的回复" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%@ 草擬了給 %@ 的回覆" } }
+      }
+    },
+    "mochi.card.open-draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "فتح المسودة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "খসড়া খুলুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Entwurf öffnen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the draft" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir el borrador" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvrir le brouillon" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "ड्राफ़्ट खोलें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka draf" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "下書きを開く" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "초안 열기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Abrir o rascunho" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Открыть черновик" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เปิดฉบับร่าง" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Taslağı aç" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开草稿" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "打開草稿" } }
+      }
+    },
+    "hub.mochis.reply-to %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "رد على %@ — %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%@-কে উত্তর — %@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Antwort an %@ — %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reply to %@ — %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Respuesta a %@ — %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réponse à %@ — %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%@ को जवाब — %@" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Balasan untuk %@ — %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ への返信 — %@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@에게 답장 — %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Resposta para %@ — %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ответ для %@ — %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ตอบกลับ %@ — %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%@ kişisine yanıt — %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "回复 %@ — %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "回覆 %@ — %@" } }
+      }
+    },
+    "hub.mochis.when-mail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "عند وصول بريد" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "মেইল এলে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bei neuer Mail" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When a mail arrives" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Al llegar un correo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mail reçu" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "मेल आने पर" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Saat email masuk" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メールが届いたら" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "메일이 오면" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ao chegar um e-mail" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "При новом письме" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เมื่อมีอีเมลเข้า" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "E-posta gelince" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "收到邮件时" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "收到郵件時" } }
+      }
+    },
+    "hub.mochis.field-which-mails" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أي رسائل" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কোন মেইল" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Welche Mails" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Which mails" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Qué correos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Quels mails" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कौन से मेल" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Email mana" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "どのメール" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "어떤 메일" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Quais e-mails" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Какие письма" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อีเมลใด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hangi e-postalar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "哪些邮件" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "哪些郵件" } }
+      }
+    },
+    "hub.mochis.mail-vip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "كبار الشخصيات" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ভিআইপি" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "VIPs" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "VIPs" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "VIPs" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "VIP'ler" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "VIP" } }
+      }
+    },
+    "hub.mochis.mail-all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الكل" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সব" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Todos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tous" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सभी" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Semua" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべて" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "전체" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Todos" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Все" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทั้งหมด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Tümü" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部" } }
+      }
+    },
+    "hub.mochis.mail-containing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يحتوي على…" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "যেখানে আছে…" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Enthält …" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Containing…" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Que contengan…" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Contenant…" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "जिसमें हो…" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Berisi…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "含む…" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "포함…" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Contendo…" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Содержащие…" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "มีคำว่า…" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "İçeren…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "包含…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "包含…" } }
+      }
+    },
+    "hub.mochis.mail-words %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "بريد يحتوي «%@»" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "«%@» থাকা মেইল" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Mails mit „%@“" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mails with “%@”" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Correos con «%@»" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mails avec « %@ »" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "“%@” वाले मेल" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Email berisi “%@”" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」を含むメール" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "“%@” 포함 메일" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "E-mails com “%@”" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Письма с «%@»" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อีเมลที่มี “%@”" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "“%@” içeren e-postalar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "含“%@”的邮件" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "含「%@」的郵件" } }
+      }
+    },
+    "hub.mochis.mail-words-placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "عميل أو موضوع" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ক্লায়েন্ট বা বিষয়" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Kunde oder Betreff" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A client or a subject" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Un cliente o un asunto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Un client ou un sujet" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कोई क्लाइंट या विषय" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Klien atau subjek" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "取引先や件名" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "고객이나 제목" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Um cliente ou um assunto" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Клиент или тема" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ลูกค้าหรือหัวข้อ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Bir müşteri ya da konu" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "客户或主题" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "客戶或主旨" } }
+      }
+    },
+    "hub.mochis.mail-note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يستمع فقط أثناء فتح Mail، إلى الرسائل التي تصل بعد تفعيله. يكتب مسودة؛ تفتحها في Mail وترسلها بنفسك." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mail খোলা থাকলেই শোনে, চালু করার পরে আসা মেইলগুলো। এটি খসড়া লেখে; আপনি Mail-এ খুলে নিজেই পাঠান।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Er hört nur zu, solange Mail offen ist, und nur auf Mails, die nach dem Einschalten ankommen. Er schreibt einen Entwurf; du öffnest ihn in Mail und sendest selbst." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It listens only while Mail is open, to mails that arrive after you turn it on. It writes a draft; you open it in Mail and send it yourself." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo escucha mientras Mail está abierto, a los correos que llegan después de activarlo. Escribe un borrador; tú lo abres en Mail y lo envías." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Il n'écoute que pendant que Mail est ouvert, les mails qui arrivent après son activation. Il écrit un brouillon ; tu l'ouvres dans Mail et c'est toi qui l'envoies." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "यह सिर्फ़ Mail खुला रहने पर, चालू करने के बाद आए मेल सुनता है। यह ड्राफ़्ट लिखता है; आप Mail में खोलकर खुद भेजते हैं।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ia hanya mendengarkan selama Mail terbuka, untuk email yang datang setelah diaktifkan. Ia menulis draf; kamu membukanya di Mail dan mengirimnya sendiri." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mail が開いている間だけ、オンにした後に届いたメールを聞きます。下書きを書くだけで、Mail で開いて送るのはあなたです。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mail이 열려 있는 동안, 켠 뒤에 도착한 메일만 들어요. 초안만 쓰고, Mail에서 열어 보내는 건 직접 해요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Só escuta enquanto o Mail está aberto, os e-mails que chegam depois de ativá-lo. Ele escreve um rascunho; você abre no Mail e envia." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Слушает, только пока открыт Mail, и только письма после включения. Пишет черновик; ты открываешь его в Mail и отправляешь сам." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ฟังเฉพาะตอนที่ Mail เปิดอยู่ และเฉพาะอีเมลที่เข้ามาหลังเปิดใช้งาน มันเขียนฉบับร่าง คุณเปิดใน Mail แล้วส่งเอง" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Yalnızca Mail açıkken, açtıktan sonra gelen e-postaları dinler. Taslak yazar; Mail'de açıp kendin gönderirsin." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只在 Mail 打开时监听开启后到达的邮件。它只写草稿；由你在 Mail 中打开并发送。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "只在 Mail 開啟時監聽開啟後到達的郵件。它只寫草稿；由你在 Mail 中打開並寄出。" } }
+      }
+    },
+    "hub.mochis.field-instructions-mail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اتركه فارغًا: سيكتب ردًا قصيرًا بأسلوبك، من ذاكرتك." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "খালি রাখুন: আপনার স্মৃতি থেকে আপনার ভঙ্গিতে ছোট উত্তর লিখবে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Leer lassen: Er schreibt eine kurze Antwort in deinem Ton, aus deiner Erinnerung." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leave empty: it writes a short reply in your tone, from your memory." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Déjalo vacío: escribirá una respuesta breve con tu tono, a partir de tu memoria." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Laisse vide : il écrira une réponse courte, avec ton ton, à partir de ta mémoire." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "खाली छोड़ें: यह आपकी याददाश्त से आपके लहजे में छोटा जवाब लिखेगा।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Biarkan kosong: ia menulis balasan singkat dengan nadamu, dari ingatanmu." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "空欄のままで：記憶をもとに、あなたの口調で短い返信を書きます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "비워 두세요: 기억을 바탕으로 당신의 말투로 짧은 답장을 써요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Deixe vazio: ele escreve uma resposta curta no seu tom, a partir da sua memória." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Оставь пустым: он напишет короткий ответ в твоём тоне по твоей памяти." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เว้นว่างไว้: มันจะเขียนคำตอบสั้นๆ ตามน้ำเสียงของคุณจากความจำ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Boş bırak: hafızandan, senin tonunla kısa bir yanıt yazar." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "留空：它会根据你的记忆，用你的语气写一封简短回复。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "留空：它會根據你的記憶，用你的語氣寫一封簡短回覆。" } }
+      }
+    },
+    "hub.mochis.mail-closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "افتح Mail ليستمع" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "শুনতে Mail খুলুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Öffne Mail, damit er zuhört" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Mail for it to listen" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abre Mail para que escuche" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvre Mail pour qu'il écoute" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सुनने के लिए Mail खोलें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka Mail agar ia mendengar" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "聞くには Mail を開いてください" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "듣게 하려면 Mail을 여세요" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Abra o Mail para ele escutar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Открой Mail, чтобы он слушал" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เปิด Mail เพื่อให้มันฟัง" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Dinlemesi için Mail'i aç" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开 Mail 让它监听" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "打開 Mail 讓它監聽" } }
+      }
+    },
     "hub.page.memory-graph" : {
       "extractionState" : "manual",
       "localizations" : {
