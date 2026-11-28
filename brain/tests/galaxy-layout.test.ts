@@ -39,9 +39,14 @@ describe("layoutGalaxy", () => {
       if (n.kind !== "moi") expect(Math.hypot(n.x, n.y)).toBeGreaterThanOrEqual(HOLE_CLEAR - 0.5);
     }
   });
-  it("bigger galaxies reach further out", () => {
+  it("is a round disc: every galaxy reaches the same radius, bigger ones take a wider slice", () => {
     const far = (name: string) => Math.max(...out.nodes.filter(n => n.projet === name && n.kind === "conv").map(n => Math.hypot(n.x, n.y)));
-    expect(far("p0")).toBeGreaterThan(far("p5"));
+    expect(Math.abs(far("p0") - far("p5")) / far("p0")).toBeLessThan(0.15);
+    const slice = (name: string) => {
+      const a = out.nodes.filter(n => n.projet === name && n.kind === "conv").map(n => Math.atan2(n.y, n.x));
+      return Math.max(...a) - Math.min(...a);
+    };
+    expect(slice("p0")).toBeGreaterThan(slice("p5"));
   });
   it("no hub starburst: a hub has at most 8 conversations + moi", () => {
     for (const h of hubs) expect(out.edges.filter(e => e.from === h.id || e.to === h.id).filter(e => (e.from === "moi" || e.to === "moi") === false).length).toBeLessThanOrEqual(8 + out.nodes.filter(n => n.projet === h.label && n.kind !== "conv" && n.kind !== "projet").length);

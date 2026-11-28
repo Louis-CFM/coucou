@@ -71,6 +71,9 @@ struct GalaxyScene: Sendable {
     var groups: [GalaxyGroup] = []
     var rOut: Double = 600
     var maxAge: Double = 1
+    /// Links longer than 0.22 × the galaxy radius: drawn only when one end is chosen or hovered,
+    /// so no long strokes cross everything (nor the black hole).
+    var edgeLong: [Bool] = []
 
     static let holeClear = 175.0
 
@@ -141,6 +144,10 @@ struct GalaxyScene: Sendable {
                 s.groups[gi].reach = max(s.groups[gi].reach, d)
             }
         }
+        let longEdge = 0.22 * s.rOut, nodes = s.nodes
+        s.edgeLong = s.edgeA.indices.map { k in
+            hypot(nodes[s.edgeA[k]].x - nodes[s.edgeB[k]].x, nodes[s.edgeA[k]].y - nodes[s.edgeB[k]].y) > longEdge
+        }
         return s
     }
 }
@@ -183,40 +190,6 @@ enum GalaxyTextures {
                        space: CGColorSpaceCreateDeviceRGB(),
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-    }()
-
-    /// Accretion disk seen from above: 4 200 golden/brown streaks (PORT buildDisk).
-    static let diskSize = 900.0
-    static let diskR0 = 900.0 / 2 / 3.7
-    static let disk: CGImage? = {
-        let S = Int(diskSize), C = diskSize / 2, R0 = diskR0
-        guard let ctx = CGContext(data: nil, width: S, height: S, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let center = CGPoint(x: C, y: C)
-        let rgb = { (r: Double, g: Double, b: Double, a: Double) in CGColor(red: r / 255, green: g / 255, blue: b / 255, alpha: a) }
-        ctx.saveGState()
-        ctx.addArc(center: center, radius: R0 * 3.7, startAngle: 0, endAngle: .pi * 2, clockwise: false)
-        ctx.addArc(center: center, radius: R0 * 1.35, startAngle: 0, endAngle: .pi * 2, clockwise: false)
-        ctx.clip(using: .evenOdd)
-        if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                 colors: [rgb(255, 236, 205, 0.7), rgb(240, 190, 130, 0.4), rgb(170, 110, 60, 0.28), rgb(90, 55, 30, 0)] as CFArray,
-                                 locations: [0, 0.18, 0.5, 1]) {
-            ctx.drawRadialGradient(grad, startCenter: center, startRadius: R0 * 1.35, endCenter: center, endRadius: R0 * 3.7, options: [])
-        }
-        ctx.restoreGState()
-        for _ in 0..<4200 {
-            let r = R0 * (1.38 + pow(Double.random(in: 0..<1), 1.1) * 2.3)
-            let a = Double.random(in: 0..<(2 * .pi)), len = 0.08 + Double.random(in: 0..<0.5)
-            let t = (r / R0 - 1.38) / 2.3
-            let col: (Double, Double, Double) = t < 0.25 ? (255, 238, 210) : t < 0.6 ? (226, 168, 104) : (150, 98, 56)
-            ctx.setStrokeColor(rgb(col.0, col.1, col.2, (0.06 + Double.random(in: 0..<0.26)) * (1 - t * 0.6)))
-            ctx.setLineWidth(0.6 + Double.random(in: 0..<2.2))
-            ctx.beginPath()
-            ctx.addArc(center: center, radius: r, startAngle: a, endAngle: a + len, clockwise: false)
-            ctx.strokePath()
-        }
-        return ctx.makeImage()
     }()
 }
 
@@ -266,13 +239,8 @@ final class GalaxyModel: ObservableObject {
     let stars: [(x: Double, y: Double, r: Double, a: Double)] = (0..<420).map { _ in
         (Double.random(in: 0..<1), Double.random(in: 0..<1), Double.random(in: 0.2..<1.1), Double.random(in: 0.15..<0.65))
     }
-    let dust: [(r: Double, a: Double, s: Double, z: Double)] = (0..<900).map { _ in
-        (1.5 + pow(Double.random(in: 0..<1), 1.2) * 2.1, Double.random(in: 0..<(2 * .pi)), Double.random(in: 0.6..<1.4), Double.random(in: 0..<1))
-    }
-    let arcs: [(r: Double, a0: Double, len: Double, w: Double, sp: Double, al: Double)] = (0..<18).map { _ in
-        (1.06 + Double.random(in: 0..<0.42), Double.random(in: 0..<(2 * .pi)), 1.2 + Double.random(in: 0..<3.8),
-         0.4 + Double.random(in: 0..<1.1), (0.15 + Double.random(in: 0..<0.3)) * (Double.random(in: 0..<1) < 0.85 ? 1 : -1),
-         0.2 + Double.random(in: 0..<0.5))
+    let dust: [(r: Double, a: Double, s: Double, z: Double)] = (0..<700).map { _ in
+        (2.6 + pow(Double.random(in: 0..<1), 1.2) * 4, Double.random(in: 0..<(2 * .pi)), Double.random(in: 0.6..<1.4), Double.random(in: 0..<1))
     }
 
     static let graphPath = "\(NSHomeDirectory())/CoucouBrain/.state/graph.json"
@@ -330,8 +298,8 @@ final class GalaxyModel: ObservableObject {
         return (size.width / 2 + x1 * k * f, size.height / 2 + y1 * k * f, f)
     }
 
-    /// Black hole disk opening: 0.035 seen from the front; opens with |sin yaw| and |sin pitch|.
-    var diskOpen: Double { min(0.62, 0.035 + max(abs(sin(cam.pitch)), abs(sin(cam.yaw)) * 0.75)) }
+    /// Black hole disk opening (sine of its inclination): 0.05 seen from the front; opens with |sin pitch| and |sin yaw|.
+    var diskOpen: Double { min(0.7, 0.05 + max(abs(sin(cam.pitch)) * 0.7, abs(sin(cam.yaw)) * 0.42)) }
 
     // MARK: Frame step
 
@@ -601,7 +569,7 @@ enum GalaxyRenderer {
             var k = b
             while k < s.edgeA.count {
                 let a = s.edgeA[k], c = s.edgeB[k]
-                if m.vis[a] && m.vis[c] && s.nodes[a].kind != .moi && s.nodes[c].kind != .moi {
+                if !s.edgeLong[k] && m.vis[a] && m.vis[c] && s.nodes[a].kind != .moi && s.nodes[c].kind != .moi {
                     p.move(to: CGPoint(x: m.px[a], y: m.py[a])); p.addLine(to: CGPoint(x: m.px[c], y: m.py[c]))
                 }
                 k += 3
@@ -633,11 +601,11 @@ enum GalaxyRenderer {
         drawLabels(&ctx, m: m, s: s, bh: bh)
     }
 
-    // Comets: 5 circles just beyond the galaxy, one turn in 35 to 70 s, continuous trail.
+    // Comets: 5 circles crossing the galaxy (0.45 to 1.05 × its radius), one turn in 35 to 70 s, continuous trail.
     static func drawOrbits(_ ctx: inout GraphicsContext, now: Double, m: GalaxyModel, s: GalaxyScene) {
         var l = ctx; l.blendMode = .plusLighter
         for k in 0..<5 {
-            let r = s.rOut + 50 + Double(k) * 70
+            let r = s.rOut * (0.45 + Double(k) * 0.15)
             let sp = (2 * .pi / (35 + Double(k) * 8)) * (k % 2 == 1 ? -1 : 1)
             let head = Double(k) * 1.3 + now * sp, dir = sp < 0 ? -1.0 : 1.0, len = 1.25, N = 48
             var pts: [CGPoint] = []
@@ -658,12 +626,11 @@ enum GalaxyRenderer {
         }
     }
 
-    // Sizes follow the hierarchy: galaxy core 1.6 + 0.28·√memories pt with halo and cross;
-    // conversations 0.75 → 1.6 pt; memories 0.55 pt; light cross from 7 links.
+    // Sizes follow the hierarchy: galaxy core 1.6 + 0.28·√memories pt, a soft star (wide halo + bright
+    // glow + core, no cross); conversations 0.75 → 1.6 pt, a small soft halo from 7 links; memories 0.55 pt.
     static func drawPoints(_ ctx: inout GraphicsContext, now: Double, m: GalaxyModel, s: GalaxyScene) {
         let W = m.size.width, H = m.size.height, sel = m.selected
         var buckets: [Int: Path] = [:], people: [Int: Path] = [:]
-        var crosses = Path()
         for i in s.nodes.indices where m.vis[i] {
             let n = s.nodes[i], x = m.px[i], y = m.py[i]
             if x < -40 || y < -40 || x > W + 40 || y > H + 40 { continue }
@@ -682,10 +649,12 @@ enum GalaxyRenderer {
                         .init(color: Color(red: 1, green: 236 / 255, blue: 210 / 255).opacity(0.12 * a), location: 0.25),
                         .init(color: Color(red: 1, green: 230 / 255, blue: 200 / 255).opacity(0), location: 1)]),
                                              center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 6))
-                var c = Path(), L = r * 5
-                c.move(to: CGPoint(x: x - L, y: y)); c.addLine(to: CGPoint(x: x + L, y: y))
-                c.move(to: CGPoint(x: x, y: y - L * 0.8)); c.addLine(to: CGPoint(x: x, y: y + L * 0.8))
-                l.stroke(c, with: .color(Color(red: 1, green: 248 / 255, blue: 236 / 255).opacity(0.4 * a)), lineWidth: 0.8)
+                l.fill(Path(ellipseIn: CGRect(x: x - r * 2.4, y: y - r * 2.4, width: r * 4.8, height: r * 4.8)),
+                       with: .radialGradient(Gradient(stops: [
+                        .init(color: Color(red: 1, green: 252 / 255, blue: 246 / 255).opacity(0.9 * a), location: 0),
+                        .init(color: Color(red: 1, green: 244 / 255, blue: 228 / 255).opacity(0.35 * a), location: 0.45),
+                        .init(color: Color(red: 1, green: 240 / 255, blue: 220 / 255).opacity(0), location: 1)]),
+                                             center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 2.4))
                 l.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(Color(red: 1, green: 250 / 255, blue: 242 / 255).opacity(a)))
                 continue
             }
@@ -693,10 +662,11 @@ enum GalaxyRenderer {
             let key = Int((a * 20).rounded())
             let dot = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
             if n.kind == .personne { people[key, default: Path()].addPath(dot) } else { buckets[key, default: Path()].addPath(dot) }
-            if n.degree >= 7 || i == sel {
-                let L = r * 4.5
-                crosses.move(to: CGPoint(x: x - L, y: y)); crosses.addLine(to: CGPoint(x: x + L, y: y))
-                crosses.move(to: CGPoint(x: x, y: y - L)); crosses.addLine(to: CGPoint(x: x, y: y + L))
+            if n.degree >= 7 {   // very connected star: a small soft halo, no cross
+                var l = ctx; l.blendMode = .plusLighter
+                l.fill(Path(ellipseIn: CGRect(x: x - r * 5, y: y - r * 5, width: r * 10, height: r * 10)),
+                       with: .radialGradient(Gradient(colors: [.white.opacity(0.3 * a), .white.opacity(0)]),
+                                             center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 5))
             }
             if i == sel {
                 ctx.stroke(Path(ellipseIn: CGRect(x: x - r - 5, y: y - r - 5, width: (r + 5) * 2, height: (r + 5) * 2)), with: .color(.white.opacity(0.85)), lineWidth: 1.1)
@@ -704,148 +674,53 @@ enum GalaxyRenderer {
         }
         for (k, p) in buckets { ctx.fill(p, with: .color(Color(red: 236 / 255, green: 238 / 255, blue: 243 / 255).opacity(Double(k) / 20))) }
         for (k, p) in people { ctx.fill(p, with: .color(Color(red: 1, green: 220 / 255, blue: 180 / 255).opacity(Double(k) / 20))) }
-        ctx.stroke(crosses, with: .color(.white.opacity(sel >= 0 ? 0.08 : 0.25)), lineWidth: 0.6)
     }
 
-    // Black hole (you), from the reference video: Gargantua.
+    // Black hole (you), from the reference video: Gargantua. Computed per pixel on the GPU by
+    // GalaxyBlackHole.metal (light bent by gravity, turning gas disk, Doppler, photon ring);
+    // here only the dust orbiting in the plane of the memory, then the shader fill.
+    static let bhR = 50.0     // shadow radius, in units of the memory plane
+    static let bhQuad = 7.5   // half side of the computed square, in shadow radii
+
     static func drawBlackHole(_ ctx: inout GraphicsContext, now t: Double, m: GalaxyModel, open: Double) -> (x: Double, y: Double, r: Double) {
         let p = m.project(0, 0)
-        let bx = p.x, by = p.y, R = 72 * m.scale * p.f
-        let W = m.size.width, H = m.size.height
-        if bx < -R * 6 || by < -R * 6 || bx > W + R * 6 || by > H + R * 6 { return (bx, by, R) }
-        let c = CGPoint(x: bx, y: by)
-        do {
+        let bx = p.x, by = p.y, R = bhR * m.scale * p.f
+        let W = m.size.width, H = m.size.height, Q = bhQuad
+        if bx < -R * Q || by < -R * Q || bx > W + R * Q || by > H + R * Q { return (bx, by, R) }
+        do {   // dust orbiting in the plane of the memory (fast near the hole, slower at the edge)
             var l = ctx; l.blendMode = .plusLighter
-            // halo
-            let hr = R * (4.5 + open * 2)
-            l.fill(Path(ellipseIn: CGRect(x: bx - hr, y: by - hr, width: hr * 2, height: hr * 2)),
-                   with: .radialGradient(Gradient(stops: [
-                    .init(color: Color(red: 1, green: 176 / 255, blue: 102 / 255).opacity(0.2 + open * 0.12), location: 0),
-                    .init(color: Color(red: 1, green: 140 / 255, blue: 70 / 255).opacity(0.05), location: 0.4),
-                    .init(color: .clear, location: 1)]), center: c, startRadius: R * 0.9, endRadius: hr))
-            // dust orbiting in the plane of the memory (fast near the hole, slower at the edge)
             var buckets: [Int: Path] = [:]
             for d in m.dust {
-                let a = d.a + t * 1.1 * d.s / pow(d.r, 1.5)
-                let q = m.project(cos(a) * d.r * 72, sin(a) * d.r * 72)
-                let al = (1 - (d.r - 1.5) / 2.2) * (0.2 + d.z * 0.4)
+                let a = d.a + t * 1.1 * d.s / pow(d.r / 1.5, 1.5)
+                let q = m.project(cos(a) * d.r * bhR, sin(a) * d.r * bhR)
+                let al = (1 - (d.r - 2.6) / 4) * (0.15 + d.z * 0.35)
                 buckets[Int((al * 10).rounded()), default: Path()].addRect(CGRect(x: q.x, y: q.y, width: 1.1, height: 1.1))
             }
             for (k, path) in buckets { l.fill(path, with: .color(warm(Double(k) / 10, 0.4))) }
         }
-        let ry = max(0.035, open)
-        drawDiskHalf(&ctx, c: c, R: R, ry: ry, t: t, back: true)
-        do {   // lensed rings: the image of the disk bent around the horizon
-            var l = ctx; l.blendMode = .plusLighter
-            for a in m.arcs {
-                let a0 = a.a0 + t * a.sp, seg = 10
-                let w = a.w * min(2.2, max(0.7, R / 40))
-                for k in 0..<seg {
-                    let s0 = a0 + a.len * Double(k) / Double(seg), s1 = a0 + a.len * Double(k + 1) / Double(seg), mid = (s0 + s1) / 2
-                    let dop = 0.35 + 0.65 * (0.5 + 0.5 * cos(mid - .pi))
-                    var p = Path()
-                    p.addArc(center: c, radius: R * a.r, startAngle: .radians(s0), endAngle: .radians(s1), clockwise: false)
-                    l.stroke(p, with: .color(warm(a.al * dop * sin(.pi * (Double(k) + 0.5) / Double(seg)) * (1 - open * 0.55), (a.r - 1.06) / 0.42 * 0.8)),
-                             style: StrokeStyle(lineWidth: w, lineCap: .butt))
-                }
-            }
-        }
-        // horizon: very dark brown, not pure black
-        ctx.fill(Path(ellipseIn: CGRect(x: bx - R, y: by - R, width: R * 2, height: R * 2)),
-                 with: .radialGradient(Gradient(stops: [
-                    .init(color: Color(red: 13 / 255, green: 10 / 255, blue: 8 / 255), location: 0),
-                    .init(color: Color(red: 22 / 255, green: 16 / 255, blue: 11 / 255), location: 0.75),
-                    .init(color: Color(red: 42 / 255, green: 27 / 255, blue: 16 / 255), location: 1)]),
-                                      center: CGPoint(x: bx - R * 0.15, y: by - R * 0.1), startRadius: 0, endRadius: R))
-        do {
-            var l = ctx; l.blendMode = .plusLighter
-            l.stroke(Path(ellipseIn: CGRect(x: bx - R * 1.02, y: by - R * 1.02, width: R * 2.04, height: R * 2.04)),
-                     with: .color(Color(red: 1, green: 240 / 255, blue: 215 / 255).opacity(0.85)), lineWidth: max(1, R * 0.035))
-            l.stroke(Path(ellipseIn: CGRect(x: bx - R * 0.9, y: by - R * 0.9, width: R * 1.8, height: R * 1.8)),
-                     with: .color(Color(red: 1, green: 236 / 255, blue: 210 / 255).opacity(0.3)),
-                     style: StrokeStyle(lineWidth: 0.8, dash: [3, 5], dashPhase: -t * 6))
-        }
-        drawDiskHalf(&ctx, c: c, R: R, ry: ry, t: t, back: false)
-        // the horizon stays dark: the part of the disk passing in front of it is only a veil
-        var veil = Path()
-        veil.addArc(center: c, radius: R * 0.99, startAngle: .zero, endAngle: .radians(.pi), clockwise: false)
-        veil.closeSubpath()
-        ctx.fill(veil, with: .linearGradient(Gradient(stops: [
-            .init(color: Color(red: 15 / 255, green: 11 / 255, blue: 8 / 255).opacity(0.94), location: 0),
-            .init(color: Color(red: 15 / 255, green: 11 / 255, blue: 8 / 255).opacity(0.85), location: 0.7),
-            .init(color: Color(red: 15 / 255, green: 11 / 255, blue: 8 / 255).opacity(0.45), location: 1)]),
-                                             startPoint: c, endPoint: CGPoint(x: bx, y: by + R)))
-        do {   // flare on the left
-            var l = ctx; l.blendMode = .plusLighter
-            let fc = CGPoint(x: bx - R, y: by)
-            l.fill(Path(ellipseIn: CGRect(x: fc.x - R * 1.3, y: fc.y - R * 1.3, width: R * 2.6, height: R * 2.6)),
-                   with: .radialGradient(Gradient(stops: [
-                    .init(color: Color(red: 1, green: 252 / 255, blue: 245 / 255).opacity(0.7), location: 0),
-                    .init(color: Color(red: 1, green: 214 / 255, blue: 160 / 255).opacity(0.22), location: 0.3),
-                    .init(color: .clear, location: 1)]), center: fc, startRadius: 0, endRadius: R * 1.3))
-        }
+        let square = CGRect(x: bx - R * Q, y: by - R * Q, width: R * Q * 2, height: R * Q * 2)
+            .intersection(CGRect(origin: .zero, size: m.size))
+        guard !square.isEmpty else { return (bx, by, R) }
+        let shader = ShaderLibrary.galaxyBlackHole(
+            .float2(Float(bx), Float(by)),
+            .float(Float(R)),
+            .float(Float(t.truncatingRemainder(dividingBy: 3600))),
+            .float(Float(asin(open))),
+            .float(Float(Q)))
+        ctx.fill(Path(square), with: .shader(shader))
         return (bx, by, R)
-    }
-
-    static func drawDiskHalf(_ ctx: inout GraphicsContext, c: CGPoint, R: Double, ry: Double, t: Double, back: Bool) {
-        let clip = back ? CGRect(x: c.x - R * 5, y: c.y - R * 5, width: R * 10, height: R * 5)
-                        : CGRect(x: c.x - R * 5, y: c.y, width: R * 10, height: R * 5)
-        if let tex = GalaxyTextures.disk {
-            var l = ctx
-            l.clip(to: Path(clip))
-            l.blendMode = .plusLighter
-            l.opacity = min(0.85, 0.5 + ry * 0.7)
-            l.translateBy(x: c.x, y: c.y)
-            l.rotate(by: .radians(-0.03))
-            l.scaleBy(x: 1, y: ry)
-            l.rotate(by: .radians(t * 0.08))
-            let k = R / GalaxyTextures.diskR0, S = GalaxyTextures.diskSize * k
-            l.draw(Image(decorative: tex, scale: 1), in: CGRect(x: -S / 2, y: -S / 2, width: S, height: S))
-        }
-        if ry < 0.2 {   // almost closed: the edge shines as a thin band
-            var l = ctx
-            l.clip(to: Path(clip))
-            l.blendMode = .plusLighter
-            l.opacity = (0.2 - ry) / 0.2
-            l.translateBy(x: c.x, y: c.y)
-            l.rotate(by: .radians(-0.03))
-            let L = R * 3.7
-            l.fill(Path(CGRect(x: -L, y: back ? -R * 0.06 : 0, width: 2 * L, height: R * 0.06)),
-                   with: .linearGradient(Gradient(stops: [
-                    .init(color: Color(red: 1, green: 150 / 255, blue: 80 / 255).opacity(0), location: 0),
-                    .init(color: Color(red: 1, green: 214 / 255, blue: 160 / 255).opacity(0.55), location: 0.25),
-                    .init(color: Color(red: 1, green: 250 / 255, blue: 240 / 255), location: 0.42),
-                    .init(color: Color(red: 1, green: 226 / 255, blue: 186 / 255).opacity(0.8), location: 0.58),
-                    .init(color: Color(red: 1, green: 170 / 255, blue: 95 / 255).opacity(0.3), location: 0.82),
-                    .init(color: Color(red: 1, green: 140 / 255, blue: 70 / 255).opacity(0), location: 1)]),
-                                         startPoint: CGPoint(x: -L, y: 0), endPoint: CGPoint(x: L, y: 0)))
-        }
-        do {   // left side brighter (Doppler)
-            var l = ctx
-            l.clip(to: Path(clip))
-            l.blendMode = .plusLighter
-            l.translateBy(x: c.x, y: c.y)
-            l.scaleBy(x: 1, y: max(ry, 0.06))
-            var ring = Path(ellipseIn: CGRect(x: -R * 3.6, y: -R * 3.6, width: R * 7.2, height: R * 7.2))
-            ring.addEllipse(in: CGRect(x: -R * 1.35, y: -R * 1.35, width: R * 2.7, height: R * 2.7))
-            l.fill(ring, with: .radialGradient(Gradient(stops: [
-                .init(color: Color(red: 1, green: 244 / 255, blue: 228 / 255).opacity(0.26), location: 0),
-                .init(color: Color(red: 1, green: 200 / 255, blue: 140 / 255).opacity(0), location: 1)]),
-                                                 center: CGPoint(x: -R * 1.3, y: 0), startRadius: 0, endRadius: R * 2.4),
-                   style: FillStyle(eoFill: true))
-        }
     }
 
     // Names: from afar only the galaxies (under their core: name + "N memories"), moved or hidden if
     // they overlap; closer, at most 18 titles, never on top of each other.
     static func drawLabels(_ ctx: inout GraphicsContext, m: GalaxyModel, s: GalaxyScene, bh: (x: Double, y: Double, r: Double)) {
         m.labelRects = []
-        var taken: [CGRect] = [CGRect(x: bh.x - bh.r * 3.8, y: bh.y - bh.r * 1.6, width: bh.r * 7.6, height: bh.r * 3.4)]
+        var taken: [CGRect] = [CGRect(x: bh.x - bh.r * 4, y: bh.y - bh.r * 2.4, width: bh.r * 8, height: bh.r * 4.8)]
         func free(_ r: CGRect) -> Bool {
             if taken.contains(where: { $0.intersects(r) }) { return false }
             taken.append(r); return true
         }
-        pill(&ctx, at: CGPoint(x: bh.x, y: bh.y + bh.r * 1.9), text: String(localized: "hub.memory.galaxy.you"))
+        pill(&ctx, at: CGPoint(x: bh.x, y: bh.y + bh.r * 2.7), text: String(localized: "hub.memory.galaxy.you"))
         let sel = m.selected
         if m.inGroup < 0 || m.cam.zoom < 2.2 {
             for gi in s.groups.indices.sorted(by: { s.groups[$0].count > s.groups[$1].count }) {

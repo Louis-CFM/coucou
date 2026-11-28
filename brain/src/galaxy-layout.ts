@@ -8,10 +8,11 @@
  *
  * Everything is FLAT: positions are in the (x, y) plane, z = 0.
  * - an empty ring around the black hole (HOLE_CLEAR);
- * - each project owns a sector whose angle ∝ √(its number of points); its depth keeps
- *   the same density (≈ 22² units per point), so big projects reach further out and
- *   the galaxy is not a perfect circle;
- * - soft edge: radial gaussian jitter σ 18;
+ * - each project owns a sector whose angle ∝ its number of points; every sector reaches the
+ *   same radius (density ≈ 22² units per point everywhere), so the galaxy is a round disc
+ *   and big projects simply take a wider slice;
+ * - soft edges: radial gaussian jitter σ 18 and angular jitter (σ 0.35 × the slice, at most
+ *   0.12 rad), no empty spokes between projects;
  * - collision relaxation (min distance 10, 26 around a hub), 24 passes, spatial grid;
  * - more than 12 projects: the 11 biggest with ≥ 5 points stay, the rest join "Divers".
  *
@@ -24,7 +25,6 @@ import type { GraphData, GraphEdge, GraphNode } from "./graph.js";
 
 export const HOLE_CLEAR = 175;
 const DENS = 22 * 22;
-const GAP = 0.03;
 const MAX_GROUPS = 12;
 const MIN_GROUP = 5;
 export const DIVERS = "Divers";
@@ -109,13 +109,13 @@ export function layoutGalaxy(data: GraphData): GraphData {
   const gIndex = new Map(groups.map((g, i) => [g.name, i]));
   for (const n of nodes) if (n.kind !== "moi" && n.kind !== "projet") groups[gIndex.get(n.projet!)!].members.push(n.id);
   groups.sort((a, b) => b.members.length - a.members.length || a.name.localeCompare(b.name));
-  const SQ = groups.reduce((s, g) => s + Math.sqrt(Math.max(1, g.members.length)), 0);
+  const total = groups.reduce((s, g) => s + Math.max(1, g.members.length), 0);
+  const rOut = Math.sqrt(HOLE_CLEAR ** 2 + total * DENS / Math.PI);
   let acc = -Math.PI / 2;
   for (const g of groups) {
-    const count = Math.max(1, g.members.length);
-    const span = (2 * Math.PI - GAP * groups.length) * Math.sqrt(count) / SQ;
-    g.a0 = acc; g.a1 = acc + span; acc = g.a1 + GAP;
-    g.rOut = Math.sqrt(HOLE_CLEAR ** 2 + 2 * count * DENS / span);
+    const span = 2 * Math.PI * Math.max(1, g.members.length) / total;
+    g.a0 = acc; g.a1 = acc + span; acc = g.a1;
+    g.rOut = rOut;
   }
 
   // ── 4. positions ───────────────────────────────────────────────────────────
@@ -132,7 +132,7 @@ export function layoutGalaxy(data: GraphData): GraphData {
       const n = nById.get(id)!; if (n.kind !== "conv") continue;
       const r = rng(id);
       const rho = Math.sqrt(HOLE_CLEAR ** 2 + r() * (g.rOut ** 2 - HOLE_CLEAR ** 2)) + gauss(r) * 18;
-      const th = g.a0 + r() * (g.a1 - g.a0);
+      const th = g.a0 + r() * (g.a1 - g.a0) + gauss(r) * Math.min(0.12, (g.a1 - g.a0) * 0.35);
       n.x = Math.cos(th) * rho; n.y = Math.sin(th) * rho;
     }
     for (const id of g.members) {
