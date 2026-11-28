@@ -430,6 +430,37 @@ export function searchRaw(
   }
 }
 
+/**
+ * First thing the user asked in each conversation (first human message), for pattern detection.
+ * Masked text straight from the index; trimmed to `maxChars`.
+ */
+export function getFirstRequests(config: BrainConfig, maxChars = 280): Map<string, string> {
+  const out = new Map<string, string>();
+  const dbPath = rawDbPath(config);
+  if (!fs.existsSync(dbPath)) return out;
+  let db: Database.Database | null = null;
+  try {
+    db = new Database(dbPath, { readonly: true });
+    const rows = db
+      .prepare(
+        `SELECT conv_id, text FROM raw_messages
+         WHERE role = 'human'
+         ORDER BY conv_id, msg_index`
+      )
+      .all() as { conv_id: string; text: string }[];
+    for (const r of rows) {
+      if (out.has(r.conv_id)) continue;
+      const t = (r.text ?? "").replace(/\s+/g, " ").trim();
+      if (t) out.set(r.conv_id, t.slice(0, maxChars));
+    }
+  } catch {
+    // unreadable index: no requests
+  } finally {
+    db?.close();
+  }
+  return out;
+}
+
 // ── Stats ─────────────────────────────────────────────────────────────────────
 
 export interface RawIndexStats {

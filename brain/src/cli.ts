@@ -1279,6 +1279,76 @@ program
     console.log();
   });
 
+// ── patterns / skill / install-skill ──────────────────────────────────────────
+
+program
+  .command("patterns")
+  .description("Find the tasks you keep asking Claude to do, that could become skills")
+  .option("--json", "Output JSON (Coucou app)")
+  .option("--cached", "Only read the last analysis, no LLM call")
+  .option("--force", "Analyse every project again")
+  .action(async (opts: { json?: boolean; cached?: boolean; force?: boolean }) => {
+    const config = loadConfig();
+    const { findPatterns, readPatterns } = await import("./patterns.js");
+    const { runClaude } = await import("./digest.js");
+    const result = opts.cached
+      ? readPatterns(config)
+      : findPatterns(config, (prompt, model) => runClaude(prompt, model), {
+          force: opts.force,
+          onProgress: (done, total, projet) => {
+            if (opts.json) process.stderr.write(`PROGRESS ${done}/${total} ${projet}\n`);
+            else console.log(`  [${done + 1}/${total}] ${projet}…`);
+          },
+        });
+    if (opts.json) { console.log(JSON.stringify(result)); return; }
+    if (result.patterns.length === 0) {
+      console.log("\n  Aucune tâche répétée trouvée pour l'instant.");
+    } else {
+      console.log(`\n🔁 Ce qui pourrait devenir un skill (${result.patterns.length}) :`);
+      for (const p of result.patterns) {
+        console.log(`   ${p.nom}  — ${p.count} fois · ${p.projet}${p.installe ? " · installé" : p.skillPath ? " · brouillon" : ""}`);
+        console.log(`     id : ${p.id}`);
+      }
+    }
+    if (result.stale > 0) console.log(`\n  ${result.stale} projet(s) ont changé : « brain patterns » pour les relire.`);
+    console.log();
+  });
+
+program
+  .command("skill <id>")
+  .description("Write a skill draft from the conversations of one pattern (see brain patterns)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { generateSkill } = await import("./patterns.js");
+    const { runClaude } = await import("./digest.js");
+    try {
+      const r = generateSkill(config, id, (prompt, model) => runClaude(prompt, model));
+      if (opts.json) { console.log(JSON.stringify(r)); return; }
+      console.log(`\n✓ Brouillon écrit : ${r.path}\n  Relis-le, puis « brain install-skill ${id} ».\n`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }   // the app shows the message
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+program
+  .command("install-skill <id>")
+  .description("Install a reviewed skill draft in ~/.claude/skills (an existing one is backed up first)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { installSkill } = await import("./patterns.js");
+    try {
+      const r = installSkill(config, id);
+      if (opts.json) { console.log(JSON.stringify(r)); return; }
+      console.log(`\n✓ Installé : ${r.path}${r.backup ? `\n  Ancienne version gardée : ${r.backup}` : ""}\n`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }   // the app shows the message
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
 // ── status ────────────────────────────────────────────────────────────────────
 
 program

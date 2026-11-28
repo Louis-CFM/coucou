@@ -90,7 +90,7 @@ const DIGEST_SYSTEM_PROMPT =
   "N'appelle aucun outil. N'explore aucun fichier. " +
   "Ta seule sortie est le JSON demandé dans le message utilisateur.";
 
-function runClaude(
+export function runClaude(
   prompt: string,
   model: string,
   timeoutMs = 360_000

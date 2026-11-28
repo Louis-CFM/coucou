@@ -40,15 +40,24 @@ final class BrainRunner: ObservableObject {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: bin)
             proc.arguments = args
+            // A Mac app gets a bare PATH: give brain its node (next to the binary) and `claude`.
+            var env = ProcessInfo.processInfo.environment
+            let home = NSHomeDirectory()
+            env["PATH"] = [URL(fileURLWithPath: bin).deletingLastPathComponent().path,
+                           "\(home)/.local/bin", "\(home)/.claude/local", "/opt/homebrew/bin", "/usr/local/bin",
+                           env["PATH"] ?? "/usr/bin:/bin"].joined(separator: ":")
+            proc.environment = env
             let pipe = Pipe()
             proc.standardOutput = pipe
-            proc.standardError = Pipe()
+            proc.standardError = FileHandle.nullDevice
             try proc.run()
+            // Read before waiting: a big output would otherwise fill the pipe and block both sides.
+            let out = pipe.fileHandleForReading.readDataToEndOfFile()
             proc.waitUntilExit()
             guard proc.terminationStatus == 0 else {
                 throw BrainError.nonZeroExit(Int(proc.terminationStatus))
             }
-            return pipe.fileHandleForReading.readDataToEndOfFile()
+            return out
         }.value
     }
 
@@ -214,6 +223,42 @@ struct BrainErreur: Decodable {
     let statut: String
     let count: Int
     let derniereDate: String
+}
+
+struct BrainPatternConversation: Decodable, Hashable {
+    let id: String
+    let titre: String
+    let date: String
+}
+
+/// A task you keep asking Claude to do, that could become a skill (`brain patterns`).
+struct BrainPattern: Decodable, Identifiable {
+    let id: String
+    let nom: String
+    let description: String
+    let projet: String
+    let conversations: [BrainPatternConversation]
+    let count: Int
+    let freqJours: Double?
+    let histogram: [Int]
+    let skillPath: String?
+    let skillName: String?
+    let installe: Bool?
+}
+
+struct BrainPatternsResponse: Decodable {
+    let generatedAt: String?
+    let stale: Int
+    let patterns: [BrainPattern]
+}
+
+/// `brain skill` / `brain install-skill` reply: either the result or an error message.
+struct BrainSkillResult: Decodable {
+    let name: String?
+    let path: String?
+    let markdown: String?
+    let backup: String?
+    let error: String?
 }
 
 struct BrainArtifact: Decodable {
@@ -775,21 +820,24 @@ private struct MemoryFilterButtonStyle: ButtonStyle {
 
 // MARK: - Graph page: see MemoryGalaxy.swift
 
-// MARK: - IdentifiableString (helper for sheet binding)
-
-struct IdentifiableString: Identifiable {
-    let id = UUID()
-    let value: String
-}
-
 // MARK: - HubMemoryRecurrencesPage
 
 struct HubMemoryRecurrencesPage: View {
     @State private var data: BrainRecurrencesResponse? = nil
+    @State private var patterns: BrainPatternsResponse? = nil
     @State private var isLoading = true
-    @State private var claudeMdPreview: IdentifiableString? = nil
-    @State private var pendingMdPath: String? = nil
-    @State private var pendingMdContent: String? = nil
+    @State private var analyzing = false
+    @State private var working: String? = nil          // pattern whose skill is being written
+    @State private var draft: SkillDraft? = nil        // skill shown for review
+    @State private var notice: String? = nil
+
+    struct SkillDraft: Identifiable {
+        let id: String       // pattern id
+        let name: String
+        let path: String
+        let markdown: String
+        let installed: Bool
+    }
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.memory-recurrences")) {
@@ -797,213 +845,297 @@ struct HubMemoryRecurrencesPage: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 40)
-            } else if let d = data, !d.groupes.isEmpty || !d.erreurs.isEmpty || !d.artifacts.isEmpty {
-                // Habits
-                if !d.groupes.isEmpty {
-                    HubLabel(String(localized: "hub.memory.recurrences.habits"))
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
-                        ForEach(Array(d.groupes.prefix(10).enumerated()), id: \.offset) { _, g in
-                            RecurrenceHabitCard(
-                                groupe: g,
-                                onMakeSkill: { makeSkillDraft(from: g) },
-                                onAddToClaudeMd: { prepareClaudeMdAdd(from: g) }
-                            )
-                        }
-                    }
-                } else {
-                    HubEmptyState(text: String(localized: "hub.memory.recurrences.habits.empty"), color: "#22D3EE")
-                }
-
-                // Errors
-                HubLabel(String(localized: "hub.memory.recurrences.errors"))
-                    .padding(.top, 8)
-                if d.erreurs.isEmpty {
-                    HubEmptyState(text: String(localized: "hub.memory.recurrences.errors.empty"), color: "#22D3EE")
-                } else {
-                    HubCard {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(d.erreurs.enumerated()), id: \.offset) { idx, err in
-                                if idx > 0 { HubDivider() }
-                                HStack(spacing: 10) {
-                                    Text(err.statut)
-                                        .font(.system(size: 14))
-                                    Text(err.texte)
-                                        .font(.system(size: 13))
-                                        .foregroundColor(HubTheme.body)
-                                        .lineLimit(2)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    Text(verbatim: String(UnicodeScalar(0x00D7)!) + String(err.count))
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(HubTheme.red)
-                                }
-                                .padding(.vertical, 10)
-                            }
-                        }
-                    }
-                }
-
-                // Artifacts
-                HubLabel(String(localized: "hub.memory.recurrences.created"))
-                    .padding(.top, 8)
-                if d.artifacts.isEmpty {
-                    HubEmptyState(text: String(localized: "hub.memory.recurrences.created"), color: "#22D3EE")
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(Array(d.artifacts.enumerated()), id: \.offset) { _, a in
-                                RecurrenceArtifactBadge(artifact: a)
-                            }
-                        }
-                    }
-                }
             } else {
-                HubEmptyState(
-                    text: String(localized: "hub.memory.recurrences.empty"),
-                    color: "#22D3EE"
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                .padding(.top, 40)
+                // What could become a skill: tasks you keep asking Claude, found in your conversations
+                HStack(alignment: .firstTextBaseline) {
+                    HubLabel(String(localized: "hub.memory.patterns.title"))
+                    Spacer()
+                    if let p = patterns, p.generatedAt != nil, !analyzing {
+                        if p.stale > 0 {
+                            Text(String(format: String(localized: "hub.memory.patterns.stale"), p.stale))
+                                .font(.system(size: 11))
+                                .foregroundColor(HubTheme.secondary)
+                        }
+                        Button(action: analyze) { Text(String(localized: "hub.memory.patterns.refresh")) }
+                            .buttonStyle(HubButtonStyle(primary: false))
+                            .font(.system(size: 11))
+                    }
+                }
+                if let notice {
+                    Text(notice)
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.body)
+                        .padding(.bottom, 4)
+                }
+                if analyzing {
+                    HubEmptyState(text: String(localized: "hub.memory.patterns.analyzing"), state: .thinking, color: "#22D3EE")
+                } else if patterns?.generatedAt == nil {
+                    VStack(spacing: 12) {
+                        HubEmptyState(text: String(localized: "hub.memory.patterns.never"), color: "#22D3EE")
+                        Button(action: analyze) { Text(String(localized: "hub.memory.patterns.analyze")) }
+                            .buttonStyle(HubButtonStyle(primary: true))
+                    }
+                    .frame(maxWidth: .infinity)
+                } else if let list = patterns?.patterns, !list.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {
+                        ForEach(list) { p in
+                            SkillPatternCard(pattern: p, working: working == p.id,
+                                             onCreate: { createSkill(p) }, onView: { viewSkill(p) })
+                        }
+                    }
+                } else {
+                    HubEmptyState(text: String(localized: "hub.memory.patterns.empty"), color: "#22D3EE")
+                }
+
+                if let d = data {
+                    // Errors
+                    HubLabel(String(localized: "hub.memory.recurrences.errors"))
+                        .padding(.top, 8)
+                    if d.erreurs.isEmpty {
+                        HubEmptyState(text: String(localized: "hub.memory.recurrences.errors.empty"), color: "#22D3EE")
+                    } else {
+                        HubCard {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(Array(d.erreurs.enumerated()), id: \.offset) { idx, err in
+                                    if idx > 0 { HubDivider() }
+                                    HStack(spacing: 10) {
+                                        Text(err.statut)
+                                            .font(.system(size: 14))
+                                        Text(err.texte)
+                                            .font(.system(size: 13))
+                                            .foregroundColor(HubTheme.body)
+                                            .lineLimit(2)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        Text(verbatim: String(UnicodeScalar(0x00D7)!) + String(err.count))
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundColor(HubTheme.red)
+                                    }
+                                    .padding(.vertical, 10)
+                                }
+                            }
+                        }
+                    }
+
+                    // Artifacts
+                    HubLabel(String(localized: "hub.memory.recurrences.created"))
+                        .padding(.top, 8)
+                    if d.artifacts.isEmpty {
+                        HubEmptyState(text: String(localized: "hub.memory.recurrences.created"), color: "#22D3EE")
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) {
+                                ForEach(Array(d.artifacts.enumerated()), id: \.offset) { _, a in
+                                    RecurrenceArtifactBadge(artifact: a)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
-        .sheet(item: $claudeMdPreview) { wrapped in
-            SettingsJsonDiffSheet(
-                diffText: wrapped.value,
-                onConfirm: { confirmClaudeMdAdd(); claudeMdPreview = nil },
-                onCancel: { claudeMdPreview = nil }
-            )
+        .sheet(item: $draft) { d in
+            SkillDraftSheet(draft: d,
+                            onInstall: { install(d) },
+                            onOpen: { NSWorkspace.shared.open(URL(fileURLWithPath: d.path)) },
+                            onClose: { draft = nil })
         }
         .onAppear {
             Task {
-                do {
-                    data = try await BrainRunner.shared.run(["recurrences", "--json"],
-                                                            as: BrainRecurrencesResponse.self)
-                } catch {}
+                data = try? await BrainRunner.shared.run(["recurrences", "--json"], as: BrainRecurrencesResponse.self)
+                patterns = try? await BrainRunner.shared.run(["patterns", "--json", "--cached"], as: BrainPatternsResponse.self)
                 isLoading = false
             }
         }
     }
 
-    // C3: Prepare CLAUDE.md addition
-    private func prepareClaudeMdAdd(from groupe: BrainGroupe) {
-        let path = "\(NSHomeDirectory())/.claude/CLAUDE.md"
-        let existing = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
-        let freq = groupe.freqJours.map { " (tous les \(String(format: "%.0f", $0))j)" } ?? ""
-        let addition = "\n\n## Habitude récurrente : \(groupe.titre)\n> \(groupe.count) occurrences\(freq)\n"
-        let preview = "+ " + addition.replacingOccurrences(of: "\n", with: "\n+ ")
-        pendingMdPath = path
-        pendingMdContent = existing + addition
-        claudeMdPreview = IdentifiableString(value: "Ajout dans ~/.claude/CLAUDE.md :\n\n\(preview)")
-    }
-
-    private func confirmClaudeMdAdd() {
-        guard let path = pendingMdPath, let content = pendingMdContent else { return }
-
-        // Backup daté — refuser si échec
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let bkPath = path + ".backup-" + formatter.string(from: Date())
-        do {
-            try FileManager.default.copyItem(atPath: path, toPath: bkPath)
-        } catch {
-            // Don't abort if backup fails for CLAUDE.md (it may not exist yet)
-        }
-
-        do {
-            try content.write(toFile: path, atomically: true, encoding: .utf8)
-        } catch {
-            // Error is silent for now — no UI state to show it
+    // Claude reads the projects whose conversations changed (all of them the first time).
+    private func analyze() {
+        analyzing = true
+        notice = nil
+        Task {
+            if let p = try? await BrainRunner.shared.run(["patterns", "--json"], as: BrainPatternsResponse.self) {
+                patterns = p
+            } else {
+                notice = String(format: String(localized: "hub.memory.patterns.error"), "brain patterns")
+            }
+            analyzing = false
         }
     }
 
-    // C2: Create skill draft
-    private func makeSkillDraft(from groupe: BrainGroupe) {
-        let brainPath = UserDefaults.standard.string(forKey: "brainPath") ?? "\(NSHomeDirectory())/CoucouBrain"
-        let draftsDir = "\(brainPath)/drafts"
-        try? FileManager.default.createDirectory(atPath: draftsDir, withIntermediateDirectories: true)
-        let slug = String(groupe.titre.lowercased()
-            .replacingOccurrences(of: " ", with: "-")
-            .filter { $0.isLetter || $0.isNumber || $0 == "-" }
-            .prefix(40))
-        let filename = "\(draftsDir)/skill-\(slug).md"
-        let freq = groupe.freqJours.map { " — tous les \(String(format: "%.0f", $0))j" } ?? ""
-        let content = "# Skill : \(groupe.titre)\n\n> Récurrence : \(groupe.count) fois\(freq)\n\n## Ce que je fais à chaque fois\n\n...\n\n## Ce que Claude doit savoir\n\n...\n\n## Instructions\n\n...\n"
-        try? content.write(toFile: filename, atomically: true, encoding: .utf8)
-        NSWorkspace.shared.selectFile(filename, inFileViewerRootedAtPath: draftsDir)
+    // Claude writes the skill from the pattern's conversations; you review it before installing.
+    private func createSkill(_ p: BrainPattern) {
+        working = p.id
+        notice = nil
+        Task {
+            do {
+                let r = try await BrainRunner.shared.run(["skill", p.id, "--json"], as: BrainSkillResult.self)
+                if let path = r.path, let markdown = r.markdown {
+                    draft = SkillDraft(id: p.id, name: r.name ?? "", path: path, markdown: markdown, installed: false)
+                } else {
+                    notice = String(format: String(localized: "hub.memory.patterns.error"), r.error ?? "brain skill")
+                }
+            } catch {
+                notice = String(format: String(localized: "hub.memory.patterns.error"), "brain skill")
+            }
+            working = nil
+            await reloadPatterns()
+        }
+    }
+
+    private func viewSkill(_ p: BrainPattern) {
+        guard let path = p.skillPath, let markdown = try? String(contentsOfFile: path, encoding: .utf8) else { createSkill(p); return }
+        draft = SkillDraft(id: p.id, name: p.skillName ?? "", path: path, markdown: markdown, installed: p.installe ?? false)
+    }
+
+    // Only after the click in the sheet: copied to ~/.claude/skills/<name>/SKILL.md (an existing one is backed up first).
+    private func install(_ d: SkillDraft) {
+        Task {
+            do {
+                let r = try await BrainRunner.shared.run(["install-skill", d.id, "--json"], as: BrainSkillResult.self)
+                if let path = r.path {
+                    notice = String(format: String(localized: "hub.memory.patterns.installed-at"), path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                } else {
+                    notice = String(format: String(localized: "hub.memory.patterns.error"), r.error ?? "brain install-skill")
+                }
+            } catch {
+                notice = String(format: String(localized: "hub.memory.patterns.error"), "brain install-skill")
+            }
+            draft = nil
+            await reloadPatterns()
+        }
+    }
+
+    private func reloadPatterns() async {
+        if let p = try? await BrainRunner.shared.run(["patterns", "--json", "--cached"], as: BrainPatternsResponse.self) {
+            patterns = p
+        }
     }
 }
 
-// MARK: - RecurrenceHabitCard
+// MARK: - SkillPatternCard
 
-private struct RecurrenceHabitCard: View {
-    let groupe: BrainGroupe
-    var onMakeSkill: (() -> Void)? = nil
-    var onAddToClaudeMd: (() -> Void)? = nil
+/// One task you keep asking Claude: how often, when, a few of the conversations, and its skill.
+private struct SkillPatternCard: View {
+    let pattern: BrainPattern
+    let working: Bool
+    let onCreate: () -> Void
+    let onView: () -> Void
 
     var body: some View {
         HubCard(padding: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(groupe.titre)
+                Text(pattern.nom)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(HubTheme.text)
                     .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !pattern.description.isEmpty {
+                    Text(pattern.description)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(HubTheme.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 6) {
-                    Text(String(format: String(localized: "hub.memory.recurrences.times"), groupe.count))
+                    Text(String(format: String(localized: "hub.memory.recurrences.times"), pattern.count))
                         .font(.system(size: 11))
                         .foregroundColor(HubTheme.secondary)
-                    if let freq = groupe.freqJours {
+                    if let freq = pattern.freqJours {
                         Text(String(format: String(localized: "hub.memory.recurrences.freq-days"), freq))
                             .font(.system(size: 11))
                             .foregroundColor(HubTheme.muted)
                     }
+                    Text(verbatim: "· " + pattern.projet)
+                        .font(.system(size: 11))
+                        .foregroundColor(HubTheme.muted)
+                        .lineLimit(1)
                 }
-                // C1: Mini histogram avec labels x
-                if !groupe.histogram.isEmpty {
-                    let maxVal = max(1, groupe.histogram.max() ?? 1)
+                if !pattern.histogram.isEmpty {
+                    let maxVal = max(1, pattern.histogram.max() ?? 1)
                     HStack(alignment: .bottom, spacing: 2) {
-                        ForEach(Array(groupe.histogram.enumerated()), id: \.offset) { i, v in
-                            VStack(spacing: 1) {
-                                RoundedRectangle(cornerRadius: 1.5)
-                                    .fill(Color(hex: "#22D3EE").opacity(0.5 + 0.5 * Double(v) / Double(maxVal)))
-                                    .frame(width: 10, height: max(2, 24 * Double(v) / Double(maxVal)))
-                                if i == 0 || i == 4 || i == 9 {
-                                    Text(weekLabel(weekOffset: 9 - i))
-                                        .font(.system(size: 7))
-                                        .foregroundColor(HubTheme.muted)
-                                } else {
-                                    Text("")
-                                        .font(.system(size: 7))
-                                }
-                            }
+                        ForEach(Array(pattern.histogram.enumerated()), id: \.offset) { _, v in
+                            RoundedRectangle(cornerRadius: 1.5)
+                                .fill(Color(hex: "#22D3EE").opacity(0.5 + 0.5 * Double(v) / Double(maxVal)))
+                                .frame(width: 10, height: max(2, 24 * Double(v) / Double(maxVal)))
                         }
                     }
-                    .frame(height: 36)
+                    .frame(height: 26, alignment: .bottom)
                 }
-                // C2 + C3: Action buttons
-                if onMakeSkill != nil || onAddToClaudeMd != nil {
-                    HStack(spacing: 6) {
-                        if let action = onMakeSkill {
-                            Button(action: action) { Text(String(localized: "hub.memory.recurrences.make-skill")) }
-                                .buttonStyle(HubButtonStyle(primary: false))
-                        }
-                        if let action = onAddToClaudeMd {
-                            Button(action: action) { Text(String(localized: "hub.memory.recurrences.add-claude-md")) }
-                                .buttonStyle(HubButtonStyle(primary: false))
-                        }
+                // a few of the conversations it was found in
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(pattern.conversations.suffix(3).reversed()), id: \.id) { c in
+                        Text(verbatim: "· " + c.titre)
+                            .font(.system(size: 11))
+                            .foregroundColor(HubTheme.muted)
+                            .lineLimit(1)
                     }
-                    .font(.system(size: 11))
-                    .padding(.top, 4)
                 }
+                HStack(spacing: 8) {
+                    if working {
+                        ProgressView().controlSize(.small)
+                        Text(String(localized: "hub.memory.patterns.creating"))
+                            .font(.system(size: 11))
+                            .foregroundColor(HubTheme.secondary)
+                    } else if pattern.skillPath != nil {
+                        Button(action: onView) {
+                            Text(pattern.installe == true ? String(localized: "hub.memory.patterns.installed")
+                                                          : String(localized: "hub.memory.patterns.view"))
+                        }
+                        .buttonStyle(HubButtonStyle(primary: false))
+                    } else {
+                        Button(action: onCreate) { Text(String(localized: "hub.memory.patterns.create")) }
+                            .buttonStyle(HubButtonStyle(primary: false))
+                    }
+                }
+                .font(.system(size: 11))
+                .padding(.top, 4)
             }
         }
     }
+}
 
-    // C1: Week label for histogram x-axis
-    private func weekLabel(weekOffset: Int) -> String {
-        if weekOffset == 0 { return "auj" }
-        let date = Calendar.current.date(byAdding: .weekOfYear, value: -weekOffset, to: Date()) ?? Date()
-        let f = DateFormatter()
-        f.dateFormat = "d/M"
-        return f.string(from: date)
+// MARK: - SkillDraftSheet
+
+/// The skill Claude wrote, to read before it goes into ~/.claude/skills. Nothing is installed without the click.
+private struct SkillDraftSheet: View {
+    let draft: HubMemoryRecurrencesPage.SkillDraft
+    let onInstall: () -> Void
+    let onOpen: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(String(localized: "hub.memory.patterns.sheet.title"))
+                .font(.system(size: 17, weight: .bold))
+            Text(String(format: String(localized: "hub.memory.patterns.sheet.subtitle"), draft.name))
+                .font(.system(size: 12))
+                .foregroundColor(HubTheme.secondary)
+            ScrollView {
+                Text(draft.markdown)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundColor(HubTheme.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(HubTheme.field))
+                    .textSelection(.enabled)
+            }
+            .frame(maxHeight: 420)
+            HStack(spacing: 10) {
+                Button(action: onOpen) { Text(String(localized: "hub.memory.patterns.sheet.open")) }
+                    .buttonStyle(HubButtonStyle(primary: false))
+                Spacer()
+                Button(action: onClose) { Text(String(localized: "hub.memory.patterns.sheet.close")) }
+                    .buttonStyle(HubButtonStyle(primary: false))
+                Button(action: onInstall) {
+                    Text(draft.installed ? String(localized: "hub.memory.patterns.sheet.reinstall")
+                                         : String(localized: "hub.memory.patterns.sheet.install"))
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+            }
+        }
+        .padding(24)
+        .frame(width: 620)
+        .background(HubTheme.panel)
     }
 }
 
