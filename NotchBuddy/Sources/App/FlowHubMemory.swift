@@ -224,6 +224,26 @@ struct BrainGraphEdge: Decodable, Sendable {
     let to: String
 }
 
+/// `brain page <id> --json`: everything memory knows about one star of the galaxy.
+struct BrainNodePage: Decodable {
+    struct Section: Decodable { let title: String; let items: [String] }
+    struct Source: Decodable { let id: String; let title: String; let date: String }
+    let id: String
+    let kind: String
+    let title: String
+    let date: String?
+    let file: String?
+    let link: String?
+    let messages: Int?
+    let firstRequest: String?
+    let text: String?
+    let reason: String?
+    let summary: String?
+    let sections: [Section]
+    let sources: [Source]
+    let projects: [String]
+}
+
 struct BrainGraphResponse: Decodable, Sendable {
     let nodes: [BrainGraphNode]
     let edges: [BrainGraphEdge]

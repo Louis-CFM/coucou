@@ -1094,6 +1094,29 @@ program
     }
   });
 
+// ── page ──────────────────────────────────────────────────────────────────────
+
+program
+  .command("page <id>")
+  .description("Everything memory knows about one node of the graph (Memory › Graph page)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { nodePage } = await import("./node-page.js");
+    try {
+      const page = nodePage(config, id);
+      if (opts.json) { console.log(JSON.stringify(page ?? { error: "not_found", id })); return; }
+      if (!page) { console.error(`✗ introuvable : ${id}`); process.exitCode = 1; return; }
+      console.log(`\n  ${page.title}  (${page.kind}${page.date ? ", " + page.date : ""})`);
+      if (page.summary) console.log(`\n  ${page.summary}`);
+      for (const s of page.sections) { console.log(`\n  ${s.title}`); for (const it of s.items) console.log(`   - ${it}`); }
+      console.log();
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message, id })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
 // ── suggest ───────────────────────────────────────────────────────────────────
 
 program

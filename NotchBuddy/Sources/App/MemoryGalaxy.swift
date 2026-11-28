@@ -74,6 +74,10 @@ struct GalaxyScene: Sendable {
     /// Links longer than 0.22 × the galaxy radius: drawn only when one end is chosen or hovered,
     /// so no long strokes cross everything (nor the black hole).
     var edgeLong: [Bool] = []
+    /// The stars of each galaxy (its centre excepted): hovering the centre links it to all of them
+    var members: [[Int]] = []
+    /// Graph id → node index (the page's links)
+    var index: [String: Int] = [:]
 
     static let holeClear = 175.0
 
@@ -144,6 +148,11 @@ struct GalaxyScene: Sendable {
                 s.groups[gi].reach = max(s.groups[gi].reach, d)
             }
         }
+        s.members = Array(repeating: [], count: s.groups.count)
+        for i in s.nodes.indices where s.nodes[i].group >= 0 && s.nodes[i].kind != .projet && s.nodes[i].kind != .moi {
+            s.members[s.nodes[i].group].append(i)
+        }
+        s.index = index
         let longEdge = 0.22 * s.rOut, nodes = s.nodes
         s.edgeLong = s.edgeA.indices.map { k in
             hypot(nodes[s.edgeA[k]].x - nodes[s.edgeB[k]].x, nodes[s.edgeA[k]].y - nodes[s.edgeB[k]].y) > longEdge
@@ -181,6 +190,8 @@ final class GalaxyModel: ObservableObject {
     @Published var query = ""
     @Published var kindFilter: Set<GalaxyKind> = []
     @Published var detail: BrainConversationDetail?
+    /// What memory knows about the chosen star (`brain page`), for its page in the panel
+    @Published var page: BrainNodePage?
     @Published var resumeCopied = false
 
     // Simulation state (not published: changes every frame)
@@ -198,7 +209,6 @@ final class GalaxyModel: ObservableObject {
     var ux: [Double] = [], uy: [Double] = []                      // on screen, before the suction
     var wa: [Double] = []                                         // opacity left by the suction
     var hx = 0.0, hy = 0.0, hr = 1.0, hw = 1.0                    // black hole on screen: centre, shadow, suction radius
-    var labelSlot: [Int: Double] = [:]                            // label offset kept from frame to frame
     var vis: [Bool] = []
     var focus: [Bool] = []
     var signals: [Signal] = []
@@ -422,9 +432,17 @@ final class GalaxyModel: ObservableObject {
             return
         }
         guard let p, let s = scene else { hover = -1; tip = nil; return }
-        let h = pick(p)
+        var h = pick(p)
+        // the name of a galaxy counts as its centre
+        if h < 0 { let gi = groupAt(p); if gi >= 0 { h = s.groups[gi].hub } }
         hover = h
-        if h >= 0 && h != selected {
+        // a big galaxy's centre already has its name written under it: no label on top
+        let named = h >= 0 && s.nodes[h].kind == .projet && s.nodes[h].group >= 0
+            && s.groups[s.nodes[h].group].count >= GalaxyRenderer.labelMin
+        if named {
+            if tip != nil { tip = nil }
+            NSCursor.pointingHand.set()
+        } else if h >= 0 && h != selected {
             let next = GalaxyTip(text: "\(s.nodes[h].label) · \(s.nodes[h].kind.title)", point: p)
             if tip != next { tip = next }
             NSCursor.pointingHand.set()
@@ -485,6 +503,7 @@ final class GalaxyModel: ObservableObject {
         guard let s = scene else { return }
         focus = Array(repeating: false, count: s.nodes.count)
         detail = nil
+        page = nil
         if i < 0 {
             if panel == .detail { panel = .closed }
             return
@@ -492,6 +511,11 @@ final class GalaxyModel: ObservableObject {
         focus[i] = true
         for j in s.adj[i] { focus[j] = true }
         panel = .detail
+        let nodeId = s.nodes[i].id
+        Task {
+            if let p = try? await BrainRunner.shared.run(["page", nodeId, "--json"], as: BrainNodePage.self),
+               self.selected == i { self.page = p }
+        }
         if s.nodes[i].kind == .conv {
             let convId = String(s.nodes[i].id.dropFirst("conv_".count))
             Task {
@@ -606,8 +630,11 @@ enum GalaxyRenderer {
         }
         func lit(_ i: Int, _ a: Double, _ w: Double) {
             var p = Path()
-            for j in s.adj[i] where m.vis[j] { p.move(to: CGPoint(x: m.px[i], y: m.py[i])); p.addLine(to: CGPoint(x: m.px[j], y: m.py[j])) }
-            ctx.stroke(p, with: .color(.white.opacity(a)), lineWidth: w)
+            // a galaxy's centre: one line to every star of the galaxy (fainter, there are many)
+            let n = s.nodes[i], all = n.kind == .projet && n.group >= 0
+            let targets = all ? s.members[n.group] : s.adj[i]
+            for j in targets where m.vis[j] { p.move(to: CGPoint(x: m.px[i], y: m.py[i])); p.addLine(to: CGPoint(x: m.px[j], y: m.py[j])) }
+            ctx.stroke(p, with: .color(.white.opacity(all ? a * 0.55 : a)), lineWidth: all ? w * 0.75 : w)
         }
         if sel >= 0 { lit(sel, 0.8, 1) }
         if m.hover >= 0 && m.hover != sel { lit(m.hover, 0.4, 0.8) }
@@ -769,13 +796,9 @@ enum GalaxyRenderer {
                 let count = ctx.resolve(Text(String(format: String(localized: "hub.memory.galaxy.memories"), g.count))
                     .font(.system(size: 8)).foregroundColor(Color(red: 200 / 255, green: 204 / 255, blue: 210 / 255).opacity(0.5 * alpha)))
                 let w = max(name.measure(in: CGSize(width: 600, height: 40)).width, 50) + 8, h = 24.0
-                let x = m.px[i], y0 = m.py[i] + 8
-                // keep the same place from frame to frame while it is free (the name does not jump)
-                let prev = m.labelSlot[gi] ?? 0
-                let slots = [prev] + [0.0, 1, -2, 2, 3].filter { $0 != prev }
-                guard let k = slots.first(where: { free(CGRect(x: x - w / 2, y: y0 + $0 * 16 - 4, width: w, height: h)) }) else { continue }
-                m.labelSlot[gi] = k
-                let y = y0 + k * 16
+                // always right under its centre: never moved to another row (it jumped as the galaxy turned)
+                let x = m.px[i], y = m.py[i] + 8
+                taken.append(CGRect(x: x - w / 2, y: y - 4, width: w, height: h))
                 ctx.draw(name, at: CGPoint(x: x, y: y + 5), anchor: .center)
                 ctx.draw(count, at: CGPoint(x: x, y: y + 16), anchor: .center)
                 m.labelRects.append((gi, CGRect(x: x - w / 2, y: y - 4, width: w, height: h)))
@@ -1090,6 +1113,23 @@ private struct GalaxySidePanel: View {
             .padding(.horizontal, 11).frame(height: 34)
             .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.05)))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.09)))
+            if model.panel == .detail, model.selected >= 0, let s = model.scene {
+                // the page shown: click to go back to the list (like a menu of pages)
+                Button { model.panel = .list } label: {
+                    HStack {
+                        Text(verbatim: String(format: String(localized: "hub.memory.galaxy.page.selector"),
+                                             s.nodes[model.selected].kind.title, model.page?.title ?? s.nodes[model.selected].label))
+                            .font(.system(size: 12.5, weight: .medium)).foregroundColor(HubTheme.body).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundColor(HubTheme.secondary)
+                    }
+                    .padding(.horizontal, 12).frame(height: 36)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.05)))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.09)))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
             HubWrap(spacing: 5) {
                 ForEach([GalaxyKind.conv, .decision, .lecon, .fait, .pref, .personne], id: \.self) { k in
                     let on = model.kindFilter.contains(k)
@@ -1105,6 +1145,7 @@ private struct GalaxySidePanel: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
             }
             ScrollView {
                 if model.panel == .detail, model.selected >= 0, let s = model.scene {
@@ -1157,63 +1198,140 @@ private struct GalaxyDetail: View {
     let s: GalaxyScene
     let i: Int
 
+    private let body2 = Color(red: 195 / 255, green: 199 / 255, blue: 206 / 255)
+
     var body: some View {
         let n = s.nodes[i]
-        let group = n.group >= 0 ? s.groups[n.group].name : ""
-        let kids = s.adj[i].filter { s.nodes[$0].kind.isElement && s.nodes[$0].parentConv == i }
-        let related = s.adj[i].filter { s.nodes[$0].kind == .conv || s.nodes[$0].kind == .personne }.prefix(8)
-        VStack(alignment: .leading, spacing: 10) {
+        let page = model.page
+        VStack(alignment: .leading, spacing: 12) {
+            // kind, title, date
             Text(n.kind.title.uppercased())
                 .font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundColor(HubTheme.body)
                 .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.06)))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.white.opacity(0.09)))
-            Text(n.label).font(.system(size: 19, weight: .bold)).fixedSize(horizontal: false, vertical: true)
-            Text(galaxyMeta(n, s)).font(.system(size: 11.5)).foregroundColor(HubTheme.secondary)
-            if n.kind == .conv || n.kind.isElement {
-                Button { model.openSelected() } label: {
-                    Text(n.kind.isElement ? String(localized: "hub.memory.galaxy.see-conv")
-                         : model.resumeCopied ? String(localized: "hub.memory.show.resume.copied")
-                         : (model.detail?.lien.isEmpty == false ? String(localized: "hub.memory.show.open-claude") + " ↗" : String(localized: "hub.memory.show.resume")))
-                        .font(.system(size: 12)).foregroundColor(HubTheme.body)
-                        .padding(.horizontal, 11).padding(.vertical, 6)
-                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.09)))
-                }
-                .buttonStyle(.plain)
+            Text(page?.title ?? n.label)
+                .font(.system(size: 21, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+            if let d = page?.date ?? n.date.map({ $0.formatted(date: .abbreviated, time: .omitted) }), !d.isEmpty {
+                Text(String(format: String(localized: "hub.memory.galaxy.updated"), d))
+                    .font(.system(size: 11.5)).foregroundColor(HubTheme.secondary)
             }
-            if n.kind == .projet {
-                Text(String(format: String(localized: "hub.memory.galaxy.memories"), n.group >= 0 ? s.groups[n.group].count : 0))
-                    .font(.system(size: 12.5)).foregroundColor(Color(red: 195 / 255, green: 199 / 255, blue: 206 / 255))
-            } else if n.kind == .personne {
-                Text(String(format: String(localized: "hub.memory.galaxy.person-summary"), s.adj[i].filter { s.nodes[$0].kind == .conv }.count, group))
-                    .font(.system(size: 12.5)).foregroundColor(Color(red: 195 / 255, green: 199 / 255, blue: 206 / 255))
-            } else if n.kind.isElement, n.parentConv >= 0 {
-                Text(String(format: String(localized: "hub.memory.galaxy.element-from"), s.nodes[n.parentConv].label))
-                    .font(.system(size: 12.5)).foregroundColor(Color(red: 195 / 255, green: 199 / 255, blue: 206 / 255))
-            }
-            if !kids.isEmpty {
-                Text(String(localized: "hub.memory.show.elements")).font(.system(size: 12.5, weight: .semibold)).padding(.top, 6)
-                ForEach(kids.prefix(6), id: \.self) { k in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(s.nodes[k].kind.title).font(.system(size: 10, weight: .bold)).foregroundColor(HubTheme.body)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.09)))
-                        Text(s.nodes[k].label).font(.system(size: 12.5)).foregroundColor(Color(red: 195 / 255, green: 199 / 255, blue: 206 / 255))
+            // what can be opened
+            HStack(spacing: 8) {
+                if let file = page?.file {
+                    pageButton(String(localized: "hub.memory.galaxy.open-file") + " ↗") {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: file))
                     }
                 }
+                if n.kind == .conv {
+                    pageButton(model.resumeCopied ? String(localized: "hub.memory.show.resume.copied")
+                               : (page?.link?.isEmpty == false || model.detail?.lien.isEmpty == false)
+                                 ? String(localized: "hub.memory.show.open-claude") + " ↗"
+                                 : String(localized: "hub.memory.show.resume")) { model.openSelected() }
+                }
             }
-            if !related.isEmpty {
-                Text(String(localized: "hub.memory.show.related")).font(.system(size: 12.5, weight: .semibold)).padding(.top, 6)
-                HubWrap(spacing: 6) {
-                    ForEach(Array(related), id: \.self) { j in
-                        Button { model.selectAndFly(j) } label: {
-                            Text(s.nodes[j].label).font(.system(size: 12)).underline(color: .white.opacity(0.35)).foregroundColor(HubTheme.text)
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1).padding(.vertical, 2)
+
+            // the page itself: what it is, with the stars it is linked to written as links
+            Text(intro(n, page))
+                .font(.system(size: 12.5)).foregroundColor(body2)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .tint(Color(red: 236 / 255, green: 238 / 255, blue: 242 / 255))
+                .environment(\.openURL, OpenURLAction { url in
+                    // coucou-galaxy://node/<index>: open that star's page and fly to it
+                    if let j = Int(url.lastPathComponent), s.nodes.indices.contains(j) {
+                        MainActor.assumeIsolated { model.selectAndFly(j) }
+                    }
+                    return .handled
+                })
+                .textSelection(.enabled)
+
+            if let summary = page?.summary, !summary.isEmpty {
+                heading(String(localized: "hub.memory.galaxy.page.summary"))
+                Text(summary).font(.system(size: 12.5)).foregroundColor(body2).lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+            if let page, !page.sections.isEmpty {
+                ForEach(Array(page.sections.enumerated()), id: \.offset) { _, sec in
+                    heading(sec.title)
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(Array(sec.items.enumerated()), id: \.offset) { _, item in
+                            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                                Text(verbatim: "•").foregroundColor(HubTheme.secondary)
+                                Text(item).font(.system(size: 12.5)).foregroundColor(body2)
+                                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
                 }
+            } else if page == nil {
+                ProgressView().controlSize(.small).padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func heading(_ t: String) -> some View {
+        Text(t).font(.system(size: 12.5, weight: .semibold)).foregroundColor(HubTheme.text).padding(.top, 6)
+    }
+
+    private func pageButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundColor(HubTheme.body)
+                .padding(.horizontal, 11).padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.04)))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.09)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// One paragraph: what this star is, then the stars it is linked to, each one a link to its page.
+    private func intro(_ n: GalaxyNode, _ page: BrainNodePage?) -> AttributedString {
+        var out = AttributedString()
+        func add(_ t: String) { out += AttributedString(t) }
+        switch n.kind {
+        case .conv:
+            let src = page?.link?.isEmpty == false ? "Claude.ai" : "Claude Code"
+            if let page, let count = page.messages {
+                add(String(format: String(localized: "hub.memory.galaxy.page.conv-intro"), src, page.date ?? "", count))
+            }
+            if let ask = page?.firstRequest, !ask.isEmpty {
+                add(" " + String(format: String(localized: "hub.memory.galaxy.page.asked"), ask))
+            }
+        case .projet:
+            add(String(format: String(localized: "hub.memory.galaxy.memories"), n.group >= 0 ? s.groups[n.group].count : 0) + ".")
+            if let t = page?.text, !t.isEmpty { add(" " + t) }
+        default:
+            if let t = page?.text, !t.isEmpty { add(t) } else { add(n.label) }
+            if let r = page?.reason, !r.isEmpty { add(" " + String(format: String(localized: "hub.memory.galaxy.page.why"), r)) }
+        }
+        // linked stars: its conversations first, then the rest of its links
+        var linked: [Int] = []
+        for src in page?.sources ?? [] { if let j = s.index[src.id], !linked.contains(j) { linked.append(j) } }
+        let neighbours = (n.kind == .projet && n.group >= 0 ? s.members[n.group] : s.adj[i])
+            .filter { s.nodes[$0].kind != .moi && s.nodes[$0].kind != .projet }
+            .sorted { a, b in
+                let ka = s.nodes[a].kind == .conv ? 0 : 1, kb = s.nodes[b].kind == .conv ? 0 : 1
+                return ka != kb ? ka < kb : s.nodes[a].age < s.nodes[b].age
+            }
+        for j in neighbours where !linked.contains(j) { linked.append(j) }
+        if n.group >= 0, n.kind != .projet { linked.append(s.groups[n.group].hub) }
+        let shown = linked.prefix(12)
+        if !shown.isEmpty {
+            if !out.characters.isEmpty { add(" ") }
+            add(String(localized: "hub.memory.galaxy.page.linked") + " ")
+            for (k, j) in shown.enumerated() {
+                var link = AttributedString(s.nodes[j].label)
+                link.link = URL(string: "coucou-galaxy://node/\(j)")
+                link.underlineStyle = .single
+                link.foregroundColor = Color(red: 236 / 255, green: 238 / 255, blue: 242 / 255)
+                out += link
+                add(k == shown.count - 1 ? (linked.count > shown.count ? " …" : ".") : ", ")
+            }
+        }
+        return out
     }
 }
 

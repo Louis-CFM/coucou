@@ -13,6 +13,7 @@ import type { BrainConfig } from "./config.js";
 import { getAllConversations } from "./rawindex.js";
 import type { StoredElement } from "./elements.js";
 import { layoutGalaxy } from "./galaxy-layout.js";
+import { conversationOfSources } from "./records.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -342,9 +343,9 @@ export function buildGraph(
           const id = elem.id;
           const label = elem.texte.slice(0, 60);
 
-          const sourceConvId = elem.sources && elem.sources.length > 0
-            ? `conv_${elem.sources[0]}`
-            : null;
+          // a memory's sources are record ids (rec_…): the record says which conversation it came from
+          const convOfElem = conversationOfSources(config, elem.sources ?? []);
+          const sourceConvId = convOfElem ? `conv_${convOfElem}` : null;
 
           // Elements cluster (σ≈10) around their conv, σ≈5 disk thickness
           const convNode = sourceConvId ? nodes.find((x) => x.id === sourceConvId) : null;
@@ -384,7 +385,8 @@ export function buildGraph(
         // People nodes — near their project arm (σ=80, flat in disk)
         for (const elem of state.elements) {
           if (nodes.length >= limit) break;
-          if (elem.nom) {
+          // `nom` also names measures ("abonnés instagram louis"): only people become people
+          if (elem.nom && /personne|person/i.test(`${elem.kind} ${elem.sub_kind ?? ""}`)) {
             const id = `people_${elem.nom.toLowerCase().replace(/\s+/g, "_")}`;
             if (!nodeIds.has(id)) {
               const off = gaussianOffset(id, 80);

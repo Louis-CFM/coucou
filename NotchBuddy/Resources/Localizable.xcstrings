@@ -47156,6 +47156,174 @@
         }
       }
     },
+    "hub.memory.galaxy.updated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "حُدّث في %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "হালনাগাদ %@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aktualisiert am %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Updated %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Actualizado el %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mis à jour le %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%@ को अपडेट किया गया" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Diperbarui %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ 更新" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@ 업데이트" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Atualizado em %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Обновлено %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อัปเดต %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%@ tarihinde güncellendi" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "更新于 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "更新於 %@" } }
+      }
+    },
+    "hub.memory.galaxy.open-file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "فتح الملف" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ফাইল খুলুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datei öffnen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open file" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir archivo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvrir le fichier" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "फ़ाइल खोलें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka file" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ファイルを開く" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "파일 열기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Abrir arquivo" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Открыть файл" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เปิดไฟล์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Dosyayı aç" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开文件" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "打開檔案" } }
+      }
+    },
+    "hub.memory.galaxy.page.conv-intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "محادثة %1$@ بتاريخ %2$@، ‏%3$lld رسالة." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ কথোপকথন, %2$@, %3$lld বার্তা।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%1$@-Unterhaltung vom %2$@, %3$lld Nachrichten." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ conversation from %2$@, %3$lld messages." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conversación de %1$@ del %2$@, %3$lld mensajes." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Conversation %1$@ du %2$@, %3$lld messages." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ बातचीत, %2$@, %3$lld संदेश।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Percakapan %1$@ tanggal %2$@, %3$lld pesan." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ の会話（%2$@、%3$lld 件のメッセージ）。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ 대화, %2$@, 메시지 %3$lld개." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Conversa do %1$@ de %2$@, %3$lld mensagens." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Разговор в %1$@ от %2$@, сообщений: %3$lld." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "บทสนทนา %1$@ วันที่ %2$@ จำนวน %3$lld ข้อความ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ konuşması, %2$@, %3$lld mesaj." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ 对话，%2$@，%3$lld 条消息。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ 對話，%2$@，%3$lld 則訊息。" } }
+      }
+    },
+    "hub.memory.galaxy.page.asked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الطلب الأول: «%@»" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "প্রথম অনুরোধ: “%@”" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erste Anfrage: „%@“" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "First request: “%@”" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Primera petición: «%@»" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Première demande : « %@ »" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पहला अनुरोध: “%@”" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Permintaan pertama: “%@”" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初の依頼：「%@」" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "첫 요청: “%@”" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Primeiro pedido: “%@”" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Первый запрос: «%@»" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "คำขอแรก: “%@”" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "İlk istek: “%@”" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "第一个请求：“%@”" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "第一個請求：「%@」" } }
+      }
+    },
+    "hub.memory.galaxy.page.why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "السبب: %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কারণ: %@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Warum: %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Why: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Por qué: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pourquoi : %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "क्यों: %@" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Alasan: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "理由：%@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이유: %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Por quê: %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Почему: %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เหตุผล: %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Neden: %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "原因：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "原因：%@" } }
+      }
+    },
+    "hub.memory.galaxy.page.linked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "صفحات مرتبطة:" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সংযুক্ত পাতা:" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Verknüpfte Seiten:" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Linked pages:" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Páginas enlazadas:" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pages liées :" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "जुड़े पेज:" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Halaman terkait:" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リンクされたページ：" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "연결된 페이지:" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Páginas ligadas:" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Связанные страницы:" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "หน้าที่เชื่อมโยง:" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Bağlantılı sayfalar:" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关联页面：" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關聯頁面：" } }
+      }
+    },
+    "hub.memory.galaxy.page.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الملخص" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সারাংশ" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zusammenfassung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Summary" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Resumen" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Résumé" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सारांश" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ringkasan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "要約" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "요약" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Resumo" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Кратко" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "สรุป" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Özet" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "摘要" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "摘要" } }
+      }
+    },
+    "hub.memory.galaxy.page.selector" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ : %2$@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@：%2$@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%1$@：%2$@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%1$@：%2$@" } }
+      }
+    },
     "hub.memory.galaxy.you" : {
       "extractionState" : "manual",
       "localizations" : {
