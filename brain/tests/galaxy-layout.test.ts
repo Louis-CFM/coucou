@@ -39,14 +39,20 @@ describe("layoutGalaxy", () => {
       if (n.kind !== "moi") expect(Math.hypot(n.x, n.y)).toBeGreaterThanOrEqual(HOLE_CLEAR - 0.5);
     }
   });
-  it("is a round disc: every galaxy reaches the same radius, bigger ones take a wider slice", () => {
-    const far = (name: string) => Math.max(...out.nodes.filter(n => n.projet === name && n.kind === "conv").map(n => Math.hypot(n.x, n.y)));
-    expect(Math.abs(far("p0") - far("p5")) / far("p0")).toBeLessThan(0.15);
-    const slice = (name: string) => {
-      const a = out.nodes.filter(n => n.projet === name && n.kind === "conv").map(n => Math.atan2(n.y, n.x));
-      return Math.max(...a) - Math.min(...a);
+  it("fills one big round disc, bigger galaxies cover more ground", () => {
+    const pts = out.nodes.filter(n => n.kind !== "moi" && n.kind !== "projet");
+    const octants = new Set(pts.map(n => Math.floor((Math.atan2(n.y, n.x) + Math.PI) / (Math.PI / 4))));
+    expect(octants.size).toBe(8);
+    const spread = (name: string) => {
+      const p = out.nodes.filter(n => n.projet === name && n.kind !== "projet");
+      const mx = p.reduce((s, n) => s + n.x, 0) / p.length, my = p.reduce((s, n) => s + n.y, 0) / p.length;
+      return Math.sqrt(p.reduce((s, n) => s + (n.x - mx) ** 2 + (n.y - my) ** 2, 0) / p.length);
     };
-    expect(slice("p0")).toBeGreaterThan(slice("p5"));
+    expect(spread("p0")).toBeGreaterThan(spread("p5"));
+  });
+  it("galaxy cores are not on one ring around the black hole", () => {
+    const d = hubs.map(h => Math.hypot(h.x, h.y));
+    expect(Math.max(...d) - Math.min(...d)).toBeGreaterThan(100);
   });
   it("no hub starburst: a hub has at most 8 conversations + moi", () => {
     for (const h of hubs) expect(out.edges.filter(e => e.from === h.id || e.to === h.id).filter(e => (e.from === "moi" || e.to === "moi") === false).length).toBeLessThanOrEqual(8 + out.nodes.filter(n => n.projet === h.label && n.kind !== "conv" && n.kind !== "projet").length);

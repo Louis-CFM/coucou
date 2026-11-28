@@ -7,24 +7,27 @@
  *   → stars = conversations → dust around them = remembered elements.
  *
  * Everything is FLAT: positions are in the (x, y) plane, z = 0.
- * - an empty ring around the black hole (HOLE_CLEAR);
- * - each project owns a sector whose angle ∝ its number of points; every sector reaches the
- *   same radius (density ≈ 22² units per point everywhere), so the galaxy is a round disc
- *   and big projects simply take a wider slice;
- * - soft edges: radial gaussian jitter σ 18 and angular jitter (σ 0.35 × the slice, at most
- *   0.12 rad), no empty spokes between projects;
- * - collision relaxation (min distance 10, 26 around a hub), 24 passes, spatial grid;
+ * - one big round disc: a field of evenly spread slots (density ≈ 32² units per point, a few
+ *   loose clumps, soft edge) from HOLE_CLEAR around the black hole out to R;
+ * - each project gets a seed at a random place in the disc (golden angle + jitter, radius 25 to
+ *   85 % of R) and takes the slots nearest to it, bigger projects pull harder: territories of
+ *   organic shapes, of a size ∝ their number of memories, no ring of cores, no empty spokes;
+ * - inside a territory, conversations take spread-out slots, each remembered element the free
+ *   slot nearest its conversation, the rest (people, loose elements) the remaining slots;
+ * - the project's core sits at the centre of its territory;
+ * - collision relaxation (min distance 10, 14 around a core), 24 passes, spatial grid;
  * - more than 12 projects: the 11 biggest with ≥ 5 points stay, the rest join "Divers".
  *
  * Links rebuilt here: conversation → its 3 nearest conversations of the same galaxy;
- * hub → its 8 most connected conversations; element → its conversation (kept);
+ * hub → its 5 nearest conversations; element → its conversation (kept), or its 2 nearest
+ * neighbours when it has none;
  * moi → hubs (kept, drawn as faint tree lines). Project → every conversation / element
  * and moi → people links are dropped (they drew starbursts).
  */
 import type { GraphData, GraphEdge, GraphNode } from "./graph.js";
 
-export const HOLE_CLEAR = 175;
-const DENS = 22 * 22;
+export const HOLE_CLEAR = 120;
+const DENS = 32 * 32;
 const MAX_GROUPS = 12;
 const MIN_GROUP = 5;
 export const DIVERS = "Divers";
@@ -46,7 +49,7 @@ function rng(id: string): () => number {
 }
 const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
 
-interface Group { name: string; hub: string; members: string[]; a0: number; a1: number; rOut: number }
+interface Group { name: string; hub: string; members: string[]; sx: number; sy: number }
 
 export function layoutGalaxy(data: GraphData): GraphData {
   const byId = new Map<string, GraphNode>();
@@ -105,17 +108,39 @@ export function layoutGalaxy(data: GraphData): GraphData {
   const nById = new Map(nodes.map(n => [n.id, n]));
 
   // ── 3. sectors ─────────────────────────────────────────────────────────────
-  const groups: Group[] = [...hubOf.entries()].map(([name, hub]) => ({ name, hub, members: [], a0: 0, a1: 0, rOut: 0 }));
+  const groups: Group[] = [...hubOf.entries()].map(([name, hub]) => ({ name, hub, members: [], sx: 0, sy: 0 }));
   const gIndex = new Map(groups.map((g, i) => [g.name, i]));
   for (const n of nodes) if (n.kind !== "moi" && n.kind !== "projet") groups[gIndex.get(n.projet!)!].members.push(n.id);
   groups.sort((a, b) => b.members.length - a.members.length || a.name.localeCompare(b.name));
-  const total = groups.reduce((s, g) => s + Math.max(1, g.members.length), 0);
-  const rOut = Math.sqrt(HOLE_CLEAR ** 2 + total * DENS / Math.PI);
-  let acc = -Math.PI / 2;
-  for (const g of groups) {
-    const span = 2 * Math.PI * Math.max(1, g.members.length) / total;
-    g.a0 = acc; g.a1 = acc + span; acc = g.a1;
-    g.rOut = rOut;
+  const total = groups.reduce((s, g) => s + g.members.length, 0);
+  const R = Math.sqrt(HOLE_CLEAR ** 2 + Math.max(1, total) * DENS / Math.PI);
+  const disc = (r: () => number) => Math.sqrt(HOLE_CLEAR ** 2 + r() * (R ** 2 - HOLE_CLEAR ** 2));
+
+  // a. the field: `total` slots, 70 % evenly spread, 30 % in loose clumps, soft edge
+  const rf = rng("galaxy-field");
+  const clumps = Array.from({ length: Math.max(1, Math.round(total / 25)) }, () => { const rho = disc(rf), th = rf() * 2 * Math.PI; return [Math.cos(th) * rho, Math.sin(th) * rho]; });
+  const slots: [number, number][] = [];
+  for (let i = 0; i < total; i++) {
+    if (rf() < 0.3) { const c = clumps[Math.floor(rf() * clumps.length)]; slots.push([c[0] + gauss(rf) * 30, c[1] + gauss(rf) * 30]); continue; }
+    const rho = disc(rf) + gauss(rf) * R * 0.025, th = rf() * 2 * Math.PI;
+    slots.push([Math.cos(th) * rho, Math.sin(th) * rho]);
+  }
+
+  // b. one seed per project, scattered: golden angle + jitter, 25 to 85 % of the radius
+  groups.forEach((g, k) => {
+    const r = rng("seed:" + g.name);
+    const th = k * 2.39996 + (r() - 0.5) * 1.2, rho = HOLE_CLEAR + (R - HOLE_CLEAR) * (0.25 + 0.6 * r());
+    g.sx = Math.cos(th) * rho; g.sy = Math.sin(th) * rho;
+  });
+
+  // c. territories: every project takes the slots nearest its seed (distance ÷ √size), until full
+  const pairs: [number, number, number][] = [];
+  slots.forEach(([x, y], i) => groups.forEach((g, gi) => { if (g.members.length) pairs.push([Math.hypot(x - g.sx, y - g.sy) / Math.sqrt(g.members.length), i, gi]); }));
+  pairs.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
+  const taken = new Array<boolean>(slots.length).fill(false), own: [number, number][][] = groups.map(() => []);
+  for (const [, i, gi] of pairs) {
+    if (taken[i] || own[gi].length >= groups[gi].members.length) continue;
+    taken[i] = true; own[gi].push(slots[i]);
   }
 
   // ── 4. positions ───────────────────────────────────────────────────────────
@@ -125,25 +150,29 @@ export function layoutGalaxy(data: GraphData): GraphData {
     const c = [...(adj.get(n.id) ?? [])].find(j => nById.get(j)?.kind === "conv");
     if (c) parentConv.set(n.id, c);
   }
-  for (const g of groups) {
-    const hub = nById.get(g.hub)!, am = (g.a0 + g.a1) / 2, rm = HOLE_CLEAR + (g.rOut - HOLE_CLEAR) * 0.48;
-    hub.x = Math.cos(am) * rm; hub.y = Math.sin(am) * rm;
-    for (const id of g.members) {
-      const n = nById.get(id)!; if (n.kind !== "conv") continue;
-      const r = rng(id);
-      const rho = Math.sqrt(HOLE_CLEAR ** 2 + r() * (g.rOut ** 2 - HOLE_CLEAR ** 2)) + gauss(r) * 18;
-      const th = g.a0 + r() * (g.a1 - g.a0) + gauss(r) * Math.min(0.12, (g.a1 - g.a0) * 0.35);
-      n.x = Math.cos(th) * rho; n.y = Math.sin(th) * rho;
+  groups.forEach((g, gi) => {
+    const free = own[gi].slice(), r = rng("place:" + g.name);
+    const take = (k: number) => { const p = free[k]; free[k] = free[free.length - 1]; free.pop(); return p; };
+    const put = (id: string, p: [number, number]) => { const n = nById.get(id)!; n.x = p[0]; n.y = p[1]; };
+    const convs = g.members.filter(id => nById.get(id)!.kind === "conv").sort();
+    for (const id of convs) put(id, take(Math.floor(r() * free.length)));        // conversations: spread out
+    const rest = g.members.filter(id => nById.get(id)!.kind !== "conv").sort();
+    for (const id of rest) {                                                       // elements: next to their conversation
+      const pc = parentConv.get(id);
+      if (!pc) continue;
+      const c = nById.get(pc)!;
+      let best = 0, bd = Infinity;
+      free.forEach((p, k) => { const d = (p[0] - c.x) ** 2 + (p[1] - c.y) ** 2; if (d < bd) { bd = d; best = k; } });
+      put(id, take(best));
     }
-    for (const id of g.members) {
-      const n = nById.get(id)!; if (n.kind === "conv") continue;
-      const r = rng(id + "#");
-      const anchor = parentConv.has(id) ? nById.get(parentConv.get(id)!)! : hub;
-      const s = n.kind === "personne" || !parentConv.has(id) ? 40 : 9;
-      n.x = anchor.x + gauss(r) * s; n.y = anchor.y + gauss(r) * s;
-    }
+    for (const id of rest) if (!parentConv.has(id)) put(id, take(Math.floor(r() * free.length)));   // the rest
+    const hub = nById.get(g.hub)!;
+    const pts = g.members.map(id => nById.get(id)!);
+    hub.x = pts.length ? pts.reduce((s, p) => s + p.x, 0) / pts.length : g.sx;
+    hub.y = pts.length ? pts.reduce((s, p) => s + p.y, 0) / pts.length : g.sy;
+    if (Math.hypot(hub.x, hub.y) < HOLE_CLEAR) { hub.x = g.sx; hub.y = g.sy; }
     relax(g, nById);
-  }
+  });
 
   // ── 5. links ───────────────────────────────────────────────────────────────
   const edges: GraphEdge[] = [];
@@ -167,15 +196,17 @@ export function layoutGalaxy(data: GraphData): GraphData {
       convs.filter(j => j !== id).map(j => { const b = nById.get(j)!; return [j, (b.x - a.x) ** 2 + (b.y - a.y) ** 2] as const; })
         .sort((p, q) => p[1] - q[1]).slice(0, 3).forEach(([j]) => add(id, j));
     }
-    for (const id of g.members) {                                   // elements without a conversation hang on the hub
-      const n = nById.get(id)!; if (n.kind !== "conv" && n.kind !== "personne" && !parentConv.has(id)) add(id, g.hub);
+    for (const id of g.members) {                                   // elements without a conversation: their 2 nearest neighbours
+      const n = nById.get(id)!; if (n.kind === "conv" || n.kind === "personne" || parentConv.has(id)) continue;
+      g.members.filter(j => j !== id).map(j => { const b = nById.get(j)!; return [j, (b.x - n.x) ** 2 + (b.y - n.y) ** 2] as const; })
+        .sort((p, q) => p[1] - q[1]).slice(0, 2).forEach(([j]) => add(id, j));
     }
   }
-  const degree = new Map<string, number>();
-  for (const e of edges) { degree.set(e.from, (degree.get(e.from) ?? 0) + 1); degree.set(e.to, (degree.get(e.to) ?? 0) + 1); }
-  for (const g of groups) {                                         // hub → its 8 most connected conversations
+  for (const g of groups) {                                         // hub → its 5 nearest conversations
+    const h = nById.get(g.hub)!;
     g.members.filter(id => nById.get(id)!.kind === "conv")
-      .sort((a, b) => (degree.get(b) ?? 0) - (degree.get(a) ?? 0) || a.localeCompare(b)).slice(0, 8).forEach(c => add(g.hub, c));
+      .map(id => { const b = nById.get(id)!; return [id, (b.x - h.x) ** 2 + (b.y - h.y) ** 2] as const; })
+      .sort((p, q) => p[1] - q[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 5).forEach(([c]) => add(g.hub, c));
   }
   for (const n of nodes) { n.x = Math.round(n.x * 10) / 10; n.y = Math.round(n.y * 10) / 10; n.z = 0; }
   return { nodes, edges };
@@ -195,7 +226,7 @@ function relax(g: Group, nById: Map<string, GraphNode>): void {
         for (const j of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
           if (j <= i) continue;
           const b = pts[j];
-          const md = a.kind === "projet" || b.kind === "projet" ? 26 : 10;
+          const md = a.kind === "projet" || b.kind === "projet" ? 14 : 10;
           let ddx = b.x - a.x, ddy = b.y - a.y; const d = Math.hypot(ddx, ddy) || 0.01;
           if (d >= md) continue;
           const k = (md - d) / d * 0.5, wa = a.kind === "projet" ? 0 : 1, wb = b.kind === "projet" ? 0 : 1;
