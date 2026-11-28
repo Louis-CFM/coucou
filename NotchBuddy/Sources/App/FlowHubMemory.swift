@@ -811,14 +811,14 @@ struct HubMemoryRecurrencesPage: View {
                         }
                     }
                 } else {
-                    HubEmptyState(text: String(localized: "hub.memory.recurrences.habits"), color: "#22D3EE")
+                    HubEmptyState(text: String(localized: "hub.memory.recurrences.habits.empty"), color: "#22D3EE")
                 }
 
                 // Errors
                 HubLabel(String(localized: "hub.memory.recurrences.errors"))
                     .padding(.top, 8)
                 if d.erreurs.isEmpty {
-                    HubEmptyState(text: String(localized: "hub.memory.recurrences.errors"), color: "#22D3EE")
+                    HubEmptyState(text: String(localized: "hub.memory.recurrences.errors.empty"), color: "#22D3EE")
                 } else {
                     HubCard {
                         VStack(alignment: .leading, spacing: 0) {
