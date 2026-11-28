@@ -375,6 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WhatsAppController.shared.start()
         MacUpdater.shared.start()
         ClaudeDesktopChatWatcher.shared.start()
+        MochiCenter.shared.start()
         #endif
         CryptoController.shared.start()
         CoucoudoroController.shared.start()

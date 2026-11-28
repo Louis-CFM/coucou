@@ -63,6 +63,12 @@ struct IslandViewContent: View {
             #else
             EmptyView()
             #endif
+        case .mochi:
+            #if !APPSTORE
+            MochiResultCardView()
+            #else
+            EmptyView()
+            #endif
         }
     }
 }

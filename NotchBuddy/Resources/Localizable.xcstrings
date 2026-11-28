@@ -49232,6 +49232,69 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有結果。從團隊裡執行一個 Mochi，看看它會寫什麼。" } }
       }
     },
+    "mochi.card.title %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أنهى %@ عمله" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%@ শেষ করেছে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%@ ist fertig" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ is done" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ terminó" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ a fini" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%@ पूरा हुआ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%@ sudah selesai" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ が完了しました" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@ 완료" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%@ terminou" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%@ готов" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%@ เสร็จแล้ว" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%@ bitti" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 完成了" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%@ 完成了" } }
+      }
+    },
+    "mochi.card.read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اقرأ" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "পড়ুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Lesen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Leer" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lire" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पढ़ें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Baca" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "読む" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "읽기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ler" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Читать" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อ่าน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Oku" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "阅读" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "閱讀" } }
+      }
+    },
+    "mochi.card.later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لاحقًا" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "পরে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Später" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Later" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Más tarde" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Plus tard" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "बाद में" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Nanti" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あとで" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "나중에" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Depois" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Позже" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ภายหลัง" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Sonra" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "稍后" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "稍後" } }
+      }
+    },
     "hub.page.memory-graph" : {
       "extractionState" : "manual",
       "localizations" : {

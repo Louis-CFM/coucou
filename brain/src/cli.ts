@@ -1460,11 +1460,12 @@ mochi
   .command("run <id>")
   .description("Run a Mochi now")
   .option("--json", "Output JSON (Coucou app)")
-  .action(async (id: string, opts: { json?: boolean }) => {
+  .option("--scheduled", "Count it as a scheduled run (Coucou shows it in the notch when it ends)")
+  .action(async (id: string, opts: { json?: boolean; scheduled?: boolean }) => {
     const config = loadConfig();
     const { runMochi } = await import("./mochis.js");
     let r;
-    try { r = runMochi(config, id, { trigger: "manual" }); }
+    try { r = runMochi(config, id, { trigger: opts.scheduled ? "schedule" : "manual" }); }
     catch (e) { if (opts.json) { console.log(JSON.stringify({ status: "error", error: (e as Error).message })); return; } throw e; }
     if (opts.json) { console.log(JSON.stringify(r)); return; }
     if (r.status === "ok") console.log(r.output);
