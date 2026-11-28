@@ -173,6 +173,8 @@ let BotStates: [BotState: BotStateCfg] = [
 @MainActor
 final class BotEngine: ObservableObject {
     var isMini: Bool = false
+    /// A mini Mochi that still draws its outfit (the Mochis agents in the Hub).
+    var miniWearsOutfit: Bool = false
     var bodyColor: CGColor? = nil    // override for mini bots
     /// A new version waits (BotCanvasView sets it while Mochi has nothing else to say):
     /// the blue up-arrow badge instead of the state's own.
@@ -1335,7 +1337,7 @@ final class BotEngine: ObservableObject {
     }
 
     func drawOutfitBehind(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini else { return }
+        guard outfit != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
@@ -1344,12 +1346,12 @@ final class BotEngine: ObservableObject {
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
         drawOutfitBehindStatic(context: context, outfit: outfit, H: mH,
                                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                               roll: outfitRoll, morph: morph, isMini: isMini,
+                               roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                                presence: outfitPresence, rollTurns: rollTurns)
     }
 
     func drawOutfitFront(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini else { return }
+        guard outfit != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
@@ -1358,7 +1360,7 @@ final class BotEngine: ObservableObject {
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
         drawOutfitFrontStatic(context: context, outfit: outfit, H: mH,
                               cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                              roll: outfitRoll, morph: morph, isMini: isMini,
+                              roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                               presence: outfitPresence, rollTurns: rollTurns)
     }
 

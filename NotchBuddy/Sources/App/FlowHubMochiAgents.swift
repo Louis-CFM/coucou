@@ -177,7 +177,7 @@ struct HubMochisTeamPage: View {
             HStack(alignment: .top, spacing: 16) {
                 HubLiveMochi(color: m.color, size: 52,
                              state: busy ? .working : (m.enabled ? .idle : .sleeping),
-                             outfit: Outfit(rawValue: m.outfit) ?? .none)
+                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
                     .frame(width: 60)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: m.name).font(.system(size: 16, weight: .bold))
@@ -228,7 +228,7 @@ struct HubMochisTeamPage: View {
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(Color(hex: "#22D3EE"))
+                .foregroundColor(Color(hex: m.color))
                 Text(m.access == "api" ? String(localized: "hub.mochis.access-api") : String(localized: "hub.mochis.access-subscription"))
                     .font(.system(size: 11.5))
                     .foregroundColor(HubTheme.muted)
@@ -345,7 +345,7 @@ struct HubMochisResultsPage: View {
                 withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { open = isOpen ? nil : e.id }
             } label: {
                 HStack(spacing: 12) {
-                    HubLiveMochi(color: e.mochi.color, size: 30, state: .idle, outfit: Outfit(rawValue: e.mochi.outfit) ?? .none)
+                    HubLiveMochi(color: e.mochi.color, size: 30, state: .idle, outfit: Outfit(rawValue: e.mochi.outfit) ?? .none, wearsOutfit: true)
                         .frame(width: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: e.mochi.name).font(.system(size: 14, weight: .semibold)).foregroundColor(HubTheme.text)
@@ -464,7 +464,7 @@ private struct MochiEditor: View {
         VStack(spacing: 0) {
             // the Mochi, as it will look, and its name
             HStack(spacing: 16) {
-                HubLiveMochi(color: draft.color, size: 54, state: .idle, outfit: Outfit(rawValue: draft.outfit) ?? .none)
+                HubLiveMochi(color: draft.color, size: 54, state: .idle, outfit: Outfit(rawValue: draft.outfit) ?? .none, wearsOutfit: true)
                     .frame(width: 70, height: 56)
                     .background(Circle().fill(Color.white.opacity(0.06)).frame(width: 74, height: 74))
                 VStack(alignment: .leading, spacing: 4) {

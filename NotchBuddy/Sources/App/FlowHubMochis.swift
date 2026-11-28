@@ -55,6 +55,8 @@ struct HubMochiSpec: Hashable {
     var roams = true
     /// Where it starts, from 0 (left of its area) to 1 (right).
     var start: CGFloat = 0.5
+    /// Draws its outfit (mini Mochis don't, except the Mochis agents).
+    var wearsOutfit = false
 }
 
 /// The Mochis of a scene, moved frame by frame.
@@ -74,6 +76,7 @@ final class HubMochiTroupe: ObservableObject {
             self.spec = spec
             let e = BotEngine()
             e.isMini = true
+            e.miniWearsOutfit = spec.wearsOutfit
             e.bodyColor = cgColorFromHex(spec.color)
             if spec.outfit != .none { e.setOutfit(spec.outfit, animated: false) }
             if spec.state != .idle { e.setState(spec.state, force: true) }
@@ -170,7 +173,22 @@ final class HubMochiTroupe: ObservableObject {
             }
             var c = context
             c.translateBy(x: cx - w / 2, y: size.height - w * 0.92 - lift)
-            actor.engine.draw(context: c, size: CGSize(width: w, height: w))
+            let box = CGSize(width: w, height: w)
+            let engine = actor.engine
+            if actor.spec.wearsOutfit && engine.outfit != .none {
+                // as in the notch: with an outfit on, the whole Mochi turns as one when it rolls
+                if engine.outfitPresence > 0.05 && abs(engine.roll) > 0.001 {
+                    let center = engine.bodyCenter(size: box)
+                    c.translateBy(x: center.x, y: center.y)
+                    c.rotate(by: .radians(engine.roll))
+                    c.translateBy(x: -center.x, y: -center.y)
+                }
+                engine.drawOutfitBehind(context: c, size: box)
+                engine.draw(context: c, size: box)
+                engine.drawOutfitFront(context: c, size: box)
+            } else {
+                engine.draw(context: c, size: box)
+            }
         }
     }
 }
@@ -212,12 +230,20 @@ struct HubLiveMochi: View {
     var size: CGFloat = 28
     var state: BotState = .idle
     var outfit: Outfit = .none
+    /// Draws the outfit (the Mochis agents); elsewhere a mini Mochi stays bare.
+    var wearsOutfit = false
 
     var body: some View {
-        HubMochiScene(cast: [HubMochiSpec(color: color, size: size / 0.68, outfit: outfit, state: state, roams: false)])
+        let w = size / 0.68
+        let dressed = wearsOutfit && outfit != .none
+        // room above the head for a hat; the Mochi stays where it was
+        let h = dressed ? w * 1.5 : w
+        HubMochiScene(cast: [HubMochiSpec(color: color, size: w, outfit: outfit, state: state, roams: false,
+                                          wearsOutfit: wearsOutfit)])
             // the scene keeps its cast, so a new colour, outfit or state makes a new scene
             .id("\(color)|\(outfit.rawValue)|\(state.rawValue)")
-            .frame(width: size / 0.68, height: size / 0.68)
+            .frame(width: w, height: h)
+            .offset(y: -(h - w) / 2)
             .frame(width: size, height: size * 0.75)
     }
 }
