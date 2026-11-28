@@ -11,7 +11,7 @@ import path from "node:path";
 import type { BrainConfig } from "../src/config.js";
 import { rawDbPath } from "../src/rawindex.js";
 import {
-  applyMerge, buildPatternPrompt, collectProjects, findPatterns, generateSkill, installSkill,
+  applyMerge, buildPatternPrompt, buildSkillPrompt, collectProjects, findPatterns, generateSkill, installSkill,
   isProgrammatic, parsePatternReply, parseSkillReply, readPatterns, slug,
 } from "../src/patterns.js";
 
@@ -118,5 +118,12 @@ describe("patterns", () => {
     expect(out[0]!.count).toBe(5);                // a b c d e, c counted once
     expect(out[0]!.projet).toBe("claude.ai, Reels");
     expect(out[1]!.id).toBe(list[2]!.id);         // a task alone keeps its id
+  });
+
+  it("tells the skill writer that the newest conversation wins and to invent no link", () => {
+    const pat = { id: "x", nom: "Refaire un Reel", description: "d", projet: "reels", conversations: [], count: 3, freqJours: 2, histogram: [] };
+    const prompt = buildSkillPrompt(pat as any, "### 2026-11-28 — t\nMOI : salut");
+    expect(prompt).toMatch(/la plus récente l'emporte/);
+    expect(prompt).toMatch(/N'écris aucun lien/);
   });
 });

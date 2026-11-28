@@ -378,7 +378,8 @@ export function skillMaterial(config: BrainConfig, pattern: SkillPattern, budget
 export function buildSkillPrompt(pattern: SkillPattern, material: string, language = "fr"): string {
   return `${INTERNAL_MARKER}
 Un utilisateur demande régulièrement la même tâche à Claude : « ${pattern.nom} » (${pattern.description}),
-dans son projet « ${pattern.projet} », ${pattern.count} fois. Voici ses dernières conversations sur cette tâche :
+dans son projet « ${pattern.projet} », ${pattern.count} fois. Voici ses dernières conversations sur cette tâche,
+de la plus récente à la plus ancienne :
 
 ${material}
 
@@ -386,6 +387,9 @@ ${material}
 Tire tout de ces conversations : ce qu'il fournit à chaque fois, les étapes, ses préférences et ses
 corrections (ce qu'il a redemandé, refusé ou fait refaire), le format du résultat. N'invente rien qu'on ne
 voit pas dans les conversations. Pas de secret, pas de clé, pas de chemin personnel.
+Ses habitudes changent : quand deux conversations se contredisent, la plus récente l'emporte, et tu
+n'écris que la règle actuelle. N'écris aucun lien, URL, nom de domaine ou @ qui n'apparaît pas tel quel,
+lettre pour lettre, dans ses messages (MOI) ; dans le doute, laisse-le de côté.
 
 Format (Markdown), langue : ${language} :
 ---
