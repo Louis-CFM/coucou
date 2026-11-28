@@ -312,6 +312,15 @@ private struct MochiMarkdown: View {
                 case .paragraph:
                     Text(inline(b.text)).font(.system(size: 13)).foregroundColor(HubTheme.body)
                         .fixedSize(horizontal: false, vertical: true)
+                case .quote:
+                    HStack(alignment: .top, spacing: 10) {
+                        RoundedRectangle(cornerRadius: 1.5).fill(Color(hex: "#A78BFA").opacity(0.7)).frame(width: 3)
+                        Text(inline(b.text)).font(.system(size: 13)).italic().foregroundColor(HubTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                case .rule:
+                    HubDivider().padding(.vertical, 4)
                 }
             }
         }
@@ -319,13 +328,15 @@ private struct MochiMarkdown: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    enum Kind { case title, bullet, paragraph }
+    enum Kind { case title, bullet, paragraph, quote, rule }
     struct Block { let kind: Kind; let text: String }
 
     private var blocks: [Block] {
         text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { raw in
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { return nil }
+            if line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 { return Block(kind: .rule, text: "") }
+            if line.hasPrefix(">") { return Block(kind: .quote, text: line.dropFirst().trimmingCharacters(in: .whitespaces)) }
             if line.hasPrefix("#") { return Block(kind: .title, text: line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)) }
             if line.hasPrefix("- ") || line.hasPrefix("* ") { return Block(kind: .bullet, text: String(line.dropFirst(2))) }
             if let r = line.range(of: #"^\d+\. "#, options: .regularExpression) { return Block(kind: .bullet, text: String(line[r.upperBound...])) }
