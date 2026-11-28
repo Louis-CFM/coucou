@@ -195,7 +195,10 @@ final class GalaxyModel: ObservableObject {
     @Published var resumeCopied = false
 
     // Simulation state (not published: changes every frame)
-    struct Cam { var yaw = 0.0, pitch = 0.0, zoom = 1.0, tx = 0.0, ty = 0.0 }
+    /// Arrival framing (and the one Recenter goes back to): the whole galaxy in view, with room
+    /// around it — the same as one press on − from the old framing
+    nonisolated static let homeZoom = 1.0 / 1.5
+    struct Cam { var yaw = 0.0, pitch = 0.0, zoom = GalaxyModel.homeZoom, tx = 0.0, ty = 0.0 }
     struct Fly { let t0: Double; let d: Double; let from: Cam; let to: Cam }
     struct Signal { var a: Int; var b: Int; var t: Double; var sp: Double; var hops: Int }
     var cam = Cam()
@@ -290,7 +293,7 @@ final class GalaxyModel: ObservableObject {
         return (hx + (dx * c - dy * s) * k, hy + (dx * s + dy * c) * k, min(1, max(0, (d * k - hr * 1.02) / (hr * 0.6))))
     }
 
-    /// Framing: seen as a whole, the disc fills the height (it overflows a little): the memory feels huge.
+    /// Framing: at zoom 1 the disc fills the height (it overflows a little); the page opens at homeZoom.
     var scale: Double { cam.zoom * min(size.width, size.height) / (2 * (scene?.rOut ?? 600) * 0.95) }
 
     func spun(_ x: Double, _ y: Double) -> (Double, Double) {

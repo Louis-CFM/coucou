@@ -177,7 +177,8 @@ const MAX_AGE = 400;
 // Le disque tourne lentement sur lui-même autour du trou noir (spin).
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
-const cam = { yaw: 0, pitch: 0, zoom: 1, tx: 0, ty: 0 };
+const HOME_ZOOM = 1 / 1.5;   // arrival framing: the whole galaxy, with room around it
+const cam = { yaw: 0, pitch: 0, zoom: HOME_ZOOM, tx: 0, ty: 0 };
 let spin = 0, fly = null, paused = false, grow = 1, sel = -1, hover = -1, inGroup = -1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth * DPR; H = cv.clientHeight * DPR; cv.width = W; cv.height = H; buildNebula(); }
 addEventListener('resize', resize);
@@ -719,7 +720,7 @@ function enterGroup(gi) {
 }
 function leaveGroup() {
   inGroup = -1; select(-1);
-  fly = { t0: performance.now(), d: 1000, from: { ...cam }, to: { tx: 0, ty: 0, zoom: 1, yaw: 0, pitch: 0 } };
+  fly = { t0: performance.now(), d: 1000, from: { ...cam }, to: { tx: 0, ty: 0, zoom: HOME_ZOOM, yaw: 0, pitch: 0 } };
   document.getElementById('back').style.display = 'none'; document.getElementById('brand').style.display = 'block';
 }
 
