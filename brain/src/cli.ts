@@ -1324,6 +1324,7 @@ program
     const config = loadConfig();
     const { generateSkill } = await import("./patterns.js");
     const { runClaude } = await import("./digest.js");
+    if (!opts.json) console.log("\n  Claude relit les conversations de cette tâche et écrit le skill (1 à 3 minutes)…");
     try {
       const r = generateSkill(config, id, (prompt, model) => runClaude(prompt, model));
       if (opts.json) { console.log(JSON.stringify(r)); return; }
