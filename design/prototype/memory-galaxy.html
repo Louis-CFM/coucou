@@ -324,18 +324,25 @@ function initBH() {
   const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   bhGL = { c, gl, u: { res: gl.getUniformLocation(pr, 'uRes'), time: gl.getUniformLocation(pr, 'uTime'), elev: gl.getUniformLocation(pr, 'uElev'), q: gl.getUniformLocation(pr, 'uQ') } };
 }
-// PORT — étoiles de champ : 1 800 petites étoiles blanches qui ne sont PAS des souvenirs (on ne peut pas
-// cliquer dessus). Plus serrées près du trou noir (il n'y a jamais de vide autour de lui), plus rares au
-// loin. Elles sont dans le plan de la mémoire et tournent avec tout le reste (spin), très lentement.
-const field = Array.from({ length: 1800 }, () => {
-  const near = Math.random() < 0.6;
-  const r = near ? BH_R * 2.2 + (-Math.log(1 - Math.random() * 0.98)) * R_OUT * 0.16 : Math.sqrt(Math.random()) * R_OUT * 1.08;
-  return { r: Math.max(BH_R * 2.2, r), a: Math.random() * 6.283, s: 0.5 + Math.random() * 0.6, al: (near ? 0.3 : 0.15) + Math.random() * 0.45 };
+// PORT — étoiles de champ : 2 000 petites étoiles blanches qui ne sont PAS des souvenirs (on ne peut pas
+// cliquer dessus). Elles tournent avec tout le reste (spin), très lentement.
+// - 35 % forment un nuage épais DANS la gravité du trou noir : à plat jusqu'à ~12 rayons d'ombre, et en
+//   hauteur (z, σ 1,3 rayon). Comme elles ont du relief, dès qu'on tourne elles passent derrière le trou
+//   noir, et la lentille les courbe en arcs et en anneau autour de lui : c'est là que c'est le plus beau ;
+// - 65 % sont semées dans tout le disque de la mémoire, à plat.
+const field = Array.from({ length: 2000 }, () => {
+  const near = Math.random() < 0.35;
+  if (near) {
+    const r = BH_R * (0.2 + Math.min(11.5, -Math.log(1 - Math.random() * 0.995) * 3.2));
+    return { r, a: Math.random() * 6.283, z: gauss() * BH_R * 1.3, s: 0.5 + Math.random() * 0.6, al: 0.25 + Math.random() * 0.45 };
+  }
+  return { r: Math.sqrt(Math.random()) * R_OUT * 1.08, a: Math.random() * 6.283, z: gauss() * 6, s: 0.5 + Math.random() * 0.6, al: 0.15 + Math.random() * 0.45 };
 });
 // PORT — lentille gravitationnelle, à l'écran : tout ce qui est dans le plan (souvenirs, liens, étoiles de
 // champ, comètes) est vu à travers le trou noir. Chaque point est repoussé loin du centre (image principale
-// d'une lentille ponctuelle, rayon d'Einstein θE = 2,4 × le rayon de l'ombre) et brille un peu plus près
-// de l'anneau ; les étoiles de champ ont aussi leur image secondaire, retournée, collée autour de l'ombre.
+// d'une lentille ponctuelle, rayon d'Einstein θE = 1,6 × le rayon de l'ombre) et brille un peu plus près
+// de l'anneau ; les étoiles de champ y sont aussi étirées en petits arcs (le long de l'anneau) et ont leur
+// image secondaire, retournée, collée autour de l'ombre.
 // Comme c'est calculé à l'écran, la lumière suit le trou noir quand on se déplace ou qu'on tourne.
 let LX = 0, LY = 0, LE = 1;
 function lens(out) {
@@ -412,17 +419,27 @@ function frame(now) {
   if (neb) { const s = Math.max(W, H) * 1.6, ox = -cam.yaw * W * 0.12 - (s - W) / 2, oy = cam.pitch * H * 0.12 - (s - H) / 2; ctx.globalAlpha = 0.45; ctx.drawImage(neb, ox, oy, s, s); ctx.globalAlpha = 1; }
   for (const s of stars) { const x = ((s.x - cam.yaw * 0.05) % 1 + 1) % 1 * W, y = ((s.y + cam.pitch * 0.05) % 1 + 1) % 1 * H; ctx.fillStyle = `rgba(255,255,255,${s.a * 0.7})`; ctx.fillRect(x, y, s.r * DPR, s.r * DPR); }
 
-  project(0, 0, 0, tmp); LX = tmp[0]; LY = tmp[1]; LE = Math.max(1, 2.4 * BH_R * scale() * tmp[2]);
-  // étoiles de champ (image principale + image secondaire près de l'ombre)
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  project(0, 0, 0, tmp); LX = tmp[0]; LY = tmp[1]; LE = Math.max(1, 1.6 * BH_R * scale() * tmp[2]);
+  // étoiles de champ, à travers la lentille : chaque image est un petit trait le long de l'anneau, d'autant
+  // plus long que la lentille l'étire (un point loin du trou noir, jusqu'à 9 × sa taille contre l'anneau) ; image principale + image secondaire
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  const streaks = new Map(), zs = Math.pow(cam.zoom, 0.3);
+  const streak = (x, y, tx, ty, len, w, a) => { const k = Math.round(Math.min(1, a) * 10); if (k <= 0) return;
+    if (!streaks.has(k)) streaks.set(k, []); streaks.get(k).push([x - tx * len / 2, y - ty * len / 2, x + tx * len / 2, y + ty * len / 2, w]); };
   for (const f of field) {
-    project(Math.cos(f.a) * f.r, Math.sin(f.a) * f.r, 0, tmp);
+    project(Math.cos(f.a) * f.r, Math.sin(f.a) * f.r, f.z, tmp);
     if (tmp[2] <= 0) continue;
     const dx = tmp[0] - LX, dy = tmp[1] - LY, r = Math.hypot(dx, dy) || 1e-3, sq = Math.sqrt(r * r + 4 * LE * LE);
-    const m = lens(tmp), sz = f.s * DPR * Math.pow(cam.zoom, 0.3);
-    ctx.fillStyle = `rgba(255,252,246,${Math.min(1, f.al * m)})`; ctx.fillRect(tmp[0], tmp[1], sz, sz);
-    const k2 = (r - sq) / 2 / r, m2 = m - 1;   // image secondaire : de l'autre côté, à l'intérieur de l'anneau
-    if (m2 > 0.04) { ctx.fillStyle = `rgba(255,246,232,${Math.min(1, f.al * m2)})`; ctx.fillRect(LX + dx * k2, LY + dy * k2, sz, sz); }
+    const tx = -dy / r, ty = dx / r, sz = f.s * DPR * zs, m = lens(tmp);
+    const k1 = (r + sq) / 2 / r, k2 = (sq - r) / 2 / r;   // étirement le long de l'anneau : image principale, secondaire
+    streak(tmp[0], tmp[1], tx, ty, sz * (1 + Math.min(8, (k1 - 1) * 3)), sz, f.al * m);
+    const m2 = m - 1;
+    if (m2 > 0.04) streak(LX - dx * k2, LY - dy * k2, tx, ty, sz * (1 + Math.min(8, k2 * 3)), sz, f.al * m2);
+  }
+  for (const [k, list] of streaks) {
+    ctx.strokeStyle = `rgba(255,250,240,${k / 10})`;
+    const byW = new Map(); for (const sgm of list) { const w = Math.round(sgm[4] * 2) / 2; if (!byW.has(w)) byW.set(w, []); byW.get(w).push(sgm); }
+    for (const [w, sl] of byW) { ctx.lineWidth = w; ctx.beginPath(); for (const [x0, y0, x1, y1] of sl) { ctx.moveTo(x0, y0); ctx.lineTo(x1 + 0.01, y1); } ctx.stroke(); }
   }
   ctx.restore();
   // PORT — chaque point flotte de ±1,6 autour de sa place, puis passe par la lentille

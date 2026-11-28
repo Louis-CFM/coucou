@@ -241,10 +241,13 @@ final class GalaxyModel: ObservableObject {
     let stars: [(x: Double, y: Double, r: Double, a: Double)] = (0..<420).map { _ in
         (Double.random(in: 0..<1), Double.random(in: 0..<1), Double.random(in: 0.2..<1.1), Double.random(in: 0.15..<0.65))
     }
-    /// Field stars: 1 800 small white stars that are NOT memories (not clickable). Denser near the
-    /// black hole (never a void around it), sparser far out. In the plane of the memory, they turn
-    /// with everything else (spin), very slowly. Built when the scene arrives (they need its radius).
-    var field: [(r: Double, a: Double, s: Double, al: Double)] = []
+    /// Field stars: 2 000 small white stars that are NOT memories (not clickable). They turn with
+    /// everything else (spin), very slowly. Built when the scene arrives (they need its radius).
+    /// - 35 % form a thick cloud INSIDE the black hole's gravity: flat out to ~12 shadow radii and in
+    ///   height (z, σ 1.3 radius). Having depth, they pass behind the black hole as soon as you turn,
+    ///   and the lens bends them into arcs and a ring around it: that is where it looks best;
+    /// - 65 % are scattered over the whole disc of the memory, flat.
+    var field: [(r: Double, a: Double, z: Double, s: Double, al: Double)] = []
 
     static let graphPath = "\(NSHomeDirectory())/CoucouBrain/.state/graph.json"
     private static var cache: (scene: GalaxyScene, mtime: Date?)?
@@ -280,12 +283,15 @@ final class GalaxyModel: ObservableObject {
         mag = Array(repeating: 1, count: n)
         signals = (0..<(s.edgeA.isEmpty ? 0 : 50)).map { _ in newSignal(from: nil, random: true) }
         let bhR = GalaxyRenderer.bhR, rOut = s.rOut
-        field = (0..<1800).map { _ in
-            let near = Double.random(in: 0..<1) < 0.6
-            let r = near ? bhR * 2.2 - log(1 - Double.random(in: 0..<0.98)) * rOut * 0.16
-                         : sqrt(Double.random(in: 0..<1)) * rOut * 1.08
-            return (r: max(bhR * 2.2, r), a: Double.random(in: 0..<(2 * .pi)), s: Double.random(in: 0.5..<1.1),
-                    al: (near ? 0.3 : 0.15) + Double.random(in: 0..<0.45))
+        let gauss = { sqrt(-2 * log(max(1e-9, Double.random(in: 0..<1)))) * cos(2 * .pi * Double.random(in: 0..<1)) }
+        field = (0..<2000).map { _ in
+            if Double.random(in: 0..<1) < 0.35 {
+                let r = bhR * (0.2 + min(11.5, -log(1 - Double.random(in: 0..<0.995)) * 3.2))
+                return (r: r, a: Double.random(in: 0..<(2 * .pi)), z: gauss() * bhR * 1.3,
+                        s: Double.random(in: 0.5..<1.1), al: 0.25 + Double.random(in: 0..<0.45))
+            }
+            return (r: sqrt(Double.random(in: 0..<1)) * rOut * 1.08, a: Double.random(in: 0..<(2 * .pi)), z: gauss() * 6,
+                    s: Double.random(in: 0.5..<1.1), al: 0.15 + Double.random(in: 0..<0.45))
         }
     }
 
@@ -297,7 +303,7 @@ final class GalaxyModel: ObservableObject {
 
     /// Gravitational lens, on screen: everything in the plane (memories, links, field stars, comets) is
     /// seen through the black hole. Each point is pushed away from the centre (main image of a point
-    /// lens, Einstein radius = 2.4 × the shadow radius) and shines a bit more near the ring. Computed on
+    /// lens, Einstein radius = 1.6 × the shadow radius) and shines a bit more near the ring. Computed on
     /// screen, so the light follows the black hole when you move or turn around.
     func lens(_ x: Double, _ y: Double) -> (x: Double, y: Double, m: Double) {
         let dx = x - lx, dy = y - ly, r = max(1e-3, hypot(dx, dy)), sq = sqrt(r * r + 4 * le * le)
@@ -311,11 +317,11 @@ final class GalaxyModel: ObservableObject {
     }
 
     /// world (flat plane) → screen: disk spin, translation to the target, yaw, pitch, perspective.
-    func project(_ x: Double, _ y: Double) -> (x: Double, y: Double, f: Double) {
+    func project(_ x: Double, _ y: Double, _ z: Double = 0) -> (x: Double, y: Double, f: Double) {
         let r = spun(x, y)
         let px = r.0 - cam.tx, py = r.1 - cam.ty
         let cy = cos(cam.yaw), sy = sin(cam.yaw), cp = cos(cam.pitch), sp = sin(cam.pitch)
-        let x1 = px * cy, z1 = -px * sy
+        let x1 = px * cy + z * sy, z1 = -px * sy + z * cy
         let y1 = py * cp - z1 * sp, z2 = py * sp + z1 * cp
         let k = scale, f = Self.F / max(150, Self.F + z2)
         return (size.width / 2 + x1 * k * f, size.height / 2 + y1 * k * f, f)
@@ -349,7 +355,7 @@ final class GalaxyModel: ObservableObject {
         }
         // the lens follows the black hole on screen
         let hole = project(0, 0)
-        lx = hole.x; ly = hole.y; le = max(1, 2.4 * GalaxyRenderer.bhR * scale * hole.f)
+        lx = hole.x; ly = hole.y; le = max(1, 1.6 * GalaxyRenderer.bhR * scale * hole.f)
         // every point floats ±1.6 around its place, then goes through the lens
         let maxAge = s.maxAge
         for i in s.nodes.indices {
@@ -624,28 +630,34 @@ enum GalaxyRenderer {
         drawLabels(&ctx, m: m, s: s, bh: bh)
     }
 
-    // Field stars, through the lens: main image (pushed out, brighter near the ring) and secondary image
-    // (on the other side, inside the ring, hugging the shadow).
+    // Field stars, through the lens: each image is a small stroke along the ring, the longer the more the
+    // lens stretches it (a dot far from the black hole, up to 9 × its size against the ring); main image
+    // (pushed out, brighter near the ring) and secondary image (other side, inside the ring).
     static func drawField(_ ctx: inout GraphicsContext, m: GalaxyModel) {
         var l = ctx; l.blendMode = .plusLighter
-        var main: [Int: Path] = [:], second: [Int: Path] = [:]
+        var paths: [Int: Path] = [:]          // key = alpha step (1…10) × 100 + width step (half points)
         let W = m.size.width, H = m.size.height, zs = pow(m.cam.zoom, 0.3)
+        func streak(_ x: Double, _ y: Double, _ tx: Double, _ ty: Double, _ len: Double, _ w: Double, _ a: Double) {
+            let ak = Int((min(1, a) * 10).rounded()); guard ak > 0 else { return }
+            guard x > -10 && y > -10 && x < W + 10 && y < H + 10 else { return }
+            let key = ak * 100 + Int((w * 2).rounded())
+            paths[key, default: Path()].move(to: CGPoint(x: x - tx * len / 2, y: y - ty * len / 2))
+            paths[key, default: Path()].addLine(to: CGPoint(x: x + tx * len / 2 + 0.01, y: y + ty * len / 2))
+        }
         for f in m.field {
-            let p = m.project(cos(f.a) * f.r, sin(f.a) * f.r)
+            let p = m.project(cos(f.a) * f.r, sin(f.a) * f.r, f.z)
             guard p.f > 0 else { continue }
             let dx = p.x - m.lx, dy = p.y - m.ly, r = max(1e-3, hypot(dx, dy)), sq = sqrt(r * r + 4 * m.le * m.le)
-            let q = m.lens(p.x, p.y), sz = f.s * zs
-            if q.x > -4 && q.y > -4 && q.x < W + 4 && q.y < H + 4 {
-                main[Int((min(1, f.al * q.m) * 10).rounded()), default: Path()].addRect(CGRect(x: q.x, y: q.y, width: sz, height: sz))
-            }
-            let k2 = (r - sq) / 2 / r, m2 = q.m - 1
-            if m2 > 0.04 {
-                second[Int((min(1, f.al * m2) * 10).rounded()), default: Path()]
-                    .addRect(CGRect(x: m.lx + dx * k2, y: m.ly + dy * k2, width: sz, height: sz))
-            }
+            let tx = -dy / r, ty = dx / r, sz = f.s * zs, q = m.lens(p.x, p.y)
+            let k1 = (r + sq) / 2 / r, k2 = (sq - r) / 2 / r    // stretch along the ring: main, secondary image
+            streak(q.x, q.y, tx, ty, sz * (1 + min(8, (k1 - 1) * 3)), sz, f.al * q.m)
+            let m2 = q.m - 1
+            if m2 > 0.04 { streak(m.lx - dx * k2, m.ly - dy * k2, tx, ty, sz * (1 + min(8, k2 * 3)), sz, f.al * m2) }
         }
-        for (k, path) in main { l.fill(path, with: .color(Color(red: 1, green: 252 / 255, blue: 246 / 255).opacity(Double(k) / 10))) }
-        for (k, path) in second { l.fill(path, with: .color(Color(red: 1, green: 246 / 255, blue: 232 / 255).opacity(Double(k) / 10))) }
+        for (key, path) in paths {
+            l.stroke(path, with: .color(Color(red: 1, green: 250 / 255, blue: 240 / 255).opacity(Double(key / 100) / 10)),
+                     style: StrokeStyle(lineWidth: Double(key % 100) / 2, lineCap: .round))
+        }
     }
 
     // Comets: 5 circles crossing the galaxy (0.45 to 1.05 × its radius), one turn in 35 to 70 s, continuous trail.
