@@ -54,6 +54,12 @@ describe("layoutGalaxy", () => {
     const d = hubs.map(h => Math.hypot(h.x, h.y));
     expect(Math.max(...d) - Math.min(...d)).toBeGreaterThan(100);
   });
+  it("galaxy cores are far enough apart for their names", () => {
+    const big = hubs.filter(h => out.nodes.filter(n => n.projet === h.label && n.kind !== "projet").length >= 20);
+    for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+      expect(Math.hypot(big[i]!.x - big[j]!.x, big[i]!.y - big[j]!.y)).toBeGreaterThan(80);
+    }
+  });
   it("no hub starburst: a hub has at most 8 conversations + moi", () => {
     for (const h of hubs) expect(out.edges.filter(e => e.from === h.id || e.to === h.id).filter(e => (e.from === "moi" || e.to === "moi") === false).length).toBeLessThanOrEqual(8 + out.nodes.filter(n => n.projet === h.label && n.kind !== "conv" && n.kind !== "projet").length);
     expect(out.edges.some(e => (e.from === "moi" && e.to === "people_x") || (e.to === "moi" && e.from === "people_x"))).toBe(false);

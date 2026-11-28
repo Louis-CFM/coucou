@@ -171,8 +171,9 @@ export function layoutGalaxy(data: GraphData): GraphData {
     hub.x = pts.length ? pts.reduce((s, p) => s + p.x, 0) / pts.length : g.sx;
     hub.y = pts.length ? pts.reduce((s, p) => s + p.y, 0) / pts.length : g.sy;
     if (Math.hypot(hub.x, hub.y) < HOLE_CLEAR) { hub.x = g.sx; hub.y = g.sy; }
-    relax(g, nById);
   });
+  separateHubs(groups, nById, R);
+  groups.forEach(g => relax(g, nById));
 
   // ── 5. links ───────────────────────────────────────────────────────────────
   const edges: GraphEdge[] = [];
@@ -210,6 +211,29 @@ export function layoutGalaxy(data: GraphData): GraphData {
   }
   for (const n of nodes) { n.x = Math.round(n.x * 10) / 10; n.y = Math.round(n.y * 10) / 10; n.z = 0; }
   return { nodes, edges };
+}
+
+/**
+ * Galaxy cores far enough apart that their names (written under them) never touch: two small
+ * territories side by side can have their centres almost on top of each other. Biggest galaxies
+ * first keep their centre; a core too close to one already placed moves to the point of its own
+ * territory nearest its centre that is far enough from every placed core.
+ */
+export function separateHubs(groups: Group[], nById: Map<string, GraphNode>, R: number): void {
+  const minD = Math.max(90, R * 0.2);
+  const placed: GraphNode[] = [];
+  for (const g of groups) {                                   // already sorted, biggest first
+    const hub = nById.get(g.hub)!;
+    const far = (x: number, y: number) => placed.every(p => Math.hypot(p.x - x, p.y - y) >= minD);
+    if (!far(hub.x, hub.y)) {
+      const cx = hub.x, cy = hub.y;
+      const spots = g.members.map(id => nById.get(id)!)
+        .filter(p => far(p.x, p.y) && Math.hypot(p.x, p.y) >= HOLE_CLEAR)
+        .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      if (spots[0]) { hub.x = spots[0].x + 6; hub.y = spots[0].y + 6; }   // relax then clears room around it
+    }
+    placed.push(hub);
+  }
 }
 
 /** Collision relaxation inside one galaxy (spatial grid, 24 passes); hubs do not move. */

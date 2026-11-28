@@ -1015,7 +1015,10 @@ private struct GalaxyChrome: View {
                         .modifier(ChromeHover(model: model))
                 }
                 Spacer()
+                // the map's controls go away while Home is open (they control nothing there)
                 controls
+                    .opacity(model.dashboard ? 0 : 1)
+                    .allowsHitTesting(!model.dashboard)
             }
             .padding(16)
 
@@ -1027,7 +1030,9 @@ private struct GalaxyChrome: View {
             if model.dashboard {
                 GalaxyDashboard(model: model)
                     .modifier(ChromeHover(model: model))
-                    .padding(.top, 54).padding(.horizontal, 20).padding(.bottom, 64)
+                    // lower than before, away from "Memory · Home · Memories"; the bottom is free now
+                    // that the controls are hidden
+                    .padding(.top, 76).padding(.horizontal, 20).padding(.bottom, 28)
                     .transition(.opacity)
             }
         }
