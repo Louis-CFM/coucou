@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 — unreleased
+<!-- Kept for the release that comes out with Botan, the device, and the iPhone app's 3.0 (Coucou & Botan):
 
 Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Coucou & Botan).
 
@@ -11,6 +11,16 @@ Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Cou
 - **Your services on the iPhone, in detail** — your Mac also writes the totals of Stripe's last 12 months (received, payments, failed, refunded, paid out), reads an older month when the iPhone asks, and sends Cal.com, n8n, Resend, Notion, Crypto and, in the GitHub build, Mail. No key ever leaves your Mac
 - **Denied stays denied** — an action you turned down on the iPhone, on Botan or in the notch shows as *Denied* in the iPhone's turn: it never ran
 - **The relay** forwards a Live Activity to the app its token belongs to (Coucou or Botan), from an allowlist
+-->
+
+## 0.7.0 — November 29, 2026
+
+- **Memory** *(GitHub build, optional)* — a new section of the Coucou window that remembers your Claude Code sessions and your Claude conversations (import your Claude.ai export in Memory → Sources). **Search** finds a past discussion in a second, **Graph** shows your projects as a galaxy you fly through, **Patterns** spots the tasks you keep asking Claude and writes their skill, and **Usage** shows which memories help the most, which you never use, and archives those in a click. Claude Code reads it too, at the start of a session and through an MCP server, only what relates to what you ask (Memory → Sources → What Claude Code receives). Everything stays on your Mac, secrets masked. Install it once: `npm install -g coucou-brain`, then `brain index`
+- **Mochis, small agents that work from your memory** *(GitHub build)* — Mochis → Team → **New Mochi**: say what it writes and when (on demand, every day or on weekdays at a time you pick), and give it a colour and an outfit. The first one is ready to turn on: a **morning brief** of what moved on your projects, your open tasks and the memories that contradict each other. When a Mochi is done it shows up in the notch in its own colours, and **Read** opens its result in Mochis → Results. A Mochi can only write — no tools, no files, no internet — and it runs on your Claude subscription through Claude Code, or on an Anthropic API key kept in the Keychain, within a daily number of runs you set
+- **A Mochi that drafts your replies** *(GitHub build)* — When: *When a mail arrives*, for your VIPs, every mail, or mails containing a word. With Mail open, it writes the reply from what your memory knows of the sender and the project; **Open the draft** opens Mail's reply with the draft pasted in, and you send it yourself. A Mochi never sends anything
+- **Make a task into a Mochi** *(GitHub build)* — Memory → Patterns → **Make it a Mochi** on a task you keep asking Claude: Claude rereads those conversations and writes the Mochi, which opens in its editor for you to check before it's saved
+- **A shorter sidebar** — the sections of the Coucou window fold, one open at a time: the one of the page you're on
+- **Asleep, Mochi closes his eyes properly** — two small arcs, well apart, everywhere he sleeps (on a small Mochi they used to meet in the middle)
 
 ## 0.6.2 — November 24, 2026
 

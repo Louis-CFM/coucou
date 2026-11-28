@@ -48752,22 +48752,22 @@
     "hub.mochis.error" : {
       "extractionState" : "manual",
       "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعذّر الوصول إلى brain. حدّثه («npm run build» داخل brain) ثم عد." } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "brain-এ পৌঁছানো গেল না। আপডেট করুন (brain-এ «npm run build»), তারপর ফিরে আসুন।" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "brain ist nicht erreichbar. Aktualisiere es („npm run build“ in brain) und komm zurück." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't reach brain. Update it (“npm run build” in brain), then come back." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudo contactar con brain. Actualízalo («npm run build» en brain) y vuelve." } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Impossible de joindre brain. Mets-le à jour (« npm run build » dans brain), puis reviens." } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "brain तक नहीं पहुँच सके। इसे अपडेट करें (brain में “npm run build”), फिर लौटें।" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak bisa menghubungi brain. Perbarui (“npm run build” di brain), lalu kembali." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "brain に接続できませんでした。更新して（brain で「npm run build」）、また開いてください。" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "brain에 연결하지 못했어요. 업데이트한 뒤(brain에서 “npm run build”) 다시 와 주세요." } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Não foi possível acessar o brain. Atualize (“npm run build” no brain) e volte." } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не удалось связаться с brain. Обнови его («npm run build» в brain) и вернись." } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ติดต่อ brain ไม่ได้ อัปเดต (“npm run build” ใน brain) แล้วกลับมาใหม่" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "brain'e ulaşılamadı. Güncelle (brain içinde “npm run build”), sonra geri gel." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法连接 brain。请更新（在 brain 中运行“npm run build”）后再回来。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法連接 brain。請更新（在 brain 中執行「npm run build」）後再回來。" } }
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعذّر الوصول إلى brain. ثبّته أو حدّثه عبر « npm install -g coucou-brain »، ثم عُد." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "brain-এ পৌঁছানো যায়নি। « npm install -g coucou-brain » দিয়ে ইনস্টল বা আপডেট করো, তারপর ফিরে এসো।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "brain ist nicht erreichbar. Installiere oder aktualisiere es mit « npm install -g coucou-brain » und komm dann zurück." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't reach brain. Install or update it with “npm install -g coucou-brain”, then come back." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudo acceder a brain. Instálalo o actualízalo con « npm install -g coucou-brain » y vuelve." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Impossible de joindre brain. Installe-le ou mets-le à jour avec « npm install -g coucou-brain », puis reviens." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "brain तक नहीं पहुँच सके। « npm install -g coucou-brain » से इंस्टॉल या अपडेट करो, फिर लौटो।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak bisa menjangkau brain. Pasang atau perbarui dengan « npm install -g coucou-brain », lalu kembali." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "brain に接続できません。「npm install -g coucou-brain」でインストールまたは更新してから戻ってください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "brain에 연결할 수 없어요. « npm install -g coucou-brain »로 설치하거나 업데이트한 뒤 돌아오세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Não foi possível acessar o brain. Instale ou atualize com « npm install -g coucou-brain » e volte." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не удалось связаться с brain. Установи или обнови его: « npm install -g coucou-brain », затем вернись." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เข้าถึง brain ไม่ได้ ติดตั้งหรืออัปเดตด้วย « npm install -g coucou-brain » แล้วกลับมาใหม่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "brain'e ulaşılamadı. « npm install -g coucou-brain » ile kur ya da güncelle, sonra geri gel." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法连接 brain。用「npm install -g coucou-brain」安装或更新后再回来。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法連線 brain。用「npm install -g coucou-brain」安裝或更新後再回來。" } }
       }
     },
     "hub.mochis.budget" : {

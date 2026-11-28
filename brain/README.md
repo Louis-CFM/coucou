@@ -1,4 +1,22 @@
-# Coucou Brain
+# coucou-brain
+
+The memory of [Coucou](https://github.com/Louis-CFM/coucou), the Mac app that lives in your notch. It indexes your
+Claude Code sessions and your Claude conversations into a memory on your Mac that you can search, that Claude
+Code can read (hooks and an MCP server), and that your **Mochis**, small agents, work from: a morning brief, a
+draft reply to a mail, a task you keep asking Claude to do. Nothing leaves your Mac; secrets are masked before
+anything goes to the model, which is your own Claude Code.
+
+```bash
+npm install -g coucou-brain
+brain index
+```
+
+Then open Coucou → **Memory** and **Mochis**. Needs Node 20 or later and [Claude Code](https://claude.com/claude-code).
+Your settings live in `~/CoucouBrain/.state/config.json`, so an update keeps them. MIT license.
+
+---
+
+# Coucou Brain (en français)
 
 Transforme les sessions Claude Code et les repos git locaux en un second cerveau structuré — pages Markdown reliées entre elles, éléments extraits par type (décisions, faits, leçons, tâches, préférences, mesures), couverture vérifiable.
 

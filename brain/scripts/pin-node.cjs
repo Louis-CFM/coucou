@@ -5,6 +5,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const out = path.join(__dirname, "..", "dist", "node-path");
+// `npm install` in the repo runs this before any build: nothing to pin yet
+if (!fs.existsSync(path.dirname(out))) process.exit(0);
 try {
   require("better-sqlite3");
   fs.writeFileSync(out, process.execPath + "\n");

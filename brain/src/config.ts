@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import { expandHome } from "./utils.js";
 
 export interface BrainConfig {
@@ -33,7 +34,37 @@ export interface BrainConfig {
   concurrency?: number;
 }
 
-/** Load config: base config.json merged with optional local overrides */
+/**
+ * The user's own settings: ~/CoucouBrain/.state/config.json. It lives with the memory, not in the
+ * package, so an `npm update -g coucou-brain` keeps it (`brain config set` writes there).
+ */
+export function userConfigPath(brainPath = "~/CoucouBrain"): string {
+  return path.join(expandHome(brainPath), ".state", "config.json");
+}
+
+/** The Mac's language ("fr", "en"…), for the prompts and what brain writes, when none is set. */
+export function systemLanguage(): string {
+  const fromEnv = (process.env.LC_ALL || process.env.LANG || "").slice(0, 2).toLowerCase();
+  if (process.platform === "darwin") {
+    try {
+      const r = spawnSync("defaults", ["read", "-g", "AppleLocale"], { encoding: "utf8", timeout: 2000 });
+      const locale = (r.stdout ?? "").trim();
+      if (/^[a-z]{2}/i.test(locale)) return locale.slice(0, 2).toLowerCase();
+    } catch { /* below */ }
+  }
+  if (/^[a-z]{2}$/.test(fromEnv) && fromEnv !== "c") return fromEnv;
+  try { return Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2).toLowerCase() || "en"; } catch { return "en"; }
+}
+
+function readJson(file: string): Partial<BrainConfig> {
+  if (!fs.existsSync(file)) return {};
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; }
+}
+
+/**
+ * Load config: the package's brain.config.json, then brain.config.local.json next to it (a dev
+ * checkout), then the user's ~/CoucouBrain/.state/config.json. No language set → the Mac's.
+ */
 export function loadConfig(): BrainConfig {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   const basePath = path.join(dir, "..", "brain.config.json");
@@ -44,13 +75,10 @@ export function loadConfig(): BrainConfig {
   }
 
   const base: BrainConfig = JSON.parse(fs.readFileSync(basePath, "utf8"));
-
-  if (fs.existsSync(localPath)) {
-    const local: Partial<BrainConfig> = JSON.parse(fs.readFileSync(localPath, "utf8"));
-    return { ...base, ...local };
-  }
-
-  return base;
+  const merged: BrainConfig = { ...base, ...readJson(localPath) };
+  const config: BrainConfig = { ...merged, ...readJson(userConfigPath(merged.brainPath)) };
+  if (!config.language) config.language = systemLanguage();
+  return config;
 }
 
 /** Resolve the brain's state/digestion directory (excluded from ingestion) */

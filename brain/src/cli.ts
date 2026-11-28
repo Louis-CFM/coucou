@@ -11,6 +11,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { spawnSync as _spawnSync } from "node:child_process";
 import path from "node:path";
+import os from "node:os";
 import { loadConfig } from "./config.js";
 import { expandHome, toSlug } from "./utils.js";
 import {
@@ -56,7 +57,7 @@ const program = new Command();
 program
   .name("brain")
   .description("Coucou Brain — digest Claude Code sessions and repos into a Markdown knowledge base")
-  .version("0.1.0");
+  .version("0.7.0");
 
 // ── safety guard ──────────────────────────────────────────────────────────────
 
@@ -1759,7 +1760,7 @@ program
 
   configCmd
     .command("set <key> <value>")
-    .description("Set a config value in brain.config.local.json (keys: depth, dailyLimit, concurrency)")
+    .description("Set a config value in ~/CoucouBrain/.state/config.json (keys: depth, dailyLimit, concurrency)")
     .option("--json", "Output result as JSON")
     .action(async (key: string, value: string, opts: { json?: boolean }) => {
       const validKeys = ["depth", "dailyLimit", "concurrency"];
@@ -1799,9 +1800,10 @@ program
         }
       }
 
-      // Write to brain.config.local.json (next to brain.config.json)
-      const srcDir = path.dirname(new URL(import.meta.url).pathname);
-      const localPath = path.join(srcDir, "..", "brain.config.local.json");
+      // Write to the user's ~/CoucouBrain/.state/config.json (kept across npm updates)
+      const { userConfigPath } = await import("./config.js");
+      const localPath = userConfigPath(loadConfig().brainPath);
+      fs.mkdirSync(path.dirname(localPath), { recursive: true });
       let local: Record<string, unknown> = {};
       if (fs.existsSync(localPath)) {
         try { local = JSON.parse(fs.readFileSync(localPath, "utf8")); } catch {}
@@ -1812,7 +1814,7 @@ program
       if (opts.json) {
         console.log(JSON.stringify({ ok: true, key, value: coerced }));
       } else {
-        console.log(`✓ ${key} = ${coerced} (brain.config.local.json)`);
+        console.log(`✓ ${key} = ${coerced} (${localPath.replace(os.homedir(), "~")})`);
       }
     });
 }

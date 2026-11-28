@@ -1,16 +1,47 @@
 {
-  "name": "@coucou/brain",
-  "version": "0.1.0",
-  "description": "Coucou Brain — digest Claude Code sessions and repos into a local Markdown knowledge base",
+  "name": "coucou-brain",
+  "version": "0.7.0",
+  "description": "The memory of Coucou: indexes your Claude Code sessions and Claude conversations into a local, searchable memory, and runs your Mochis (small agents working from it). Everything stays on your Mac.",
+  "keywords": [
+    "coucou",
+    "claude",
+    "claude-code",
+    "memory",
+    "mcp",
+    "agents",
+    "local"
+  ],
+  "homepage": "https://github.com/Louis-CFM/coucou/tree/main/brain",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Louis-CFM/coucou.git",
+    "directory": "brain"
+  },
+  "bugs": "https://github.com/Louis-CFM/coucou/issues",
+  "license": "MIT",
+  "author": "Louis Raillé",
   "type": "module",
   "bin": {
     "brain": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/node-path",
+    "hooks",
+    "brain.config.json",
+    "scripts/pin-node.cjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsc && node scripts/pin-node.cjs",
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "postinstall": "node scripts/pin-node.cjs",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

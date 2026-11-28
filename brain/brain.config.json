@@ -12,7 +12,6 @@
   "chunkModel": "sonnet",
   "mergeModel": "opus",
   "maxChunkTokens": 100000,
-  "language": "fr",
   "repoAliases": {},
   "activeSessionMinutes": 30,
 

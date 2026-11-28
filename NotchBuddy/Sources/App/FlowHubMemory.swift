@@ -581,7 +581,7 @@ struct HubMemorySearchPage: View {
                         Text(String(localized: "hub.memory.not-installed.detail"))
                             .font(.system(size: 13))
                             .foregroundColor(HubTheme.secondary)
-                        Text(verbatim: "npm install -g @coucou/brain")
+                        Text(verbatim: "npm install -g coucou-brain")
                             .font(.system(size: 13, design: .monospaced))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
