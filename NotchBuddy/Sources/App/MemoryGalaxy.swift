@@ -226,7 +226,10 @@ final class GalaxyModel: ObservableObject {
     /// circle and getting rarer (exponential, over 200 units): they carry on the density of the shader's
     /// sky, so there is no border between "around the black hole" and the rest. Inside the circle, the
     /// shader's stars take over. Built when the scene arrives (they need its radius).
-    var field: [(r: Double, a: Double, s: Double, al: Double)] = []
+    var field: [(r: Double, a: Double, s: Double, al: Double, z: Double)] = []
+    /// Height of each memory above or below the disc's plane: seen edge-on, the galaxy keeps a little
+    /// thickness (a bulge around the black hole, thinner towards the edge) instead of a hairline.
+    var nz: [Double] = []
     /// Where each field star was on screen last frame, and when: moving the camera fast draws
     /// a short streak behind each star (a sense of speed)
     var fieldPrev: [CGPoint] = []
@@ -271,13 +274,34 @@ final class GalaxyModel: ObservableObject {
         signals = (0..<(s.edgeA.isEmpty ? 0 : 50)).map { _ in newSignal(from: nil, random: true) }
         let rOut = s.rOut
         let lensEdge = GalaxyRenderer.bhR * 3.3 * 0.75
-        field = (0..<1800).map { _ in
-            (r: sqrt(Double.random(in: 0..<1)) * rOut * 1.08, a: Double.random(in: 0..<(2 * .pi)),
-             s: Double.random(in: 0.5..<1.1), al: 0.15 + Double.random(in: 0..<0.45))
-        } + (0..<320).map { _ in   // fewer stars around the black hole than before (900)
-            (r: lensEdge - log(1 - Double.random(in: 0..<0.999)) * 200, a: Double.random(in: 0..<(2 * .pi)),
-             s: Double.random(in: 0.5..<1.1), al: 0.2 + Double.random(in: 0..<0.5))
+        nz = s.nodes.indices.map { i in
+            let n = s.nodes[i]
+            if n.kind == .projet || n.kind == .moi { return 0 }   // the galaxy cores stay on the plane
+            return Self.thickness(hypot(n.x, n.y), rOut) * Self.gauss(i, 3.1)
         }
+        let star = { (r: Double, a: Double, s: Double, al: Double, i: Int) -> (r: Double, a: Double, s: Double, al: Double, z: Double) in
+            (r: r, a: a, s: s, al: al, z: Self.thickness(r, rOut) * Self.gauss(i, 7.7))
+        }
+        field = (0..<1800).map { i in
+            star(sqrt(Double.random(in: 0..<1)) * rOut * 1.08, Double.random(in: 0..<(2 * .pi)),
+                 Double.random(in: 0.5..<1.1), 0.15 + Double.random(in: 0..<0.45), i)
+        } + (0..<320).map { i in   // fewer stars around the black hole than before (900)
+            star(lensEdge - log(1 - Double.random(in: 0..<0.999)) * 200, Double.random(in: 0..<(2 * .pi)),
+                 Double.random(in: 0.5..<1.1), 0.2 + Double.random(in: 0..<0.5), 1800 + i)
+        }
+    }
+
+    /// Spread of the disc's height at distance r from the black hole: about 5 % of the radius at the
+    /// centre (the bulge), a little over 1 % at the edge. Just enough to see a volume edge-on.
+    static func thickness(_ r: Double, _ rOut: Double) -> Double {
+        rOut * (0.012 + 0.036 * exp(-r / (0.25 * rOut)))
+    }
+
+    /// A bell-shaped number (most near 0, rarely past ±2.5), the same for the same index every launch.
+    static func gauss(_ i: Int, _ seed: Double) -> Double {
+        func h(_ x: Double) -> Double { let v = sin(x) * 43758.5453; return v - v.rounded(.down) }
+        let u1 = max(1e-6, h(Double(i) * 12.9898 + seed)), u2 = h(Double(i) * 78.233 + seed * 1.7)
+        return max(-2.5, min(2.5, (-2 * log(u1)).squareRoot() * cos(2 * .pi * u2)))
     }
 
     // MARK: Camera (PORT project)
@@ -345,7 +369,8 @@ final class GalaxyModel: ObservableObject {
         let maxAge = s.maxAge
         for i in s.nodes.indices {
             let n = s.nodes[i]
-            let p = project(n.x + sin(now * 0.45 + n.phase) * 1.6, n.y + cos(now * 0.4 + n.phase * 1.3) * 1.6)
+            let p = project(n.x + sin(now * 0.45 + n.phase) * 1.6, n.y + cos(now * 0.4 + n.phase * 1.3) * 1.6,
+                            i < nz.count ? nz[i] : 0)
             let w = warp(p.x, p.y)
             ux[i] = p.x; uy[i] = p.y; px[i] = w.x; py[i] = w.y; pf[i] = p.f; wa[i] = w.a
             let kindOK = kindFilter.isEmpty || kindFilter.contains(n.kind) || n.kind == .projet
@@ -688,7 +713,7 @@ enum GalaxyRenderer {
         let k = dt > 0 && dt < 0.25 ? 0.08 / dt : 0
         m.fieldPrevT = now
         for (fi, f) in m.field.enumerated() {
-            let p = m.project(cos(f.a) * f.r, sin(f.a) * f.r)
+            let p = m.project(cos(f.a) * f.r, sin(f.a) * f.r, f.z)
             let last = m.fieldPrev[fi]
             m.fieldPrev[fi] = CGPoint(x: p.x, y: p.y)
             guard p.f > 0, p.x > -4, p.y > -4, p.x < W + 4, p.y < H + 4 else { continue }
@@ -992,6 +1017,26 @@ struct HubMemoryGraphPage: View {
 
 // MARK: - Interface around the galaxy (glass, Coucou style)
 
+extension View {
+    /// The panels that open over the galaxy (Memories, a memory's page, Home): Liquid Glass on
+    /// macOS 26, darkened a little so the words stay readable over the stars; before macOS 26, the
+    /// dark material they had.
+    @ViewBuilder
+    func galaxyGlass(cornerRadius: CGFloat, fill: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(macOS 26.0, *) {
+            self
+                .glassEffect(.regular.tint(Color.black.opacity(0.38)), in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.06)))
+        } else {
+            self
+                .background(shape.fill(fill))
+                .background(.ultraThinMaterial, in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.09)))
+        }
+    }
+}
+
 private struct GlassCapsule: ViewModifier {
     func body(content: Content) -> some View {
         content
@@ -1199,9 +1244,7 @@ private struct GalaxySidePanel: View {
             .scrollIndicators(.never)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.82)))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+        .galaxyGlass(cornerRadius: 16, fill: Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.82))
     }
 
     @ViewBuilder private var list: some View {
@@ -1456,9 +1499,7 @@ private struct GalaxyDashboard: View {
                 .padding(.horizontal, 22).padding(.vertical, 20)
             }
             .frame(maxWidth: 1040)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(red: 13 / 255, green: 14 / 255, blue: 17 / 255).opacity(0.92)))
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+            .galaxyGlass(cornerRadius: 18, fill: Color(red: 13 / 255, green: 14 / 255, blue: 17 / 255).opacity(0.92))
         }
     }
 
