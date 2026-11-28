@@ -48644,6 +48644,552 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部找回" } }
       }
     },
+    "hub.mochis.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "وكلاء صغار يعملون انطلاقًا من ذاكرتك. حاليًا يقرؤون ويكتبون فقط؛ لا يخرج شيء من جهاز Mac دون نقرة منك." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ছোট এজেন্ট যারা আপনার স্মৃতি থেকে কাজ করে। আপাতত শুধু পড়ে আর লেখে; আপনার ক্লিক ছাড়া কিছুই Mac থেকে বের হয় না।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Kleine Agenten, die mit deiner Erinnerung arbeiten. Vorerst lesen und schreiben sie nur; nichts verlässt deinen Mac ohne deinen Klick." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Small agents that work from your memory. For now they read and write; nothing leaves your Mac without your click." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pequeños agentes que trabajan a partir de tu memoria. Por ahora leen y escriben; nada sale de tu Mac sin tu clic." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "De petits agents qui travaillent à partir de ta mémoire. Pour l'instant ils lisent et écrivent ; rien ne quitte ton Mac sans ton clic." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "छोटे एजेंट जो आपकी याददाश्त से काम करते हैं। अभी वे सिर्फ़ पढ़ते और लिखते हैं; आपके क्लिक के बिना कुछ भी Mac से बाहर नहीं जाता।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Agen kecil yang bekerja dari ingatanmu. Untuk saat ini mereka hanya membaca dan menulis; tidak ada yang keluar dari Mac tanpa klikmu." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あなたの記憶をもとに働く小さなエージェント。今は読んで書くだけで、あなたのクリックなしに Mac の外へは何も出ません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "기억을 바탕으로 일하는 작은 에이전트예요. 지금은 읽고 쓰기만 하고, 클릭 없이는 아무것도 Mac 밖으로 나가지 않아요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Pequenos agentes que trabalham a partir da sua memória. Por enquanto só leem e escrevem; nada sai do seu Mac sem o seu clique." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Маленькие агенты, которые работают с твоей памятью. Пока они только читают и пишут; без твоего клика ничего не покидает Mac." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เอเจนต์ตัวเล็กที่ทำงานจากความจำของคุณ ตอนนี้แค่อ่านและเขียน ไม่มีอะไรออกจาก Mac โดยไม่มีการคลิกของคุณ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hafızandan çalışan küçük ajanlar. Şimdilik sadece okuyup yazıyorlar; senin tıklaman olmadan hiçbir şey Mac'inden çıkmaz." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "根据你的记忆工作的小智能体。目前它们只读和写；没有你的点击，什么都不会离开你的 Mac。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "根據你的記憶工作的小代理。目前它們只讀和寫；沒有你的點按，什麼都不會離開你的 Mac。" } }
+      }
+    },
+    "hub.mochis.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا يوجد Mochi بعد." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এখনো কোনো Mochi নেই।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch kein Mochi." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No Mochi yet." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay ningún Mochi." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de Mochi." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी कोई Mochi नहीं।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada Mochi." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochi はまだいません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 Mochi가 없어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nenhum Mochi ainda." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Пока нет ни одного Mochi." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มี Mochi" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz Mochi yok." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有 Mochi。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有 Mochi。" } }
+      }
+    },
+    "hub.mochis.error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعذّر الوصول إلى brain. حدّثه («npm run build» داخل brain) ثم عد." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "brain-এ পৌঁছানো গেল না। আপডেট করুন (brain-এ «npm run build»), তারপর ফিরে আসুন।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "brain ist nicht erreichbar. Aktualisiere es („npm run build“ in brain) und komm zurück." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't reach brain. Update it (“npm run build” in brain), then come back." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudo contactar con brain. Actualízalo («npm run build» en brain) y vuelve." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Impossible de joindre brain. Mets-le à jour (« npm run build » dans brain), puis reviens." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "brain तक नहीं पहुँच सके। इसे अपडेट करें (brain में “npm run build”), फिर लौटें।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak bisa menghubungi brain. Perbarui (“npm run build” di brain), lalu kembali." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "brain に接続できませんでした。更新して（brain で「npm run build」）、また開いてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "brain에 연결하지 못했어요. 업데이트한 뒤(brain에서 “npm run build”) 다시 와 주세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Não foi possível acessar o brain. Atualize (“npm run build” no brain) e volte." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не удалось связаться с brain. Обнови его («npm run build» в brain) и вернись." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ติดต่อ brain ไม่ได้ อัปเดต (“npm run build” ใน brain) แล้วกลับมาใหม่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "brain'e ulaşılamadı. Güncelle (brain içinde “npm run build”), sonra geri gel." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法连接 brain。请更新（在 brain 中运行“npm run build”）后再回来。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法連接 brain。請更新（在 brain 中執行「npm run build」）後再回來。" } }
+      }
+    },
+    "hub.mochis.budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld اليوم" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আজ %lld/%lld" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld heute" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld today" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld hoy" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld aujourd'hui" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आज %lld/%lld" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld hari ini" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日 %lld/%lld" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "오늘 %lld/%lld" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld hoje" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%lld/%lld сегодня" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "วันนี้ %lld/%lld" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "bugün %lld/%lld" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "今天 %lld/%lld" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "今天 %lld/%lld" } }
+      }
+    },
+    "hub.mochis.level-read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "قراءة فقط" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "শুধু পড়া" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nur lesen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read only" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo lectura" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lecture seule" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सिर्फ़ पढ़ना" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hanya baca" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "読み取りのみ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "읽기 전용" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Somente leitura" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Только чтение" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อ่านอย่างเดียว" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Salt okunur" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只读" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "唯讀" } }
+      }
+    },
+    "hub.mochis.level-draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مسودات" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "খসড়া" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Entwürfe" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Drafts" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Borradores" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Brouillons" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "ड्राफ़्ट" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Draf" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "下書き" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "초안" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Rascunhos" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Черновики" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ฉบับร่าง" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Taslaklar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "草稿" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "草稿" } }
+      }
+    },
+    "hub.mochis.level-ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يسأل أولًا" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আগে জিজ্ঞেস করে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Fragt zuerst" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Asks first" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pregunta antes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Demande d'abord" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पहले पूछता है" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Bertanya dulu" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "先に確認" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "먼저 물어봄" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Pergunta antes" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сначала спрашивает" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ถามก่อน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Önce sorar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "先询问" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "先詢問" } }
+      }
+    },
+    "hub.mochis.schedule-daily" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "كل يوم الساعة %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "প্রতিদিন %@-এ" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Täglich um %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Every day at %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Todos los días a las %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tous les jours à %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "हर दिन %@ बजे" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Setiap hari pukul %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "毎日 %@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "매일 %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Todos os dias às %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Каждый день в %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทุกวันเวลา %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Her gün %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每天 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "每天 %@" } }
+      }
+    },
+    "hub.mochis.schedule-weekdays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أيام الأسبوع الساعة %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কর্মদিবসে %@-এ" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Werktags um %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Weekdays at %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Entre semana a las %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En semaine à %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कार्यदिवसों में %@ बजे" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hari kerja pukul %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "平日 %@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "평일 %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Dias úteis às %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "По будням в %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "วันธรรมดาเวลา %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hafta içi %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "工作日 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "平日 %@" } }
+      }
+    },
+    "hub.mochis.schedule-manual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "عند الطلب" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "প্রয়োজনে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Auf Abruf" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "On demand" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Bajo demanda" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "À la demande" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "माँगने पर" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Sesuai permintaan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "必要なときに" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "필요할 때" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Sob demanda" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "По запросу" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ตามต้องการ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "İstendiğinde" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按需" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "按需" } }
+      }
+    },
+    "hub.mochis.run-now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تشغيل الآن" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এখন চালান" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Jetzt starten" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Run now" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ejecutar ahora" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lancer maintenant" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी चलाएँ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jalankan sekarang" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今すぐ実行" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "지금 실행" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Executar agora" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Запустить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เรียกใช้ตอนนี้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Şimdi çalıştır" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "立即运行" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "立即執行" } }
+      }
+    },
+    "hub.mochis.running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يعمل…" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কাজ চলছে…" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Arbeitet…" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Working…" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Trabajando…" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Au travail…" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "काम चल रहा है…" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Sedang bekerja…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "作業中…" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "작업 중…" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Trabalhando…" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Работает…" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "กำลังทำงาน…" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Çalışıyor…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "工作中…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "工作中…" } }
+      }
+    },
+    "hub.mochis.turn-on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تفعيل" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "চালু করুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aktivieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Activar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Activer" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "चालू करें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Aktifkan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "オンにする" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "켜기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ativar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Включить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เปิด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Aç" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开启" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "開啟" } }
+      }
+    },
+    "hub.mochis.turn-off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إيقاف" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "বন্ধ করুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Deaktivieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desactivar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Désactiver" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "बंद करें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Nonaktifkan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "オフにする" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "끄기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Desativar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Выключить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ปิด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kapat" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关闭" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關閉" } }
+      }
+    },
+    "hub.mochis.status-running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يعمل الآن، يستغرق دقيقة أو دقيقتين" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কাজ করছে, এক-দুই মিনিট লাগে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bei der Arbeit, das dauert ein, zwei Minuten" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "At work, it takes a minute or two" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Trabajando, tarda uno o dos minutos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Au travail, ça prend une ou deux minutes" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "काम पर है, एक-दो मिनट लगते हैं" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Sedang bekerja, butuh satu atau dua menit" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "作業中。1〜2分かかります" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "작업 중이에요. 1~2분 걸려요" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Trabalhando, leva um ou dois minutos" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Работает, это займёт минуту-две" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "กำลังทำงาน ใช้เวลาหนึ่งถึงสองนาที" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Çalışıyor, bir iki dakika sürer" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "工作中，需要一两分钟" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "工作中，需要一兩分鐘" } }
+      }
+    },
+    "hub.mochis.status-ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "آخر تشغيل %@، %.0f ث" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "শেষবার চালানো %@, %.0f সে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zuletzt %@, %.0f s" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Last run %@, %.0f s" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Última ejecución %@, %.0f s" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dernier passage %@, %.0f s" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पिछली बार %@, %.0f से" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Terakhir %@, %.0f dtk" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前回 %@、%.0f 秒" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "마지막 실행 %@, %.0f초" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Última execução %@, %.0f s" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Последний запуск %@, %.0f с" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ครั้งล่าสุด %@, %.0f วิ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Son çalışma %@, %.0f sn" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次运行 %@，%.0f 秒" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次執行 %@，%.0f 秒" } }
+      }
+    },
+    "hub.mochis.status-error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "فشل آخر تشغيل: %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "শেষবার ব্যর্থ: %@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Letzter Lauf fehlgeschlagen: %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Last run failed: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La última ejecución falló: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le dernier passage a échoué : %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पिछली बार विफल: %@" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Terakhir gagal: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前回は失敗：%@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "마지막 실행 실패: %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "A última execução falhou: %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Последний запуск не удался: %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ครั้งล่าสุดล้มเหลว: %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Son çalışma başarısız: %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次运行失败：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次執行失敗：%@" } }
+      }
+    },
+    "hub.mochis.status-skipped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم يُشغَّل: %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "চালানো হয়নি: %@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nicht gestartet: %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not run: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se ejecutó: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas lancé : %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नहीं चला: %@" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak dijalankan: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "実行されず：%@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "실행 안 됨: %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Não executado: %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не запущен: %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ไม่ได้เรียกใช้: %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Çalıştırılmadı: %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未运行：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未執行：%@" } }
+      }
+    },
+    "hub.mochis.status-never" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم يُشغَّل بعد" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এখনো চালানো হয়নি" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch nie gestartet" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Never run yet" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no se ha ejecutado" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Jamais lancé pour l'instant" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी तक नहीं चला" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum pernah dijalankan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ実行していません" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 실행한 적 없어요" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ainda não executado" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ещё ни разу не запускался" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่เคยเรียกใช้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz hiç çalışmadı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚未运行" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "尚未執行" } }
+      }
+    },
+    "hub.mochis.status-next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "التالي %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "পরের বার %@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "nächster %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "next %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "próxima %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "prochain %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अगली बार %@" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "berikutnya %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "次回 %@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "다음 %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "próxima %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "следующий %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ครั้งถัดไป %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "sonraki %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "下次 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "下次 %@" } }
+      }
+    },
+    "hub.mochis.result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "آخر نتيجة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "শেষ ফলাফল" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Letztes Ergebnis" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Last result" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Último resultado" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dernier résultat" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आख़िरी नतीजा" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hasil terakhir" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最新の結果" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "마지막 결과" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Último resultado" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Последний результат" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ผลลัพธ์ล่าสุด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Son sonuç" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最新结果" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最新結果" } }
+      }
+    },
+    "hub.mochis.no-result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا نتيجة بعد. شغّله مرة لترى ما يكتبه." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এখনো কোনো ফলাফল নেই। কী লেখে দেখতে একবার চালান।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch kein Ergebnis. Starte ihn einmal, um zu sehen, was er schreibt." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No result yet. Run it once to see what it writes." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay resultado. Ejecútalo una vez para ver qué escribe." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de résultat. Lance-le une fois pour voir ce qu'il écrit." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी कोई नतीजा नहीं। एक बार चलाकर देखें कि यह क्या लिखता है।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada hasil. Jalankan sekali untuk melihat apa yang ditulisnya." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ結果がありません。一度実行して、何を書くか見てみましょう。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 결과가 없어요. 한 번 실행해서 무엇을 쓰는지 보세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ainda não há resultado. Execute uma vez para ver o que ele escreve." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Результата пока нет. Запусти его один раз, чтобы увидеть, что он пишет." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มีผลลัพธ์ ลองเรียกใช้สักครั้งเพื่อดูว่ามันเขียนอะไร" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz sonuç yok. Ne yazdığını görmek için bir kez çalıştır." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有结果。运行一次，看看它会写什么。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有結果。執行一次，看看它會寫什麼。" } }
+      }
+    },
+    "hub.mochis.open-file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "فتح ملفه" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এর ফাইল খুলুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datei öffnen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open its file" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir su archivo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvrir sa fiche" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "इसकी फ़ाइल खोलें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka berkasnya" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ファイルを開く" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "파일 열기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Abrir o arquivo" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Открыть файл" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เปิดไฟล์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Dosyasını aç" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开它的文件" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "打開它的檔案" } }
+      }
+    },
+    "hub.mochis.access-subscription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يستخدم اشتراك Claude عبر Claude Code: تشغيل واحد ≈ رسالة واحدة." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Claude Code দিয়ে আপনার Claude সাবস্ক্রিপশন ব্যবহার করে: একবার চালানো ≈ একটি বার্তা।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nutzt dein Claude-Abo über Claude Code: ein Lauf ≈ eine Nachricht." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Uses your Claude subscription through Claude Code: one run ≈ one message." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Usa tu suscripción de Claude a través de Claude Code: una ejecución ≈ un mensaje." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Utilise ton abonnement Claude via Claude Code : un passage ≈ un message." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Claude Code के ज़रिए आपकी Claude सदस्यता इस्तेमाल करता है: एक बार चलाना ≈ एक संदेश।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Memakai langganan Claude-mu lewat Claude Code: satu kali jalan ≈ satu pesan." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Claude Code 経由で Claude のサブスクリプションを使います。1回の実行 ≈ 1メッセージ。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Claude Code를 통해 Claude 구독을 사용해요. 한 번 실행 ≈ 메시지 하나." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Usa sua assinatura do Claude pelo Claude Code: uma execução ≈ uma mensagem." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Использует твою подписку Claude через Claude Code: один запуск ≈ одно сообщение." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้การสมัครสมาชิก Claude ของคุณผ่าน Claude Code: เรียกใช้หนึ่งครั้ง ≈ หนึ่งข้อความ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Claude aboneliğini Claude Code üzerinden kullanır: bir çalışma ≈ bir mesaj." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "通过 Claude Code 使用你的 Claude 订阅：运行一次 ≈ 一条消息。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "透過 Claude Code 使用你的 Claude 訂閱：執行一次 ≈ 一則訊息。" } }
+      }
+    },
+    "hub.mochis.access-api" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يستخدم مفتاح Anthropic API (في سلسلة المفاتيح): كل تشغيل تفوتره Anthropic." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আপনার Anthropic API কী (কিচেইনে) ব্যবহার করে: প্রতিবার চালানোর বিল Anthropic করে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nutzt deinen Anthropic-API-Schlüssel (Schlüsselbund): Jeder Lauf wird von Anthropic abgerechnet." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Uses your Anthropic API key (Keychain): each run is billed by Anthropic." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Usa tu clave de API de Anthropic (Llavero): cada ejecución la factura Anthropic." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Utilise ta clé API Anthropic (Trousseau) : chaque passage est facturé par Anthropic." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आपकी Anthropic API कुंजी (कीचेन) इस्तेमाल करता है: हर बार का बिल Anthropic देता है।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Memakai kunci API Anthropic-mu (Keychain): setiap kali jalan ditagih Anthropic." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Anthropic の API キー（キーチェーン）を使います。実行ごとに Anthropic から請求されます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Anthropic API 키(키체인)를 사용해요. 실행할 때마다 Anthropic이 청구해요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Usa sua chave de API da Anthropic (Chaves): cada execução é cobrada pela Anthropic." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Использует твой ключ API Anthropic (Связка ключей): каждый запуск оплачивается Anthropic." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้คีย์ API ของ Anthropic (พวงกุญแจ): ทุกครั้งที่เรียกใช้ Anthropic จะเรียกเก็บเงิน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Anthropic API anahtarını (Anahtar Zinciri) kullanır: her çalışmayı Anthropic faturalar." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用你的 Anthropic API 密钥（钥匙串）：每次运行由 Anthropic 计费。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "使用你的 Anthropic API 金鑰（鑰匙圈）：每次執行由 Anthropic 計費。" } }
+      }
+    },
+    "hub.mochis.scheduler-error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعذّرت جدولة Mochis: %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochis নির্ধারণ করা গেল না: %@" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Mochis konnten nicht geplant werden: %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't schedule the Mochis: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudieron programar los Mochis: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Impossible de planifier les Mochis : %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Mochis शेड्यूल नहीं हो सके: %@" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak bisa menjadwalkan Mochis: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochis をスケジュールできませんでした：%@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochis 일정을 잡지 못했어요: %@" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Não foi possível agendar os Mochis: %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не удалось запланировать Mochis: %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ตั้งเวลา Mochis ไม่ได้: %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis planlanamadı: %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法安排 Mochis：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法排程 Mochis：%@" } }
+      }
+    },
     "hub.page.memory-graph" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48743,6 +49289,27 @@
             "value" : "圖譜"
           }
         }
+      }
+    },
+    "hub.page.memory-mochis" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } }
       }
     },
     "hub.page.memory-recurrences" : {

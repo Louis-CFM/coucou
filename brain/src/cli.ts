@@ -1436,6 +1436,86 @@ async function quiet(json: boolean | undefined, fn: () => Promise<void>): Promis
   try { await fn(); } finally { console.log = log; }
 }
 
+// ── mochis ───────────────────────────────────────────────────────────────────
+
+const mochi = program.command("mochi").description("Mochis: small agents that work from your memory");
+const cliPath = () => new URL(import.meta.url).pathname;
+
+mochi
+  .command("list")
+  .description("The Mochis, their schedule and their last run")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { mochiStatuses, schedulerInstalled } = await import("./mochis.js");
+    const list = mochiStatuses(config);
+    if (opts.json) { console.log(JSON.stringify({ scheduler: schedulerInstalled(), mochis: list })); return; }
+    for (const m of list) {
+      const last = m.last ? `${m.last.status} ${m.last.t.slice(0, 16).replace("T", " ")}` : "jamais lancé";
+      console.log(`${m.enabled ? "●" : "○"} ${m.name} (${m.id}) · ${m.schedule} · ${m.level} · ${last}`);
+    }
+  });
+
+mochi
+  .command("run <id>")
+  .description("Run a Mochi now")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { runMochi } = await import("./mochis.js");
+    let r;
+    try { r = runMochi(config, id, { trigger: "manual" }); }
+    catch (e) { if (opts.json) { console.log(JSON.stringify({ status: "error", error: (e as Error).message })); return; } throw e; }
+    if (opts.json) { console.log(JSON.stringify(r)); return; }
+    if (r.status === "ok") console.log(r.output);
+    else console.error(`✗ ${r.status} : ${r.error ?? ""}`);
+  });
+
+mochi
+  .command("runs <id>")
+  .description("The last runs of a Mochi")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { readRuns } = await import("./mochis.js");
+    const runs = readRuns(config, id).slice(-30).reverse();
+    if (opts.json) { console.log(JSON.stringify(runs)); return; }
+    for (const r of runs) console.log(`${r.t.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.trigger}  ${(r.ms / 1000).toFixed(0)} s  ${r.error ?? r.file ?? ""}`);
+  });
+
+mochi
+  .command("enable <id> <state>")
+  .description("Turn a Mochi on or off (on|off); wakes or stops the scheduler")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, state: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { setEnabled, syncScheduler } = await import("./mochis.js");
+    const ok = setEnabled(config, id, state === "on");
+    let scheduler = false, error: string | undefined;
+    try { scheduler = syncScheduler(config, cliPath()); } catch (e) { error = (e as Error).message; }
+    if (opts.json) { console.log(JSON.stringify({ ok, scheduler, error })); return; }
+    console.log(ok ? `✓ ${id} : ${state}${scheduler ? " · planification active" : ""}` : `Mochi introuvable : ${id}`);
+    if (error) console.error(`⚠️  ${error}`);
+  });
+
+mochi
+  .command("due")
+  .description("Run the Mochis whose time has come (launchd calls this every 15 minutes)")
+  .action(async () => {
+    const config = loadConfig();
+    const { runDue } = await import("./mochis.js");
+    for (const r of runDue(config)) console.log(`${new Date().toISOString()} ${r.status} ${r.file ?? r.error ?? ""}`);
+  });
+
+mochi
+  .command("key")
+  .description("Store an Anthropic API key in the macOS Keychain, for the Mochis set to access: api")
+  .action(async () => {
+    const { storeApiKeyInteractive } = await import("./mochis.js");
+    console.log("Colle ta clé API Anthropic (elle ne s'affiche pas) :");
+    console.log(storeApiKeyInteractive() ? "✓ Clé rangée dans le Trousseau (« Coucou Mochis »)." : "✗ La clé n'a pas été enregistrée.");
+  });
+
 program
   .command("skill <id>")
   .description("Write a skill draft from the conversations of one pattern (see brain patterns)")

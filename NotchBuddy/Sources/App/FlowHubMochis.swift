@@ -293,6 +293,13 @@ struct HubHeroTheme {
                 m("#F7B32B", 44, 0.75),
                 m("#F5F6F8", 40, 1, outfit: .beanie)
             ])
+        case .memoryMochis:
+            return .init(color: Color(hex: "#22D3EE"), cast: [
+                m("#22D3EE", 58, 0.2, outfit: .roundGlasses, state: .working),
+                m("#F472B6", 48, 0.55, outfit: .bow),
+                m("#F7B32B", 44, 0.85, outfit: .beanie),
+                m("#34D399", 40, 1, state: .sleeping, roams: false)
+            ])
         case .memoryUsage:
             return .init(color: Color(hex: "#22D3EE"), cast: [
                 m("#22D3EE", 56, 0.2, state: .working),

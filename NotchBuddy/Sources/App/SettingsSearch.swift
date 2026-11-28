@@ -156,6 +156,7 @@ final class SettingsSearch: ObservableObject {
             e("memory.search", .memorySearch, "hub.page.memory-search", ["hub.memory.search.placeholder"]),
             e("memory.graph", .memoryGraph, "hub.page.memory-graph"),
             e("memory.recurrences", .memoryRecurrences, "hub.page.memory-recurrences"),
+            e("memory.mochis", .memoryMochis, "hub.page.memory-mochis", ["hub.mochis.run-now", "hub.mochis.result"]),
             e("memory.usage", .memoryUsage, "hub.page.memory-usage", ["hub.memory.usage.useful", "hub.memory.usage.never", "hub.memory.usage.archived"]),
             e("memory.settings", .memorySettings, "hub.page.memory-settings",
               ["hub.memory.settings.sources", "hub.memory.settings.depth", "hub.memory.settings.privacy",
