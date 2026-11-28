@@ -2,12 +2,14 @@
 // Line-for-line port of BH_GLSL in design/prototype/memory-galaxy.html.
 // - each pixel sends a light ray bent by gravity (Schwarzschild geodesic, horizon radius 1,
 //   apparent shadow 2.6);
-// - the accretion disk (3 to 12) is textured gas (fractal noise in a spiral, fine filaments along
+// - the accretion disk (3 to 16) is textured gas (fractal noise in a spiral, fine filaments along
 //   the orbit) that turns: fast inside, slow outside; two layers take turns every 10 s so the spiral
 //   never winds up forever; white-hot inner edge, then gold, orange, deep red;
 // - a ray can cross the disk several times: that draws the arc above and below the shadow;
 // - left side much brighter and bluer (gas coming toward us, Doppler), right side darker and redder;
-// - double photon ring, wide halo, band glow and a thin lens-flare streak; filmic tone mapping;
+// - dust lanes in the disk (to 16), double photon ring with a wide glow, two-scale halo, warm haze
+//   along the disk plane, band glow and a thin lens-flare streak; the shadow stays pure black;
+//   filmic tone mapping;
 // - elev = disk inclination, follows the camera (thin band from the front, open from the side).
 // Used as a GraphicsContext fill: `position` and `center` are in Canvas points, `radius` is the
 // shadow radius in points, `quad` the half side of the filled square in shadow radii, `look` how the sky
@@ -55,7 +57,7 @@ float gas(float phi, float lr, float om, float lt, float seed) {
 
 float4 disk(float3 p, float3 v, float3 n, float3 e1, float3 e2, float time) {
     float r = length(p);
-    float edge = smoothstep(2.6, 3.2, r) * (1.0 - smoothstep(6.5, 12.5, r));
+    float edge = smoothstep(2.6, 3.2, r) * (1.0 - smoothstep(7.0, 16.0, r));
     if (edge <= 0.0) return float4(0.0);
     float phi = atan2(dot(p, e2), dot(p, e1)), lr = log(r);
     float om = 1.1 * pow(3.0 / r, 1.5);
@@ -63,6 +65,9 @@ float4 disk(float3 p, float3 v, float3 n, float3 e1, float3 e2, float time) {
     float w = abs(t1 / T * 2.0 - 1.0);
     float d = mix(gas(phi, lr, om, t1, 0.0), gas(phi, lr, om, t2, 37.0), w);
     d = smoothstep(0.26, 0.86, d);
+    // dust lanes: slightly darker rings that give the disk depth
+    float lanes = 0.62 + 0.38 * smoothstep(-0.4, 0.9, sin(lr * 24.0 + 2.2 * noise(float3(phi * 0.8, lr * 6.0, 4.0))));
+    d *= lanes;
     // Doppler: the gas coming toward us (left) is much brighter and cooler (blue-white), the gas
     // going away darker and redder
     float3 vg = normalize(cross(n, p));
@@ -147,12 +152,16 @@ float3 aces(float3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 
     // horizontal streak of light along the disk, like a cinema lens flare
     float lean = 1.0 - 0.45 * clamp(s.x * 0.3, -1.0, 1.0);
     float open = max(0.0, 1.0 - sin(elev) * 2.2);
-    float halo = b > 2.6 ? 0.3 * exp(-(b - 2.6) * 0.55) : 0.0;
+    float halo = b > 2.6 ? 0.3 * exp(-(b - 2.6) * 0.55) + 0.1 * exp(-(b - 2.6) * 0.2) : 0.0;
+    // warm haze around the disk plane: the black hole bathes in its own light
+    float haze = 0.1 * exp(-abs(s.y) * 0.45) * exp(-b * 0.11) * (0.5 + 0.5 * open);
     float band = 0.42 * exp(-abs(s.y) * 1.15) * exp(-abs(s.x) * 0.13) * lean * open;
     float flare = 0.3 * exp(-abs(s.y) * 16.0) * exp(-abs(s.x) * 0.07) * lean * (0.4 + 0.6 * open);
     float rk = (b - 2.61) * 12.0, rk2 = (b - 2.72) * 30.0;
-    float ring = 1.15 * exp(-rk * rk) + 0.4 * exp(-rk2 * rk2);
-    float g = halo + band + ring + flare;
+    float rk3 = (b - 2.63) * 3.5;
+    float ring = 1.15 * exp(-rk * rk) + 0.4 * exp(-rk2 * rk2) + 0.3 * exp(-rk3 * rk3);   // + the ring's wide glow
+    // the shadow stays pure black (only the disk passes in front): the contrast is what makes it
+    float g = captured ? 0.0 : halo + band + ring + flare + haze;
     // the lens: inside a circle of 8.6 units (3.3 × the shadow), the sky seen through the black hole.
     // The ray's FINAL direction is turned like the camera: when you move, those stars slide and wind
     // around the ring. `trail` = the camera's motion of the last ~80 ms: each star leaves a streak
@@ -177,7 +186,7 @@ float3 aces(float3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 
     float3 rgb = acc.rgb + (1.0 - acc.a) * (float3(1.0, 0.76, 0.48) * g + float3(1.0, 0.98, 0.95) * st);
     float back = min(1.0, g) * 0.6 + min(1.0, st);
     float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * back;
-    rgb = aces(rgb * 1.35);   // filmic: bright cores stay white, colours stay rich
+    rgb = aces(rgb * 1.5);   // filmic: bright cores stay white, colours stay rich
     if (captured) return half4(half3(rgb), 1.0h);
     float fade = 1.0 - smoothstep(quad * 2.6 * 0.78, quad * 2.6, b);
     return half4(half3(rgb * fade), half(a * fade));

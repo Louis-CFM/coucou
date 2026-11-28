@@ -258,7 +258,7 @@ float gas(float phi, float lr, float om, float lt, float seed) {
 }
 vec4 disk(vec3 p, vec3 v, vec3 n, vec3 e1, vec3 e2) {
   float r = length(p);
-  float edge = smoothstep(2.6, 3.2, r) * (1.0 - smoothstep(6.5, 12.5, r));
+  float edge = smoothstep(2.6, 3.2, r) * (1.0 - smoothstep(7.0, 16.0, r));
   if (edge <= 0.0) return vec4(0.0);
   float phi = atan(dot(p, e2), dot(p, e1)), lr = log(r);
   float om = 1.1 * pow(3.0 / r, 1.5);
@@ -267,6 +267,9 @@ vec4 disk(vec3 p, vec3 v, vec3 n, vec3 e1, vec3 e2) {
   float w = abs(t1 / T * 2.0 - 1.0);
   float d = mix(gas(phi, lr, om, t1, 0.0), gas(phi, lr, om, t2, 37.0), w);
   d = smoothstep(0.26, 0.86, d);
+  // bandes de poussière : des anneaux un peu plus sombres qui donnent de la profondeur au disque
+  float lanes = 0.62 + 0.38 * smoothstep(-0.4, 0.9, sin(lr * 24.0 + 2.2 * noise(vec3(phi * 0.8, lr * 6.0, 4.0))));
+  d *= lanes;
   // Doppler : le gaz qui vient vers nous (à gauche) est bien plus brillant et plus froid (blanc-bleu),
   // celui qui s'éloigne plus sombre et plus rouge
   vec3 vg = normalize(cross(n, p));
@@ -339,12 +342,16 @@ void main() {
   // lumière horizontal très fin le long du disque, comme un reflet d'objectif de cinéma
   float lean = 1.0 - 0.45 * clamp(s.x * 0.3, -1.0, 1.0);
   float open = max(0.0, 1.0 - sin(uElev) * 2.2);
-  float halo = b > 2.6 ? 0.3 * exp(-(b - 2.6) * 0.55) : 0.0;
+  float halo = b > 2.6 ? 0.3 * exp(-(b - 2.6) * 0.55) + 0.1 * exp(-(b - 2.6) * 0.2) : 0.0;
+  // brume chaude autour du plan du disque : le trou noir baigne dans sa propre lumière
+  float haze = 0.1 * exp(-abs(s.y) * 0.45) * exp(-b * 0.11) * (0.5 + 0.5 * open);
   float band = 0.42 * exp(-abs(s.y) * 1.15) * exp(-abs(s.x) * 0.13) * lean * open;
   float flare = 0.3 * exp(-abs(s.y) * 16.0) * exp(-abs(s.x) * 0.07) * lean * (0.4 + 0.6 * open);
   float rk = (b - 2.61) * 12.0, rk2 = (b - 2.72) * 30.0;
-  float ring = 1.15 * exp(-rk * rk) + 0.4 * exp(-rk2 * rk2);
-  float g = halo + band + ring + flare;
+  float rk3 = (b - 2.63) * 3.5;
+  float ring = 1.15 * exp(-rk * rk) + 0.4 * exp(-rk2 * rk2) + 0.3 * exp(-rk3 * rk3);   // + la lueur large de l'anneau
+  // l'ombre reste d'un noir pur (seul le disque passe devant) : c'est le contraste qui fait l'effet
+  float g = captured ? 0.0 : halo + band + ring + flare + haze;
   // la lentille : dans un cercle de 8,6 unités (3,3 × l'ombre), le ciel vu à travers le trou noir.
   // Direction FINALE du rayon tournée comme la caméra : quand on bouge, ces étoiles glissent et
   // s'enroulent autour de l'anneau. uTrail = le mouvement de la caméra des ~80 dernières ms : chaque
@@ -367,7 +374,7 @@ void main() {
   vec3 rgb = acc.rgb + (1.0 - acc.a) * (vec3(1.0, 0.76, 0.48) * g + vec3(1.0, 0.98, 0.95) * st);
   float back = min(1.0, g) * 0.6 + min(1.0, st);
   float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * back;
-  rgb = aces(rgb * 1.35);
+  rgb = aces(rgb * 1.5);
   float fade = 1.0 - smoothstep(uQ * 2.6 * 0.78, uQ * 2.6, b);
   if (captured) { gl_FragColor = vec4(rgb, 1.0); return; }
   gl_FragColor = vec4(rgb, a) * fade;
