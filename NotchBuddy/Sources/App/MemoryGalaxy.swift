@@ -1031,13 +1031,37 @@ private struct GalaxyChrome: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(Color(red: 201 / 255, green: 205 / 255, blue: 211 / 255))
                 .frame(width: 34, height: 30)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GalaxyIconStyle())
         .help(help)
         .accessibilityLabel(help)
+    }
+}
+
+/// A button of the zoom bar: lights up under the pointer (white icon on a soft round),
+/// a little smaller while pressed.
+private struct GalaxyIconStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Lit(configuration: configuration) }
+
+    private struct Lit: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hover = false
+
+        var body: some View {
+            configuration.label
+                .foregroundColor(hover ? .white : Color(red: 201 / 255, green: 205 / 255, blue: 211 / 255))
+                .background(
+                    Capsule()
+                        .fill(Color.white.opacity(configuration.isPressed ? 0.16 : (hover ? 0.10 : 0)))
+                        .padding(.vertical, 1)
+                )
+                .scaleEffect(configuration.isPressed ? 0.92 : 1)
+                .animation(.easeOut(duration: 0.12), value: hover)
+                .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+                .onHover { hover = $0 }
+        }
     }
 }
 
