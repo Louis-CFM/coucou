@@ -41471,6 +41471,132 @@
         }
       }
     },
+    "hub.memory.settings.hooks.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "خطافات Brain" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Brain হুক" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Brain-Hooks" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Brain hooks" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hooks de Brain" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Hooks Brain" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Brain हुक" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hook Brain" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Brain フック" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Brain 훅" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Hooks do Brain" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Хуки Brain" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "Brain hooks" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Brain kancaları" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Brain 钩子" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Brain 鉤子" } }
+      }
+    },
+    "hub.memory.settings.hooks.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يضيف سياق brain إلى كل جلسة Claude Code" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "প্রতিটি Claude Code সেশনে brain-এর প্রসঙ্গ যোগ করে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Fügt jeder Claude-Code-Sitzung den Brain-Kontext hinzu" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Adds the brain context to every Claude Code session" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añade el contexto de brain a cada sesión de Claude Code" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Injecte le contexte brain à chaque session Claude Code" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "हर Claude Code सत्र में brain का संदर्भ जोड़ता है" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Menambahkan konteks brain ke setiap sesi Claude Code" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Claude Code の各セッションに brain のコンテキストを追加します" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "모든 Claude Code 세션에 brain 컨텍스트를 넣어요" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Adiciona o contexto do brain a cada sessão do Claude Code" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Добавляет контекст brain в каждую сессию Claude Code" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เพิ่มบริบทของ brain ในทุกเซสชัน Claude Code" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Her Claude Code oturumuna brain bağlamını ekler" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "为每个 Claude Code 会话加入 brain 上下文" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "為每個 Claude Code 工作階段加入 brain 脈絡" } }
+      }
+    },
+    "hub.memory.settings.mcp.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "خادم MCP" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "MCP সার্ভার" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "MCP-Server" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "MCP server" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Servidor MCP" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Serveur MCP" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "MCP सर्वर" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Server MCP" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "MCP サーバー" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "MCP 서버" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Servidor MCP" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "MCP-сервер" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เซิร์ฟเวอร์ MCP" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "MCP sunucusu" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "MCP 服务器" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "MCP 伺服器" } }
+      }
+    },
+    "hub.memory.settings.mcp.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "brain_search و brain_get… متاحة من Claude Code" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… Claude Code থেকে ব্যবহার করা যায়" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… in Claude Code verfügbar" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… available in Claude Code" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… disponibles desde Claude Code" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… accessibles depuis Claude Code" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… Claude Code में उपलब्ध" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… tersedia di Claude Code" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "brain_search、brain_get… を Claude Code から使えます" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… 를 Claude Code에서 쓸 수 있어요" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… disponíveis no Claude Code" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… доступны в Claude Code" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้ brain_search, brain_get… ได้จาก Claude Code" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "brain_search, brain_get… Claude Code'dan kullanılabilir" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "可在 Claude Code 中使用 brain_search、brain_get…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "可在 Claude Code 中使用 brain_search、brain_get…" } }
+      }
+    },
+    "hub.memory.settings.turn-on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تفعيل" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "চালু করুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aktivieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Activar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Activer" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "चालू करें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Aktifkan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "オンにする" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "켜기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ativar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Включить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เปิด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Aç" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开启" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "開啟" } }
+      }
+    },
+    "hub.memory.settings.turn-off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إيقاف" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "বন্ধ করুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Deaktivieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desactivar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Désactiver" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "बंद करें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Nonaktifkan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "オフにする" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "끄기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Desativar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Выключить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ปิด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kapat" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关闭" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關閉" } }
+      }
+    },
     "hub.memory.settings.hooks.diff-title" : {
       "extractionState" : "manual",
       "localizations" : {

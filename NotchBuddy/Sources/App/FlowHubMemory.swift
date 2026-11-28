@@ -1373,10 +1373,12 @@ private struct HooksMCPSection: View {
     enum SettingsJsonAction { case enableHooks, disableHooks, enableMcp, disableMcp }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HubRow(title: "Brain hooks",
-                   detail: "Injecte le contexte brain à chaque session Claude Code") {
-                Button(hooksEnabled ? "Désactiver" : "Activer") {
+        // same spacing as the other cards' rows (HubCard puts 12 between them)
+        VStack(alignment: .leading, spacing: 12) {
+            HubRow(title: String(localized: "hub.memory.settings.hooks.title"),
+                   detail: String(localized: "hub.memory.settings.hooks.detail")) {
+                Button(hooksEnabled ? String(localized: "hub.memory.settings.turn-off")
+                                    : String(localized: "hub.memory.settings.turn-on")) {
                     pendingAction = hooksEnabled ? .disableHooks : .enableHooks
                     diffContent = computeHooksDiff(enable: !hooksEnabled)
                     showDiff = true
@@ -1384,9 +1386,10 @@ private struct HooksMCPSection: View {
                 .buttonStyle(HubButtonStyle(primary: !hooksEnabled))
             }
             HubDivider()
-            HubRow(title: "Serveur MCP",
-                   detail: "brain_search, brain_get… accessibles depuis Claude Code") {
-                Button(mcpEnabled ? "Désactiver" : "Activer") {
+            HubRow(title: String(localized: "hub.memory.settings.mcp.title"),
+                   detail: String(localized: "hub.memory.settings.mcp.detail")) {
+                Button(mcpEnabled ? String(localized: "hub.memory.settings.turn-off")
+                                  : String(localized: "hub.memory.settings.turn-on")) {
                     pendingAction = mcpEnabled ? .disableMcp : .enableMcp
                     diffContent = computeMcpDiff(enable: !mcpEnabled)
                     showDiff = true
@@ -1397,7 +1400,6 @@ private struct HooksMCPSection: View {
                 Text(err)
                     .font(.system(size: 11))
                     .foregroundColor(HubTheme.red)
-                    .padding(.top, 8)
             }
         }
         .onAppear {
