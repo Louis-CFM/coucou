@@ -148,6 +148,9 @@ const addEdge = (a, b) => { if (a === b || nodes[a].adj.includes(b)) return; edg
 const HOLE_CLEAR = 120;
 // PORT — seules les galaxies d'au moins 50 souvenirs ont un nom et un cœur un peu plus brillant.
 const LABEL_MIN = 50;
+// PORT — étoiles de champ en plus autour du trou noir : 900, à partir du bord du cercle de la lentille, de plus
+// en plus rares (décroissance exponentielle sur 200 unités).
+const NEAR = 900, NEAR_L = 200;
 const gIdx = new Map(), nIdx = new Map();
 GALAXY.nodes.forEach(([id, kind, label]) => { if (kind === 'projet') { gIdx.set(label, groups.length); groups.push({ name: label, count: 0, ids: [], hub: -1, reach: 0 }); } });
 GALAXY.nodes.forEach(([id, kind, label, projet, x, y, date]) => {
@@ -354,10 +357,16 @@ function initBH() {
   const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   bhGL = { c, gl, u: { res: gl.getUniformLocation(pr, 'uRes'), time: gl.getUniformLocation(pr, 'uTime'), elev: gl.getUniformLocation(pr, 'uElev'), q: gl.getUniformLocation(pr, 'uQ'), look: gl.getUniformLocation(pr, 'uLook') } };
 }
-// PORT — étoiles de champ : 1 400 petites étoiles blanches qui ne sont PAS des souvenirs (on ne peut pas
+// PORT — étoiles de champ : 1 800 (+ NEAR près du trou noir) petites étoiles blanches qui ne sont PAS des souvenirs (on ne peut pas
 // cliquer dessus), semées dans tout le disque, à plat ; elles tournent avec tout le reste (spin).
 // Autour du trou noir, ce sont les étoiles du shader (le ciel vu à travers la lentille) qui prennent le relais.
-const field = Array.from({ length: 1400 }, () => ({ r: Math.sqrt(Math.random()) * R_OUT * 1.08, a: Math.random() * 6.283, s: 0.5 + Math.random() * 0.6, al: 0.15 + Math.random() * 0.45 }));
+const field = [
+  // 1 800 dans tout le disque
+  ...Array.from({ length: 1800 }, () => ({ r: Math.sqrt(Math.random()) * R_OUT * 1.08, a: Math.random() * 6.283, s: 0.5 + Math.random() * 0.6, al: 0.15 + Math.random() * 0.45 })),
+  // + NEAR autour du cercle de la lentille, de plus en plus rares en s'éloignant : la densité continue
+  //   celle du ciel du shader, sans frontière entre « autour du trou noir » et le reste
+  ...Array.from({ length: NEAR }, () => ({ r: BH_R * 3.3 * 0.75 - Math.log(1 - Math.random() * 0.999) * NEAR_L, a: Math.random() * 6.283, s: 0.5 + Math.random() * 0.6, al: 0.2 + Math.random() * 0.5 })),
+];
 // PORT — aspiration : près du trou noir (cercle de 3,3 × l'ombre, le même que la lentille du shader),
 // tout ce qui est dessiné dans le plan (souvenirs, liens, signaux) est tiré vers lui et tourne en spirale
 // (jusqu'à 2,4 rad, et 60 % plus près au centre) ; au bord de l'ombre ça s'éteint.

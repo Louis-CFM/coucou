@@ -208,9 +208,11 @@ final class GalaxyModel: ObservableObject {
     let stars: [(x: Double, y: Double, r: Double, a: Double)] = (0..<160).map { _ in
         (Double.random(in: 0..<1), Double.random(in: 0..<1), Double.random(in: 0.3..<1.0), Double.random(in: 0.1..<0.4))
     }
-    /// Field stars: 1 400 small white stars that are NOT memories (not clickable), scattered over the
-    /// whole disc, flat; they turn with everything else (spin). Around the black hole, the shader's stars
-    /// (the sky seen through the lens) take over. Built when the scene arrives (they need its radius).
+    /// Field stars: small white stars that are NOT memories (not clickable), flat; they turn with
+    /// everything else (spin). 1 800 over the whole disc, plus 900 starting at the edge of the lens
+    /// circle and getting rarer (exponential, over 200 units): they carry on the density of the shader's
+    /// sky, so there is no border between "around the black hole" and the rest. Inside the circle, the
+    /// shader's stars take over. Built when the scene arrives (they need its radius).
     var field: [(r: Double, a: Double, s: Double, al: Double)] = []
 
     static let graphPath = "\(NSHomeDirectory())/CoucouBrain/.state/graph.json"
@@ -247,9 +249,13 @@ final class GalaxyModel: ObservableObject {
         vis = Array(repeating: false, count: n); focus = vis
         signals = (0..<(s.edgeA.isEmpty ? 0 : 50)).map { _ in newSignal(from: nil, random: true) }
         let rOut = s.rOut
-        field = (0..<1400).map { _ in
+        let lensEdge = GalaxyRenderer.bhR * 3.3 * 0.75
+        field = (0..<1800).map { _ in
             (r: sqrt(Double.random(in: 0..<1)) * rOut * 1.08, a: Double.random(in: 0..<(2 * .pi)),
              s: Double.random(in: 0.5..<1.1), al: 0.15 + Double.random(in: 0..<0.45))
+        } + (0..<900).map { _ in
+            (r: lensEdge - log(1 - Double.random(in: 0..<0.999)) * 200, a: Double.random(in: 0..<(2 * .pi)),
+             s: Double.random(in: 0.5..<1.1), al: 0.2 + Double.random(in: 0..<0.5))
         }
     }
 
