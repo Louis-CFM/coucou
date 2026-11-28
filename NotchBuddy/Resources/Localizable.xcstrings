@@ -38461,102 +38461,22 @@
     "hub.memory.patterns.analyzing" : {
       "extractionState" : "manual",
       "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude يقرأ محادثاتك… قد يستغرق ذلك بضع دقائق."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude তোমার কথোপকথন পড়ছে… কয়েক মিনিট লাগতে পারে।"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude liest deine Unterhaltungen … das kann ein paar Minuten dauern."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude is reading your conversations… this can take a few minutes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude está leyendo tus conversaciones… puede tardar unos minutos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude lit tes conversations… ça peut prendre quelques minutes."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude आपकी बातचीत पढ़ रहा है… कुछ मिनट लग सकते हैं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude sedang membaca percakapanmu… bisa beberapa menit."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude が会話を読んでいます… 数分かかることがあります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude가 대화를 읽고 있어요… 몇 분 걸릴 수 있어요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Claude está lendo suas conversas… pode levar alguns minutos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude читает ваши разговоры… это может занять несколько минут."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude กำลังอ่านบทสนทนาของคุณ… อาจใช้เวลาสักครู่"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude sohbetlerini okuyor… birkaç dakika sürebilir."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 正在阅读你的对话……可能需要几分钟。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 正在閱讀你的對話……可能需要幾分鐘。"
-          }
-        }
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يقرأ Claude محادثاتك ومشاريعك… قد يستغرق ذلك بضع دقائق." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Claude আপনার কথোপকথন আর প্রকল্প পড়ছে… কয়েক মিনিট লাগতে পারে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Claude liest deine Unterhaltungen und Projekte… das kann ein paar Minuten dauern." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Claude is reading your conversations and projects… this can take a few minutes." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Claude está leyendo tus conversaciones y proyectos… puede tardar unos minutos." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Claude lit tes conversations et tes projets… ça peut prendre quelques minutes." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Claude आपकी बातचीत और प्रोजेक्ट पढ़ रहा है… इसमें कुछ मिनट लग सकते हैं।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Claude sedang membaca percakapan dan proyekmu… ini bisa makan waktu beberapa menit." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Claudeが会話とプロジェクトを読んでいます…数分かかることがあります。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Claude가 대화와 프로젝트를 읽고 있어요… 몇 분 걸릴 수 있어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O Claude está lendo suas conversas e projetos… isso pode levar alguns minutos." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Claude читает твои разговоры и проекты… это может занять несколько минут." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "Claude กำลังอ่านบทสนทนาและโปรเจกต์ของคุณ… อาจใช้เวลาสักครู่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Claude konuşmalarını ve projelerini okuyor… bu birkaç dakika sürebilir." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Claude 正在阅读你的对话和项目……可能需要几分钟。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Claude 正在閱讀你的對話和專案……可能需要幾分鐘。" } }
       }
     },
     "hub.memory.patterns.create" : {
@@ -38963,6 +38883,27 @@
         }
       }
     },
+    "hub.memory.patterns.from-files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ورد في %@" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%@-এ দেখা গেছে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Gesehen in %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Seen in %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Visto en %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vu dans %@" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%@ में दिखा" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Terlihat di %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ に記載" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@에서 발견" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Visto em %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Найдено в %@" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "พบใน %@" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%@ içinde görüldü" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "见于 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "見於 %@" } }
+      }
+    },
     "hub.memory.patterns.installed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39168,102 +39109,22 @@
     "hub.memory.patterns.never" : {
       "extractionState" : "manual",
       "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يقرأ Claude محادثاتك مشروعًا تلو الآخر ويجد المهام التي تطلبها منه مرارًا، والتي يمكن أن تصبح مهارة."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude প্রকল্প ধরে ধরে তোমার কথোপকথন পড়ে এবং যেসব কাজ তুমি বারবার চাও, যা স্কিল হতে পারে, তা খুঁজে বের করে।"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude liest deine Unterhaltungen Projekt für Projekt und findet die Aufgaben, die du immer wieder verlangst und die ein Skill werden könnten."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude reads your conversations project by project and finds the tasks you keep asking for, that could become a skill."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude lee tus conversaciones proyecto por proyecto y encuentra las tareas que le pides una y otra vez, que podrían ser una skill."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude lit tes conversations projet par projet et trouve les tâches que tu lui redemandes, qui pourraient devenir un skill."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude हर प्रोजेक्ट की बातचीत पढ़कर वे काम ढूँढता है जो आप बार-बार माँगते हैं और जो स्किल बन सकते हैं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude membaca percakapanmu per proyek dan menemukan tugas yang terus kamu minta, yang bisa jadi skill."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude がプロジェクトごとに会話を読み、何度も頼んでいてスキルにできる作業を見つけます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude가 프로젝트별로 대화를 읽고, 자주 부탁하는 작업 중 스킬이 될 수 있는 것을 찾아요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Claude lê suas conversas projeto por projeto e encontra as tarefas que você pede sempre, que podem virar uma skill."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude читает ваши разговоры по проектам и находит задачи, о которых вы просите снова и снова и которые могут стать навыком."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude อ่านบทสนทนาทีละโปรเจกต์ และหางานที่คุณขอซ้ำ ๆ ซึ่งทำเป็นสกิลได้"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude sohbetlerini proje proje okur ve sürekli istediğin, skill olabilecek görevleri bulur."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 逐个项目阅读你的对话，找出你反复要求、可以变成技能的任务。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 逐個專案閱讀你的對話，找出你反覆要求、可以變成技能的任務。"
-          }
-        }
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يقرأ Claude محادثاتك وملفات مشاريعك، ويجد المهام التي تكررها كثيرًا والتي يمكن أن تصبح مهارة." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Claude আপনার কথোপকথন আর প্রকল্পের ফাইল পড়ে, এবং যে কাজগুলো আপনি বারবার করেন আর যা একটি skill হতে পারে, সেগুলো খুঁজে বের করে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Claude liest deine Unterhaltungen und die Dateien deiner Projekte und findet die Aufgaben, die du immer wieder machst und die ein Skill werden könnten." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Claude reads your conversations and your project files, and finds the tasks you keep doing that could become a skill." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Claude lee tus conversaciones y los archivos de tus proyectos, y encuentra las tareas que repites a menudo y que podrían convertirse en un skill." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Claude lit tes conversations et les fichiers de tes projets, et trouve les tâches que tu refais souvent, qui pourraient devenir un skill." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Claude आपकी बातचीत और आपके प्रोजेक्ट की फ़ाइलें पढ़ता है, और वे काम ढूँढता है जो आप बार-बार करते हैं और जो एक skill बन सकते हैं।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Claude membaca percakapan dan file proyekmu, lalu menemukan tugas yang sering kamu ulangi dan bisa dijadikan skill." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Claudeが会話とプロジェクトのファイルを読み、何度も繰り返している作業のうちスキルにできるものを見つけます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Claude가 대화와 프로젝트 파일을 읽고, 자주 반복하는 작업 중 스킬이 될 수 있는 것을 찾아냅니다." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O Claude lê suas conversas e os arquivos dos seus projetos e encontra as tarefas que você repete com frequência e que poderiam virar um skill." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Claude читает твои разговоры и файлы проектов и находит задачи, которые ты часто повторяешь и которые могли бы стать навыком." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "Claude อ่านบทสนทนาและไฟล์ในโปรเจกต์ของคุณ แล้วหางานที่คุณทำซ้ำบ่อย ๆ ซึ่งเปลี่ยนเป็นสกิลได้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Claude konuşmalarını ve proje dosyalarını okur, sık tekrarladığın ve bir skill'e dönüşebilecek görevleri bulur." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Claude 会阅读你的对话和项目文件，找出你经常重复、可以变成技能的任务。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Claude 會閱讀你的對話和專案檔案，找出你經常重複、可以變成技能的任務。" } }
       }
     },
     "hub.memory.patterns.refresh" : {

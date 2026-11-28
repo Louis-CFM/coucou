@@ -10,9 +10,16 @@
  * Then one more call merges the same task found in several projects or batches ("Trier les mails
  * du matin" and "Trier la boîte mail du matin" are one pattern).
  *
+ * The project's own files count too (CLAUDE.md, README, scripts, package.json, Makefile: see
+ * project-files.ts): a release checklist written in CLAUDE.md is a task done again and again even
+ * if it never shows in three conversations. The skills you already have are sent along, so a task
+ * that has its skill is not proposed again.
+ *
  * Results are cached in ~/CoucouBrain/.state/patterns.json. A project is analysed again only when
- * its set of conversations changed, so the page loads instantly and costs nothing when idle.
- * The LLM is `claude -p` (the user's own Claude), called only on demand. Every prompt carries the
+ * its conversations or its files changed, so the page loads instantly and costs nothing when idle.
+ * The LLM is `claude -p` (the user's own Claude). The app starts the analysis by itself when it is
+ * due (`due` in the result: never analysed, or something changed and the last run is older than
+ * AUTO_EVERY_HOURS); a lock file keeps two runs from overlapping. Every prompt carries the
  * internal marker, so these runs never end up in the index as if you had typed them.
  */
 import crypto from "node:crypto";
@@ -23,6 +30,7 @@ import { getAllConversations, getConversationMessages, getFirstRequests } from "
 import { maskSecrets } from "./mask.js";
 import { expandHome } from "./utils.js";
 import { INTERNAL_MARKER } from "./digest.js";
+import { existingSkills, projectDirs, snapshotProject, type ExistingSkill, type ProjectSnapshot } from "./project-files.js";
 
 export type Llm = (prompt: string, model: string) => string;
 
@@ -37,6 +45,8 @@ export interface SkillPattern {
   description: string;
   projet: string;
   conversations: PatternConversation[];
+  /** Files of the project that show the task ("CLAUDE.md", "scripts/release.sh"…) */
+  sources?: string[];
   count: number;
   /** Average days between occurrences (null if one date) */
   freqJours: number | null;
@@ -61,8 +71,12 @@ export interface PatternsCache {
 
 export interface PatternsResult {
   generatedAt: string | null;
-  /** Projects whose conversations changed since the last analysis (the page offers to refresh) */
+  /** Projects whose conversations or files changed since the last analysis */
   stale: number;
+  /** The app should start an analysis by itself (never done, or changed and old enough) */
+  due: boolean;
+  /** An analysis is running right now (another window, the CLI) */
+  running: boolean;
   patterns: SkillPattern[];
 }
 
@@ -70,6 +84,10 @@ export interface PatternsResult {
 export const MIN_CONVERSATIONS = 3;
 /** Conversations sent per LLM call (big projects are split). */
 const BATCH = 90;
+/** The app re-runs the analysis by itself at most this often, and only when something changed. */
+export const AUTO_EVERY_HOURS = 6;
+/** A lock older than this is a crashed run. */
+const LOCK_MINUTES = 30;
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -127,9 +145,29 @@ export function extractJson<T>(reply: string): T | null {
 export interface ProjectInput {
   projet: string;
   items: { id: string; titre: string; date: string; demande: string }[];
+  /** The project's folder, read (when it is a real project on disk) */
+  fichiers?: ProjectSnapshot;
 }
 
-export function collectProjects(config: BrainConfig): ProjectInput[] {
+/** Everything one analysis looks at: the projects and the skills that already exist. */
+export interface PatternContext {
+  projects: ProjectInput[];
+  skills: ExistingSkill[];
+  /** Changes when a skill is added or removed: every project is then looked at again */
+  skillsKey: string;
+}
+
+export function patternContext(config: BrainConfig, cache: PatternsCache = readCache(config)): PatternContext {
+  const dirs = projectDirs(config);
+  const projects = collectProjects(config, dirs);
+  // the skills Coucou wrote from these patterns are the patterns themselves, not something to hide them
+  const ours = new Set(allPatterns(cache).map(p => p.skillName).filter((n): n is string => !!n));
+  const skills = existingSkills(dirs.values()).filter(s => !ours.has(s.name));
+  const skillsKey = crypto.createHash("sha1").update(skills.map(s => `${s.where}/${s.name}`).sort().join("\n")).digest("hex").slice(0, 12);
+  return { projects, skills, skillsKey };
+}
+
+export function collectProjects(config: BrainConfig, dirs: Map<string, string> = projectDirs(config)): ProjectInput[] {
   const firsts = getFirstRequests(config);
   const byProject = new Map<string, ProjectInput>();
   for (const c of getAllConversations(config)) {
@@ -144,9 +182,16 @@ export function collectProjects(config: BrainConfig): ProjectInput[] {
     });
     byProject.set(projet, p);
   }
-  return [...byProject.values()]
-    .filter(p => p.items.length >= MIN_CONVERSATIONS)
-    .map(p => ({ ...p, items: p.items.sort((a, b) => a.date.localeCompare(b.date)) }));
+  const out: ProjectInput[] = [];
+  for (const p of byProject.values()) {
+    const dir = dirs.get(p.projet);
+    const fichiers = dir ? snapshotProject(dir) : undefined;
+    const hasFiles = !!fichiers && fichiers.text.length > 0;
+    // a project with few conversations still counts when its files show a routine
+    if (p.items.length < MIN_CONVERSATIONS && !hasFiles) continue;
+    out.push({ ...p, items: p.items.sort((a, b) => a.date.localeCompare(b.date)), ...(hasFiles ? { fichiers } : {}) });
+  }
+  return out;
 }
 
 /** Conversations a program started (brain, tests), not you: they would look like very regular "tasks". */
@@ -156,42 +201,63 @@ export function isProgrammatic(firstRequest: string): boolean {
     || /^Réponds UNIQUEMENT (avec|en) (du )?JSON/i.test(firstRequest);
 }
 
-export function projectHash(p: ProjectInput): string {
-  return crypto.createHash("sha1").update(p.items.map(i => i.id).sort().join("\n")).digest("hex").slice(0, 16);
+export function projectHash(p: ProjectInput, skillsKey = ""): string {
+  return crypto.createHash("sha1")
+    .update(p.items.map(i => i.id).sort().join("\n") + "|" + (p.fichiers?.hash ?? "") + "|" + skillsKey)
+    .digest("hex").slice(0, 16);
 }
 
 // ── Finding patterns ──────────────────────────────────────────────────────────
 
-export function buildPatternPrompt(projet: string, items: ProjectInput["items"], language = "fr"): string {
+export function buildPatternPrompt(
+  projet: string,
+  items: ProjectInput["items"],
+  language = "fr",
+  extra: { fichiers?: ProjectSnapshot; skills?: ExistingSkill[] } = {},
+): string {
   const lines = items.map((it, i) => `[${i}] ${it.date} | ${it.titre} | ${it.demande}`).join("\n");
+  const files = extra.fichiers?.text
+    ? `\nEt voici ce que contiennent les fichiers du projet (extraits) :\n\n${extra.fichiers.text}\n`
+    : "";
+  const skills = extra.skills?.length
+    ? `\nSkills et commandes qu'il a DÉJÀ (ne propose pas une tâche qu'un d'eux fait déjà) :\n${extra.skills.slice(0, 60).map(s => `- ${s.name} : ${s.description}`).join("\n")}\n`
+    : "";
   return `${INTERNAL_MARKER}
 Voici des conversations d'un utilisateur avec Claude, dans son projet « ${projet} ».
 Chaque ligne : [numéro] date | titre | ce qu'il a demandé au début.
 
-${lines}
-
-Trouve les TÂCHES qu'il redemande régulièrement à Claude : le même genre de demande, revenu dans au
-moins ${MIN_CONVERSATIONS} conversations, qui pourrait devenir un skill Claude (une procédure qu'on décrit une
-fois et qu'on rejoue en donnant juste l'entrée). Exemples de bons patterns : « Recréer un Reel dans ma DA
-à partir d'un Reel existant », « Écrire la description X d'un Reel », « Préparer une release de l'app ».
-Pas des sujets ni des noms de projets (« brain », « coucou »), pas des questions ponctuelles, pas de
-simple discussion. Ignore les conversations lancées par un programme et pas par lui : prompts
-automatiques qui demandent du JSON, extraction de résumés, tests d'outils (lire un fichier, lister un
-dossier, lister les outils disponibles).
+${lines || "(aucune conversation retenue)"}
+${files}${skills}
+Trouve les TÂCHES qu'il refait régulièrement et qui pourraient devenir un skill Claude (une procédure
+qu'on décrit une fois et qu'on rejoue en donnant juste l'entrée). Une tâche compte si :
+- le même genre de demande revient dans au moins ${MIN_CONVERSATIONS} conversations, ou
+- les fichiers montrent une routine qu'il refait à la main : une checklist de release dans CLAUDE.md,
+  un script lancé à chaque fois, des étapes que CLAUDE.md demande à chaque modification. Cite alors les
+  fichiers dans "fichiers", avec exactement le nom donné ci-dessus (ex. "CLAUDE.md", "scripts/release.sh").
+Exemples de bons patterns : « Recréer un Reel dans ma DA à partir d'un Reel existant », « Écrire la
+description X d'un Reel », « Préparer une release de l'app ». Pas des sujets ni des noms de projets
+(« brain », « coucou »), pas une fonctionnalité du projet, pas des questions ponctuelles, pas de simple
+discussion. Ignore les conversations lancées par un programme et pas par lui : prompts automatiques qui
+demandent du JSON, extraction de résumés, tests d'outils (lire un fichier, lister un dossier).
 
 Réponds en JSON, langue : ${language} :
-{"patterns":[{"nom":"verbe à l'infinitif, 60 caractères max","description":"une phrase : ce qu'il demande à chaque fois","conversations":[numéros]}]}
+{"patterns":[{"nom":"verbe à l'infinitif, 60 caractères max","description":"une phrase : ce qu'il fait à chaque fois","conversations":[numéros],"fichiers":["noms de fichiers"]}]}
 5 patterns au plus, du plus fréquent au moins fréquent. Si rien ne se répète vraiment : {"patterns":[]}.`;
 }
 
-export function parsePatternReply(reply: string, projet: string, items: ProjectInput["items"], now = Date.now()): SkillPattern[] {
-  const data = extractJson<{ patterns?: { nom?: string; description?: string; conversations?: number[] }[] }>(reply);
+export function parsePatternReply(
+  reply: string, projet: string, items: ProjectInput["items"], now = Date.now(), allowedSources: string[] = [],
+): SkillPattern[] {
+  const data = extractJson<{ patterns?: { nom?: string; description?: string; conversations?: number[]; fichiers?: string[] }[] }>(reply);
+  const allowed = new Set(allowedSources);
   const out: SkillPattern[] = [];
   for (const p of data?.patterns ?? []) {
     const nom = (p.nom ?? "").trim().slice(0, 80);
     if (!nom) continue;
     const idx = [...new Set((p.conversations ?? []).filter(n => Number.isInteger(n) && n >= 0 && n < items.length))];
-    if (idx.length < MIN_CONVERSATIONS) continue;
+    // only files that really were in the snapshot: a cited file Claude made up does not count
+    const sources = [...new Set((p.fichiers ?? []).map(f => String(f).trim()).filter(f => allowed.has(f)))].slice(0, 6);
+    if (idx.length < MIN_CONVERSATIONS && !sources.length) continue;
     const convs = idx.map(i => items[i]!).sort((a, b) => a.date.localeCompare(b.date));
     const dates = convs.map(c => c.date);
     out.push({
@@ -200,12 +266,28 @@ export function parsePatternReply(reply: string, projet: string, items: ProjectI
       description: (p.description ?? "").trim().slice(0, 240),
       projet,
       conversations: convs.map(c => ({ id: c.id, titre: c.titre, date: c.date })),
+      ...(sources.length ? { sources } : {}),
       count: convs.length,
       freqJours: frequency(dates),
       histogram: histogram(dates, 10, now),
     });
   }
   return out;
+}
+
+function union(a: string[] | undefined, b: string[] | undefined): string[] | undefined {
+  const u = [...new Set([...(a ?? []), ...(b ?? [])])];
+  return u.length ? u.slice(0, 6) : undefined;
+}
+
+// ── Lock: one analysis at a time ─────────────────────────────────────────────
+
+function lockPath(config: BrainConfig): string {
+  return path.join(expandHome(config.brainPath), ".state", "patterns.lock");
+}
+
+export function isRunning(config: BrainConfig, now = Date.now()): boolean {
+  try { return now - fs.statSync(lockPath(config)).mtimeMs < LOCK_MINUTES * 60_000; } catch { return false; }
 }
 
 /**
@@ -217,33 +299,54 @@ export function findPatterns(
   llm: Llm,
   opts: { force?: boolean; onProgress?: (done: number, total: number, projet: string) => void } = {},
 ): PatternsResult {
+  if (isRunning(config)) return { ...readPatterns(config), running: true };
+  const lock = lockPath(config);
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  fs.writeFileSync(lock, String(process.pid));
+  try {
+    return runAnalysis(config, llm, opts);
+  } finally {
+    fs.rmSync(lock, { force: true });
+  }
+}
+
+function runAnalysis(
+  config: BrainConfig,
+  llm: Llm,
+  opts: { force?: boolean; onProgress?: (done: number, total: number, projet: string) => void },
+): PatternsResult {
   const cache = readCache(config);
-  const projects = collectProjects(config);
-  const todo = projects.filter(p => opts.force || cache.projets[p.projet]?.hash !== projectHash(p));
+  const { projects, skills, skillsKey } = patternContext(config, cache);
+  const todo = projects.filter(p => opts.force || cache.projets[p.projet]?.hash !== projectHash(p, skillsKey));
   let done = 0;
   for (const p of todo) {
     opts.onProgress?.(done, todo.length, p.projet);
     const found: SkillPattern[] = [];
-    for (let i = 0; i < p.items.length; i += BATCH) {
-      const batch = p.items.slice(i, i + BATCH);
-      if (batch.length < MIN_CONVERSATIONS) continue;
+    const batches: ProjectInput["items"][] = [];
+    for (let i = 0; i < p.items.length; i += BATCH) batches.push(p.items.slice(i, i + BATCH));
+    if (!batches.length) batches.push([]);
+    batches.forEach((batch, b) => {
+      // the files go with the first batch only: they would otherwise show the same routine twice
+      const fichiers = b === 0 ? p.fichiers : undefined;
+      if (batch.length < MIN_CONVERSATIONS && !fichiers) return;
       try {
-        found.push(...parsePatternReply(llm(buildPatternPrompt(p.projet, batch, config.language), config.chunkModel), p.projet, batch));
+        const prompt = buildPatternPrompt(p.projet, batch, config.language, { fichiers, skills });
+        found.push(...parsePatternReply(llm(prompt, config.chunkModel), p.projet, batch, Date.now(), fichiers?.sources ?? []));
       } catch {
         // one failed batch must not lose the others
       }
-    }
+    });
     // keep the skill drafts already made for patterns that are still there
     const previous = new Map((cache.projets[p.projet]?.patterns ?? []).map(x => [x.id, x]));
     const merged = new Map<string, SkillPattern>();
     for (const f of found) {
       const prev = previous.get(f.id);
       const same = merged.get(f.id);
-      const pat = same ? { ...same, conversations: [...same.conversations, ...f.conversations] } : f;
+      const pat = same ? { ...same, conversations: [...same.conversations, ...f.conversations], sources: union(same.sources, f.sources) } : f;
       if (same) { pat.count = pat.conversations.length; pat.freqJours = frequency(pat.conversations.map(c => c.date)); pat.histogram = histogram(pat.conversations.map(c => c.date)); }
       merged.set(f.id, prev ? { ...pat, skillPath: prev.skillPath, skillName: prev.skillName, installe: prev.installe } : pat);
     }
-    cache.projets[p.projet] = { hash: projectHash(p), patterns: [...merged.values()] };
+    cache.projets[p.projet] = { hash: projectHash(p, skillsKey), patterns: [...merged.values()] };
     done++;
     writeCache(config, { ...cache, generatedAt: new Date().toISOString() });
   }
@@ -253,7 +356,7 @@ export function findPatterns(
   for (const k of Object.keys(cache.projets)) if (!live.has(k)) delete cache.projets[k];
   mergeIfNeeded(config, cache, llm);
   writeCache(config, cache);
-  return toResult(cache, 0);
+  return toResult(cache, 0, false);
 }
 
 // ── Merging the same task found in several places ─────────────────────────────
@@ -262,12 +365,16 @@ function rawPatterns(cache: PatternsCache): SkillPattern[] {
   return Object.values(cache.projets).flatMap(p => p.patterns);
 }
 
+function allPatterns(cache: PatternsCache): SkillPattern[] {
+  return [...rawPatterns(cache), ...(cache.fusion?.patterns ?? [])];
+}
+
 function rawHash(cache: PatternsCache): string {
-  return crypto.createHash("sha1").update(rawPatterns(cache).map(p => `${p.id}:${p.count}`).sort().join("\n")).digest("hex").slice(0, 16);
+  return crypto.createHash("sha1").update(rawPatterns(cache).map(p => `${p.id}:${p.count}:${(p.sources ?? []).join(",")}`).sort().join("\n")).digest("hex").slice(0, 16);
 }
 
 export function buildMergePrompt(list: SkillPattern[], language = "fr"): string {
-  const lines = list.map((p, i) => `[${i}] ${p.nom} — ${p.description} (${p.projet}, ${p.count} fois)`).join("\n");
+  const lines = list.map((p, i) => `[${i}] ${p.nom} — ${p.description} (${p.projet}, ${p.count} fois${p.sources?.length ? ", fichiers : " + p.sources.join(", ") : ""})`).join("\n");
   return `${INTERNAL_MARKER}
 Voici des tâches qu'un utilisateur demande régulièrement à Claude, trouvées projet par projet :
 
@@ -296,7 +403,8 @@ export function applyMerge(reply: string, list: SkillPattern[], previous: SkillP
     const convs = new Map<string, PatternConversation>();
     for (const m of members) for (const c of m.conversations) convs.set(c.id, c);
     const conversations = [...convs.values()].sort((a, b) => a.date.localeCompare(b.date));
-    if (conversations.length < MIN_CONVERSATIONS) continue;
+    const sources = members.reduce<string[] | undefined>((acc, m) => union(acc, m.sources), undefined);
+    if (conversations.length < MIN_CONVERSATIONS && !sources) continue;
     const projets = [...new Set(members.sort((a, b) => b.count - a.count).map(m => m.projet))];
     const nom = (g.nom ?? members[0]!.nom).trim().slice(0, 80) || members[0]!.nom;
     const id = members.length === 1 ? members[0]!.id : slug(nom);
@@ -307,13 +415,20 @@ export function applyMerge(reply: string, list: SkillPattern[], previous: SkillP
       description: (g.description ?? members[0]!.description).trim().slice(0, 240),
       projet: projets.join(", "),
       conversations,
+      ...(sources ? { sources } : {}),
       count: conversations.length,
       freqJours: frequency(dates),
       histogram: histogram(dates, 10, now),
       ...(drafted?.skillPath ? { skillPath: drafted.skillPath, skillName: drafted.skillName, installe: drafted.installe } : {}),
     });
   }
-  return out.sort((a, b) => b.count - a.count || a.nom.localeCompare(b.nom));
+  return out.sort(byWeight);
+}
+
+/** Most frequent first; a routine seen only in the files counts as a few conversations. */
+function byWeight(a: SkillPattern, b: SkillPattern): number {
+  const w = (p: SkillPattern) => p.count + (p.sources?.length ? MIN_CONVERSATIONS : 0);
+  return w(b) - w(a) || a.nom.localeCompare(b.nom);
 }
 
 function mergeIfNeeded(config: BrainConfig, cache: PatternsCache, llm: Llm): void {
@@ -329,18 +444,20 @@ function mergeIfNeeded(config: BrainConfig, cache: PatternsCache, llm: Llm): voi
   }
 }
 
-/** Cache only, no LLM: what the page shows on load. */
-export function readPatterns(config: BrainConfig): PatternsResult {
+/** Cache only, no LLM: what the page shows on load, and whether the app should analyse by itself. */
+export function readPatterns(config: BrainConfig, now = Date.now()): PatternsResult {
   const cache = readCache(config);
-  const stale = collectProjects(config).filter(p => cache.projets[p.projet]?.hash !== projectHash(p)).length;
-  return toResult(cache, stale);
+  const { projects, skillsKey } = patternContext(config, cache);
+  const stale = projects.filter(p => cache.projets[p.projet]?.hash !== projectHash(p, skillsKey)).length;
+  const last = cache.generatedAt ? new Date(cache.generatedAt).getTime() : 0;
+  const due = stale > 0 && (!cache.generatedAt || now - last > AUTO_EVERY_HOURS * 3_600_000);
+  return toResult(cache, stale, due, isRunning(config, now));
 }
 
-function toResult(cache: PatternsCache, stale: number): PatternsResult {
+function toResult(cache: PatternsCache, stale: number, due: boolean, running = false): PatternsResult {
   const merged = cache.fusion && cache.fusion.hash === rawHash(cache) ? cache.fusion.patterns : null;
-  const patterns = [...(merged ?? rawPatterns(cache))]
-    .sort((a, b) => b.count - a.count || a.nom.localeCompare(b.nom));
-  return { generatedAt: cache.generatedAt, stale, patterns };
+  const patterns = [...(merged ?? rawPatterns(cache))].sort(byWeight);
+  return { generatedAt: cache.generatedAt, stale, due: due && !running, running, patterns };
 }
 
 function findInCache(cache: PatternsCache, id: string): SkillPattern | null {
@@ -360,6 +477,16 @@ export function skillMaterial(config: BrainConfig, pattern: SkillPattern, budget
   const recent = [...pattern.conversations].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   const parts: string[] = [];
   let used = 0;
+  // the project's files first: the real script names and the steps its CLAUDE.md asks for
+  const dirs = projectDirs(config);
+  for (const name of pattern.projet.split(", ").slice(0, 2)) {
+    const dir = dirs.get(name);
+    if (!dir) continue;
+    const snap = snapshotProject(dir);
+    if (!snap.text) continue;
+    const block = `### Fichiers du projet « ${name} »\n${snap.text}`;
+    parts.push(block); used += block.length;
+  }
   for (const c of recent) {
     const d = getConversationMessages(config, c.id);
     if (!d) continue;
@@ -377,15 +504,16 @@ export function skillMaterial(config: BrainConfig, pattern: SkillPattern, budget
 
 export function buildSkillPrompt(pattern: SkillPattern, material: string, language = "fr"): string {
   return `${INTERNAL_MARKER}
-Un utilisateur demande régulièrement la même tâche à Claude : « ${pattern.nom} » (${pattern.description}),
-dans son projet « ${pattern.projet} », ${pattern.count} fois. Voici ses dernières conversations sur cette tâche,
-de la plus récente à la plus ancienne :
+Un utilisateur refait régulièrement la même tâche avec Claude : « ${pattern.nom} » (${pattern.description}),
+dans son projet « ${pattern.projet} »${pattern.count ? `, ${pattern.count} fois` : ""}${pattern.sources?.length ? ` (on la voit aussi dans : ${pattern.sources.join(", ")})` : ""}.
+Voici les fichiers du projet puis ses dernières conversations sur cette tâche, de la plus récente à la plus ancienne :
 
 ${material}
 
 Écris le skill Claude Code qui fait cette tâche comme il l'attend, pour qu'il n'ait plus qu'à donner l'entrée.
-Tire tout de ces conversations : ce qu'il fournit à chaque fois, les étapes, ses préférences et ses
-corrections (ce qu'il a redemandé, refusé ou fait refaire), le format du résultat. N'invente rien qu'on ne
+Tire tout de ces conversations et des fichiers du projet : ce qu'il fournit à chaque fois, les étapes, ses
+préférences et ses corrections (ce qu'il a redemandé, refusé ou fait refaire), le format du résultat.
+Quand les fichiers donnent les vraies commandes ou les vrais scripts, utilise-les tels quels. N'invente rien qu'on ne
 voit pas dans les conversations. Pas de secret, pas de clé, pas de chemin personnel.
 Ses habitudes changent : quand deux conversations se contredisent, la plus récente l'emporte, et tu
 n'écris que la règle actuelle. N'écris aucun lien, URL, nom de domaine ou @ qui n'apparaît pas tel quel,

@@ -238,6 +238,8 @@ struct BrainPattern: Decodable, Identifiable {
     let description: String
     let projet: String
     let conversations: [BrainPatternConversation]
+    /// Files of the project that show the task ("CLAUDE.md", "scripts/release.sh"…)
+    let sources: [String]?
     let count: Int
     let freqJours: Double?
     let histogram: [Int]
@@ -249,7 +251,62 @@ struct BrainPattern: Decodable, Identifiable {
 struct BrainPatternsResponse: Decodable {
     let generatedAt: String?
     let stale: Int
+    /// The analysis should start by itself (never done, or something changed and the last run is old enough)
+    let due: Bool?
+    /// An analysis is already running (another window, the terminal)
+    let running: Bool?
     let patterns: [BrainPattern]
+}
+
+/// Finds by itself the tasks you keep doing with Claude that could become skills: when Memory opens
+/// and the last analysis is due, `brain patterns` reads the projects whose conversations or files
+/// changed, in the background. Shared by the Memory pages so a single run happens at a time.
+@MainActor
+final class SkillDetection: ObservableObject {
+    static let shared = SkillDetection()
+    @Published private(set) var result: BrainPatternsResponse? = nil
+    @Published private(set) var running = false
+    @Published private(set) var failed = false
+
+    /// The last analysis, from the cache: instant, no Claude call.
+    func load() async {
+        if let r = try? await BrainRunner.shared.run(["patterns", "--json", "--cached"], as: BrainPatternsResponse.self) {
+            result = r
+        }
+    }
+
+    /// Called when a Memory page opens: analyses only if it is due.
+    func runIfDue() async {
+        guard !running else { return }
+        await load()
+        if result?.running == true { await waitForOtherRun() }
+        else if result?.due == true { await analyze() }
+    }
+
+    /// Claude reads the projects whose conversations or files changed (all of them the first time).
+    func analyze() async {
+        guard !running else { return }
+        running = true
+        failed = false
+        if let r = try? await BrainRunner.shared.run(["patterns", "--json"], as: BrainPatternsResponse.self) {
+            result = r
+            if r.running == true { await waitForOtherRun() }
+        } else {
+            failed = true
+        }
+        running = false
+    }
+
+    /// Another run (the terminal, an older window) holds the lock: show it running, check back now and then.
+    private func waitForOtherRun() async {
+        running = true
+        for _ in 0..<120 {
+            try? await Task.sleep(for: .seconds(15))
+            await load()
+            if result?.running != true { break }
+        }
+        running = false
+    }
 }
 
 /// `brain skill` / `brain install-skill` reply: either the result or an error message.
@@ -406,6 +463,8 @@ struct HubMemorySearchPage: View {
                 } catch {
                     model.hasIndex = false
                 }
+                // skills to suggest are looked for in the background when Memory opens, if it is due
+                if model.hasIndex { await SkillDetection.shared.runIfDue() }
             }
         }
         .onKeyPress(.return) {
@@ -824,9 +883,8 @@ private struct MemoryFilterButtonStyle: ButtonStyle {
 
 struct HubMemoryRecurrencesPage: View {
     @State private var data: BrainRecurrencesResponse? = nil
-    @State private var patterns: BrainPatternsResponse? = nil
+    @ObservedObject private var detection = SkillDetection.shared
     @State private var isLoading = true
-    @State private var analyzing = false
     @State private var working: String? = nil          // pattern whose skill is being written
     @State private var draft: SkillDraft? = nil        // skill shown for review
     @State private var notice: String? = nil
@@ -846,7 +904,9 @@ struct HubMemoryRecurrencesPage: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 40)
             } else {
-                // What could become a skill: tasks you keep asking Claude, found in your conversations
+                let patterns = detection.result
+                let analyzing = detection.running
+                // What could become a skill: tasks you keep doing with Claude, found in your conversations and project files
                 HStack(alignment: .firstTextBaseline) {
                     HubLabel(String(localized: "hub.memory.patterns.title"))
                     Spacer()
@@ -860,6 +920,12 @@ struct HubMemoryRecurrencesPage: View {
                             .buttonStyle(HubButtonStyle(primary: false))
                             .font(.system(size: 11))
                     }
+                }
+                if detection.failed, notice == nil {
+                    Text(String(format: String(localized: "hub.memory.patterns.error"), "brain patterns"))
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.body)
+                        .padding(.bottom, 4)
                 }
                 if let notice {
                     Text(notice)
@@ -942,24 +1008,17 @@ struct HubMemoryRecurrencesPage: View {
         .onAppear {
             Task {
                 data = try? await BrainRunner.shared.run(["recurrences", "--json"], as: BrainRecurrencesResponse.self)
-                patterns = try? await BrainRunner.shared.run(["patterns", "--json", "--cached"], as: BrainPatternsResponse.self)
+                await detection.load()
                 isLoading = false
+                await detection.runIfDue()
             }
         }
     }
 
-    // Claude reads the projects whose conversations changed (all of them the first time).
+    // The Relire / Analyser buttons: Claude reads the projects that changed now, without waiting.
     private func analyze() {
-        analyzing = true
         notice = nil
-        Task {
-            if let p = try? await BrainRunner.shared.run(["patterns", "--json"], as: BrainPatternsResponse.self) {
-                patterns = p
-            } else {
-                notice = String(format: String(localized: "hub.memory.patterns.error"), "brain patterns")
-            }
-            analyzing = false
-        }
+        Task { await detection.analyze() }
     }
 
     // Claude writes the skill from the pattern's conversations; you review it before installing.
@@ -1006,9 +1065,7 @@ struct HubMemoryRecurrencesPage: View {
     }
 
     private func reloadPatterns() async {
-        if let p = try? await BrainRunner.shared.run(["patterns", "--json", "--cached"], as: BrainPatternsResponse.self) {
-            patterns = p
-        }
+        await detection.load()
     }
 }
 
@@ -1037,9 +1094,11 @@ private struct SkillPatternCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 6) {
-                    Text(String(format: String(localized: "hub.memory.recurrences.times"), pattern.count))
-                        .font(.system(size: 11))
-                        .foregroundColor(HubTheme.secondary)
+                    if pattern.count > 0 {
+                        Text(String(format: String(localized: "hub.memory.recurrences.times"), pattern.count))
+                            .font(.system(size: 11))
+                            .foregroundColor(HubTheme.secondary)
+                    }
                     if let freq = pattern.freqJours {
                         Text(String(format: String(localized: "hub.memory.recurrences.freq-days"), freq))
                             .font(.system(size: 11))
@@ -1050,7 +1109,14 @@ private struct SkillPatternCard: View {
                         .foregroundColor(HubTheme.muted)
                         .lineLimit(1)
                 }
-                if !pattern.histogram.isEmpty {
+                // the project files it shows in (a release checklist in CLAUDE.md, a script run by hand)
+                if let sources = pattern.sources, !sources.isEmpty {
+                    Text(String(format: String(localized: "hub.memory.patterns.from-files"), sources.prefix(3).joined(separator: ", ")))
+                        .font(.system(size: 11))
+                        .foregroundColor(HubTheme.secondary)
+                        .lineLimit(1)
+                }
+                if pattern.histogram.contains(where: { $0 > 0 }) {
                     let maxVal = max(1, pattern.histogram.max() ?? 1)
                     HStack(alignment: .bottom, spacing: 2) {
                         ForEach(Array(pattern.histogram.enumerated()), id: \.offset) { _, v in

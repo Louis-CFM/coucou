@@ -14,6 +14,7 @@ import {
   applyMerge, buildPatternPrompt, buildSkillPrompt, collectProjects, findPatterns, generateSkill, installSkill,
   isProgrammatic, parsePatternReply, parseSkillReply, readPatterns, slug,
 } from "../src/patterns.js";
+import { looksLikeProject, snapshotProject } from "../src/project-files.js";
 
 let dir: string;
 let config: BrainConfig;
@@ -125,5 +126,68 @@ describe("patterns", () => {
     const prompt = buildSkillPrompt(pat as any, "### 2026-11-28 — t\nMOI : salut");
     expect(prompt).toMatch(/la plus récente l'emporte/);
     expect(prompt).toMatch(/N'écris aucun lien/);
+  });
+
+  describe("project files", () => {
+    let proj: string;
+    beforeEach(() => {
+      // a real project folder, and the Claude Code session that ran in it
+      proj = path.join(dir, "app");
+      fs.mkdirSync(path.join(proj, "scripts"), { recursive: true });
+      fs.mkdirSync(path.join(proj, ".claude", "skills", "deploy"), { recursive: true });
+      fs.writeFileSync(path.join(proj, "CLAUDE.md"), `# App\nEvery release adds its CHANGELOG section and a row in the README. Token ghp_${"a".repeat(36)}`);
+      fs.writeFileSync(path.join(proj, "scripts", "release.sh"), "#!/bin/sh");
+      fs.writeFileSync(path.join(proj, ".claude", "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: Déployer le site\n---\n");
+      const enc = path.join(config.claudeProjectsPath, proj.replace(/[\\/]/g, "-"));
+      fs.mkdirSync(enc, { recursive: true });
+      fs.writeFileSync(path.join(enc, "s1.jsonl"), JSON.stringify({ type: "user", cwd: proj }) + "\n");
+      seed([{ conv: "a1", title: "Bug", date: "2026-11-20", project: "app", msgs: [["human", "corrige ce bug"]] }]);
+    });
+
+    it("reads a few files of a real project, masks secrets, never the home folder", () => {
+      const snap = snapshotProject(proj);
+      expect(snap.text).toContain("Every release adds its CHANGELOG");
+      expect(snap.text).not.toContain("ghp_aaaa");
+      expect(snap.sources).toEqual(expect.arrayContaining(["CLAUDE.md", "scripts/release.sh"]));
+      expect(looksLikeProject(os.homedir())).toBe(false);
+      expect(looksLikeProject(path.join(dir, "none"))).toBe(false);
+    });
+
+    it("keeps a project with one conversation when its files show a routine, and sends its skills", () => {
+      const app = collectProjects(config).find(p => p.projet === "app");
+      expect(app?.fichiers?.sources).toContain("CLAUDE.md");
+      let sent = "";
+      const llm = (prompt: string) => {
+        if (prompt.includes("« app »")) { sent = prompt; return '{"patterns":[{"nom":"Préparer une release","description":"d","conversations":[],"fichiers":["CLAUDE.md","inventé.md"]}]}'; }
+        return '{"patterns":[]}';
+      };
+      const got = findPatterns(config, llm).patterns.find(p => p.projet === "app")!;
+      expect(sent).toContain("--- scripts/\nrelease.sh");
+      expect(sent).toContain("- deploy : Déployer le site");
+      expect(got.sources).toEqual(["CLAUDE.md"]);       // a file Claude made up does not count
+      expect(got.count).toBe(0);
+      fs.writeFileSync(path.join(proj, "scripts", "build.sh"), "#!/bin/sh");
+      expect(readPatterns(config).stale).toBe(1);       // the files changed: look again
+    });
+
+    it("drops a pattern with too few conversations and no real file behind it", () => {
+      expect(parsePatternReply('{"patterns":[{"nom":"X","conversations":[0],"fichiers":["nope.md"]}]}', "app", [], Date.now(), ["CLAUDE.md"])).toHaveLength(0);
+    });
+  });
+
+  it("says when the app should analyse by itself, and never runs twice at once", () => {
+    expect(readPatterns(config).due).toBe(true);                 // never analysed
+    let calls = 0;
+    const llm = () => { calls++; return '{"patterns":[]}'; };
+    findPatterns(config, llm);
+    expect(readPatterns(config).due).toBe(false);
+    seed([{ conv: "r9", title: "Reel 9", date: "2026-11-27", project: "reels", msgs: [["human", "encore"]] }]);
+    expect(readPatterns(config).due).toBe(false);                // changed, but analysed a moment ago
+    expect(readPatterns(config, Date.now() + 7 * 3_600_000).due).toBe(true);
+    fs.writeFileSync(path.join(dir, ".state", "patterns.lock"), "123");
+    const before = calls;
+    expect(findPatterns(config, llm).running).toBe(true);
+    expect(calls).toBe(before);
+    expect(readPatterns(config).due).toBe(false);
   });
 });

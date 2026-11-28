@@ -1308,11 +1308,13 @@ program
     } else {
       console.log(`\n🔁 Ce qui pourrait devenir un skill (${result.patterns.length}) :`);
       for (const p of result.patterns) {
-        console.log(`   ${p.nom}  — ${p.count} fois · ${p.projet}${p.installe ? " · installé" : p.skillPath ? " · brouillon" : ""}`);
+        const vu = [p.count ? `${p.count} fois` : "", p.sources?.length ? `fichiers : ${p.sources.join(", ")}` : ""].filter(Boolean).join(" · ");
+        console.log(`   ${p.nom}  — ${vu} · ${p.projet}${p.installe ? " · installé" : p.skillPath ? " · brouillon" : ""}`);
         console.log(`     id : ${p.id}`);
       }
     }
-    if (result.stale > 0) console.log(`\n  ${result.stale} projet(s) ont changé : « brain patterns » pour les relire.`);
+    if (result.running) console.log("\n  Une analyse est déjà en cours (l'app ou un autre terminal).");
+    else if (result.stale > 0) console.log(`\n  ${result.stale} projet(s) ont changé : « brain patterns » pour les relire.`);
     console.log();
   });
 
