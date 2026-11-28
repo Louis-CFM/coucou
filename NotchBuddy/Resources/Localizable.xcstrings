@@ -47930,6 +47930,510 @@
         }
       }
     },
+    "hub.memory.usage.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الذكريات التي يستخدمها وكلاؤك فعلًا. تُحتسب على جهاز Mac فقط." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আপনার এজেন্টরা আসলে কোন স্মৃতিগুলো ব্যবহার করে। শুধু আপনার Mac-এ গোনা হয়।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Welche Erinnerungen deine Agenten wirklich nutzen. Nur auf deinem Mac gezählt." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Which memories your agents actually use. Counted on your Mac only." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Qué recuerdos usan de verdad tus agentes. Contado solo en tu Mac." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les souvenirs que tes agents utilisent vraiment. Compté sur ton Mac uniquement." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आपके एजेंट असल में कौन-सी यादें इस्तेमाल करते हैं। सिर्फ़ आपके Mac पर गिना जाता है।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ingatan mana yang benar-benar dipakai agenmu. Dihitung hanya di Mac-mu." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エージェントが実際に使っている記憶。数えるのはこの Mac の中だけです。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "에이전트가 실제로 쓰는 기억이에요. Mac 안에서만 세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "As memórias que seus agentes realmente usam. Contado só no seu Mac." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Какие воспоминания твои агенты используют на самом деле. Считается только на твоём Mac." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ความจำที่เอเจนต์ของคุณใช้จริง นับเฉพาะบน Mac ของคุณ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ajanlarının gerçekten kullandığı anılar. Yalnızca Mac'inde sayılır." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "你的智能体真正用到的记忆。只在你的 Mac 上统计。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "你的代理真正用到的記憶。只在你的 Mac 上統計。" } }
+      }
+    },
+    "hub.memory.usage.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم يستخدم أي وكيل ذاكرتك بعد. تمتلئ هذه الصفحة كلما عمل Claude Code بها." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কোনো এজেন্ট এখনো আপনার স্মৃতি ব্যবহার করেনি। Claude Code এটি নিয়ে কাজ করলে পাতাটি ভরে উঠবে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch hat kein Agent deine Erinnerung genutzt. Die Seite füllt sich, sobald Claude Code damit arbeitet." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No agent has used your memory yet. This page fills up as Claude Code works with it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ningún agente ha usado tu memoria todavía. Esta página se llena a medida que Claude Code trabaja con ella." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun agent n'a encore utilisé ta mémoire. La page se remplit à mesure que Claude Code s'en sert." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी तक किसी एजेंट ने आपकी याददाश्त इस्तेमाल नहीं की। Claude Code के काम करते ही यह पेज भरेगा।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada agen yang memakai ingatanmu. Halaman ini terisi saat Claude Code bekerja dengannya." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだどのエージェントも記憶を使っていません。Claude Code が使うたびにこのページが埋まっていきます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 어떤 에이전트도 기억을 쓰지 않았어요. Claude Code가 쓸수록 이 페이지가 채워져요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nenhum agente usou sua memória ainda. Esta página se enche conforme o Claude Code trabalha com ela." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ни один агент ещё не использовал твою память. Страница заполнится, когда Claude Code начнёт с ней работать." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มีเอเจนต์ใช้ความจำของคุณ หน้านี้จะเต็มขึ้นเมื่อ Claude Code ทำงานกับมัน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz hiçbir ajan hafızanı kullanmadı. Claude Code onunla çalıştıkça bu sayfa dolar." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有智能体用过你的记忆。Claude Code 用得越多，这一页就越满。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有代理用過你的記憶。Claude Code 用得越多，這一頁就越滿。" } }
+      }
+    },
+    "hub.memory.usage.error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعذّرت قراءة الاستخدام. حدّث brain («npm run build» داخل brain) ثم عد." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ব্যবহার পড়া গেল না। brain আপডেট করুন (brain-এ «npm run build»), তারপর ফিরে আসুন।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Nutzung konnte nicht gelesen werden. Aktualisiere brain („npm run build“ in brain) und komm zurück." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't read the usage. Update brain (“npm run build” in brain), then come back." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudo leer el uso. Actualiza brain («npm run build» en brain) y vuelve." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Impossible de lire l'usage. Mets brain à jour (« npm run build » dans brain), puis reviens." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "उपयोग नहीं पढ़ा जा सका। brain अपडेट करें (brain में “npm run build”), फिर लौटें।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak bisa membaca penggunaan. Perbarui brain (“npm run build” di brain), lalu kembali." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "使用状況を読み込めませんでした。brain を更新して（brain で「npm run build」）、また開いてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "사용량을 읽지 못했어요. brain을 업데이트한 뒤(brain에서 “npm run build”) 다시 와 주세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Não foi possível ler o uso. Atualize o brain (“npm run build” no brain) e volte." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не удалось прочитать использование. Обнови brain («npm run build» в brain) и вернись." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อ่านการใช้งานไม่ได้ อัปเดต brain (“npm run build” ใน brain) แล้วกลับมาใหม่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kullanım okunamadı. brain'i güncelle (brain içinde “npm run build”), sonra geri gel." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法读取使用情况。请更新 brain（在 brain 中运行“npm run build”）后再回来。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法讀取使用情況。請更新 brain（在 brain 中執行「npm run build」）後再回來。" } }
+      }
+    },
+    "hub.memory.usage.uses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الاستخدامات (30 يومًا)" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ব্যবহার (৩০ দিন)" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nutzungen (30 Tage)" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Uses (30 days)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Usos (30 días)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Utilisations (30 j)" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "उपयोग (30 दिन)" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pemakaian (30 hari)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "使用回数（30日）" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "사용 (30일)" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Usos (30 dias)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Использований (30 дн.)" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "การใช้ (30 วัน)" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kullanım (30 gün)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用次数（30 天）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "使用次數（30 天）" } }
+      }
+    },
+    "hub.memory.usage.uses-note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "في %lld جلسة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%lldটি সেশনে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "in %lld Sitzungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "in %lld sessions" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "en %lld sesiones" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "dans %lld sessions" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld सत्रों में" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "dalam %lld sesi" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld セッションで" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%lld개 세션에서" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "em %lld sessões" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "в %lld сессиях" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใน %lld เซสชัน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%lld oturumda" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 %lld 个会话中" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在 %lld 個工作階段中" } }
+      }
+    },
+    "hub.memory.usage.served" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ذاكرة استُخدمت" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কাজে লাগা স্মৃতি" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Genutzte Erinnerung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Memory that served" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Memoria que sirvió" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mémoire qui a servi" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "काम आई याददाश्त" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ingatan yang terpakai" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "役立った記憶" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "쓰인 기억" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Memória que serviu" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Пригодившаяся память" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ความจำที่ได้ใช้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "İşe yarayan hafıza" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "派上用场的记忆" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "派上用場的記憶" } }
+      }
+    },
+    "hub.memory.usage.served-note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%lld من %lld ذكرى" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%lld / %lldটি স্মৃতি" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld von %lld Erinnerungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld of %lld memories" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%lld de %lld recuerdos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld souvenirs sur %lld" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld / %lld यादें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%lld dari %lld ingatan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld / %lld 件の記憶" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "기억 %lld / %lld개" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%lld de %lld memórias" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%lld из %lld воспоминаний" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%lld จาก %lld ความจำ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%lld / %lld anı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld / %lld 条记忆" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%lld / %lld 則記憶" } }
+      }
+    },
+    "hub.memory.usage.picks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "بحث عنها الوكلاء" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এজেন্টরা খুঁজেছে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Von Agenten gesucht" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Searched by agents" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Buscados por agentes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Cherchés par les agents" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "एजेंटों ने खोजा" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Dicari agen" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エージェントが検索" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "에이전트가 찾음" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Buscadas pelos agentes" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Искали агенты" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เอเจนต์ค้นหา" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ajanların aradığı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "智能体主动查找" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "代理主動查找" } }
+      }
+    },
+    "hub.memory.usage.picks-note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ذهبوا للبحث عنها بأنفسهم" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "তারা নিজেরাই খুঁজতে গেছে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "sie haben selbst gesucht" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "they went looking" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "fueron a buscarlos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "ils sont allés les chercher" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "उन्होंने खुद खोजा" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "mereka mencarinya sendiri" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自分から探しにいった" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "스스로 찾아봤어요" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "foram procurar sozinhos" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "сами пошли искать" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "พวกมันไปหาเอง" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "kendileri aradı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "它们自己去找的" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "它們自己去找的" } }
+      }
+    },
+    "hub.memory.usage.never" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم تُستخدم أبدًا" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কখনো ব্যবহার হয়নি" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nie genutzt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Never used" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nunca usados" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Jamais utilisés" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कभी इस्तेमाल नहीं" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum pernah dipakai" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未使用" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "한 번도 안 쓰임" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nunca usadas" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ни разу" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ไม่เคยใช้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hiç kullanılmadı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从未用过" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "從未用過" } }
+      }
+    },
+    "hub.memory.usage.never-note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أقدم من أسبوعين" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "দুই সপ্তাহের বেশি পুরনো" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "älter als 2 Wochen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "older than 2 weeks" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "de hace más de 2 semanas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "de plus de 2 semaines" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "2 हफ़्ते से पुरानी" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "lebih dari 2 minggu" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "2週間以上前のもの" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "2주 넘은 것" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "com mais de 2 semanas" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "старше 2 недель" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เก่ากว่า 2 สัปดาห์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "2 haftadan eski" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "超过 2 周" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "超過 2 週" } }
+      }
+    },
+    "hub.memory.usage.per-day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "في اليوم" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "প্রতিদিন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pro Tag" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Per day" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Por día" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Par jour" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "प्रति दिन" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Per hari" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "1日あたり" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "하루별" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Por dia" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "По дням" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ต่อวัน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Günlük" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每天" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "每天" } }
+      }
+    },
+    "hub.memory.usage.projects" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "حسب المشروع" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "প্রকল্প অনুযায়ী" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nach Projekt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "By project" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Por proyecto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Par projet" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "प्रोजेक्ट के अनुसार" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Per proyek" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト別" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "프로젝트별" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Por projeto" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "По проектам" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ตามโปรเจกต์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Projeye göre" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按项目" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依專案" } }
+      }
+    },
+    "hub.memory.usage.projects-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا شيء هذا الشهر بعد." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এই মাসে এখনো কিছু নেই।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Diesen Monat noch nichts." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing this month yet." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nada este mes todavía." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien ce mois-ci pour l'instant." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "इस महीने अभी कुछ नहीं।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada bulan ini." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今月はまだありません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이번 달은 아직 없어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nada este mês ainda." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "В этом месяце пока ничего." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เดือนนี้ยังไม่มี" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Bu ay henüz yok." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本月暂无。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "本月暫無。" } }
+      }
+    },
+    "hub.memory.usage.useful" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الأكثر فائدة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সবচেয়ে কাজের" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Am nützlichsten" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Most useful" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los más útiles" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les plus utiles" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सबसे उपयोगी" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Paling berguna" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最も役立つ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "가장 유용한" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "As mais úteis" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Самые полезные" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "มีประโยชน์ที่สุด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "En faydalı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最有用" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最有用" } }
+      }
+    },
+    "hub.memory.usage.useful-detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعود في أكبر عدد من الجلسات؛ والذكرى التي بحث عنها الوكيل بنفسه تُحسب مرتين." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সবচেয়ে বেশি সেশনে ফিরে আসে; এজেন্ট নিজে যে স্মৃতি খুঁজেছে তা দ্বিগুণ গোনা হয়।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Sie tauchen in den meisten Sitzungen auf; eine Erinnerung, die ein Agent selbst gesucht hat, zählt doppelt." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "They come back in the most sessions; a memory an agent searched for itself counts double." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vuelven en más sesiones; un recuerdo que un agente buscó por sí mismo cuenta doble." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ils reviennent dans le plus de sessions ; un souvenir qu'un agent est allé chercher lui-même compte double." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "ये सबसे ज़्यादा सत्रों में लौटती हैं; जो याद एजेंट ने खुद खोजी वह दोगुनी गिनी जाती है।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Muncul di paling banyak sesi; ingatan yang dicari agen sendiri dihitung dua kali." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最も多くのセッションに登場する記憶。エージェントが自分で探した記憶は2倍で数えます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "가장 많은 세션에 다시 나와요. 에이전트가 스스로 찾은 기억은 두 배로 세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Voltam no maior número de sessões; uma memória que um agente buscou sozinho conta em dobro." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Возвращаются в большинстве сессий; воспоминание, которое агент искал сам, считается дважды." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "กลับมาในหลายเซสชันที่สุด ความจำที่เอเจนต์ค้นหาเองนับสองเท่า" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "En çok oturumda geri gelirler; bir ajanın kendisinin aradığı anı iki kat sayılır." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "出现在最多会话中的记忆；智能体主动查找的记忆计两次。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "出現在最多工作階段中的記憶；代理主動查找的記憶計兩次。" } }
+      }
+    },
+    "hub.memory.usage.sessions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%lld جلسة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%lldটি সেশন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld Sitzungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld sessions" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%lld sesiones" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld sessions" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld सत्र" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%lld sesi" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld セッション" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "세션 %lld개" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%lld sessões" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%lld сессий" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%lld เซสชัน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%lld oturum" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 个会话" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%lld 個工作階段" } }
+      }
+    },
+    "hub.memory.usage.sessions-picks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%lld جلسة · بُحث عنها %lld×" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%lldটি সেশন · %lld× খোঁজা" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld Sitzungen · %lld× gesucht" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld sessions · searched %lld×" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%lld sesiones · buscado %lld×" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld sessions · cherché %lld×" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld सत्र · %lld× खोजा" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%lld sesi · dicari %lld×" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld セッション · %lld回検索" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "세션 %lld개 · %lld번 검색" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%lld sessões · buscada %lld×" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%lld сессий · искали %lld×" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%lld เซสชัน · ค้นหา %lld×" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%lld oturum · %lld× arandı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 个会话 · 查找 %lld 次" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%lld 個工作階段 · 查找 %lld 次" } }
+      }
+    },
+    "hub.memory.usage.top" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الأكثر استخدامًا" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সবচেয়ে বেশি ব্যবহৃত" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Am meisten genutzt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Most used" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los más usados" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les plus utilisés" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सबसे ज़्यादा इस्तेमाल" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Paling sering dipakai" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "よく使われる" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "가장 많이 쓰인" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "As mais usadas" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Чаще всего" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้บ่อยที่สุด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "En çok kullanılan" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最常用" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最常用" } }
+      }
+    },
+    "hub.memory.usage.times" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld回" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%lld번" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%lld×" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 次" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%lld 次" } }
+      }
+    },
+    "hub.memory.usage.unused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم تُستخدم أبدًا (%lld)" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কখনো ব্যবহার হয়নি (%lld)" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nie genutzt (%lld)" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Never used (%lld)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nunca usados (%lld)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Jamais utilisés (%lld)" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कभी इस्तेमाल नहीं (%lld)" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum pernah dipakai (%lld)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未使用（%lld）" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "한 번도 안 쓰임 (%lld)" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nunca usadas (%lld)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ни разу (%lld)" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ไม่เคยใช้ (%lld)" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hiç kullanılmadı (%lld)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从未用过（%lld）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "從未用過（%lld）" } }
+      }
+    },
+    "hub.memory.usage.unused-detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم يحتجها أي وكيل بعد. الأقدم أولًا." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কোনো এজেন্টের এখনো দরকার পড়েনি। পুরনোগুলো আগে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch kein Agent hat sie gebraucht. Die ältesten zuerst." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No agent has needed them yet. The oldest first." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ningún agente los ha necesitado aún. Los más antiguos primero." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun agent n'en a encore eu besoin. Les plus anciens d'abord." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी तक किसी एजेंट को इनकी ज़रूरत नहीं पड़ी। सबसे पुरानी पहले।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada agen yang membutuhkannya. Yang tertua lebih dulu." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだどのエージェントも必要としていません。古い順に表示。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 어떤 에이전트도 필요로 하지 않았어요. 오래된 순서예요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nenhum agente precisou delas ainda. As mais antigas primeiro." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Пока ни одному агенту не понадобились. Сначала самые старые." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มีเอเจนต์ต้องใช้ เรียงจากเก่าสุด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz hiçbir ajan onlara ihtiyaç duymadı. Önce en eskiler." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有智能体需要过它们。按时间从旧到新。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有代理需要過它們。按時間從舊到新。" } }
+      }
+    },
+    "hub.memory.usage.kind.task" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مهمة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কাজ" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aufgabe" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Task" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tarea" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tâche" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कार्य" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tugas" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "タスク" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "할 일" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Tarefa" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Задача" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "งาน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Görev" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "任务" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "任務" } }
+      }
+    },
+    "hub.memory.usage.kind.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ذكرى" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "স্মৃতি" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erinnerung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Memory" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Recuerdo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Souvenir" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "याद" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ingatan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記憶" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "기억" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Memória" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Воспоминание" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ความจำ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Anı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "记忆" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "記憶" } }
+      }
+    },
     "hub.page.memory-graph" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48332,6 +48836,27 @@
             "value" : "來源"
           }
         }
+      }
+    },
+    "hub.page.memory-usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الاستخدام" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ব্যবহার" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nutzung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Usage" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Uso" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Usage" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "उपयोग" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Penggunaan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "使用状況" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "사용량" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Uso" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Использование" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "การใช้งาน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kullanım" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用情况" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "使用情況" } }
       }
     },
     "hub.section.memory" : {

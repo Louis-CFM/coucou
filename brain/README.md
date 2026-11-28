@@ -62,6 +62,9 @@ brain rebuild
 # Stats (JSON)
 brain stats --pretty
 
+# Quels souvenirs les agents utilisent (hooks + MCP, compté en local dans .state/usage.jsonl)
+brain usage
+
 # Vérifier la couverture des éléments attendus
 brain coverage
 

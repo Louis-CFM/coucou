@@ -1369,6 +1369,28 @@ program
   });
 
 program
+  .command("usage")
+  .description("Which memories your agents use the most, the most useful ones, the ones that never served")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { usageReport } = await import("./usage.js");
+    const r = usageReport(config);
+    if (opts.json) { console.log(JSON.stringify(r)); return; }
+    console.log(`\n📊 Mémoire utilisée : ${r.used}/${r.memories} souvenirs ont déjà servi`);
+    console.log(`   30 derniers jours : ${r.uses30} utilisations dans ${r.sessions30} sessions (${r.picks30} cherchées par l'agent lui-même)`);
+    const list = (title: string, items: typeof r.top, what: (u: (typeof r.top)[number]) => string) => {
+      if (!items.length) return;
+      console.log(`\n${title}`);
+      for (const u of items) console.log(`   ${what(u).padEnd(14)} [${u.project}] ${u.text.slice(0, 90)}`);
+    };
+    list("Les plus utilisés", r.top, u => `${u.uses}×`);
+    list("Les plus utiles", r.useful, u => `${u.sessions} sessions`);
+    list(`Jamais utilisés (${r.unusedCount})`, r.unused, u => u.date);
+    console.log();
+  });
+
+program
   .command("skill <id>")
   .description("Write a skill draft from the conversations of one pattern (see brain patterns)")
   .option("--json", "Output JSON (Coucou app)")

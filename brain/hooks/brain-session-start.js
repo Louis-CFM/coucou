@@ -70,6 +70,16 @@ function log(level, message, extra) {
   } catch {}
 }
 
+// ── Usage log (Memory › Usage in the app) ─────────────────────────────────────
+// One line per injection in .state/usage.jsonl: which memories reached an agent. Never throws.
+function recordUsage(ids, extra) {
+  if (!brainBase || !ids.length || process.env.BRAIN_LOG_FILE === '/dev/null') return;
+  try {
+    const file = path.join(brainBase, '.state', 'usage.jsonl');
+    fs.appendFileSync(file, JSON.stringify({ t: new Date().toISOString(), via: 'session', ids: [...new Set(ids)], ...extra }) + '\n', 'utf8');
+  } catch {}
+}
+
 // ── Corrections parser ────────────────────────────────────────────────────────
 function parseCorrections(corrPath) {
   if (!fs.existsSync(corrPath)) return [];
@@ -200,6 +210,7 @@ function run(rawInput) {
   }
 
   const sections = [];
+  const usedIds = [];
   let totalTokens = 0;
 
   // ── 1. Corrections (always, highest priority) ─────────────────────────────
@@ -231,6 +242,7 @@ function run(rawInput) {
           const prefsBlock = `## Préférences globales\n${globalPrefs.map(renderElem).join('\n')}`;
           if (totalTokens + tokens(prefsBlock) <= MAX_TOKENS - 100) {
             sections.push(prefsBlock);
+            usedIds.push(...globalPrefs.map(e => e.id));
             totalTokens += tokens(prefsBlock);
           }
         }
@@ -277,14 +289,19 @@ function run(rawInput) {
 
     if (projectParts.length > 0) {
       const projBlock = `## Projet : ${projectState.title || projectSlug}\n\n${projectParts.join('\n\n')}`;
+      const projElems = [...activeDecs, ...dangerItems, ...openTasks];
+      const projIds = projElems.map(e => e.id);
       if (totalTokens + tokens(projBlock) <= MAX_TOKENS) {
         sections.push(projBlock);
+        usedIds.push(...projIds);
         totalTokens += tokens(projBlock);
       } else {
         // Truncate gracefully
         const available = MAX_TOKENS - totalTokens - 20;
         const truncated = projBlock.slice(0, available * 4);
         sections.push(truncated + '\n…(tronqué)');
+        // only the memories that made it whole into the cut block
+        usedIds.push(...projElems.filter(e => truncated.includes(renderElem(e))).map(e => e.id));
       }
     }
   }
@@ -305,6 +322,7 @@ function run(rawInput) {
     ms: duration,
   });
 
+  recordUsage(usedIds.filter(Boolean), { session: sessionId, project: projectSlug });
   process.stdout.write(output);
 }
 

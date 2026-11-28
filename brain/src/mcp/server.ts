@@ -21,6 +21,13 @@ import { loadConfig } from "../config.js";
 import { expandHome } from "../utils.js";
 import { searchFts, parseCorrections, appendCorrection, renderSearchResult } from "../fts.js";
 import type { StoredElement } from "../elements.js";
+import { recordUsage } from "../usage.js";
+
+/** One MCP server runs per agent session: its uses are counted as one session in Memory › Usage. */
+const MCP_SESSION = `mcp-${process.pid}-${Date.now().toString(36)}`;
+function used(tool: string, ids: string[], project?: string) {
+  recordUsage(loadConfig(), { via: "mcp", tool, ids, session: MCP_SESSION, project });
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -144,6 +151,7 @@ export async function startMcpServer(): Promise<void> {
       if (results.length === 0) {
         return ok("Aucun résultat pour cette recherche.");
       }
+      used("brain_search", results.filter(r => !r.isCorrection).map(r => r.id), project);
 
       const lines = results.map((r, i) => {
         const marker = r.statut === "❌" ? " ⛔ NE PAS REFAIRE" : r.statut === "⚠️" ? " ⚠️ PIÈGE" : "";
@@ -169,6 +177,7 @@ export async function startMcpServer(): Promise<void> {
       const filePath = path.join(base, "projects", `${cleanSlug}.md`);
       const content = readPage(filePath);
       if (!content) return err(`Projet introuvable : ${slug}. Vérifiez brain_index() pour la liste des projets.`);
+      used("brain_project", [`proj_${cleanSlug}`], cleanSlug);
       return ok(content);
     }
   );
@@ -184,6 +193,8 @@ export async function startMcpServer(): Promise<void> {
       const config = loadConfig();
       const base = expandHome(config.brainPath);
       const sections: string[] = [];
+      const shown: string[] = [];
+      const render = (e: StoredElement) => { shown.push(e.id); return renderElement(e); };
 
       // ── 1. Corrections (toujours en premier) ───────────────────────────────
       const corrections = parseCorrections(config);
@@ -208,7 +219,7 @@ export async function startMcpServer(): Promise<void> {
           .slice(0, 15);
         if (globalPrefs.length > 0) {
           sections.push(
-            `## Préférences globales de Louis\n\n${globalPrefs.map(renderElement).join("\n")}`
+            `## Préférences globales de Louis\n\n${globalPrefs.map(render).join("\n")}`
           );
         }
       }
@@ -230,7 +241,7 @@ export async function startMcpServer(): Promise<void> {
             (e) => e.kind === "décision" && e.statut !== "❌"
           );
           if (activeDecs.length > 0) {
-            projectParts.push(`### Décisions structurantes\n${activeDecs.map(renderElement).join("\n")}`);
+            projectParts.push(`### Décisions structurantes\n${activeDecs.map(render).join("\n")}`);
           }
 
           // Leçons ⚠️ et ❌
@@ -238,7 +249,7 @@ export async function startMcpServer(): Promise<void> {
             (e) => e.kind === "leçon" && (e.statut === "⚠️" || e.sub_kind === "erreur")
           );
           if (dangerLessons.length > 0) {
-            projectParts.push(`### Leçons et pièges\n${dangerLessons.map(renderElement).join("\n")}`);
+            projectParts.push(`### Leçons et pièges\n${dangerLessons.map(render).join("\n")}`);
           }
 
           // Tâches ouvertes
@@ -246,7 +257,7 @@ export async function startMcpServer(): Promise<void> {
             (e) => e.kind === "tâche" && e.statut !== "❌" && e.statut !== "✅"
           );
           if (openTasks.length > 0) {
-            projectParts.push(`### Tâches ouvertes\n${openTasks.map(renderElement).join("\n")}`);
+            projectParts.push(`### Tâches ouvertes\n${openTasks.map(render).join("\n")}`);
           }
 
           if (projectParts.length > 0) {
@@ -260,7 +271,7 @@ export async function startMcpServer(): Promise<void> {
             (e) => e.statut !== "❌" && e.projets?.some((p) => p.includes(slug))
           );
           if (projectPrefs.length > 0) {
-            sections.push(`## Préférences de Louis pour ${slug}\n\n${projectPrefs.map(renderElement).join("\n")}`);
+            sections.push(`## Préférences de Louis pour ${slug}\n\n${projectPrefs.map(render).join("\n")}`);
           }
         }
       }
@@ -272,7 +283,7 @@ export async function startMcpServer(): Promise<void> {
           (e) => e.statut === "⚠️" || e.sub_kind === "erreur"
         ).slice(0, 10);
         if (dangerLessons.length > 0) {
-          sections.push(`## Leçons transverses ⚠️\n\n${dangerLessons.map(renderElement).join("\n")}`);
+          sections.push(`## Leçons transverses ⚠️\n\n${dangerLessons.map(render).join("\n")}`);
         }
       }
 
@@ -280,6 +291,7 @@ export async function startMcpServer(): Promise<void> {
         return ok("Aucune règle trouvée. Lancez `brain ingest` pour construire la mémoire.");
       }
 
+      used("brain_rules", shown, project?.replace(/^proj_/, ""));
       return ok(
         `# Règles CoucouBrain${project ? ` — ${project}` : ""}\n\n` +
         sections.join("\n\n---\n\n")
@@ -300,7 +312,7 @@ export async function startMcpServer(): Promise<void> {
 
       // Check if it's a page id
       const page = findPageById(id, base);
-      if (page) return ok(page);
+      if (page) { used("brain_get", [id]); return ok(page); }
 
       // Check if it's an element id across all project states
       const stateDir = path.join(base, ".state", "proj");
@@ -313,6 +325,7 @@ export async function startMcpServer(): Promise<void> {
             ) as { id: string; elements: StoredElement[] };
             const elem = state.elements.find((e) => e.id === id);
             if (elem) {
+              used("brain_get", [elem.id], state.id.replace(/^proj_/, ""));
               return ok(
                 `**[${elem.kind}]** ${elem.statut ?? ""} ${elem.texte}\n` +
                 `- Projet : ${state.id}\n` +

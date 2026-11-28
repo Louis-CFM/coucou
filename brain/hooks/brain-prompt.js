@@ -437,6 +437,15 @@ function run(rawInput) {
     for (const id of injectedIds) seen.add(id);
     saveSeen(sessionId, seen);
 
+    // Usage log (Memory › Usage in the app): these memories reached an agent
+    if (process.env.BRAIN_LOG_FILE !== '/dev/null') {
+      try {
+        fs.appendFileSync(path.join(brainBase, '.state', 'usage.jsonl'), JSON.stringify({
+          t: new Date().toISOString(), via: 'prompt', ids: injectedIds, session: sessionId, project: projectSlug,
+        }) + '\n', 'utf8');
+      } catch {}
+    }
+
     const duration = Date.now() - startTime;
     log('INFO', 'injected', {
       project: projectSlug,
