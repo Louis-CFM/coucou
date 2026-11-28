@@ -379,6 +379,15 @@ struct HubMochisResultsPage: View {
 
 // MARK: - Creating and editing a Mochi
 
+/// What `brain mochi from-pattern <id> --json` prints.
+struct BrainMochiFromPattern: Decodable {
+    let name: String
+    let instructions: String
+    let schedule: String
+    let color: String
+    let outfit: String
+}
+
 struct MochiDraft: Identifiable {
     enum When: String, CaseIterable { case manual, daily, weekdays, mail }
     enum MailFilter: String, CaseIterable { case vip, all, words }
@@ -396,6 +405,19 @@ struct MochiDraft: Identifiable {
     var mailWords = ""
 
     init() {}
+
+    /// A new Mochi written from a pattern (`brain mochi from-pattern`): reviewed in the editor, saved on click.
+    init(fromPattern p: BrainMochiFromPattern) {
+        name = p.name; instructions = p.instructions; color = p.color; outfit = p.outfit
+        let parts = p.schedule.split(separator: " ")
+        if parts.count == 2, let w = When(rawValue: String(parts[0])) {
+            when = w
+            let hm = parts[1].split(separator: ":").compactMap { Int($0) }
+            if hm.count == 2 { time = Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: Date()) ?? time }
+        } else {
+            when = .manual
+        }
+    }
 
     init(_ m: BrainMochiFull) {
         mochiId = m.id; name = m.name; instructions = m.instructions
@@ -437,9 +459,11 @@ struct MochiDraft: Identifiable {
     }
 }
 
-private struct MochiEditor: View {
+struct MochiEditor: View {
     @State var draft: MochiDraft
     let done: () -> Void
+    /// Called once the Mochi is saved (before done)
+    var saved: (() -> Void)? = nil
     @State private var saving = false
     @State private var error: String?
     @State private var confirmRemove = false
@@ -668,6 +692,7 @@ private struct MochiEditor: View {
             saving = false
             if let e = r?.error { error = e; return }
             if r?.id == nil { error = String(localized: "hub.mochis.error"); return }
+            saved?()
             done()
         }
     }

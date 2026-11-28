@@ -1537,6 +1537,25 @@ mochi
   });
 
 mochi
+  .command("from-pattern <id>")
+  .description("Draft a Mochi from one pattern (see brain patterns); nothing is saved")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { mochiFromPattern } = await import("./mochis.js");
+    const { runClaude } = await import("./digest.js");
+    if (!opts.json) console.log("\n  Claude relit les conversations de cette tâche et écrit le Mochi (1 à 2 minutes)…");
+    try {
+      const r = mochiFromPattern(config, id, (prompt, model) => runClaude(prompt, model));
+      if (opts.json) { console.log(JSON.stringify(r)); return; }
+      console.log(`\n${r.name} · ${r.schedule}\n\n${r.instructions}\n`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
   .command("remove <id>")
   .description("Remove a Mochi (its file goes to .state/mochis-trash/)")
   .option("--json", "Output JSON (Coucou app)")

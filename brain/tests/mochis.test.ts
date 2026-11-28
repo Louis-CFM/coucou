@@ -177,3 +177,31 @@ describe("mail Mochis", () => {
     expect(readRuns(config, m.id).at(-1)).toMatchObject({ status: "error" });       // no mail given: an error, logged
   });
 });
+
+describe("Mochi from a pattern", () => {
+  it("picks a schedule from how often the task comes back", async () => {
+    const { scheduleFor } = await import("../src/mochis.js");
+    expect(scheduleFor({ freqJours: 1 })).toBe("daily 08:30");
+    expect(scheduleFor({ freqJours: 2.5 })).toBe("weekdays 08:30");
+    expect(scheduleFor({ freqJours: 7 })).toBe("manual");
+    expect(scheduleFor({ freqJours: null })).toBe("manual");
+  });
+
+  it("reads Claude's answer, and refuses an empty one", async () => {
+    const { parseFromPatternReply } = await import("../src/mochis.js");
+    const ok = parseFromPatternReply('Voici :\n{"name":"Prépa Reel","instructions":"## Ce qui a bougé\\nÉcris le point sur le Reel en cours."}');
+    expect(ok?.name).toBe("Prépa Reel");
+    expect(ok?.instructions).toContain("## Ce qui a bougé");
+    expect(parseFromPatternReply('{"name":"x","instructions":""}')).toBeNull();
+    expect(parseFromPatternReply("pas de json")).toBeNull();
+  });
+
+  it("asks for a Mochi that can only write", async () => {
+    const { buildFromPatternPrompt } = await import("../src/mochis.js");
+    const p = buildFromPatternPrompt({ id: "a", nom: "Préparer la release", description: "d", projet: "coucou",
+      conversations: [], count: 4, freqJours: 3, histogram: [] }, "MATIERE", "fr");
+    expect(p).toContain("Préparer la release");
+    expect(p).toContain("MATIERE");
+    expect(p).toContain("ne peut RIEN faire d'autre qu'écrire");
+  });
+});

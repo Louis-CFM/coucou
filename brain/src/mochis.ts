@@ -23,7 +23,8 @@ import type { BrainConfig } from "./config.js";
 import type { StoredElement } from "./elements.js";
 import { expandHome, toSlug } from "./utils.js";
 import { getFirstRequests, readAllConversations } from "./rawindex.js";
-import { isProgrammatic } from "./patterns.js";
+import { extractJson, findInCache, isProgrammatic, readCache, skillMaterial, type Llm, type SkillPattern } from "./patterns.js";
+import { INTERNAL_MARKER } from "./digest.js";
 import { usageReport } from "./usage.js";
 import { maskSecrets } from "./mask.js";
 import { searchFts } from "./fts.js";
@@ -647,4 +648,93 @@ export function syncScheduler(config: BrainConfig, cli: string): boolean {
   const any = loadMochis(config).some(m => m.enabled && parseSchedule(m.schedule));
   if (any) installScheduler(config, cli); else uninstallScheduler();
   return any;
+}
+
+// ── From a pattern (Patterns: « En faire un Mochi ») ─────────────────────────
+
+const PATTERN_COLORS = ["#22D3EE", "#A78BFA", "#F472B6", "#34D399", "#F7B32B", "#3B9EFF", "#FB923C", "#2DD4BF", "#E879F9", "#A3E635"];
+const PATTERN_OUTFITS = ["roundGlasses", "beanie", "crown", "sunglasses", "bow", "scarf", "partyHat", "none"];
+
+export interface MochiFromPattern {
+  name: string;
+  instructions: string;
+  schedule: string;
+  color: string;
+  outfit: string;
+}
+
+/** A schedule that fits how often the task comes back: every day or so → each morning, else on demand. */
+export function scheduleFor(pattern: Pick<SkillPattern, "freqJours">): string {
+  const f = pattern.freqJours;
+  if (f != null && f <= 1.5) return "daily 08:30";
+  if (f != null && f <= 3) return "weekdays 08:30";
+  return "manual";
+}
+
+export function buildFromPatternPrompt(pattern: SkillPattern, material: string, language = "fr"): string {
+  const fr = language.toLowerCase().startsWith("fr");
+  return `${INTERNAL_MARKER}
+${fr ? "Un utilisateur refait régulièrement la même tâche avec Claude" : "A user keeps asking Claude for the same task"} : « ${pattern.nom} » (${pattern.description}),
+${fr ? "dans son projet" : "in their project"} « ${pattern.projet} »${pattern.count ? `, ${pattern.count} ${fr ? "fois" : "times"}` : ""}.
+${fr ? "Voici des fichiers du projet et ses dernières conversations sur cette tâche" : "Here are some project files and their latest conversations on this task"} :
+
+${material}
+
+${fr ? `Il veut en faire un « Mochi » : un petit agent qui tourne tout seul (chaque matin, ou quand il clique) et qui
+ne peut RIEN faire d'autre qu'écrire un texte en Markdown. Il n'a ni outils, ni fichiers, ni internet, ni terminal.
+À chaque passage, il reçoit la mémoire de l'utilisateur : ses projets, les décisions récentes, les tâches ouvertes,
+les dernières conversations, ses préférences.
+
+Écris les consignes de ce Mochi : la part de cette tâche qu'on peut faire en écrivant à partir de cette mémoire.
+Si la tâche demande d'agir (lancer un script, publier, modifier du code), le Mochi prépare : il fait le point sur
+ce qui a bougé, liste ce qu'il faut fournir, propose le texte, le plan ou la checklist à suivre, signale ce qui manque.
+Reprends ses habitudes et ses préférences vues dans les conversations ; la plus récente l'emporte.
+Les consignes s'adressent au Mochi à la 2e personne (« Écris… »), avec des sections ## qui donnent la forme du
+résultat, courtes et concrètes, sans introduction ni conclusion. Pas de secret, pas de lien, pas de chemin personnel.
+
+Réponds en JSON, en français :
+{"name":"nom court du Mochi (2 à 4 mots)","instructions":"les consignes en Markdown"}` : `They want to turn it into a "Mochi": a small agent that runs on its own (each morning, or when clicked) and can do
+NOTHING but write a Markdown text. It has no tools, no files, no internet, no terminal.
+Each run, it gets the user's memory: their projects, recent decisions, open tasks, latest conversations, preferences.
+
+Write this Mochi's instructions: the part of the task that can be done by writing from that memory.
+If the task needs action (run a script, publish, change code), the Mochi prepares it: it sums up what moved,
+lists what has to be provided, drafts the text, plan or checklist to follow, flags what is missing.
+Keep the habits and preferences seen in the conversations; the most recent wins.
+The instructions speak to the Mochi ("Write…"), with ## sections that set the result's shape, short and concrete,
+no introduction, no conclusion. No secret, no link, no personal path.
+
+Answer in JSON, in English:
+{"name":"the Mochi's short name (2 to 4 words)","instructions":"the instructions in Markdown"}`}`;
+}
+
+export function parseFromPatternReply(reply: string): { name: string; instructions: string } | null {
+  const j = extractJson<{ name?: unknown; instructions?: unknown }>(reply);
+  if (!j || typeof j.name !== "string" || typeof j.instructions !== "string") return null;
+  const name = j.name.trim().slice(0, 40);
+  const instructions = j.instructions.trim();
+  if (!name || instructions.length < 20) return null;
+  return { name, instructions };
+}
+
+function pick<T>(list: T[], key: string, salt: number): T {
+  let h = salt;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return list[h % list.length]!;
+}
+
+/** A Mochi draft written from one pattern; nothing is saved: the app opens it in the editor. */
+export function mochiFromPattern(config: BrainConfig, id: string, llm: Llm): MochiFromPattern {
+  const pattern = findInCache(readCache(config), id);
+  if (!pattern) throw new Error(french(config) ? `tâche inconnue : ${id}` : `unknown task: ${id}`);
+  const material = skillMaterial(config, pattern, 30_000);
+  if (!material) throw new Error(french(config) ? "conversations introuvables dans l'index (lance « brain index »)" : "conversations not found in the index (run « brain index »)");
+  const draft = parseFromPatternReply(llm(buildFromPatternPrompt(pattern, material, config.language ?? "fr"), config.mergeModel));
+  if (!draft) throw new Error(french(config) ? "réponse de Claude illisible, réessaie" : "Claude's answer could not be read, try again");
+  return {
+    ...draft,
+    schedule: scheduleFor(pattern),
+    color: pick(PATTERN_COLORS, pattern.id, 7),
+    outfit: pick(PATTERN_OUTFITS, pattern.id, 13),
+  };
 }

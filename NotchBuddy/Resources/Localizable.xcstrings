@@ -38580,6 +38580,69 @@
         }
       }
     },
+    "hub.memory.patterns.mochi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "حوّله إلى Mochi" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochi বানাও" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Als Mochi" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make it a Mochi" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hacer un Mochi" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En faire un Mochi" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Mochi बनाएँ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jadikan Mochi" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochiにする" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochi로 만들기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Virar um Mochi" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сделать Mochi" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทำเป็น Mochi" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochi yap" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "做成 Mochi" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "做成 Mochi" } }
+      }
+    },
+    "hub.memory.patterns.mochi-creating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "Claude يكتب الـ Mochi…" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Claude Mochi লিখছে…" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Claude schreibt den Mochi…" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Claude is writing the Mochi…" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Claude escribe el Mochi…" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Claude écrit le Mochi…" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Claude Mochi लिख रहा है…" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Claude menulis Mochi…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ClaudeがMochiを作成中…" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Claude가 Mochi를 작성 중…" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O Claude está escrevendo o Mochi…" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Claude пишет Mochi…" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "Claude กำลังเขียน Mochi…" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Claude Mochi'yi yazıyor…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Claude 正在编写 Mochi…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Claude 正在編寫 Mochi…" } }
+      }
+    },
+    "hub.memory.patterns.mochi-help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يكتب Claude وكيلاً صغيراً يُحضّر هذه المهمة من ذاكرتك. تراجعه قبل حفظه." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Claude একটি ছোট এজেন্ট লেখে যে তোমার মেমোরি থেকে এই কাজ প্রস্তুত করে। সেভ করার আগে তুমি দেখে নাও।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Claude schreibt einen kleinen Agenten, der diese Aufgabe aus deinem Gedächtnis vorbereitet. Du prüfst ihn vor dem Speichern." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Claude writes a small agent that prepares this task from your memory. You review it before it's saved." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Claude escribe un pequeño agente que prepara esta tarea a partir de tu memoria. Lo revisas antes de guardarlo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Claude écrit un petit agent qui prépare cette tâche à partir de ta mémoire. Tu le relis avant de l'enregistrer." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Claude एक छोटा एजेंट लिखता है जो तुम्हारी मेमोरी से यह काम तैयार करता है। सेव करने से पहले तुम उसे देखते हो।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Claude menulis agen kecil yang menyiapkan tugas ini dari memorimu. Kamu memeriksanya sebelum disimpan." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Claudeがメモリからこの作業を準備する小さなエージェントを書きます。保存前に確認できます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Claude가 메모리로 이 작업을 준비하는 작은 에이전트를 작성합니다. 저장하기 전에 확인하세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O Claude escreve um pequeno agente que prepara esta tarefa a partir da sua memória. Você revisa antes de salvar." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Claude пишет небольшого агента, который готовит эту задачу по твоей памяти. Ты проверяешь его перед сохранением." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "Claude เขียนเอเจนต์เล็ก ๆ ที่เตรียมงานนี้จากความจำของคุณ คุณตรวจดูก่อนบันทึก" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Claude, bu görevi hafızandan hazırlayan küçük bir ajan yazar. Kaydetmeden önce gözden geçirirsin." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Claude 会写一个小代理，根据你的记忆准备这项任务。保存前由你审阅。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Claude 會寫一個小代理，根據你的記憶準備這項任務。儲存前由你審閱。" } }
+      }
+    },
     "hub.memory.patterns.creating" : {
       "extractionState" : "manual",
       "localizations" : {

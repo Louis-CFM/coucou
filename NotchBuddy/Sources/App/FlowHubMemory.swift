@@ -1025,7 +1025,10 @@ private struct MemoryFilterButtonStyle: ButtonStyle {
 // MARK: - HubMemoryRecurrencesPage
 
 struct HubMemoryRecurrencesPage: View {
+    @ObservedObject var router: HubRouter
     @State private var data: BrainRecurrencesResponse? = nil
+    @State private var mochiWorking: String? = nil     // pattern whose Mochi is being written
+    @State private var mochiDraft: MochiDraft? = nil   // Mochi shown in its editor
     @ObservedObject private var detection = SkillDetection.shared
     @State private var isLoading = true
     @State private var working: String? = nil          // pattern whose skill is being written
@@ -1095,8 +1098,9 @@ struct HubMemoryRecurrencesPage: View {
                 } else if let list = patterns?.patterns, !list.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12, alignment: .top)], spacing: 12) {
                         ForEach(list) { p in
-                            SkillPatternCard(pattern: p, working: working == p.id,
-                                             onCreate: { createSkill(p) }, onView: { viewSkill(p) })
+                            SkillPatternCard(pattern: p, working: working == p.id, mochiWorking: mochiWorking == p.id,
+                                             onCreate: { createSkill(p) }, onView: { viewSkill(p) },
+                                             onMochi: { createMochi(p) })
                         }
                     }
                 } else {
@@ -1155,6 +1159,9 @@ struct HubMemoryRecurrencesPage: View {
                             onOpen: { NSWorkspace.shared.open(URL(fileURLWithPath: d.path)) },
                             onClose: { draft = nil })
         }
+        .sheet(item: $mochiDraft) { d in
+            MochiEditor(draft: d, done: { mochiDraft = nil }, saved: { router.page = .mochisTeam })
+        }
         .onAppear {
             Task {
                 data = try? await BrainRunner.shared.run(["recurrences", "--json"], as: BrainRecurrencesResponse.self)
@@ -1188,6 +1195,27 @@ struct HubMemoryRecurrencesPage: View {
             }
             working = nil
             await reloadPatterns()
+        }
+    }
+
+    // Claude writes a Mochi from the pattern's conversations; it opens in the editor, saved only on click.
+    private func createMochi(_ p: BrainPattern) {
+        mochiWorking = p.id
+        notice = nil
+        Task {
+            struct Reply: Decodable { let error: String? }
+            do {
+                let data = try await BrainRunner.shared.run(["mochi", "from-pattern", p.id, "--json"])
+                if let m = try? JSONDecoder().decode(BrainMochiFromPattern.self, from: data) {
+                    mochiDraft = MochiDraft(fromPattern: m)
+                } else {
+                    let e = (try? JSONDecoder().decode(Reply.self, from: data))?.error
+                    notice = String(format: String(localized: "hub.memory.patterns.error"), e ?? "brain mochi from-pattern")
+                }
+            } catch {
+                notice = String(format: String(localized: "hub.memory.patterns.error"), "brain mochi from-pattern")
+            }
+            mochiWorking = nil
         }
     }
 
@@ -1225,8 +1253,10 @@ struct HubMemoryRecurrencesPage: View {
 private struct SkillPatternCard: View {
     let pattern: BrainPattern
     let working: Bool
+    let mochiWorking: Bool
     let onCreate: () -> Void
     let onView: () -> Void
+    let onMochi: () -> Void
 
     private var recent: [BrainPatternConversation] { Array(pattern.conversations.suffix(3).reversed()) }
 
@@ -1304,6 +1334,22 @@ private struct SkillPatternCard: View {
                     } else {
                         Button(action: onCreate) { Text(String(localized: "hub.memory.patterns.create")) }
                             .buttonStyle(HubButtonStyle(primary: false))
+                    }
+                    if !working {
+                        if mochiWorking {
+                            ProgressView().controlSize(.small)
+                            Text(String(localized: "hub.memory.patterns.mochi-creating"))
+                                .font(.system(size: 11))
+                                .foregroundColor(HubTheme.secondary)
+                        } else {
+                            Button(action: onMochi) {
+                                Label(String(localized: "hub.memory.patterns.mochi"), systemImage: "sparkles")
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Color(hex: "#A78BFA"))
+                            .help(String(localized: "hub.memory.patterns.mochi-help"))
+                        }
                     }
                 }
                 .font(.system(size: 11))

@@ -482,7 +482,7 @@ function toResult(cache: PatternsCache, stale: number, due: boolean, running = f
   return { generatedAt: cache.generatedAt, stale, due: due && !running, running, patterns };
 }
 
-function findInCache(cache: PatternsCache, id: string): SkillPattern | null {
+export function findInCache(cache: PatternsCache, id: string): SkillPattern | null {
   const merged = cache.fusion?.patterns.find(x => x.id === id);
   if (merged) return merged;
   for (const p of Object.values(cache.projets)) {

@@ -269,7 +269,7 @@ struct FlowHubView: View {
         #if !APPSTORE
         case .memorySearch:      HubMemorySearchPage()
         case .memoryGraph:       HubMemoryGraphPage()
-        case .memoryRecurrences: HubMemoryRecurrencesPage()
+        case .memoryRecurrences: HubMemoryRecurrencesPage(router: router)
         case .mochisTeam:        HubMochisTeamPage(router: router)
         case .mochisResults:     HubMochisResultsPage()
         case .memoryUsage:       HubMemoryUsagePage()
