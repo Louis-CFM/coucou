@@ -1,6 +1,7 @@
 #if !APPSTORE
 import Foundation
 import AppKit
+import ApplicationServices
 import Combine
 
 // MARK: - Mail message
@@ -473,6 +474,10 @@ final class MailController: ObservableObject {
     /// Opens Mail's reply window with a Mochi's draft above the quoted message, and puts the
     /// draft on the clipboard too (if Mail doesn't take it, ⌘V does). Nothing is sent: the user
     /// reads, changes and sends from Mail.
+    /// Opens Mail's reply to the message, with the draft in it. Mail ignores a content set by
+    /// AppleScript on a reply window, so the draft goes on the clipboard and is pasted (⌘V) once
+    /// the window is in front, the cursor being at the top of the body. Without the Accessibility
+    /// permission it stays on the clipboard. Never sent: sending is the user's click in Mail.
     func replyWithDraft(_ message: MailMessage, draft: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(draft, forType: .string)
@@ -480,12 +485,24 @@ final class MailController: ObservableObject {
         Task {
             await runAppleScript(Self.messageScript(message, body: """
                 set r to reply m with opening window
-                try
-                    delay 0.3
-                    set content of r to "\(Self.escape(draft))" & return & return & (content of r)
-                end try
                 activate
                 """))
+            guard AXIsProcessTrusted() else { return }
+            // wait for Mail in front with its new window, then paste where the cursor is
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(150))
+                if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.bundleId { break }
+            }
+            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.bundleId else { return }
+            try? await Task.sleep(for: .milliseconds(450))
+            let source = CGEventSource(stateID: .combinedSessionState)
+            let key = FlowPaste.vKeyCode()
+            let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
+            let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
+            down?.flags = .maskCommand
+            up?.flags = .maskCommand
+            down?.post(tap: .cghidEventTap)
+            up?.post(tap: .cghidEventTap)
         }
     }
 
