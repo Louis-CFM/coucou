@@ -26,7 +26,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { BrainConfig } from "./config.js";
-import { getAllConversations, getConversationMessages, getFirstRequests } from "./rawindex.js";
+import { getConversationMessages, getFirstRequests, readAllConversations } from "./rawindex.js";
 import { maskSecrets } from "./mask.js";
 import { expandHome } from "./utils.js";
 import { INTERNAL_MARKER } from "./digest.js";
@@ -77,6 +77,8 @@ export interface PatternsResult {
   due: boolean;
   /** An analysis is running right now (another window, the CLI) */
   running: boolean;
+  /** The index could not be read: the patterns shown are the last ones found */
+  error?: string;
   patterns: SkillPattern[];
 }
 
@@ -170,7 +172,7 @@ export function patternContext(config: BrainConfig, cache: PatternsCache = readC
 export function collectProjects(config: BrainConfig, dirs: Map<string, string> = projectDirs(config)): ProjectInput[] {
   const firsts = getFirstRequests(config);
   const byProject = new Map<string, ProjectInput>();
-  for (const c of getAllConversations(config)) {
+  for (const c of readAllConversations(config)) {
     if (isProgrammatic(firsts.get(c.convId) ?? "")) continue;
     const projet = c.project || (c.source === "desktop" ? "claude.ai" : "sessions");
     const p = byProject.get(projet) ?? { projet, items: [] };
@@ -319,23 +321,31 @@ function runAnalysis(
   const { projects, skills, skillsKey } = patternContext(config, cache);
   const todo = projects.filter(p => opts.force || cache.projets[p.projet]?.hash !== projectHash(p, skillsKey));
   let done = 0;
+  let calls = 0, answered = 0;
+  let lastError: Error | null = null;
   for (const p of todo) {
     opts.onProgress?.(done, todo.length, p.projet);
     const found: SkillPattern[] = [];
     const batches: ProjectInput["items"][] = [];
     for (let i = 0; i < p.items.length; i += BATCH) batches.push(p.items.slice(i, i + BATCH));
     if (!batches.length) batches.push([]);
+    let ok = 0, failed = 0;
     batches.forEach((batch, b) => {
       // the files go with the first batch only: they would otherwise show the same routine twice
       const fichiers = b === 0 ? p.fichiers : undefined;
       if (batch.length < MIN_CONVERSATIONS && !fichiers) return;
+      calls++;
       try {
         const prompt = buildPatternPrompt(p.projet, batch, config.language, { fichiers, skills });
         found.push(...parsePatternReply(llm(prompt, config.chunkModel), p.projet, batch, Date.now(), fichiers?.sources ?? []));
-      } catch {
+        ok++; answered++;
+      } catch (e) {
         // one failed batch must not lose the others
+        failed++; lastError = e as Error;
       }
     });
+    // Claude couldn't be reached for this project: keep what was found before, try again next time
+    if (failed && !ok) { done++; continue; }
     // keep the skill drafts already made for patterns that are still there
     const previous = new Map((cache.projets[p.projet]?.patterns ?? []).map(x => [x.id, x]));
     const merged = new Map<string, SkillPattern>();
@@ -350,10 +360,14 @@ function runAnalysis(
     done++;
     writeCache(config, { ...cache, generatedAt: new Date().toISOString() });
   }
+  if (calls && !answered && lastError) {
+    // not a single answer from Claude: say why instead of showing an unchanged page as "done"
+    throw new Error(`Claude n'a pas répondu (${(lastError as Error).message.slice(0, 200)})`);
+  }
   if (todo.length) cache.generatedAt = new Date().toISOString();
-  // projects that disappeared from the index
+  // projects that disappeared from the index (never all of them at once: that is a read problem)
   const live = new Set(projects.map(p => p.projet));
-  for (const k of Object.keys(cache.projets)) if (!live.has(k)) delete cache.projets[k];
+  if (live.size) for (const k of Object.keys(cache.projets)) if (!live.has(k)) delete cache.projets[k];
   mergeIfNeeded(config, cache, llm);
   writeCache(config, cache);
   return toResult(cache, 0, false);
@@ -438,7 +452,8 @@ function mergeIfNeeded(config: BrainConfig, cache: PatternsCache, llm: Llm): voi
   if (list.length < 2) { cache.fusion = { hash, patterns: list }; return; }
   try {
     const merged = applyMerge(llm(buildMergePrompt(list, config.language), config.chunkModel), list, cache.fusion?.patterns);
-    cache.fusion = { hash, patterns: merged ?? list };
+    // a merge that keeps nothing is a bad reply, not "no task at all"
+    cache.fusion = { hash, patterns: merged?.length ? merged : list };
   } catch {
     cache.fusion = undefined;   // try again next time; the page shows the unmerged list meanwhile
   }
@@ -447,7 +462,14 @@ function mergeIfNeeded(config: BrainConfig, cache: PatternsCache, llm: Llm): voi
 /** Cache only, no LLM: what the page shows on load, and whether the app should analyse by itself. */
 export function readPatterns(config: BrainConfig, now = Date.now()): PatternsResult {
   const cache = readCache(config);
-  const { projects, skillsKey } = patternContext(config, cache);
+  let ctx: PatternContext;
+  try {
+    ctx = patternContext(config, cache);
+  } catch (e) {
+    // keep showing what was found; never start an analysis on an index that can't be read
+    return { ...toResult(cache, 0, false, isRunning(config, now)), error: (e as Error).message };
+  }
+  const { projects, skillsKey } = ctx;
   const stale = projects.filter(p => cache.projets[p.projet]?.hash !== projectHash(p, skillsKey)).length;
   const last = cache.generatedAt ? new Date(cache.generatedAt).getTime() : 0;
   const due = stale > 0 && (!cache.generatedAt || now - last > AUTO_EVERY_HOURS * 3_600_000);

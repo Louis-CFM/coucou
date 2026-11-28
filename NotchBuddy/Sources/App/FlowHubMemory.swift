@@ -255,8 +255,13 @@ struct BrainPatternsResponse: Decodable {
     let due: Bool?
     /// An analysis is already running (another window, the terminal)
     let running: Bool?
+    /// The index could not be read: the patterns are the last ones found
+    let error: String?
     let patterns: [BrainPattern]
 }
+
+/// What `brain patterns --json` prints when it fails.
+private struct BrainErrorReply: Decodable { let error: String }
 
 /// Finds by itself the tasks you keep doing with Claude that could become skills: when Memory opens
 /// and the last analysis is due, `brain patterns` reads the projects whose conversations or files
@@ -266,14 +271,26 @@ final class SkillDetection: ObservableObject {
     static let shared = SkillDetection()
     @Published private(set) var result: BrainPatternsResponse? = nil
     @Published private(set) var running = false
-    @Published private(set) var failed = false
+    /// Why the last analysis failed (shown above the cards, which stay as they were)
+    @Published private(set) var failure: String? = nil
 
     /// The last analysis, from the cache: instant, no Claude call.
     func load() async {
-        if let r = try? await BrainRunner.shared.run(["patterns", "--json", "--cached"], as: BrainPatternsResponse.self) {
+        if let r = try? await fetch(["patterns", "--json", "--cached"]) {
             result = r
+            failure = r.error
         }
     }
+
+    /// The reply, or the error brain printed (a JSON `{error}`), as a thrown message.
+    private func fetch(_ args: [String]) async throws -> BrainPatternsResponse {
+        let data = try await BrainRunner.shared.run(args)
+        if let r = try? JSONDecoder().decode(BrainPatternsResponse.self, from: data) { return r }
+        if let e = try? JSONDecoder().decode(BrainErrorReply.self, from: data) { throw PatternsFailure(message: e.error) }
+        throw PatternsFailure(message: "brain patterns")
+    }
+
+    struct PatternsFailure: Error { let message: String }
 
     /// Called when a Memory page opens: analyses only if it is due.
     func runIfDue() async {
@@ -287,12 +304,15 @@ final class SkillDetection: ObservableObject {
     func analyze() async {
         guard !running else { return }
         running = true
-        failed = false
-        if let r = try? await BrainRunner.shared.run(["patterns", "--json"], as: BrainPatternsResponse.self) {
+        failure = nil
+        do {
+            let r = try await fetch(["patterns", "--json"])
             result = r
             if r.running == true { await waitForOtherRun() }
-        } else {
-            failed = true
+        } catch let e as PatternsFailure {
+            failure = e.message          // the cards found before stay on the page
+        } catch {
+            failure = "brain patterns"
         }
         running = false
     }
@@ -910,21 +930,27 @@ struct HubMemoryRecurrencesPage: View {
                 HStack(alignment: .firstTextBaseline) {
                     HubLabel(String(localized: "hub.memory.patterns.title"))
                     Spacer()
-                    if let p = patterns, p.generatedAt != nil, !analyzing {
-                        if p.stale > 0 {
+                    if let p = patterns, p.generatedAt != nil {
+                        if analyzing {
+                            Text(String(localized: "hub.memory.patterns.analyzing"))
+                                .font(.system(size: 11))
+                                .foregroundColor(HubTheme.secondary)
+                                .lineLimit(1)
+                        } else if p.stale > 0 {
                             Text(String(format: String(localized: "hub.memory.patterns.stale"), p.stale))
                                 .font(.system(size: 11))
                                 .foregroundColor(HubTheme.secondary)
                         }
-                        Button(action: analyze) { Text(String(localized: "hub.memory.patterns.refresh")) }
-                            .buttonStyle(HubButtonStyle(primary: false))
-                            .font(.system(size: 11))
+                        RefreshIconButton(spinning: analyzing,
+                                          help: String(localized: "hub.memory.patterns.refresh"),
+                                          action: analyze)
                     }
                 }
-                if detection.failed, notice == nil {
-                    Text(String(format: String(localized: "hub.memory.patterns.error"), "brain patterns"))
+                if let failure = detection.failure, notice == nil {
+                    Text(String(format: String(localized: "hub.memory.patterns.error"), failure))
                         .font(.system(size: 12))
                         .foregroundColor(HubTheme.body)
+                        .lineLimit(3)
                         .padding(.bottom, 4)
                 }
                 if let notice {
@@ -933,7 +959,8 @@ struct HubMemoryRecurrencesPage: View {
                         .foregroundColor(HubTheme.body)
                         .padding(.bottom, 4)
                 }
-                if analyzing {
+                // while Claude reads again, the cards found before stay on the page
+                if analyzing, (patterns?.patterns ?? []).isEmpty {
                     HubEmptyState(text: String(localized: "hub.memory.patterns.analyzing"), state: .thinking, color: "#22D3EE")
                 } else if patterns?.generatedAt == nil {
                     VStack(spacing: 12) {
@@ -943,7 +970,7 @@ struct HubMemoryRecurrencesPage: View {
                     }
                     .frame(maxWidth: .infinity)
                 } else if let list = patterns?.patterns, !list.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12, alignment: .top)], spacing: 12) {
                         ForEach(list) { p in
                             SkillPatternCard(pattern: p, working: working == p.id,
                                              onCreate: { createSkill(p) }, onView: { viewSkill(p) })
@@ -1078,21 +1105,25 @@ private struct SkillPatternCard: View {
     let onCreate: () -> Void
     let onView: () -> Void
 
+    private var recent: [BrainPatternConversation] { Array(pattern.conversations.suffix(3).reversed()) }
+
+    private var sourcesLine: String {
+        guard let s = pattern.sources, !s.isEmpty else { return " " }
+        return String(format: String(localized: "hub.memory.patterns.from-files"), s.prefix(3).joined(separator: ", "))
+    }
+
+    // Every card keeps the same rows and line counts, so they all have the same height in the grid.
     var body: some View {
         HubCard(padding: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(pattern.nom)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(HubTheme.text)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !pattern.description.isEmpty {
-                    Text(pattern.description)
-                        .font(.system(size: 11.5))
-                        .foregroundColor(HubTheme.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                    .lineLimit(2, reservesSpace: true)
+                Text(verbatim: pattern.description)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(HubTheme.secondary)
+                    .lineLimit(2, reservesSpace: true)
                 HStack(spacing: 6) {
                     if pattern.count > 0 {
                         Text(String(format: String(localized: "hub.memory.recurrences.times"), pattern.count))
@@ -1110,27 +1141,26 @@ private struct SkillPatternCard: View {
                         .lineLimit(1)
                 }
                 // the project files it shows in (a release checklist in CLAUDE.md, a script run by hand)
-                if let sources = pattern.sources, !sources.isEmpty {
-                    Text(String(format: String(localized: "hub.memory.patterns.from-files"), sources.prefix(3).joined(separator: ", ")))
-                        .font(.system(size: 11))
-                        .foregroundColor(HubTheme.secondary)
-                        .lineLimit(1)
-                }
-                if pattern.histogram.contains(where: { $0 > 0 }) {
-                    let maxVal = max(1, pattern.histogram.max() ?? 1)
-                    HStack(alignment: .bottom, spacing: 2) {
+                Text(verbatim: sourcesLine)
+                    .font(.system(size: 11))
+                    .foregroundColor(HubTheme.secondary)
+                    .lineLimit(1)
+                // how often, week by week (the row stays, empty, for a task seen only in the files)
+                let maxVal = max(1, pattern.histogram.max() ?? 1)
+                HStack(alignment: .bottom, spacing: 2) {
+                    if pattern.histogram.contains(where: { $0 > 0 }) {
                         ForEach(Array(pattern.histogram.enumerated()), id: \.offset) { _, v in
                             RoundedRectangle(cornerRadius: 1.5)
                                 .fill(Color(hex: "#22D3EE").opacity(0.5 + 0.5 * Double(v) / Double(maxVal)))
                                 .frame(width: 10, height: max(2, 24 * Double(v) / Double(maxVal)))
                         }
                     }
-                    .frame(height: 26, alignment: .bottom)
                 }
-                // a few of the conversations it was found in
+                .frame(height: 26, alignment: .bottom)
+                // a few of the conversations it was found in, always three rows
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Array(pattern.conversations.suffix(3).reversed()), id: \.id) { c in
-                        Text(verbatim: "· " + c.titre)
+                    ForEach(0..<3, id: \.self) { i in
+                        Text(verbatim: i < recent.count ? "· " + recent[i].titre : " ")
                             .font(.system(size: 11))
                             .foregroundColor(HubTheme.muted)
                             .lineLimit(1)
@@ -1157,6 +1187,39 @@ private struct SkillPatternCard: View {
                 .padding(.top, 4)
             }
         }
+    }
+}
+
+// MARK: - RefreshIconButton
+
+/// The round arrow that reads the projects again: lights up under the pointer, turns while it works.
+private struct RefreshIconButton: View {
+    let spinning: Bool
+    let help: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            // turns only while the analysis runs, so it costs nothing the rest of the time
+            TimelineView(.animation(minimumInterval: nil, paused: !spinning)) { ctx in
+                let angle = spinning ? ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1 * 360 : 0
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 13, weight: .semibold))
+                    .rotationEffect(.degrees(angle))
+            }
+            .foregroundColor(hovering || spinning ? Color(hex: "#22D3EE") : HubTheme.secondary)
+            .frame(width: 30, height: 30)
+            .background(Circle().fill(hovering ? Color(hex: "#22D3EE").opacity(0.14) : Color.white.opacity(0.06)))
+            .overlay(Circle().strokeBorder(hovering ? Color(hex: "#22D3EE").opacity(0.45) : HubTheme.line))
+            .scaleEffect(hovering && !spinning ? 1.06 : 1)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(spinning)
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 

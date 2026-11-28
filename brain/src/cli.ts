@@ -1293,15 +1293,21 @@ program
     const config = loadConfig();
     const { findPatterns, readPatterns } = await import("./patterns.js");
     const { runClaude } = await import("./digest.js");
-    const result = opts.cached
-      ? readPatterns(config)
-      : findPatterns(config, (prompt, model) => runClaude(prompt, model), {
-          force: opts.force,
-          onProgress: (done, total, projet) => {
-            if (opts.json) process.stderr.write(`PROGRESS ${done}/${total} ${projet}\n`);
-            else console.log(`  [${done + 1}/${total}] ${projet}…`);
-          },
-        });
+    let result;
+    try {
+      result = opts.cached
+        ? readPatterns(config)
+        : findPatterns(config, (prompt, model) => runClaude(prompt, model), {
+            force: opts.force,
+            onProgress: (done, total, projet) => {
+              if (opts.json) process.stderr.write(`PROGRESS ${done}/${total} ${projet}\n`);
+              else console.log(`  [${done + 1}/${total}] ${projet}…`);
+            },
+          });
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }   // the app shows the message
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; return;
+    }
     if (opts.json) { console.log(JSON.stringify(result)); return; }
     if (result.patterns.length === 0) {
       console.log("\n  Aucune tâche répétée trouvée pour l'instant.");

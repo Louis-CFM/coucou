@@ -190,4 +190,31 @@ describe("patterns", () => {
     expect(calls).toBe(before);
     expect(readPatterns(config).due).toBe(false);
   });
+
+  it("never loses what it found when the index can't be read or Claude doesn't answer", () => {
+    const good = () => '{"patterns":[{"nom":"Recréer un Reel dans ma DA","description":"d","conversations":[0,1,2]}]}';
+    expect(findPatterns(config, good).patterns).toHaveLength(1);
+    // Claude unreachable: an error, and the page keeps its cards
+    seed([{ conv: "r9", title: "Reel 9", date: "2026-11-27", project: "reels", msgs: [["human", "encore"]] }]);
+    expect(() => findPatterns(config, () => { throw new Error("spawn claude ENOENT"); })).toThrow(/ENOENT/);
+    expect(readPatterns(config).patterns).toHaveLength(1);
+    // the index can't be read: an error, never "you have no conversations"
+    fs.writeFileSync(rawDbPath(config), "not a database");
+    expect(() => findPatterns(config, good)).toThrow(/index illisible/);
+    const r = readPatterns(config);
+    expect(r.patterns).toHaveLength(1);
+    expect(r.error).toMatch(/index illisible/);
+    expect(r.due).toBe(false);
+  });
+
+  it("keeps the list when the merge reply keeps nothing", () => {
+    let n = 0;
+    seed([{ conv: "t1", title: "T", date: "2026-11-02", project: "tiny", msgs: [["human", "x"]] }, { conv: "t2", title: "T", date: "2026-11-03", project: "tiny", msgs: [["human", "x"]] }]);
+    const llm = (prompt: string) => {
+      if (prompt.includes("Regroupe")) return '{"groupes":[]}';
+      n++;
+      return n === 1 ? '{"patterns":[{"nom":"A","conversations":[0,1,2]}]}' : '{"patterns":[{"nom":"B","conversations":[0,1,2]}]}';
+    };
+    expect(findPatterns(config, llm).patterns.length).toBe(2);
+  });
 });

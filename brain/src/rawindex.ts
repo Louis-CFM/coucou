@@ -554,6 +554,19 @@ export interface ConversationSummary {
  * Used by graph and recurrences commands — no FTS query needed.
  */
 export function getAllConversations(config: BrainConfig): ConversationSummary[] {
+  try {
+    return readAllConversations(config);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Same as getAllConversations, but a database that exists and can't be read throws instead of
+ * looking empty: `brain patterns` must not take a read failure for "you have no conversations"
+ * (it would drop everything it found before).
+ */
+export function readAllConversations(config: BrainConfig): ConversationSummary[] {
   const dbPath = rawDbPath(config);
   if (!fs.existsSync(dbPath)) return [];
 
@@ -588,8 +601,8 @@ export function getAllConversations(config: BrainConfig): ConversationSummary[] 
       source: r.source as "desktop" | "session",
       project: r.project,
     }));
-  } catch {
-    return [];
+  } catch (e) {
+    throw new Error(`index illisible (${dbPath}) : ${(e as Error).message}`);
   } finally {
     db?.close();
   }
