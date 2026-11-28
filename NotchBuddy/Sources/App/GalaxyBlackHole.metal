@@ -9,7 +9,8 @@
 // - left side brighter (gas coming toward us, Doppler), hotter and whiter inside;
 // - elev = disk inclination, follows the camera (thin band from the front, open from the side).
 // Used as a GraphicsContext fill: `position` and `center` are in Canvas points, `radius` is the
-// shadow radius in points, `quad` the half side of the filled square in shadow radii.
+// shadow radius in points, `quad` the half side of the filled square in shadow radii, `look` how the sky
+// behind is turned (camera yaw, pitch + pan, and the slow spin of the galaxy).
 
 #include <metal_stdlib>
 #include <SwiftUI/SwiftUI_Metal.h>
@@ -69,16 +70,28 @@ float4 disk(float3 p, float3 v, float3 n, float3 e1, float3 e2, float time) {
     return float4(col * e * 1.15, clamp(e * 1.3, 0.0, 1.0));
 }
 
+// sky behind the black hole: small stars on the celestial sphere (at most one per cell of a 3D grid,
+// 90 cells per radian), drawn at ~1 px whatever the zoom
+float sky(float3 d, float pixA) {
+    float S = 90.0;
+    float3 q = d * S, c = floor(q);
+    if (hash(c + 3.7) > 0.5) return 0.0;
+    float3 sp = c + 0.15 + 0.7 * float3(hash(c + 11.1), hash(c + 23.7), hash(c + 37.3));
+    float dist = length(normalize(sp) - d) / pixA;   // angular distance to the star centre, in pixels
+    return (0.5 + 0.9 * hash(c + 9.1)) * (1.0 - smoothstep(0.45, 1.3 + 0.9 * hash(c + 5.3), dist));
+}
+
 } // namespace galaxybh
 
-[[ stitchable ]] half4 galaxyBlackHole(float2 position, float2 center, float radius, float time, float elev, float quad) {
+[[ stitchable ]] half4 galaxyBlackHole(float2 position, float2 center, float radius, float time, float elev, float quad, float3 look) {
     using namespace galaxybh;
     float2 s = (position - center) / radius * 2.6;
     s.y = -s.y;                                   // screen y goes down, the shader's y goes up
     float b = length(s);
     float ce = cos(elev), se = sin(elev);
     float3 n = float3(0.0, ce, se), e1 = float3(1.0, 0.0, 0.0), e2 = float3(0.0, se, -ce);
-    float3 p = float3(s, 30.0), v = float3(0.0, 0.0, -1.0);
+    // perspective camera 60 units away: each pixel looks in a slightly different direction
+    float3 p = float3(0.0, 0.0, 60.0), v = normalize(float3(s, -60.0));
     float3 h = cross(p, v);
     float h2 = dot(h, h);
     float4 acc = float4(0.0);
@@ -109,8 +122,23 @@ float4 disk(float3 p, float3 v, float3 n, float3 e1, float3 e2, float time) {
     float rk = (b - 2.61) * 10.0;
     float ring = 0.75 * exp(-rk * rk);
     float g = halo + band + ring;
-    float3 rgb = acc.rgb + (1.0 - acc.a) * float3(1.0, 0.8, 0.55) * g;
-    float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * min(1.0, g) * 0.6;
+    // the lens: inside a circle of 8.6 units (3.3 × the shadow) the background is replaced by the sky
+    // seen through the black hole. The ray's FINAL direction (bent by gravity) is turned like the camera
+    // (look): when you move, those stars slide, stretch and wind around the ring. Near-black backdrop.
+    float Lr = 8.6, mask = 1.0 - smoothstep(Lr * 0.8, Lr, b), st = 0.0;
+    if (!captured && mask > 0.0) {
+        float3 d = normalize(v);
+        float cz = cos(look.z), sz = sin(look.z);
+        d = float3(d.x * cz - d.y * sz, d.x * sz + d.y * cz, d.z);
+        float cy = cos(look.x), sy = sin(look.x);
+        d = float3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
+        float cp = cos(look.y), sp = sin(look.y);
+        d = float3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
+        st = sky(d, 2.6 / radius / 60.0) * mask;
+    }
+    float3 rgb = acc.rgb + (1.0 - acc.a) * (float3(1.0, 0.8, 0.55) * g + float3(1.0, 0.98, 0.95) * st);
+    float back = 1.0 - (1.0 - 0.9 * mask) * (1.0 - min(1.0, g) * 0.6);
+    float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * back;
     rgb = 1.0 - exp(-rgb * 1.5);
     if (captured) return half4(half3(rgb), 1.0h);
     float fade = 1.0 - smoothstep(quad * 2.6 * 0.78, quad * 2.6, b);
