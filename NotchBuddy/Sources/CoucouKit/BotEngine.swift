@@ -1593,10 +1593,12 @@ final class BotEngine: ObservableObject {
             ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.5, lineCap: .round))
 
         case .closed:
+            // Asleep: two small arcs, about as wide as an open eye, well apart (they used to be
+            // so wide they met in the middle on a small Mochi).
             var p = Path()
-            p.addArc(center: CGPoint(x: 0, y: -h*0.08), radius: w*0.78,
-                     startAngle: .degrees(15), endAngle: .degrees(165), clockwise: false)
-            ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.36, lineCap: .round))
+            p.addArc(center: CGPoint(x: 0, y: h*0.05), radius: w*0.5,
+                     startAngle: .degrees(20), endAngle: .degrees(160), clockwise: false)
+            ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.32, lineCap: .round))
 
         case .spiral:
             var p = Path()
