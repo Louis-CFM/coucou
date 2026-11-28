@@ -1500,6 +1500,52 @@ mochi
   });
 
 mochi
+  .command("show <id>")
+  .description("A Mochi's settings and instructions")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { loadMochi } = await import("./mochis.js");
+    const m = loadMochi(config, id);
+    if (opts.json) { console.log(JSON.stringify(m ?? { error: `Mochi introuvable : ${id}` })); return; }
+    if (!m) { console.error(`Mochi introuvable : ${id}`); process.exitCode = 1; return; }
+    console.log(fs.readFileSync(m.file, "utf8"));
+  });
+
+mochi
+  .command("save")
+  .description("Create or rewrite a Mochi from JSON (base64): {id?, name, instructions, schedule, color, outfit, budget, access}")
+  .requiredOption("--data <base64>", "The Mochi, as JSON in base64")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { data: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { saveMochi, syncScheduler } = await import("./mochis.js");
+    try {
+      const m = saveMochi(config, JSON.parse(Buffer.from(opts.data, "base64").toString("utf8")));
+      let scheduler = false;
+      try { scheduler = syncScheduler(config, cliPath()); } catch { /* shown by enable */ }
+      if (opts.json) { console.log(JSON.stringify({ id: m.id, scheduler })); return; }
+      console.log(`✓ ${m.name} (${m.id})`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("remove <id>")
+  .description("Remove a Mochi (its file goes to .state/mochis-trash/)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { removeMochi, syncScheduler } = await import("./mochis.js");
+    const ok = removeMochi(config, id);
+    try { syncScheduler(config, cliPath()); } catch { /* nothing left to schedule */ }
+    if (opts.json) { console.log(JSON.stringify({ ok })); return; }
+    console.log(ok ? `✓ ${id} retiré` : `Mochi introuvable : ${id}`);
+  });
+
+mochi
   .command("due")
   .description("Run the Mochis whose time has come (launchd calls this every 15 minutes)")
   .action(async () => {

@@ -21,7 +21,7 @@ import { spawnSync } from "node:child_process";
 import matter from "gray-matter";
 import type { BrainConfig } from "./config.js";
 import type { StoredElement } from "./elements.js";
-import { expandHome } from "./utils.js";
+import { expandHome, toSlug } from "./utils.js";
 import { getFirstRequests, readAllConversations } from "./rawindex.js";
 import { isProgrammatic } from "./patterns.js";
 import { usageReport } from "./usage.js";
@@ -129,7 +129,7 @@ No introduction, no conclusion.`;
 /** The first time, write the default Mochi (the morning brief, off). */
 export function ensureDefaults(config: BrainConfig): void {
   const dir = mochisDir(config);
-  if (fs.existsSync(dir) && fs.readdirSync(dir).some(f => f.endsWith(".md"))) return;
+  if (fs.existsSync(dir)) return;   // written once; a Mochi you removed doesn't come back
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "brief-du-matin.md"), defaultBrief(config), "utf8");
 }
@@ -179,6 +179,61 @@ export function setEnabled(config: BrainConfig, id: string, on: boolean): boolea
     ? raw.replace(/^enabled:.*$/m, `enabled: ${on}`)
     : raw.replace(/^---\s*\n/, `---\nenabled: ${on}\n`);
   fs.writeFileSync(m.file, next, "utf8");
+  return true;
+}
+
+export interface MochiInput {
+  id?: string;
+  name: string;
+  instructions: string;
+  schedule?: string;
+  color?: string;
+  outfit?: string;
+  level?: MochiLevel;
+  budget?: number;
+  model?: string;
+  access?: MochiAccess;
+  enabled?: boolean;
+}
+
+/** Create a Mochi (no id) or rewrite one (its id): settings in the frontmatter, instructions below. */
+export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
+  const name = input.name.trim().slice(0, 60);
+  if (!name) throw new Error("un Mochi a besoin d'un nom");
+  if (!input.instructions.trim()) throw new Error("un Mochi a besoin d'instructions");
+  const schedule = input.schedule && (parseSchedule(input.schedule) || input.schedule === "manual") ? input.schedule : "manual";
+  ensureDefaults(config);
+  const dir = mochisDir(config);
+  const old = input.id ? loadMochi(config, input.id) : null;
+  if (input.id && !old) throw new Error(`Mochi introuvable : ${input.id}`);
+  let id = old?.id ?? (toSlug(name) || "mochi");
+  if (!old) {
+    const base = id;
+    for (let i = 2; fs.existsSync(path.join(dir, `${id}.md`)); i++) id = `${base}-${i}`;
+  }
+  const fm = {
+    name,
+    kind: "brief",
+    color: /^#[0-9a-f]{6}$/i.test(input.color ?? "") ? input.color : old?.color ?? "#22D3EE",
+    outfit: input.outfit ?? old?.outfit ?? "none",
+    schedule,
+    level: input.level ?? old?.level ?? "lire",
+    budget: Math.max(1, Math.min(24, Math.round(input.budget ?? old?.budget ?? 3))),
+    model: input.model ?? old?.model ?? "sonnet",
+    access: input.access ?? old?.access ?? "subscription",
+    enabled: input.enabled ?? old?.enabled ?? false,
+  };
+  fs.writeFileSync(path.join(dir, `${id}.md`), matter.stringify(`\n${input.instructions.trim()}\n`, fm), "utf8");
+  return loadMochi(config, id)!;
+}
+
+/** Remove a Mochi: its file goes to .state/mochis-trash/ (its runs and results stay). */
+export function removeMochi(config: BrainConfig, id: string): boolean {
+  const m = loadMochi(config, id);
+  if (!m) return false;
+  const trash = path.join(expandHome(config.brainPath), ".state", "mochis-trash");
+  fs.mkdirSync(trash, { recursive: true });
+  fs.renameSync(m.file, path.join(trash, `${id}-${Date.now()}.md`));
   return true;
 }
 

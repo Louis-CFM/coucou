@@ -49295,6 +49295,447 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "稍後" } }
       }
     },
+    "hub.mochis.new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "Mochi جديد" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "নতুন Mochi" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Neuer Mochi" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New Mochi" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nuevo Mochi" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouveau Mochi" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नया Mochi" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Mochi baru" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "新しい Mochi" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "새 Mochi" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Novo Mochi" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Новый Mochi" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "Mochi ใหม่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Yeni Mochi" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新建 Mochi" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增 Mochi" } }
+      }
+    },
+    "hub.mochis.edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعديل" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সম্পাদনা" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bearbeiten" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edit" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Editar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Modifier" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "संपादित करें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ubah" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "編集" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "편집" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Editar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Изменить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "แก้ไข" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Düzenle" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯" } }
+      }
+    },
+    "hub.mochis.edit-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تعديل Mochi" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochi সম্পাদনা" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Mochi bearbeiten" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edit Mochi" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Editar Mochi" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Modifier le Mochi" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Mochi संपादित करें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ubah Mochi" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochi を編集" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochi 편집" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Editar Mochi" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Изменить Mochi" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "แก้ไข Mochi" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochi'yi düzenle" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑 Mochi" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯 Mochi" } }
+      }
+    },
+    "hub.mochis.field-name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الاسم" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "নাম" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Name" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nombre" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nom" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नाम" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Nama" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "名前" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이름" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nome" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Имя" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ชื่อ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ad" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "名称" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "名稱" } }
+      }
+    },
+    "hub.mochis.field-name-placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مسودة Reel" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Reel খসড়া" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Reel-Entwurf" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reel draft" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Borrador de Reel" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Brouillon de Reel" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Reel ड्राफ़्ट" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Draf Reel" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Reel の下書き" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Reel 초안" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Rascunho de Reel" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Черновик Reel" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ร่าง Reel" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Reel taslağı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Reel 草稿" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Reel 草稿" } }
+      }
+    },
+    "hub.mochis.field-instructions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ماذا يكتب" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কী লিখবে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Was er schreibt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What it writes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Qué escribe" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce qu'il écrit" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "यह क्या लिखता है" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Apa yang ditulisnya" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "書く内容" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "무엇을 쓸지" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O que ele escreve" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Что он пишет" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "สิ่งที่มันเขียน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ne yazar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "它写什么" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "它寫什麼" } }
+      }
+    },
+    "hub.mochis.field-instructions-placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ما يجب أن يكتبه هذا Mochi انطلاقًا من ذاكرتك: الأقسام، الطول، النبرة…" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এই Mochi আপনার স্মৃতি থেকে কী লিখবে: অংশ, দৈর্ঘ্য, ভঙ্গি…" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Was dieser Mochi aus deiner Erinnerung schreiben soll: Abschnitte, Länge, Ton …" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What this Mochi should write from your memory: its sections, length, tone…" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Lo que este Mochi debe escribir a partir de tu memoria: secciones, extensión, tono…" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce que ce Mochi doit écrire à partir de ta mémoire : ses parties, sa longueur, son ton…" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "यह Mochi आपकी याददाश्त से क्या लिखे: हिस्से, लंबाई, लहजा…" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Apa yang harus ditulis Mochi ini dari ingatanmu: bagian, panjang, nada…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この Mochi が記憶をもとに書くこと：構成、長さ、口調…" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이 Mochi가 기억을 바탕으로 쓸 내용: 구성, 길이, 말투…" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O que este Mochi deve escrever a partir da sua memória: partes, tamanho, tom…" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Что этот Mochi должен писать по твоей памяти: разделы, длина, тон…" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "สิ่งที่ Mochi นี้ควรเขียนจากความจำของคุณ: หัวข้อ ความยาว น้ำเสียง…" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Bu Mochi'nin hafızandan ne yazacağı: bölümler, uzunluk, ton…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这个 Mochi 根据你的记忆要写什么：分节、长度、语气…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這個 Mochi 根據你的記憶要寫什麼：分節、長度、語氣…" } }
+      }
+    },
+    "hub.mochis.field-when" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "متى" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কখন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wann" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cuándo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Quand" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कब" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kapan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いつ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "언제" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Quando" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Когда" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เมื่อไหร่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ne zaman" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "何时" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "何時" } }
+      }
+    },
+    "hub.mochis.when-daily" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "كل يوم" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "প্রতিদিন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Täglich" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Every day" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cada día" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tous les jours" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "हर दिन" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Setiap hari" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "毎日" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "매일" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Todo dia" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Каждый день" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทุกวัน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Her gün" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每天" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "每天" } }
+      }
+    },
+    "hub.mochis.when-weekdays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أيام الأسبوع" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কর্মদিবসে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Werktags" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Weekdays" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Entre semana" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En semaine" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कार्यदिवस" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hari kerja" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "平日" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "평일" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Dias úteis" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "По будням" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "วันธรรมดา" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hafta içi" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "工作日" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "平日" } }
+      }
+    },
+    "hub.mochis.field-color" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اللون" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "রং" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Farbe" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Color" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Color" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Couleur" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "रंग" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Warna" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "色" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "색" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Cor" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Цвет" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "สี" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Renk" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "颜色" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顏色" } }
+      }
+    },
+    "hub.mochis.field-outfit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الزي" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "পোশাক" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Outfit" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Outfit" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Atuendo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tenue" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पोशाक" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pakaian" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "衣装" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "의상" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Roupa" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Наряд" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ชุด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kıyafet" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "装扮" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "裝扮" } }
+      }
+    },
+    "hub.mochis.field-budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الميزانية" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "বাজেট" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Budget" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Budget" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Presupuesto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Budget" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "बजट" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Anggaran" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "上限" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "한도" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Limite" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Лимит" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "งบ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Bütçe" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上限" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上限" } }
+      }
+    },
+    "hub.mochis.budget-per-day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%lld تشغيلات يوميًا كحد أقصى" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "দিনে সর্বোচ্চ %lld বার" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Höchstens %lld Läufe pro Tag" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Up to %lld runs a day" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hasta %lld ejecuciones al día" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld passages par jour au plus" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "दिन में अधिकतम %lld बार" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Maks. %lld kali sehari" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "1日最大 %lld 回" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "하루 최대 %lld번" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Até %lld execuções por dia" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "До %lld запусков в день" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "สูงสุด %lld ครั้งต่อวัน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Günde en fazla %lld çalışma" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每天最多 %lld 次" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "每天最多 %lld 次" } }
+      }
+    },
+    "hub.mochis.field-access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يعمل عبر" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "চলে" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Läuft mit" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Runs on" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Funciona con" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fonctionne avec" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "चलता है" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Berjalan dengan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "実行方法" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "실행 방식" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Funciona com" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Работает через" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทำงานด้วย" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Çalıştığı yer" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "运行方式" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "執行方式" } }
+      }
+    },
+    "hub.mochis.access-sub-short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اشتراكك" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আপনার সাবস্ক্রিপশন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Dein Abo" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your subscription" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu suscripción" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton abonnement" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आपकी सदस्यता" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Langgananmu" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "サブスクリプション" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "내 구독" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Sua assinatura" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Твоя подписка" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "การสมัครของคุณ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Aboneliğin" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "你的订阅" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "你的訂閱" } }
+      }
+    },
+    "hub.mochis.access-api-short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مفتاح API" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "API কী" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "API-Schlüssel" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "API key" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Clave de API" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Clé API" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "API कुंजी" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kunci API" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "API キー" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "API 키" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Chave de API" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ключ API" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "คีย์ API" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "API anahtarı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "API 密钥" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "API 金鑰" } }
+      }
+    },
+    "hub.mochis.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إزالة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সরান" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Entfernen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Quitar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retirer" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "हटाएँ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hapus" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "削除" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "삭제" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Remover" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Удалить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ลบ" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kaldır" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移除" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "移除" } }
+      }
+    },
+    "hub.mochis.remove-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إزالة %@؟" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%@ সরাবেন?" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%@ entfernen?" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove %@?" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "¿Quitar %@?" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retirer %@ ?" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%@ हटाएँ?" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hapus %@?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ を削除しますか？" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@을(를) 삭제할까요?" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Remover %@?" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Удалить %@?" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ลบ %@ ไหม" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%@ kaldırılsın mı?" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移除 %@？" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "移除 %@？" } }
+      }
+    },
+    "hub.mochis.remove-message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يتوقف عن العمل. يبقى ملفه في ‎.state/mochis-trash ونتائجه في «النتائج»." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এটি আর চলবে না। এর ফাইল .state/mochis-trash-এ আর ফলাফল «ফলাফল»-এ থাকবে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Er läuft nicht mehr. Seine Datei bleibt in .state/mochis-trash, seine Ergebnisse unter Ergebnisse." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It stops running. Its file stays in .state/mochis-trash, its results in Results." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Deja de ejecutarse. Su archivo queda en .state/mochis-trash y sus resultados en Resultados." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Il ne tournera plus. Sa fiche reste dans .state/mochis-trash, ses résultats dans Résultats." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "यह अब नहीं चलेगा। इसकी फ़ाइल .state/mochis-trash में और नतीजे «नतीजे» में रहेंगे।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ia berhenti berjalan. Berkasnya tetap di .state/mochis-trash, hasilnya di Hasil." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今後は実行されません。ファイルは .state/mochis-trash に、結果は「結果」に残ります。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "더 이상 실행되지 않아요. 파일은 .state/mochis-trash에, 결과는 ‘결과’에 남아요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ele para de rodar. O arquivo fica em .state/mochis-trash e os resultados em Resultados." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Он больше не будет запускаться. Его файл останется в .state/mochis-trash, результаты — в «Результатах»." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "มันจะหยุดทำงาน ไฟล์ยังอยู่ใน .state/mochis-trash และผลลัพธ์อยู่ในผลลัพธ์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Artık çalışmaz. Dosyası .state/mochis-trash içinde, sonuçları Sonuçlar'da kalır." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "它将不再运行。文件保留在 .state/mochis-trash，结果保留在“结果”中。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "它將不再執行。檔案保留在 .state/mochis-trash，結果保留在「結果」中。" } }
+      }
+    },
+    "hub.mochis.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "حفظ" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সংরক্ষণ" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Sichern" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Guardar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Enregistrer" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सहेजें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Simpan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "保存" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "저장" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Salvar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сохранить" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "บันทึก" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kaydet" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "儲存" } }
+      }
+    },
     "hub.page.memory-graph" : {
       "extractionState" : "manual",
       "localizations" : {

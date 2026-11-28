@@ -35,6 +35,18 @@ struct BrainMochi: Decodable, Identifiable {
     let running: Bool
 }
 
+/// `brain mochi show <id> --json`: a Mochi with its instructions, for the editor.
+struct BrainMochiFull: Decodable {
+    let id: String
+    let name: String
+    let instructions: String
+    let color: String
+    let outfit: String
+    let schedule: String
+    let budget: Int
+    let access: String
+}
+
 struct BrainMochiList: Decodable {
     let scheduler: Bool
     let mochis: [BrainMochi]
@@ -47,10 +59,18 @@ struct HubMochisTeamPage: View {
     @State private var failed = false
     @State private var running: Set<String> = []
     @State private var notice: String?
+    @State private var editing: MochiDraft?
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
                         subtitle: String(localized: "hub.mochis.subtitle")) {
+            Button {
+                editing = MochiDraft()
+            } label: {
+                Label(String(localized: "hub.mochis.new"), systemImage: "plus")
+            }
+            .buttonStyle(HubButtonStyle(primary: true))
+        } content: {
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
             } else if let list {
@@ -63,6 +83,17 @@ struct HubMochisTeamPage: View {
             }
         }
         .task { await load() }
+        .sheet(item: $editing) { d in
+            MochiEditor(draft: d) { editing = nil; Task { await load() } }
+        }
+    }
+
+    private func edit(_ m: BrainMochi) {
+        Task {
+            if let full = try? await BrainRunner.shared.run(["mochi", "show", m.id, "--json"], as: BrainMochiFull.self) {
+                editing = MochiDraft(full)
+            }
+        }
     }
 
     private func load() async {
@@ -146,6 +177,10 @@ struct HubMochisTeamPage: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(Color(hex: "#A78BFA"))
                 }
+                Button(String(localized: "hub.mochis.edit")) { edit(m) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(HubTheme.text)
                 Button(String(localized: "hub.mochis.open-file")) {
                     NSWorkspace.shared.open(URL(fileURLWithPath: m.file))
                 }
@@ -273,6 +308,213 @@ struct HubMochisResultsPage: View {
                 MochiMarkdown(text: text)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
+        }
+    }
+}
+
+// MARK: - Creating and editing a Mochi
+
+struct MochiDraft: Identifiable {
+    enum When: String, CaseIterable { case manual, daily, weekdays }
+    let id = UUID()
+    var mochiId: String?
+    var name = ""
+    var instructions = ""
+    var when: When = .daily
+    var time = Calendar.current.date(bySettingHour: 8, minute: 30, second: 0, of: Date()) ?? Date()
+    var color = "#22D3EE"
+    var outfit = "none"
+    var budget = 3
+    var access = "subscription"
+
+    init() {}
+
+    init(_ m: BrainMochiFull) {
+        mochiId = m.id; name = m.name; instructions = m.instructions
+        color = m.color; outfit = m.outfit; budget = m.budget; access = m.access
+        let parts = m.schedule.split(separator: " ")
+        if parts.count == 2, let w = When(rawValue: String(parts[0])) {
+            when = w
+            let hm = parts[1].split(separator: ":").compactMap { Int($0) }
+            if hm.count == 2 { time = Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: Date()) ?? time }
+        } else {
+            when = .manual
+        }
+    }
+
+    var schedule: String {
+        guard when != .manual else { return "manual" }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: time)
+        return String(format: "%@ %02d:%02d", when.rawValue, c.hour ?? 8, c.minute ?? 30)
+    }
+
+    var json: [String: Any] {
+        var d: [String: Any] = ["name": name, "instructions": instructions, "schedule": schedule,
+                                "color": color, "outfit": outfit, "budget": budget, "access": access]
+        if let mochiId { d["id"] = mochiId }
+        return d
+    }
+}
+
+private struct MochiEditor: View {
+    @State var draft: MochiDraft
+    let done: () -> Void
+    @State private var saving = false
+    @State private var error: String?
+    @State private var confirmRemove = false
+
+    static let colors = ["#22D3EE", "#A78BFA", "#F472B6", "#F7B32B", "#34D399", "#3B9EFF", "#F5F6F8"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                HubLiveMochi(color: draft.color, size: 46, state: .idle, outfit: Outfit(rawValue: draft.outfit) ?? .none)
+                    .frame(width: 56)
+                Text(draft.mochiId == nil ? String(localized: "hub.mochis.new") : String(localized: "hub.mochis.edit-title"))
+                    .font(.system(size: 18, weight: .bold))
+            }
+            field(String(localized: "hub.mochis.field-name")) {
+                HubField(placeholder: String(localized: "hub.mochis.field-name-placeholder"), text: $draft.name)
+            }
+            field(String(localized: "hub.mochis.field-instructions")) {
+                ZStack(alignment: .topLeading) {
+                    if draft.instructions.isEmpty {
+                        Text(String(localized: "hub.mochis.field-instructions-placeholder"))
+                            .font(.system(size: 13))
+                            .foregroundColor(HubTheme.muted)
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                            .allowsHitTesting(false)
+                    }
+                    TextEditor(text: $draft.instructions)
+                        .font(.system(size: 13))
+                        .scrollContentBackground(.hidden)
+                        .padding(.horizontal, 7).padding(.vertical, 6)
+                }
+                .frame(height: 150)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+            }
+            field(String(localized: "hub.mochis.field-when")) {
+                HStack(spacing: 12) {
+                    Picker("", selection: $draft.when) {
+                        Text(String(localized: "hub.mochis.schedule-manual")).tag(MochiDraft.When.manual)
+                        Text(String(localized: "hub.mochis.when-daily")).tag(MochiDraft.When.daily)
+                        Text(String(localized: "hub.mochis.when-weekdays")).tag(MochiDraft.When.weekdays)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    if draft.when != .manual {
+                        DatePicker("", selection: $draft.time, displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                            .fixedSize()
+                    }
+                }
+            }
+            HStack(alignment: .top, spacing: 28) {
+                field(String(localized: "hub.mochis.field-color")) {
+                    HStack(spacing: 8) {
+                        ForEach(Self.colors, id: \.self) { c in
+                            Button { draft.color = c } label: {
+                                Circle().fill(Color(hex: c)).frame(width: 20, height: 20)
+                                    .overlay(Circle().strokeBorder(Color.white, lineWidth: draft.color == c ? 2 : 0).padding(-3))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                field(String(localized: "hub.mochis.field-outfit")) {
+                    Picker("", selection: $draft.outfit) {
+                        ForEach(Outfit.allCases.filter { $0 != .auto }, id: \.rawValue) { o in
+                            Text(o.displayName).tag(o.rawValue)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+            HStack(alignment: .top, spacing: 28) {
+                field(String(localized: "hub.mochis.field-budget")) {
+                    Stepper(String(format: String(localized: "hub.mochis.budget-per-day"), draft.budget),
+                            value: $draft.budget, in: 1...10)
+                        .font(.system(size: 13))
+                }
+                field(String(localized: "hub.mochis.field-access")) {
+                    Picker("", selection: $draft.access) {
+                        Text(String(localized: "hub.mochis.access-sub-short")).tag("subscription")
+                        Text(String(localized: "hub.mochis.access-api-short")).tag("api")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+            if let error {
+                Text(error).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+            }
+            HStack(spacing: 10) {
+                if draft.mochiId != nil {
+                    Button(String(localized: "hub.mochis.remove")) { confirmRemove = true }
+                        .buttonStyle(HubButtonStyle())
+                        .foregroundColor(HubTheme.red)
+                }
+                Spacer()
+                Button(String(localized: "hub.memory.settings.wipe.cancel")) { done() }
+                    .buttonStyle(HubButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                Button {
+                    save()
+                } label: {
+                    HStack(spacing: 6) {
+                        if saving { ProgressView().controlSize(.small) }
+                        Text(String(localized: "hub.mochis.save"))
+                    }
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+                .keyboardShortcut(.defaultAction)
+                .disabled(saving || draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+                          || draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 600)
+        .background(HubTheme.panel)
+        .preferredColorScheme(.dark)
+        .alert(String(format: String(localized: "hub.mochis.remove-title"), draft.name), isPresented: $confirmRemove) {
+            Button(String(localized: "hub.mochis.remove"), role: .destructive) { remove() }
+            Button(String(localized: "hub.memory.settings.wipe.cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "hub.mochis.remove-message"))
+        }
+    }
+
+    private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HubLabel(label)
+            content()
+        }
+    }
+
+    private func save() {
+        guard let data = try? JSONSerialization.data(withJSONObject: draft.json) else { return }
+        saving = true
+        error = nil
+        Task {
+            struct Reply: Decodable { let id: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["mochi", "save", "--json", "--data", data.base64EncodedString()], as: Reply.self)
+            saving = false
+            if let e = r?.error { error = e; return }
+            if r?.id == nil { error = String(localized: "hub.mochis.error"); return }
+            done()
+        }
+    }
+
+    private func remove() {
+        guard let id = draft.mochiId else { return }
+        Task {
+            _ = try? await BrainRunner.shared.run(["mochi", "remove", id, "--json"])
+            done()
         }
     }
 }

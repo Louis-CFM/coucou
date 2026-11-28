@@ -136,3 +136,21 @@ describe("mochis", () => {
     expect(xml).toContain("COUCOU_BRAIN_INTERNAL");
   });
 });
+
+describe("creating Mochis", () => {
+  it("creates, rewrites and removes; a removed brief doesn't come back", async () => {
+    const { saveMochi, removeMochi } = await import("../src/mochis.js");
+    loadMochis(config);
+    const m = saveMochi(config, { name: "Brouillon de Reel", instructions: "Écris la description.", schedule: "weekdays 18:00", color: "#F472B6", outfit: "bow" });
+    expect(m).toMatchObject({ id: "brouillon-de-reel", schedule: "weekdays 18:00", color: "#F472B6", outfit: "bow", enabled: false, level: "lire" });
+    const again = saveMochi(config, { name: "Brouillon de Reel", instructions: "Autre" });
+    expect(again.id).toBe("brouillon-de-reel-2");
+    const edited = saveMochi(config, { id: "brouillon-de-reel", name: "Reel", instructions: "Plus court.", schedule: "n'importe quoi" });
+    expect(edited).toMatchObject({ id: "brouillon-de-reel", name: "Reel", schedule: "manual", color: "#F472B6", instructions: "Plus court." });
+    expect(() => saveMochi(config, { name: " ", instructions: "x" })).toThrow();
+    expect(() => saveMochi(config, { id: "nope", name: "x", instructions: "x" })).toThrow();
+    expect(removeMochi(config, "brief-du-matin")).toBe(true);
+    expect(loadMochis(config).map(x => x.id).sort()).toEqual(["brouillon-de-reel", "brouillon-de-reel-2"].sort());
+    expect(fs.readdirSync(path.join(dir, ".state", "mochis-trash"))).toHaveLength(1);
+  });
+});
