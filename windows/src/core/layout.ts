@@ -113,6 +113,18 @@ export const VIEW_LAYOUTS: Record<IslandViewName, ViewLayout> = {
 /** The question view with options to pick from: room for two rows of them. */
 export const QUESTION_PICKER_H = 200;
 
+/**
+ * Where a pointer at rest is in the island's window once it has changed width.
+ * The window is anchored by the middle of its top edge, so the place it had
+ * moves by half of what the width changed, and stays at the same height.
+ */
+export function pointerAfterResize(
+  at: { x: number; y: number; w: number },
+  width: number,
+): { x: number; y: number } {
+  return { x: at.x + (width - at.w) / 2, y: at.y };
+}
+
 /** Chat view grows with the conversation — IslandContainer.chatPromptHeight. */
 export function chatPromptHeight(messageCount: number): number {
   return Math.min(300, 240 + messageCount * 40);

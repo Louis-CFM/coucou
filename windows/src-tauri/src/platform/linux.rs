@@ -668,6 +668,22 @@ pub fn pin_to_monitor(win: &WebviewWindow, x: i32, y: i32) {
     unsafe { layer::gtk_layer_set_monitor(gtk_window_ptr(&gw), mon_ptr) };
 }
 
+/// Gives the island's layer surface its size, in logical pixels.
+///
+/// `set_size` ends in `gtk_window_resize`, and that alone does not resize a
+/// mapped layer surface: gtk-layer-shell asks the compositor for the window's
+/// size request (its header, "Forcing Window Size"). Without one, the island
+/// kept the full panel's 720×320 after folding, with the closed island's input
+/// region in its top-left corner instead of under the island drawn in its
+/// middle. A no-op for a regular window, which `set_size` already sizes.
+pub fn size_layer(win: &WebviewWindow, width: f64, height: f64) {
+    if !LAYER_SURFACE.load(Ordering::Relaxed) {
+        return;
+    }
+    let Ok(gw) = win.gtk_window() else { return };
+    gw.set_size_request(width.round().max(1.0) as i32, height.round().max(1.0) as i32);
+}
+
 /// Temporarily allow keyboard focus so a text field inside the island can be
 /// typed in.
 pub fn set_activating(win: &WebviewWindow, activating: bool) {

@@ -350,6 +350,9 @@ pub fn cursor_physical() -> Option<(f64, f64)> {
     Some((p.x as f64, p.y as f64))
 }
 
+/// `set_size` sizes a Win32 window.
+pub fn size_layer(_win: &WebviewWindow, _width: f64, _height: f64) {}
+
 /// True while the left mouse button is held — the only signal we get that a
 /// drag might be in flight before it reaches the window.
 pub fn left_button_down() -> bool {
