@@ -167,6 +167,7 @@
 		4F4176856B544D8C620B6204 /* ConversationContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A67DA3B8EEF063C44E07F7E /* ConversationContext.swift */; };
 		4FD6E6E41082A1BB77A3629C /* MailHubPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5E43B1ACC9C77D4A75A3A2 /* MailHubPages.swift */; };
 		502F2B0D607C511DD3B836B3 /* VoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4543CB771E0B723783F529E /* VoiceSettings.swift */; };
+		50894BF2008A66330BFA9548 /* MemoryGalaxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB8768C0697B55B821021653 /* MemoryGalaxy.swift */; };
 		51DB5FDF566114FBAFF8E1CF /* BotanLinkSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4B70220DE7E9026E6C6DF5 /* BotanLinkSettings.swift */; };
 		525FB188F09F68D26A9D587D /* VoiceCaptionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A8FB03801C49690C3789EFD /* VoiceCaptionManager.swift */; };
 		52F0DF1FBCB522951910390E /* InstructionRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = FADC1FE5696B1075932D0B7C /* InstructionRunner.swift */; };
@@ -417,6 +418,7 @@
 		C07E9A04E827284FDF33DB16 /* ShortcutLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA51E5B140C20812641168EA /* ShortcutLogic.swift */; };
 		C0E18D0F6F5F6D131E6066B8 /* GreetingCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C581F7B1A9F14B281B60063E /* GreetingCanvasView.swift */; };
 		C18227D148D99FE6EE3CC51A /* GithubPoller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB8B6E5E9DA6164F979E88F /* GithubPoller.swift */; };
+		C1869612980E2C45BC562B4C /* MemoryGalaxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB8768C0697B55B821021653 /* MemoryGalaxy.swift */; };
 		C1B1E5C70C748616473A7AB5 /* AgyPermissionRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB772E4D3897977DF1791C8 /* AgyPermissionRules.swift */; };
 		C209B71CDC296F561F10A443 /* ServiceSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84ECC59BE7CDDEE348FC7096 /* ServiceSnapshot.swift */; };
 		C2212AA8BF5834B62308235B /* WakePhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12EC8F605BBC37F8223D7AA /* WakePhrase.swift */; };
@@ -817,6 +819,7 @@
 		C563E55884A7750B40EC9A01 /* VoiceBrain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBrain.swift; sourceTree = "<group>"; };
 		C581F7B1A9F14B281B60063E /* GreetingCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GreetingCanvasView.swift; sourceTree = "<group>"; };
 		C81C753771364CDA6E8A992B /* CoucoudoroViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoucoudoroViews.swift; sourceTree = "<group>"; };
+		CB8768C0697B55B821021653 /* MemoryGalaxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryGalaxy.swift; sourceTree = "<group>"; };
 		CC2669CBBE5BDF9C775132D1 /* FlowHubNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowHubNotes.swift; sourceTree = "<group>"; };
 		CCF7FA8DEA10FA889A60447B /* FlowCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowCleanup.swift; sourceTree = "<group>"; };
 		CD11C7925B0A7831BFC2199C /* VoiceSpeaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSpeaker.swift; sourceTree = "<group>"; };
@@ -1007,6 +1010,7 @@
 				216717588DFD8663D35BAE8B /* MailTriage.swift */,
 				5CB06C175FF10385FD8E8C80 /* MailTriageStore.swift */,
 				23F907A5CC3CC05876548E96 /* MailViews.swift */,
+				CB8768C0697B55B821021653 /* MemoryGalaxy.swift */,
 				3E294E62B9E8EE437648DDBB /* MemorySettingsLogic.swift */,
 				BEBDC5F12DE9C57A09918A15 /* MochiRoom.swift */,
 				4F142FB3952B5F0639383047 /* MusicController.swift */,
@@ -1668,6 +1672,7 @@
 				D0CCA07394F9AE718FF0D45E /* MailTriage.swift in Sources */,
 				02014FFA0D8C24D2926776D4 /* MailTriageStore.swift in Sources */,
 				2A57CCE7D6813E6340C036BE /* MailViews.swift in Sources */,
+				C1869612980E2C45BC562B4C /* MemoryGalaxy.swift in Sources */,
 				0CCE8125FF47CD7FB9C9E447 /* MemorySettingsLogic.swift in Sources */,
 				D34D31C27D97D23C0441D1BE /* MochiActivityState.swift in Sources */,
 				C420F939B6D425B4AEE4C516 /* MochiMood.swift in Sources */,
@@ -1972,6 +1977,7 @@
 				EA4937EF24605DFB893F54CB /* MailTriage.swift in Sources */,
 				A69A5528EB17A674A4124EB6 /* MailTriageStore.swift in Sources */,
 				E9C18F039035C78173C306C7 /* MailViews.swift in Sources */,
+				50894BF2008A66330BFA9548 /* MemoryGalaxy.swift in Sources */,
 				18B1169CF837130899F8DC15 /* MemorySettingsLogic.swift in Sources */,
 				82E72E0AFCAB192D98AB2004 /* MochiActivityState.swift in Sources */,
 				11CF033FB4438541075CAE25 /* MochiMood.swift in Sources */,
