@@ -442,7 +442,7 @@ pub fn cursor_physical() -> Option<(f64, f64)> {
     None
 }
 
-// ── Hyprland: the pointer and the layers, from its socket ─────── ──────────
+// ── Hyprland: the pointer, the layers and the windows, from its socket ──────────
 //
 // Wayland tells a client nothing about the pointer outside its own surfaces,
 // nor where a layer surface was put. Hyprland answers both on its instance
@@ -538,6 +538,58 @@ pub(crate) mod hypr {
         })
     }
 
+    /// A window as `j/clients` lists it.
+    pub struct Client {
+        pub address: String,
+        pub pid: u32,
+        pub title: String,
+    }
+
+    pub fn clients() -> Vec<Client> {
+        json("j/clients").map(|v| clients_from(&v)).unwrap_or_default()
+    }
+
+    pub(super) fn clients_from(v: &serde_json::Value) -> Vec<Client> {
+        v.as_array()
+            .map(|list| {
+                list.iter()
+                    .filter_map(|c| {
+                        if c.get("mapped").and_then(|m| m.as_bool()) == Some(false) {
+                            return None;
+                        }
+                        Some(Client {
+                            address: c.get("address")?.as_str()?.to_string(),
+                            pid: c.get("pid")?.as_u64()? as u32,
+                            title: c.get("title").and_then(|t| t.as_str()).unwrap_or_default().to_string(),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// An address as Hyprland writes it, and nothing else: it goes into a
+    /// request the compositor evaluates.
+    pub(super) fn is_address(s: &str) -> bool {
+        s.strip_prefix("0x").is_some_and(|h| !h.is_empty() && h.len() <= 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+    }
+
+    /// Brings a window forward, on its workspace. Hyprland 0.57 made its
+    /// dispatchers Lua (`hl.dsp.focus`); before, it was `focuswindow`.
+    pub fn focus(address: &str) -> bool {
+        if !is_address(address) {
+            return false;
+        }
+        let said_ok = |req: String| {
+            request(&req).is_some_and(|a| {
+                let a = String::from_utf8_lossy(&a);
+                let a = a.trim();
+                a.is_empty() || a == "ok"
+            })
+        };
+        said_ok(format!("/eval hl.dispatch(hl.dsp.focus({{ window = \"address:{address}\" }}))"))
+            || said_ok(format!("/dispatch focuswindow address:{address}"))
+    }
 }
 
 /// Namespace of the island's layer surface (`hyprctl layers`, layer rules).
@@ -1127,6 +1179,23 @@ mod tests {
         // Ours, not another Coucou's (a test build next to the installed one).
         assert_eq!(hypr::layer_rect_from(&layers, "coucou", 42), Some((920.0, 0.0, 80.0, 24.0)));
         assert_eq!(hypr::layer_rect_from(&layers, "coucou-pill", 42), None);
+
+        let clients: serde_json::Value = serde_json::from_str(
+            r#"[{"address": "0x55aa", "mapped": true, "pid": 11622, "title": "nvim"},
+                {"address": "0x55bb", "mapped": false, "pid": 5, "title": "gone"}]"#,
+        )
+        .unwrap();
+        let list = hypr::clients_from(&clients);
+        assert_eq!(list.len(), 1);
+        assert_eq!((list[0].address.as_str(), list[0].pid, list[0].title.as_str()), ("0x55aa", 11622, "nvim"));
+    }
+
+    #[test]
+    fn only_an_address_goes_into_a_hyprland_request() {
+        assert!(hypr::is_address("0x561baf0899d0"));
+        for bad in ["", "0x", "561baf", "0x12\")) os.exit((\"", "0xZZ", "0x11112222333344445"] {
+            assert!(!hypr::is_address(bad), "{bad}");
+        }
     }
 
     #[test]
