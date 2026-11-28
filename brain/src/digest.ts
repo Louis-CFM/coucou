@@ -141,7 +141,7 @@ export function runClaude(
 // ── Prompts ───────────────────────────────────────────────────────────────────
 
 /** Marker injected into every prompt so brain's own sessions can be identified and excluded */
-const INTERNAL_MARKER = "<!-- coucou-brain-internal -->";
+export const INTERNAL_MARKER = "<!-- coucou-brain-internal -->";
 
 /** Build a per-chunk extraction prompt: same rules as full digest, restricted to this chunk. */
 function buildChunkDigestPrompt(

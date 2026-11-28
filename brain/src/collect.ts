@@ -327,7 +327,9 @@ function isInternalSession(jsonlPath: string): boolean {
     const fd = fs.openSync(jsonlPath, "r");
     const bytesRead = fs.readSync(fd, buf, 0, 4096, 0);
     fs.closeSync(fd);
-    return buf.slice(0, bytesRead).toString("utf8").includes("coucou-brain-internal");
+    const head = buf.slice(0, bytesRead).toString("utf8");
+    // the marker, or the keyword prompt of older `brain enrich` runs (sent before it carried the marker)
+    return head.includes("coucou-brain-internal") || head.includes("Génère 6 à 10 keywords de recherche FR+EN");
   } catch {
     return false;
   }

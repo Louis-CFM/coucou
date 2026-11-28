@@ -754,7 +754,9 @@ program
           kind: e.kind,
           texte: maskSecrets(e.texte).text,
         }));
-        const prompt = `Génère 6 à 10 keywords de recherche FR+EN pour chaque élément.
+        // the marker keeps this run out of the index (it is brain talking to Claude, not you)
+        const prompt = `<!-- coucou-brain-internal -->
+Génère 6 à 10 keywords de recherche FR+EN pour chaque élément.
 Inclure les racines des mots composés (ex "Redesign" → "design"), synonymes, domaine, verbes d'action.
 
 Éléments :

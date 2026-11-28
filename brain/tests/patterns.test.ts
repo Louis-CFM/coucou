@@ -11,8 +11,8 @@ import path from "node:path";
 import type { BrainConfig } from "../src/config.js";
 import { rawDbPath } from "../src/rawindex.js";
 import {
-  buildPatternPrompt, collectProjects, findPatterns, generateSkill, installSkill,
-  parsePatternReply, parseSkillReply, readPatterns, slug,
+  applyMerge, buildPatternPrompt, collectProjects, findPatterns, generateSkill, installSkill,
+  isProgrammatic, parsePatternReply, parseSkillReply, readPatterns, slug,
 } from "../src/patterns.js";
 
 let dir: string;
@@ -98,5 +98,25 @@ describe("patterns", () => {
 
   it("rejects a skill reply that is not a SKILL.md", () => {
     expect(parseSkillReply('{"name":"x","markdown":"pas de front matter"}')).toBeNull();
+  });
+
+  it("never sends brain's own runs and marks its prompts as internal", () => {
+    expect(isProgrammatic("<!-- coucou-brain-internal -->\nAnalyse")).toBe(true);
+    expect(isProgrammatic("Génère 6 à 10 keywords de recherche FR+EN pour chaque élément.")).toBe(true);
+    expect(isProgrammatic("Recrée ce reel dans ma DA")).toBe(false);
+    expect(buildPatternPrompt("reels", collectProjects(config)[0]!.items)).toMatch(/^<!-- coucou-brain-internal -->/);
+  });
+
+  it("merges the same task found in two projects into one pattern", () => {
+    const mk = (projet: string, nom: string, ids: string[]) => ({
+      id: slug(`${projet}-${nom}`), nom, description: "", projet, count: ids.length, freqJours: null, histogram: [],
+      conversations: ids.map((id, i) => ({ id, titre: id, date: `2026-11-0${i + 1}` })),
+    });
+    const list = [mk("claude.ai", "Trier les mails du matin", ["a", "b", "c"]), mk("Reels", "Trier la boîte mail du matin", ["c", "d", "e"]), mk("x", "Autre", ["f", "g", "h"])];
+    const out = applyMerge('{"groupes":[{"nom":"Trier les mails du matin","description":"d","membres":[0,1]},{"nom":"Autre","membres":[2]}]}', list)!;
+    expect(out).toHaveLength(2);
+    expect(out[0]!.count).toBe(5);                // a b c d e, c counted once
+    expect(out[0]!.projet).toBe("claude.ai, Reels");
+    expect(out[1]!.id).toBe(list[2]!.id);         // a task alone keeps its id
   });
 });
