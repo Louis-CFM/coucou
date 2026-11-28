@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Coucou
+Comment=Mochi lives at the top of your screen
+Exec=coucou
+Icon=coucou
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=coucou
+StartupNotify=false
+NoDisplay=true

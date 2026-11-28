@@ -1569,6 +1569,9 @@ export class Island {
     Sound.setVolume(State.settings.soundVolume);
     this.fsm.homeToPetitDelay = State.settings.autoCloseInterval;
     this.fsm.openOnHover = State.settings.openOnHover;
+    // Kept out of the way while agents work: once folded, the compact island
+    // goes after a moment rather than a minute.
+    this.fsm.petitToHiddenDelay = State.settings.revealOnWork === false ? 3 : 60;
     State.notify();
     // ponytail: one timer for the life of the window; a minute is the clock's finest tick.
     this.clockTimer ??= window.setInterval(() => this.updateClock(), 10_000);

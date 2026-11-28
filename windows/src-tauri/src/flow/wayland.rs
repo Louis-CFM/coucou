@@ -27,35 +27,31 @@ use crate::portal;
 
 pub const SHORTCUT_ID: &str = "flowDictate";
 
-/// The portal session holding the dictation shortcut; dropping it gives the
-/// shortcut back.
+/// The dictation shortcut, held through the shortcuts' own portal session
+/// (shortcuts.rs, `wayland::hold`); dropping it gives the shortcut back.
 pub struct HoldKey {
-    _handle: portal::Handle,
+    app: tauri::AppHandle,
 }
 
-pub fn listen(tx: Sender<(KeyEvent, Instant)>) -> Option<HoldKey> {
-    let handle = portal::start(move |event| match event {
-        portal::Event::Activated(id) if id == SHORTCUT_ID => {
-            let _ = tx.send((KeyEvent::Down, Instant::now()));
-        }
-        portal::Event::Deactivated(id) if id == SHORTCUT_ID => {
-            let _ = tx.send((KeyEvent::Up, Instant::now()));
-        }
-        portal::Event::Bound { .. } => crate::log::line("flow: dictation shortcut held by the desktop"),
-        portal::Event::Failed { reason, .. } | portal::Event::Unavailable(reason) => {
-            crate::log::line(format!("flow: no dictation shortcut from the desktop ({reason})"));
-        }
-        _ => {}
-    })?;
+impl Drop for HoldKey {
+    fn drop(&mut self) {
+        crate::shortcuts::wayland::unhold(&self.app);
+    }
+}
+
+pub fn listen(app: &tauri::AppHandle, tx: Sender<(KeyEvent, Instant)>) -> Option<HoldKey> {
     let wanted = portal::Wanted {
         id: SHORTCUT_ID.into(),
         description: crate::i18n::t("Hold to dictate"),
         trigger: Some("CTRL+ALT+v".into()),
     };
-    if !handle.bind(1, vec![wanted]) {
-        return None;
-    }
-    Some(HoldKey { _handle: handle })
+    let tx = Mutex::new(tx);
+    crate::shortcuts::wayland::hold(app, wanted, move |pressed| {
+        let event = if pressed { KeyEvent::Down } else { KeyEvent::Up };
+        let _ = tx.lock().unwrap().send((event, Instant::now()));
+    });
+    crate::log::line("flow: dictation shortcut handed to the desktop with the others");
+    Some(HoldKey { app: app.clone() })
 }
 
 // ── The paste ─────────────────────────────────────────────────────────────────

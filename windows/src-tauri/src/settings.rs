@@ -117,6 +117,10 @@ pub struct Settings {
     /// the screen wakes it). Kept as it comes, like `mochi_outfit`: the island
     /// reads what it doesn't know as "mochi".
     pub closed_island: String,
+    /// Work events (an agent using a tool, a deploy finishing) show the
+    /// compact island for a minute. Off: the island stays as it is until an
+    /// alert (a permission, a question) or the user opens it. On by default.
+    pub reveal_on_work: bool,
     /// Settings → Agents → Antigravity → Approve commands from the notch: a shell command
     /// none of Antigravity's rules covers waits for Allow / Deny on the island
     /// (agy_approvals.rs). Off by default; owned by the Rust side like `phone_link`, so
@@ -194,6 +198,7 @@ impl Default for Settings {
             phone_relay_url: String::new(),
             show_clock: false,
             closed_island: "mochi".into(),
+            reveal_on_work: true,
             agy_approvals_enabled: false,
         }
     }
@@ -498,6 +503,7 @@ mod tests {
   "phoneRelayUrl": "wss://relay.example.workers.dev",
   "showClock": true,
   "closedIsland": "music",
+  "revealOnWork": false,
   "agyApprovalsEnabled": true
 }"##;
 
@@ -1031,6 +1037,7 @@ mod tests {
                 "phoneRelayUrl",
                 "showClock",
                 "closedIsland",
+                "revealOnWork",
                 "agyApprovalsEnabled",
             ]
         );

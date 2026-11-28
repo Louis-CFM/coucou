@@ -27,6 +27,14 @@ let frame: number | null = null;
 let fallback: number | null = null;
 /** No animation frame came after the last ask: the timer drives the loop. */
 let starved = false;
+/** Linux only: the wait before the next frame is asked for (see `schedule`). */
+let pacer: number | null = null;
+/** WebKitGTK draws these canvases on the CPU: at the screen's full rate the
+ *  band alone kept a core busy on a low-power laptop. On Linux the loop is held
+ *  to 30 frames a second while the window has focus, 10 behind other windows. */
+const PACED = !navigator.userAgent.includes("Windows");
+const FOCUSED_FRAME_MS = 1000 / 30;
+const BACKGROUND_FRAME_MS = 1000 / 10;
 let last = performance.now();
 const start = performance.now();
 /** The Coucou window is on screen, as Rust last said (`setWindowShown`). */
@@ -45,7 +53,8 @@ function loop(now: number) {
     window.clearTimeout(fallback);
     fallback = null;
   }
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // 0.1: at 10 frames a second the particles still move at their real speed.
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const t = (now - start) / 1000;
   stepVoice(dt, now);
@@ -58,7 +67,19 @@ function loop(now: number) {
     a.shown = true;
     if (onScreen(a.el.getBoundingClientRect(), window.innerWidth, window.innerHeight)) a.draw(dt, t);
   }
-  if (running()) ask();
+  if (running()) schedule(now);
+}
+
+/** The next frame, held back on Linux to the pace above. */
+function schedule(drawnAt: number) {
+  if (!PACED) return ask();
+  const gap = document.hasFocus?.() ? FOCUSED_FRAME_MS : BACKGROUND_FRAME_MS;
+  const wait = gap - (performance.now() - drawnAt);
+  if (wait <= 2) return ask();
+  pacer = window.setTimeout(() => {
+    pacer = null;
+    if (running()) ask();
+  }, wait);
 }
 
 /**
@@ -82,7 +103,7 @@ function ask() {
 }
 
 function wake() {
-  if (frame === null && fallback === null && running()) {
+  if (frame === null && fallback === null && pacer === null && running()) {
     last = performance.now();
     ask();
   }
@@ -98,8 +119,10 @@ export function setWindowShown(shown: boolean) {
   if (!shown) {
     if (frame !== null) cancelAnimationFrame(frame);
     if (fallback !== null) window.clearTimeout(fallback);
+    if (pacer !== null) window.clearTimeout(pacer);
     frame = null;
     fallback = null;
+    pacer = null;
   }
   wake();
 }

@@ -162,7 +162,7 @@ fn enable(app: &AppHandle, flow: &Arc<Flow>) {
             }
         },
         #[cfg(target_os = "linux")]
-        Err("wayland") => wayland::listen(tx.clone()).map(|h| Box::new(h) as Box<dyn std::any::Any + Send>),
+        Err("wayland") => wayland::listen(app, tx.clone()).map(|h| Box::new(h) as Box<dyn std::any::Any + Send>),
         Err(why) => {
             crate::log::line(format!("flow: no key on this desktop ({why}); the pill's buttons still work"));
             None

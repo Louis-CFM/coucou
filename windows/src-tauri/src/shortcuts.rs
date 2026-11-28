@@ -199,6 +199,10 @@ pub struct Registry {
     portal: Mutex<Option<PortalState>>,
     #[cfg(target_os = "linux")]
     wayland: Mutex<wayland::Link>,
+    /// What the last `apply` bound, so a held key (Flow) coming or going can
+    /// bind the whole set again.
+    #[cfg(target_os = "linux")]
+    last: Mutex<Option<Bindings>>,
 }
 
 // ── Pure helpers ──────────────────────────────────────────────────────────────
@@ -348,6 +352,10 @@ pub fn apply<R: Runtime>(app: &AppHandle<R>, stored: &Bindings) {
     release(app);
     let blocked = crate::platform::global_shortcuts_blocked();
     let plan = plan(stored, typed_character);
+    #[cfg(target_os = "linux")]
+    if let Some(registry) = app.try_state::<Registry>() {
+        *registry.last.lock().unwrap() = Some(stored.clone());
+    }
     // Wayland: to the desktop's portal when there is one. Without one, as
     // below: every shortcut unsupported, and Settings shows the commands to
     // bind by hand.
@@ -444,9 +452,47 @@ fn typed_character(shortcut: &Shortcut) -> Option<String> {
 /// new generation; an answer to an older one is dropped, so a slow desktop
 /// dialog can't overwrite what the latest settings asked for.
 #[cfg(target_os = "linux")]
-mod wayland {
+pub mod wayland {
     use super::*;
     use crate::portal::{self, Bound, Event, Wanted};
+
+    /// A key held down rather than pressed (Flow's hold-to-talk), bound in the
+    /// same portal session as the shortcuts. GNOME keeps one list of shortcuts
+    /// per app and every BindShortcuts replaces it: with a session of its own,
+    /// Flow's key and the shortcuts took turns erasing each other, and the
+    /// desktop asked for them again and again.
+    struct Held {
+        wanted: Wanted,
+        on_hold: Box<dyn Fn(bool) + Send>,
+    }
+
+    static HELD: Mutex<Option<Held>> = Mutex::new(None);
+
+    /// Holds `wanted` through the shortcuts' portal session; `on_hold` hears
+    /// it pressed (true) and released (false). The shortcuts are bound again,
+    /// with it, when they already were.
+    pub fn hold<R: Runtime>(app: &AppHandle<R>, wanted: Wanted, on_hold: impl Fn(bool) + Send + 'static) {
+        *HELD.lock().unwrap() = Some(Held { wanted, on_hold: Box::new(on_hold) });
+        rebind(app);
+    }
+
+    /// Gives the held key back.
+    pub fn unhold<R: Runtime>(app: &AppHandle<R>) {
+        if HELD.lock().unwrap().take().is_some() {
+            rebind(app);
+        }
+    }
+
+    fn rebind<R: Runtime>(app: &AppHandle<R>) {
+        let Some(registry) = app.try_state::<Registry>() else { return };
+        if !matches!(*registry.wayland.lock().unwrap(), Link::Running { .. }) {
+            return; // not bound yet: the first `apply` takes the held key along
+        }
+        let stored = registry.last.lock().unwrap().clone();
+        if let Some(stored) = stored {
+            super::apply(app, &stored);
+        }
+    }
 
     /// The portal thread, once started.
     #[derive(Default)]
@@ -473,7 +519,7 @@ mod wayland {
         if matches!(*link, Link::Gone) {
             return false;
         }
-        let wanted: Vec<Wanted> = plan
+        let mut wanted: Vec<Wanted> = plan
             .iter()
             .filter(|(_, outcome)| outcome.is_ok())
             .map(|(def, _)| Wanted {
@@ -482,6 +528,9 @@ mod wayland {
                     trigger: portal::xdg_trigger(&effective(def, stored).keys),
             })
             .collect();
+        if let Some(held) = HELD.lock().unwrap().as_ref() {
+            wanted.push(held.wanted.clone());
+        }
         *registry.report.lock().unwrap() = plan
             .iter()
             .map(|(def, outcome)| match outcome {
@@ -523,9 +572,16 @@ mod wayland {
     /// What the portal thread says. Runs on that thread.
     fn on_event<R: Runtime>(app: &AppHandle<R>, event: Event) {
         let Some(registry) = app.try_state::<Registry>() else { return };
-        if let Event::Activated(id) = &event {
-            if let Some(def) = find(id).filter(|d| d.ported) {
-                dispatch(app, def.id);
+        if let Event::Activated(id) | Event::Deactivated(id) = &event {
+            let pressed = matches!(event, Event::Activated(_));
+            if let Some(held) = HELD.lock().unwrap().as_ref().filter(|h| &h.wanted.id == id) {
+                (held.on_hold)(pressed);
+                return;
+            }
+            if pressed {
+                if let Some(def) = find(id).filter(|d| d.ported) {
+                    dispatch(app, def.id);
+                }
             }
             return;
         }

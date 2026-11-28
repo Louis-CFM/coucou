@@ -399,7 +399,7 @@ function handleHook(island: Island, payload: HookPayload) {
       if (isAlert) island.setView(view);
     } else if (isAlert) {
       island.alert(view);
-    } else if (State.mode === "hidden") {
+    } else if (State.mode === "hidden" && State.settings.revealOnWork !== false) {
       island.reveal();
     }
   };
