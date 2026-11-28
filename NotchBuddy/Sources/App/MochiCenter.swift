@@ -17,6 +17,9 @@ final class MochiCenter: ObservableObject {
         let name: String
         let preview: String
         let file: String
+        /// Its skin: the Mochi in the notch takes its colour and outfit, the card its light.
+        let color: String
+        let outfit: String
     }
 
     /// The finished run the notch card shows.
@@ -62,7 +65,10 @@ final class MochiCenter: ObservableObject {
         }
         UserDefaults.standard.set(seen, forKey: Self.lastSeenKey)
         guard announce, let fresh else { return }
-        finished = Finished(id: fresh.id, name: Self.name(of: fresh.id), preview: Self.preview(of: fresh.file), file: fresh.file)
+        let fm = Self.frontmatter(of: fresh.id)
+        finished = Finished(id: fresh.id, name: fm["name"] ?? fresh.id, preview: Self.preview(of: fresh.file), file: fresh.file,
+                            color: fm["color"].flatMap { $0.range(of: #"^#[0-9a-fA-F]{6}$"#, options: .regularExpression) != nil ? $0 : nil } ?? "#22D3EE",
+                            outfit: fm["outfit"] ?? "none")
         tryShow(attempts: 20)
     }
 
@@ -83,40 +89,56 @@ final class MochiCenter: ObservableObject {
     }
 
     func read() {
-        finished = nil
-        NotificationCenter.default.post(name: .islandCollapse, object: nil)
+        close()
         FlowHubController.shared.show(.mochisResults)
     }
 
-    func later() {
-        finished = nil
+    func later() { close() }
+
+    /// The island folds first; the card and Mochi's borrowed skin go once it is out of sight.
+    private func close() {
         NotificationCenter.default.post(name: .islandCollapse, object: nil)
+        let shown = finished
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            if self?.finished == shown { self?.finished = nil }
+        }
     }
 
     // MARK: Reading brain's files
 
-    /// The Mochi's name, from its file's frontmatter (`name: …`).
-    private static func name(of id: String) -> String {
+    /// The Mochi's settings, from its file's frontmatter (`name: …`, `color: …`, `outfit: …`).
+    private static func frontmatter(of id: String) -> [String: String] {
         let file = brain.appendingPathComponent("mochis/\(id).md")
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return id }
-        for line in text.split(separator: "\n").prefix(30) where line.hasPrefix("name:") {
-            return line.dropFirst(5).trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [:] }
+        var out: [String: String] = [:]
+        for (i, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            if line.hasPrefix("---") { if i > 0 { break } else { continue } }
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            let key = line[..<colon].trimmingCharacters(in: .whitespaces)
+            out[key] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
         }
-        return id
+        return out
     }
 
-    /// The first line worth reading of the result: not a title, not a rule, without Markdown marks.
-    private static func preview(of file: String) -> String {
+    /// What the card says of the result: its first lines worth reading (no titles, no rules),
+    /// without Markdown marks, joined until there is a sentence's worth (a lone "Botan" says nothing).
+    static func preview(of file: String) -> String {
         guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return "" }
+        var parts: [String] = []
         for raw in text.split(separator: "\n") {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty || line.hasPrefix("#") || line.allSatisfy({ "-*_".contains($0) }) { continue }
-            return line
-                .replacingOccurrences(of: #"^([-*>]|\d+\.)\s*"#, with: "", options: .regularExpression)
-                .replacingOccurrences(of: "**", with: "")
-                .replacingOccurrences(of: "`", with: "")
+            if line.isEmpty || line.hasPrefix("#") || line.allSatisfy({ "-*_=".contains($0) }) { continue }
+            let clean = line
+                .replacingOccurrences(of: #"^([-*+>]|\d+[.)])\s*"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"[*`]"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"\[([^\]]+)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+                .trimmingCharacters(in: .whitespaces)
+            guard clean.contains(where: \.isLetter) else { continue }
+            parts.append(clean)
+            if parts.joined(separator: " ").count >= 70 || parts.count == 3 { break }
         }
-        return ""
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -127,7 +149,7 @@ struct MochiResultCardView: View {
 
     var body: some View {
         ZStack {
-            CardBackground(wash: .indigo)
+            CardBackground(wash: .custom(Color(hex: center.finished?.color ?? "#6366F1").opacity(0.5)))
             VStack(alignment: .leading, spacing: 6) {
                 if let f = center.finished {
                     Text(String(format: String(localized: "mochi.card.title %@"), f.name))

@@ -4996,7 +4996,9 @@ private func drawOutfitIcon(context: GraphicsContext, size: CGSize, outfit: Outf
 // MARK: - Card background
 
 struct CardBackground<Content: View>: View {
-    enum Wash { case red, green, pink, amber, cyan, indigo, soft }
+    enum Wash { case red, green, pink, amber, cyan, indigo, soft
+        /// Any colour (a Mochi's own, on its card)
+        case custom(Color) }
 
     let wash: Wash?
     let content: (() -> Content)?
@@ -5015,6 +5017,7 @@ struct CardBackground<Content: View>: View {
         case .cyan:   return Color(hex: "#22D3EE").opacity(0.38)
         case .indigo: return Color(hex: "#6366F1").opacity(0.5)
         case .soft:   return Color.white.opacity(0.08)
+        case .custom(let c): return c
         case nil:     return Color.clear
         }
     }

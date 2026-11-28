@@ -91,6 +91,13 @@ struct BotCanvasView: View {
                 let showOutfit = isFocusMain || state.mode != .expanded || isWardrobe
                 engine.setOutfit(showOutfit ? state.resolvedOutfit : .none,
                                  animated: state.view != .wardrobe)
+                #if !APPSTORE
+                // A Mochi finished: in its card, Mochi wears that Mochi's skin (colour and outfit).
+                if state.mode == .expanded, state.view == .mochi, let skin = MochiCenter.shared.finished {
+                    engine.bodyColor = cgColorFromHex(skin.color)
+                    engine.setOutfit(Outfit(rawValue: skin.outfit) ?? .none, animated: true)
+                }
+                #endif
 
                 #if !APPSTORE
                 if state.view == .listening {
