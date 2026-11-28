@@ -219,11 +219,19 @@ final class GalaxyModel: ObservableObject {
         (Double.random(in: 0..<1), Double.random(in: 0..<1), Double.random(in: 0.3..<1.0), Double.random(in: 0.1..<0.4))
     }
     /// Field stars: small white stars that are NOT memories (not clickable), flat; they turn with
-    /// everything else (spin). 1 800 over the whole disc, plus 900 starting at the edge of the lens
+    /// everything else (spin). 1 800 over the whole disc, plus 320 starting at the edge of the lens
     /// circle and getting rarer (exponential, over 200 units): they carry on the density of the shader's
     /// sky, so there is no border between "around the black hole" and the rest. Inside the circle, the
     /// shader's stars take over. Built when the scene arrives (they need its radius).
     var field: [(r: Double, a: Double, s: Double, al: Double)] = []
+    /// Where each field star was on screen last frame, and when: moving the camera fast draws
+    /// a short streak behind each star (a sense of speed)
+    var fieldPrev: [CGPoint] = []
+    var fieldPrevT = 0.0
+    /// The camera's motion over the last ~80 ms (yaw, pitch), smoothed: the stars seen through the
+    /// black hole's lens leave a streak along it
+    var lookPrev: (yaw: Double, pitch: Double, t: Double)?
+    var lookTrail = (yaw: 0.0, pitch: 0.0)
 
     static let graphPath = "\(NSHomeDirectory())/CoucouBrain/.state/graph.json"
     private static var cache: (scene: GalaxyScene, mtime: Date?)?
@@ -263,7 +271,7 @@ final class GalaxyModel: ObservableObject {
         field = (0..<1800).map { _ in
             (r: sqrt(Double.random(in: 0..<1)) * rOut * 1.08, a: Double.random(in: 0..<(2 * .pi)),
              s: Double.random(in: 0.5..<1.1), al: 0.15 + Double.random(in: 0..<0.45))
-        } + (0..<900).map { _ in
+        } + (0..<320).map { _ in   // fewer stars around the black hole than before (900)
             (r: lensEdge - log(1 - Double.random(in: 0..<0.999)) * 200, a: Double.random(in: 0..<(2 * .pi)),
              s: Double.random(in: 0.5..<1.1), al: 0.2 + Double.random(in: 0..<0.5))
         }
@@ -589,7 +597,7 @@ enum GalaxyRenderer {
         drawOrbits(&ctx, now: now, m: m, s: s)
         let sel = m.selected
 
-        drawField(&ctx, m: m)
+        drawField(&ctx, m: m, now: now)
 
         // links: fine, white, in 3 groups whose opacity breathes
         let base = min(0.2, 0.11 + (m.cam.zoom - 1) * 0.025) * (sel >= 0 ? 0.3 : 1)
@@ -667,12 +675,19 @@ enum GalaxyRenderer {
     }
 
     // Field stars: simple dots.
-    static func drawField(_ ctx: inout GraphicsContext, m: GalaxyModel) {
+    static func drawField(_ ctx: inout GraphicsContext, m: GalaxyModel, now: Double) {
         var l = ctx; l.blendMode = .plusLighter
-        var paths: [Int: Path] = [:]
+        var paths: [Int: Path] = [:], trails: [Int: Path] = [:]
         let W = m.size.width, H = m.size.height, zs = pow(m.cam.zoom, 0.3)
-        for f in m.field {
+        if m.fieldPrev.count != m.field.count { m.fieldPrev = Array(repeating: CGPoint(x: -1e9, y: 0), count: m.field.count) }
+        let dt = now - m.fieldPrevT
+        // streak = the path of the last ~80 ms, only when the camera really moves
+        let k = dt > 0 && dt < 0.25 ? 0.08 / dt : 0
+        m.fieldPrevT = now
+        for (fi, f) in m.field.enumerated() {
             let p = m.project(cos(f.a) * f.r, sin(f.a) * f.r)
+            let last = m.fieldPrev[fi]
+            m.fieldPrev[fi] = CGPoint(x: p.x, y: p.y)
             guard p.f > 0, p.x > -4, p.y > -4, p.x < W + 4, p.y < H + 4 else { continue }
             // inside the circle, the shader's stars take over (the sky through the lens)
             let fa = min(1, max(0, (hypot(p.x - m.hx, p.y - m.hy) - m.hw * 0.75) / (m.hw * 0.25)))
@@ -681,7 +696,17 @@ enum GalaxyRenderer {
             // pixel and twinkles. A small star is drawn at 1.2 pt but dimmer (same light).
             let raw = f.s * zs, sz = max(1.2, raw), dim = min(1, (raw / sz) * (raw / sz))
             // 32 shades of opacity, not 10: a star fading near the lens no longer jumps from one to the next
-            paths[Int((f.al * fa * dim * 32).rounded()), default: Path()].addRect(CGRect(x: p.x - sz / 2, y: p.y - sz / 2, width: sz, height: sz))
+            let key = Int((f.al * fa * dim * 32).rounded())
+            paths[key, default: Path()].addRect(CGRect(x: p.x - sz / 2, y: p.y - sz / 2, width: sz, height: sz))
+            let vx = (p.x - last.x) * k, vy = (p.y - last.y) * k, len = hypot(vx, vy)
+            if len > 3 && len < 160 {
+                trails[key, default: Path()].move(to: CGPoint(x: p.x, y: p.y))
+                trails[key, default: Path()].addLine(to: CGPoint(x: p.x - vx, y: p.y - vy))
+            }
+        }
+        for (key, path) in trails where key > 0 {
+            l.stroke(path, with: .color(Color(red: 1, green: 252 / 255, blue: 246 / 255).opacity(Double(key) / 32 * 0.45)),
+                     style: StrokeStyle(lineWidth: 1, lineCap: .round))
         }
         for (k, path) in paths where k > 0 { l.fill(path, with: .color(Color(red: 1, green: 252 / 255, blue: 246 / 255).opacity(Double(k) / 32))) }
     }
@@ -765,13 +790,22 @@ enum GalaxyRenderer {
             .intersection(CGRect(origin: .zero, size: m.size))
         guard !square.isEmpty else { return (bx, by, R) }
         let rOut = m.scene?.rOut ?? 600   // the sky behind turns with the camera (yaw, pitch + pan) and the galaxy
+        let lookYaw = m.cam.yaw + m.cam.tx / rOut * 0.6, lookPitch = m.cam.pitch + m.cam.ty / rOut * 0.6
+        // camera motion of the last ~80 ms, smoothed: it fades away when the camera stops
+        if let prev = m.lookPrev, t > prev.t {
+            let dt = t - prev.t
+            m.lookTrail.yaw = m.lookTrail.yaw * 0.6 + (lookYaw - prev.yaw) / dt * 0.08 * 0.4
+            m.lookTrail.pitch = m.lookTrail.pitch * 0.6 + (lookPitch - prev.pitch) / dt * 0.08 * 0.4
+        }
+        m.lookPrev = (lookYaw, lookPitch, t)
         let shader = ShaderLibrary.galaxyBlackHole(
             .float2(Float(bx), Float(by)),
             .float(Float(R)),
             .float(Float(t.truncatingRemainder(dividingBy: 3600))),
             .float(Float(asin(open))),
             .float(Float(Q)),
-            .float3(Float(m.cam.yaw + m.cam.tx / rOut * 0.6), Float(m.cam.pitch + m.cam.ty / rOut * 0.6), Float(m.spin)))
+            .float3(Float(lookYaw), Float(lookPitch), Float(m.spin)),
+            .float3(Float(m.lookTrail.yaw), Float(m.lookTrail.pitch), 0))
         ctx.fill(Path(square), with: .shader(shader))
         return (bx, by, R)
     }

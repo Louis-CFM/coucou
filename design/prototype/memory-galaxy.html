@@ -150,7 +150,7 @@ const HOLE_CLEAR = 120;
 const LABEL_MIN = 50;
 // PORT — étoiles de champ en plus autour du trou noir : 900, à partir du bord du cercle de la lentille, de plus
 // en plus rares (décroissance exponentielle sur 200 unités).
-const NEAR = 900, NEAR_L = 200;
+const NEAR = 320, NEAR_L = 200;
 const gIdx = new Map(), nIdx = new Map();
 GALAXY.nodes.forEach(([id, kind, label]) => { if (kind === 'projet') { gIdx.set(label, groups.length); groups.push({ name: label, count: 0, ids: [], hub: -1, reach: 0 }); } });
 GALAXY.nodes.forEach(([id, kind, label, projet, x, y, date]) => {
@@ -239,7 +239,7 @@ const BH_R = 40;          // rayon de l'ombre, en unités du plan de la mémoire
 const BH_Q = 7.5;         // demi-côté du carré calculé, en rayons d'ombre
 const BH_GLSL = `
 precision highp float;
-uniform vec2 uRes; uniform float uTime, uElev, uQ; uniform vec3 uLook;
+uniform vec2 uRes; uniform float uTime, uElev, uQ; uniform vec3 uLook, uTrail;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -247,46 +247,65 @@ float noise(vec3 x) {
              mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 float fbm(vec3 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 1.7; a *= 0.5; } return v; }
-// gaz du disque, une couche : angle tourné de om * lt, graine différente par couche
+// gaz du disque, une couche : angle tourné de om * lt, graine différente par couche ; de fines stries
+// le long de l'orbite par-dessus (le gaz étiré en filaments)
 float gas(float phi, float lr, float om, float lt, float seed) {
   float ph = phi - om * lt + 1.3 * lr;
   vec3 q = vec3(cos(ph) * 4.5, sin(ph) * 4.5, lr * 10.0 + seed);
   q += 0.9 * vec3(noise(q * 1.9 + 3.1), noise(q * 1.9 + 7.7), noise(q * 1.9 + 1.3));   // turbulence
-  return fbm(q);
+  float fil = noise(vec3(cos(ph) * 1.6, sin(ph) * 1.6, lr * 46.0 + seed));
+  return fbm(q) * (0.7 + 0.6 * fil);
 }
 vec4 disk(vec3 p, vec3 v, vec3 n, vec3 e1, vec3 e2) {
   float r = length(p);
-  float edge = smoothstep(2.7, 3.4, r) * (1.0 - smoothstep(5.5, 11.0, r));
+  float edge = smoothstep(2.6, 3.2, r) * (1.0 - smoothstep(6.5, 12.5, r));
   if (edge <= 0.0) return vec4(0.0);
   float phi = atan(dot(p, e2), dot(p, e1)), lr = log(r);
-  float om = 0.9 * pow(3.0 / r, 1.5);
+  float om = 1.1 * pow(3.0 / r, 1.5);
   // deux couches qui se relaient (période 10 s) : la rotation reste fluide, sans enroulement infini
   float T = 10.0, t1 = mod(uTime, T), t2 = mod(uTime + T * 0.5, T);
   float w = abs(t1 / T * 2.0 - 1.0);
   float d = mix(gas(phi, lr, om, t1, 0.0), gas(phi, lr, om, t2, 37.0), w);
-  d = smoothstep(0.34, 0.8, d);
-  // Doppler : le gaz qui vient vers nous (à gauche) est plus brillant et plus blanc
+  d = smoothstep(0.26, 0.86, d);
+  // Doppler : le gaz qui vient vers nous (à gauche) est bien plus brillant et plus froid (blanc-bleu),
+  // celui qui s'éloigne plus sombre et plus rouge
   vec3 vg = normalize(cross(n, p));
-  float beta = 0.55 * sqrt(3.0 / r), cosa = dot(vg, -v);
+  float beta = 0.6 * sqrt(3.0 / r), cosa = dot(vg, -v);
   float D = sqrt(1.0 - beta * beta) / (1.0 - beta * cosa);
-  float I = pow(3.0 / r, 2.0) * edge * pow(D, 3.0) * sqrt(max(0.0, 1.0 - 1.0 / r));
-  vec3 col = mix(vec3(1.0, 0.86, 0.62), vec3(0.8, 0.44, 0.17), smoothstep(3.2, 9.0, r));
-  col = mix(col, vec3(1.0, 0.95, 0.86), clamp((D - 1.0) * 0.9, 0.0, 0.8));
+  float I = pow(3.0 / r, 1.8) * edge * pow(D, 3.6) * sqrt(max(0.0, 1.0 - 1.0 / r));
+  // température : blanc brûlant au bord intérieur, or, orange, rouge profond dehors
+  float k = smoothstep(3.0, 10.0, r);
+  vec3 col = mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.76, 0.40), smoothstep(0.0, 0.35, k));
+  col = mix(col, vec3(0.95, 0.42, 0.13), smoothstep(0.3, 0.7, k));
+  col = mix(col, vec3(0.55, 0.13, 0.05), smoothstep(0.65, 1.0, k));
+  col = mix(col, vec3(0.86, 0.92, 1.0), clamp((D - 1.0) * 1.1, 0.0, 0.55));
+  col = mix(col, vec3(0.75, 0.2, 0.07), clamp((1.0 - D) * 1.4, 0.0, 0.5));
   float mu = max(abs(dot(v, n)), 0.1);
-  float e = I * (0.12 + 1.7 * d) / sqrt(mu);
-  return vec4(col * e * 1.15, clamp(e * 1.3, 0.0, 1.0));
+  float rr = (r - 3.05) * 3.2, rim = exp(-rr * rr);              // bord intérieur incandescent
+  float e = I * (0.1 + 2.2 * d + 1.6 * rim) / sqrt(mu);
+  return vec4(col * e * 1.3, clamp(e * 1.3, 0.0, 1.0));
 }
-// ciel derrière le trou noir : de petites étoiles posées sur la sphère céleste (une au plus par cellule
-// d'une grille 3D, 75 cellules par radian, à peu près la densité des étoiles du reste de l'espace), dessinées à ~1 px quel que soit le zoom
+// ciel derrière le trou noir : peu d'étoiles (une cellule sur 5 d'une grille 3D, 75 cellules par radian),
+// points gaussiens doux (sigma 0,7 à 0,9 px) qui ne scintillent pas en glissant
 float sky(vec3 d, float pixA) {
   float S = 75.0;
   vec3 q = d * S, c = floor(q);
-  if (hash(c + 3.7) > 0.5) return 0.0;
+  if (hash(c + 3.7) > 0.2) return 0.0;
   vec3 sp = c + 0.15 + 0.7 * vec3(hash(c + 11.1), hash(c + 23.7), hash(c + 37.3));
   float dist = length(normalize(sp) - d) / pixA;   // distance angulaire au centre de l'étoile, en pixels
-  float sigma = 0.7 + 0.2 * hash(c + 5.3);   // point gaussien doux : ne scintille pas en glissant
-  return (0.3 + 0.5 * hash(c + 9.1)) * exp(-0.5 * dist * dist / (sigma * sigma));
+  float sigma = 0.7 + 0.2 * hash(c + 5.3);
+  return (0.35 + 0.55 * hash(c + 9.1)) * exp(-0.5 * dist * dist / (sigma * sigma));
 }
+// la direction d tournée comme la caméra (L : yaw, pitch, rotation de la galaxie)
+vec3 turn(vec3 d, vec3 L) {
+  float cz = cos(L.z), sz = sin(L.z);
+  d = vec3(d.x * cz - d.y * sz, d.x * sz + d.y * cz, d.z);
+  float cy = cos(L.x), sy = sin(L.x);
+  d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
+  float cp = cos(L.y), sp = sin(L.y);
+  return vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
+}
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes * 2.0 - 1.0;
   vec2 s = uv * uQ * 2.6;
@@ -315,38 +334,46 @@ void main() {
     if (r > 32.0 && dot(p, v) > 0.0) break;
     if (acc.a > 0.995) break;
   }
-  // halo chaud autour de l'ombre + anneau de photons fin
-  // halo chaud autour de l'ombre, lueur de la bande vue de face (plus forte à gauche), anneau de photons
-  // fin à cheval sur le bord de l'ombre (il cache aussi les marches d'escalier du bord)
-  float halo = b > 2.6 ? 0.2 * exp(-(b - 2.6) * 0.8) : 0.0;
-  float band = 0.3 * exp(-abs(s.y) * 1.4) * exp(-abs(s.x) * 0.16) * (1.0 - 0.4 * clamp(s.x * 0.35, -1.0, 1.0)) * max(0.0, 1.0 - sin(uElev) * 2.5);
-  float rk = (b - 2.61) * 10.0; float ring = 0.75 * exp(-rk * rk);
-  float g = halo + band + ring;
-  // la lentille : dans un cercle de 8,6 unités (3,3 × l'ombre), le fond est remplacé par le ciel vu à
-  // travers le trou noir. On prend la direction FINALE du rayon (courbé par la gravité), tournée comme la
-  // caméra (uLook : yaw, pitch + déplacement, et la rotation lente de la galaxie) : quand on bouge, ces
-  // étoiles glissent, s'étirent et s'enroulent autour de l'anneau. Pas de fond : le noir est déjà là.
+  // lumières autour : halo chaud large, lueur de la bande vue de face (plus forte du côté qui approche),
+  // anneau de photons double (un fin et brillant, un second plus fin juste dehors), et un trait de
+  // lumière horizontal très fin le long du disque, comme un reflet d'objectif de cinéma
+  float lean = 1.0 - 0.45 * clamp(s.x * 0.3, -1.0, 1.0);
+  float open = max(0.0, 1.0 - sin(uElev) * 2.2);
+  float halo = b > 2.6 ? 0.3 * exp(-(b - 2.6) * 0.55) : 0.0;
+  float band = 0.42 * exp(-abs(s.y) * 1.15) * exp(-abs(s.x) * 0.13) * lean * open;
+  float flare = 0.3 * exp(-abs(s.y) * 16.0) * exp(-abs(s.x) * 0.07) * lean * (0.4 + 0.6 * open);
+  float rk = (b - 2.61) * 12.0, rk2 = (b - 2.72) * 30.0;
+  float ring = 1.15 * exp(-rk * rk) + 0.4 * exp(-rk2 * rk2);
+  float g = halo + band + ring + flare;
+  // la lentille : dans un cercle de 8,6 unités (3,3 × l'ombre), le ciel vu à travers le trou noir.
+  // Direction FINALE du rayon tournée comme la caméra : quand on bouge, ces étoiles glissent et
+  // s'enroulent autour de l'anneau. uTrail = le mouvement de la caméra des ~80 dernières ms : chaque
+  // étoile laisse une traînée le long du chemin que la lentille lui fait suivre (effet de vitesse).
   float Lr = 8.6, mask = 1.0 - smoothstep(Lr * 0.8, Lr, b), st = 0.0;
   if (!captured && mask > 0.0) {
-    // déviation adoucie (75 %) : la lentille reste visible sans tasser tout le ciel contre l'anneau
-    vec3 v0 = normalize(vec3(s, -60.0)), d = normalize(v0 + (normalize(v) - v0) * 0.75);
-    float cz = cos(uLook.z), sz = sin(uLook.z);
-    d = vec3(d.x * cz - d.y * sz, d.x * sz + d.y * cz, d.z);
-    float cy = cos(uLook.x), sy = sin(uLook.x);
-    d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
-    float cp = cos(uLook.y), sp = sin(uLook.y);
-    d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
-    st = sky(d, 2.6 / (uRes.x / (2.0 * uQ)) / 60.0) * mask * smoothstep(2.7, 3.9, b);
+    vec3 v0 = normalize(vec3(s, -60.0)), d0 = normalize(v0 + (normalize(v) - v0) * 0.75);
+    float pixA = 2.6 / (uRes.x / (2.0 * uQ)) / 60.0;
+    // at most ~30 px of sky behind each star (more would break into dots), one sample per ~1.3 px
+    float tl = length(uTrail);
+    vec3 tr = uTrail * min(1.0, 30.0 * pixA / max(tl, 1e-6));
+    float nS = clamp(length(tr) / pixA * 0.8, 1.0, 24.0);
+    for (int k = 0; k < 24; k++) {
+      if (float(k) >= nS) break;
+      float t = nS <= 1.0 ? 0.0 : float(k) / (nS - 1.0);
+      st = max(st, sky(turn(d0, uLook - tr * t), pixA) * (1.0 - 0.8 * t));
+    }
+    st *= mask * smoothstep(2.7, 3.9, b);
   }
-  vec3 rgb = acc.rgb + (1.0 - acc.a) * (vec3(1.0, 0.8, 0.55) * g + vec3(1.0, 0.98, 0.95) * st);
+  vec3 rgb = acc.rgb + (1.0 - acc.a) * (vec3(1.0, 0.76, 0.48) * g + vec3(1.0, 0.98, 0.95) * st);
   float back = min(1.0, g) * 0.6 + min(1.0, st);
   float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * back;
-  rgb = 1.0 - exp(-rgb * 1.5);
+  rgb = aces(rgb * 1.35);
   float fade = 1.0 - smoothstep(uQ * 2.6 * 0.78, uQ * 2.6, b);
   if (captured) { gl_FragColor = vec4(rgb, 1.0); return; }
   gl_FragColor = vec4(rgb, a) * fade;
 }`;
 let bhGL = null;
+const bhLook = { l: [0, 0], t: 0, tr: [0, 0] };
 function initBH() {
   const c = document.createElement('canvas'), gl = c.getContext('webgl', { premultipliedAlpha: true, alpha: true });
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
@@ -356,7 +383,7 @@ function initBH() {
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  bhGL = { c, gl, u: { res: gl.getUniformLocation(pr, 'uRes'), time: gl.getUniformLocation(pr, 'uTime'), elev: gl.getUniformLocation(pr, 'uElev'), q: gl.getUniformLocation(pr, 'uQ'), look: gl.getUniformLocation(pr, 'uLook') } };
+  bhGL = { c, gl, u: { res: gl.getUniformLocation(pr, 'uRes'), time: gl.getUniformLocation(pr, 'uTime'), elev: gl.getUniformLocation(pr, 'uElev'), q: gl.getUniformLocation(pr, 'uQ'), look: gl.getUniformLocation(pr, 'uLook'), trail: gl.getUniformLocation(pr, 'uTrail') } };
 }
 // PORT — étoiles de champ : 1 800 (+ NEAR près du trou noir) petites étoiles blanches qui ne sont PAS des souvenirs (on ne peut pas
 // cliquer dessus), semées dans tout le disque, à plat ; elles tournent avec tout le reste (spin).
@@ -391,7 +418,13 @@ function drawBlackHole(t, open) {
   if (c.width !== px) { c.width = c.height = px; }
   gl.viewport(0, 0, px, px);
   gl.uniform2f(u.res, px, px); gl.uniform1f(u.time, (t / 1000) % 3600); gl.uniform1f(u.elev, Math.asin(open)); gl.uniform1f(u.q, BH_Q);
-  gl.uniform3f(u.look, cam.yaw + cam.tx / R_OUT * 0.6, cam.pitch + cam.ty / R_OUT * 0.6, spin);
+  const L = [cam.yaw + cam.tx / R_OUT * 0.6, cam.pitch + cam.ty / R_OUT * 0.6];
+  // traînée : le mouvement de la caméra sur ~80 ms, lissé (s'éteint quand on s'arrête)
+  const dtL = Math.max(1, t - (bhLook.t || t)) / 1000;
+  if (bhLook.t) for (let k = 0; k < 2; k++) bhLook.tr[k] = bhLook.tr[k] * 0.6 + ((L[k] - bhLook.l[k]) / dtL * 0.08) * 0.4;
+  bhLook.l = L; bhLook.t = t;
+  gl.uniform3f(u.look, L[0], L[1], spin);
+  gl.uniform3f(u.trail, bhLook.tr[0], bhLook.tr[1], 0);
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   ctx.drawImage(c, bx - half, by - half, half * 2, half * 2);
   return { bx, by, R };

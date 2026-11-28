@@ -2,15 +2,17 @@
 // Line-for-line port of BH_GLSL in design/prototype/memory-galaxy.html.
 // - each pixel sends a light ray bent by gravity (Schwarzschild geodesic, horizon radius 1,
 //   apparent shadow 2.6);
-// - the accretion disk (3 to 11) is textured gas (fractal noise in a spiral, stretched along the
-//   orbit) that turns: fast inside, slow outside; two layers take turns every 10 s so the spiral
-//   never winds up forever;
+// - the accretion disk (3 to 12) is textured gas (fractal noise in a spiral, fine filaments along
+//   the orbit) that turns: fast inside, slow outside; two layers take turns every 10 s so the spiral
+//   never winds up forever; white-hot inner edge, then gold, orange, deep red;
 // - a ray can cross the disk several times: that draws the arc above and below the shadow;
-// - left side brighter (gas coming toward us, Doppler), hotter and whiter inside;
+// - left side much brighter and bluer (gas coming toward us, Doppler), right side darker and redder;
+// - double photon ring, wide halo, band glow and a thin lens-flare streak; filmic tone mapping;
 // - elev = disk inclination, follows the camera (thin band from the front, open from the side).
 // Used as a GraphicsContext fill: `position` and `center` are in Canvas points, `radius` is the
 // shadow radius in points, `quad` the half side of the filled square in shadow radii, `look` how the sky
-// behind is turned (camera yaw, pitch + pan, and the slow spin of the galaxy).
+// behind is turned (camera yaw, pitch + pan, and the slow spin of the galaxy), `trail` the camera's
+// motion of the last ~80 ms (the lensed stars leave streaks along it).
 
 #include <metal_stdlib>
 #include <SwiftUI/SwiftUI_Metal.h>
@@ -41,52 +43,74 @@ float fbm(float3 p) {
 
 float modp(float x, float y) { return x - y * floor(x / y); }
 
-// disk gas, one layer: angle turned by om * lt, a different seed per layer
+// disk gas, one layer: angle turned by om * lt, a different seed per layer; fine streaks along the
+// orbit on top (the gas pulled into filaments)
 float gas(float phi, float lr, float om, float lt, float seed) {
     float ph = phi - om * lt + 1.3 * lr;
     float3 q = float3(cos(ph) * 4.5, sin(ph) * 4.5, lr * 10.0 + seed);
     q += 0.9 * float3(noise(q * 1.9 + 3.1), noise(q * 1.9 + 7.7), noise(q * 1.9 + 1.3));   // turbulence
-    return fbm(q);
+    float fil = noise(float3(cos(ph) * 1.6, sin(ph) * 1.6, lr * 46.0 + seed));
+    return fbm(q) * (0.7 + 0.6 * fil);
 }
 
 float4 disk(float3 p, float3 v, float3 n, float3 e1, float3 e2, float time) {
     float r = length(p);
-    float edge = smoothstep(2.7, 3.4, r) * (1.0 - smoothstep(5.5, 11.0, r));
+    float edge = smoothstep(2.6, 3.2, r) * (1.0 - smoothstep(6.5, 12.5, r));
     if (edge <= 0.0) return float4(0.0);
     float phi = atan2(dot(p, e2), dot(p, e1)), lr = log(r);
-    float om = 0.9 * pow(3.0 / r, 1.5);
+    float om = 1.1 * pow(3.0 / r, 1.5);
     float T = 10.0, t1 = modp(time, T), t2 = modp(time + T * 0.5, T);
     float w = abs(t1 / T * 2.0 - 1.0);
     float d = mix(gas(phi, lr, om, t1, 0.0), gas(phi, lr, om, t2, 37.0), w);
-    d = smoothstep(0.34, 0.8, d);
+    d = smoothstep(0.26, 0.86, d);
+    // Doppler: the gas coming toward us (left) is much brighter and cooler (blue-white), the gas
+    // going away darker and redder
     float3 vg = normalize(cross(n, p));
-    float beta = 0.55 * sqrt(3.0 / r), cosa = dot(vg, -v);
+    float beta = 0.6 * sqrt(3.0 / r), cosa = dot(vg, -v);
     float D = sqrt(1.0 - beta * beta) / (1.0 - beta * cosa);
-    float I = pow(3.0 / r, 2.0) * edge * pow(D, 3.0) * sqrt(max(0.0, 1.0 - 1.0 / r));
-    float3 col = mix(float3(1.0, 0.86, 0.62), float3(0.8, 0.44, 0.17), smoothstep(3.2, 9.0, r));
-    col = mix(col, float3(1.0, 0.95, 0.86), clamp((D - 1.0) * 0.9, 0.0, 0.8));
+    float I = pow(3.0 / r, 1.8) * edge * pow(D, 3.6) * sqrt(max(0.0, 1.0 - 1.0 / r));
+    // temperature: white-hot at the inner edge, gold, orange, deep red outside
+    float k = smoothstep(3.0, 10.0, r);
+    float3 col = mix(float3(1.0, 0.97, 0.92), float3(1.0, 0.76, 0.40), smoothstep(0.0, 0.35, k));
+    col = mix(col, float3(0.95, 0.42, 0.13), smoothstep(0.3, 0.7, k));
+    col = mix(col, float3(0.55, 0.13, 0.05), smoothstep(0.65, 1.0, k));
+    col = mix(col, float3(0.86, 0.92, 1.0), clamp((D - 1.0) * 1.1, 0.0, 0.55));
+    col = mix(col, float3(0.75, 0.2, 0.07), clamp((1.0 - D) * 1.4, 0.0, 0.5));
     float mu = max(abs(dot(v, n)), 0.1);
-    float e = I * (0.12 + 1.7 * d) / sqrt(mu);
-    return float4(col * e * 1.15, clamp(e * 1.3, 0.0, 1.0));
+    float rr = (r - 3.05) * 3.2, rim = exp(-rr * rr);             // glowing inner edge (no pow of a negative)
+    float e = I * (0.1 + 2.2 * d + 1.6 * rim) / sqrt(mu);
+    return float4(col * e * 1.3, clamp(e * 1.3, 0.0, 1.0));
 }
 
-// sky behind the black hole: small stars on the celestial sphere (at most one per cell of a 3D grid,
-// 75 cells per radian, about the density of the stars in the rest of the space), drawn at ~1 px whatever the zoom.
+// sky behind the black hole: few stars on the celestial sphere (one cell in five of a 3D grid,
+// 75 cells per radian), drawn at ~1 px whatever the zoom.
 // Each star is a soft gaussian dot (sigma 0.7 to 0.9 px), not a hard disc: as the sky slides under the
 // lens, a star moving across pixels keeps the same brightness instead of twinkling.
 float sky(float3 d, float pixA) {
     float S = 75.0;
     float3 q = d * S, c = floor(q);
-    if (hash(c + 3.7) > 0.5) return 0.0;
+    if (hash(c + 3.7) > 0.2) return 0.0;
     float3 sp = c + 0.15 + 0.7 * float3(hash(c + 11.1), hash(c + 23.7), hash(c + 37.3));
     float dist = length(normalize(sp) - d) / pixA;   // angular distance to the star centre, in pixels
     float sigma = 0.7 + 0.2 * hash(c + 5.3);
-    return (0.3 + 0.5 * hash(c + 9.1)) * exp(-0.5 * dist * dist / (sigma * sigma));
+    return (0.35 + 0.55 * hash(c + 9.1)) * exp(-0.5 * dist * dist / (sigma * sigma));
 }
+
+// the direction d turned like the camera (L: yaw, pitch, the galaxy's spin)
+float3 turn(float3 d, float3 L) {
+    float cz = cos(L.z), sz = sin(L.z);
+    d = float3(d.x * cz - d.y * sz, d.x * sz + d.y * cz, d.z);
+    float cy = cos(L.x), sy = sin(L.x);
+    d = float3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
+    float cp = cos(L.y), sp = sin(L.y);
+    return float3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
+}
+
+float3 aces(float3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 
 } // namespace galaxybh
 
-[[ stitchable ]] half4 galaxyBlackHole(float2 position, float2 center, float radius, float time, float elev, float quad, float3 look) {
+[[ stitchable ]] half4 galaxyBlackHole(float2 position, float2 center, float radius, float time, float elev, float quad, float3 look, float3 trail) {
     using namespace galaxybh;
     float2 s = (position - center) / radius * 2.6;
     s.y = -s.y;                                   // screen y goes down, the shader's y goes up
@@ -118,35 +142,42 @@ float sky(float3 d, float pixA) {
         if (r > 32.0 && dot(p, v) > 0.0) break;
         if (acc.a > 0.995) break;
     }
-    // warm halo around the shadow, glow of the band seen from the front (stronger on the left),
-    // thin photon ring straddling the shadow's edge (it also hides the stair steps of that edge)
-    float halo = b > 2.6 ? 0.2 * exp(-(b - 2.6) * 0.8) : 0.0;
-    float band = 0.3 * exp(-abs(s.y) * 1.4) * exp(-abs(s.x) * 0.16) * (1.0 - 0.4 * clamp(s.x * 0.35, -1.0, 1.0)) * max(0.0, 1.0 - sin(elev) * 2.5);
-    float rk = (b - 2.61) * 10.0;
-    float ring = 0.75 * exp(-rk * rk);
-    float g = halo + band + ring;
-    // the lens: inside a circle of 8.6 units (3.3 × the shadow) the background is replaced by the sky
-    // seen through the black hole. The ray's FINAL direction (bent by gravity) is turned like the camera
-    // (look): when you move, those stars slide, stretch and wind around the ring. No backdrop: the
-    // background is already black.
+    // lights around: wide warm halo, glow of the band seen from the front (stronger on the side coming
+    // toward us), a double photon ring (a thin bright one, a thinner one just outside), and a very thin
+    // horizontal streak of light along the disk, like a cinema lens flare
+    float lean = 1.0 - 0.45 * clamp(s.x * 0.3, -1.0, 1.0);
+    float open = max(0.0, 1.0 - sin(elev) * 2.2);
+    float halo = b > 2.6 ? 0.3 * exp(-(b - 2.6) * 0.55) : 0.0;
+    float band = 0.42 * exp(-abs(s.y) * 1.15) * exp(-abs(s.x) * 0.13) * lean * open;
+    float flare = 0.3 * exp(-abs(s.y) * 16.0) * exp(-abs(s.x) * 0.07) * lean * (0.4 + 0.6 * open);
+    float rk = (b - 2.61) * 12.0, rk2 = (b - 2.72) * 30.0;
+    float ring = 1.15 * exp(-rk * rk) + 0.4 * exp(-rk2 * rk2);
+    float g = halo + band + ring + flare;
+    // the lens: inside a circle of 8.6 units (3.3 × the shadow), the sky seen through the black hole.
+    // The ray's FINAL direction is turned like the camera: when you move, those stars slide and wind
+    // around the ring. `trail` = the camera's motion of the last ~80 ms: each star leaves a streak
+    // along the path the lens makes it follow (a sense of speed). Close to the ring, where the lens
+    // squeezes the sky into thin arcs, they fade out instead of flickering.
     float Lr = 8.6, mask = 1.0 - smoothstep(Lr * 0.8, Lr, b), st = 0.0;
     if (!captured && mask > 0.0) {
         // softened deflection (75 %): the lens stays visible without packing the whole sky against the ring
-        float3 v0 = normalize(float3(s, -60.0)), d = normalize(v0 + (normalize(v) - v0) * 0.75);
-        float cz = cos(look.z), sz = sin(look.z);
-        d = float3(d.x * cz - d.y * sz, d.x * sz + d.y * cz, d.z);
-        float cy = cos(look.x), sy = sin(look.x);
-        d = float3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
-        float cp = cos(look.y), sp = sin(look.y);
-        d = float3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
-        // close to the ring the lens squeezes the sky into thin arcs where stars race across the pixels:
-        // they fade out there (2.7 to 3.9 units) instead of flickering
-        st = sky(d, 2.6 / radius / 60.0) * mask * smoothstep(2.7, 3.9, b);
+        float3 v0 = normalize(float3(s, -60.0)), d0 = normalize(v0 + (normalize(v) - v0) * 0.75);
+        float pixA = 2.6 / radius / 60.0;
+        // at most ~30 px of sky behind each star (more would break into dots), one sample per ~1.3 px
+        float tl = length(trail);
+        float3 tr = trail * min(1.0, 30.0 * pixA / max(tl, 1e-6));
+        float nS = clamp(length(tr) / pixA * 0.8, 1.0, 24.0);
+        for (int k = 0; k < 24; k++) {
+            if (float(k) >= nS) break;
+            float t = nS <= 1.0 ? 0.0 : float(k) / (nS - 1.0);
+            st = max(st, sky(turn(d0, look - tr * t), pixA) * (1.0 - 0.8 * t));
+        }
+        st *= mask * smoothstep(2.7, 3.9, b);
     }
-    float3 rgb = acc.rgb + (1.0 - acc.a) * (float3(1.0, 0.8, 0.55) * g + float3(1.0, 0.98, 0.95) * st);
+    float3 rgb = acc.rgb + (1.0 - acc.a) * (float3(1.0, 0.76, 0.48) * g + float3(1.0, 0.98, 0.95) * st);
     float back = min(1.0, g) * 0.6 + min(1.0, st);
     float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * back;
-    rgb = 1.0 - exp(-rgb * 1.5);
+    rgb = aces(rgb * 1.35);   // filmic: bright cores stay white, colours stay rich
     if (captured) return half4(half3(rgb), 1.0h);
     float fade = 1.0 - smoothstep(quad * 2.6 * 0.78, quad * 2.6, b);
     return half4(half3(rgb * fade), half(a * fade));
