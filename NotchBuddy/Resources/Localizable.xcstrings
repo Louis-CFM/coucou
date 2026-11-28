@@ -40663,6 +40663,69 @@
         }
       }
     },
+    "hub.memory.search.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الكل" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সব" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Todo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tout" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सभी" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Semua" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべて" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "전체" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Tudo" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Все" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทั้งหมด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Tümü" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部" } }
+      }
+    },
+    "hub.memory.search.try" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "جرّب البحث عن" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "খুঁজে দেখুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Probier mal" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try searching" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Prueba a buscar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Essaie de chercher" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "खोजकर देखें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Coba cari" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "検索してみる" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "검색해 보기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Experimente buscar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Попробуй найти" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ลองค้นหา" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Şunu aramayı dene" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "试试搜索" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "試試搜尋" } }
+      }
+    },
+    "hub.memory.search.recent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "المحادثات الأخيرة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সাম্প্রতিক কথোপকথন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Letzte Unterhaltungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recent conversations" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conversaciones recientes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Conversations récentes" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "हाल की बातचीत" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Percakapan terbaru" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最近の会話" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "최근 대화" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Conversas recentes" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Недавние разговоры" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "บทสนทนาล่าสุด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Son konuşmalar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最近的对话" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最近的對話" } }
+      }
+    },
     "hub.memory.settings.auto-indexed" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -1094,6 +1094,27 @@ program
     }
   });
 
+// ── suggest ───────────────────────────────────────────────────────────────────
+
+program
+  .command("suggest")
+  .description("Recent conversations and searches worth trying (Memory › Search before typing)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { suggestions } = await import("./suggest.js");
+    try {
+      const s = suggestions(config);
+      if (opts.json) { console.log(JSON.stringify(s)); return; }
+      console.log(`\n  À chercher : ${s.searches.join(" · ") || "—"}\n`);
+      for (const c of s.recent) console.log(`  ${c.date}  ${c.titre}${c.projet ? `  (${c.projet})` : ""}`);
+      console.log();
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message, recent: [], searches: [] })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
 // ── show (Level 1 — raw FTS) ──────────────────────────────────────────────────
 
 program

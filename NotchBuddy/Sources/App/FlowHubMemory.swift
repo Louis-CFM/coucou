@@ -179,6 +179,12 @@ struct BrainSearchResponse: Decodable {
     let results: [BrainSearchResult]
 }
 
+/// `brain suggest --json`: what the search page shows before anything is typed.
+struct BrainSuggestions: Decodable {
+    let recent: [BrainSearchResult]
+    let searches: [String]
+}
+
 struct BrainMessage: Decodable {
     let role: String
     let text: String
@@ -392,6 +398,8 @@ final class MemorySearchModel: ObservableObject {
     @Published var detail: BrainConversationDetail? = nil
     @Published var detailLoading: Bool = false
     @Published var hasIndex: Bool = true
+    /// Recent conversations and searches worth trying, shown while the field is empty
+    @Published var suggestions: BrainSuggestions? = nil
 
     private var searchTask: Task<Void, Never>?
 
@@ -400,7 +408,7 @@ final class MemorySearchModel: ObservableObject {
 
         var label: String {
             switch self {
-            case .all:    return "Tout"
+            case .all:    return String(localized: "hub.memory.search.all")
             case .claude: return "Claude.ai"
             case .code:   return "Claude Code"
             }
@@ -447,6 +455,20 @@ final class MemorySearchModel: ObservableObject {
             } catch {}
             isLoading = false
         }
+    }
+
+    func loadSuggestions() {
+        Task {
+            if let s = try? await BrainRunner.shared.run(["suggest", "--json"], as: BrainSuggestions.self) {
+                suggestions = s
+            }
+        }
+    }
+
+    /// A suggested search: fill the field and run it.
+    func searchFor(_ text: String) {
+        query = text
+        search()
     }
 
     func loadDetail(_ result: BrainSearchResult) {
@@ -498,6 +520,7 @@ struct HubMemorySearchPage: View {
                 } catch {
                     model.hasIndex = false
                 }
+                if model.hasIndex { model.loadSuggestions() }
                 // skills to suggest are looked for in the background when Memory opens, if it is due
                 if model.hasIndex { await SkillDetection.shared.runIfDue() }
             }
@@ -607,8 +630,11 @@ struct HubMemorySearchPage: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 40)
+            } else if model.results.isEmpty && model.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                // nothing typed yet: searches worth trying and the last conversations
+                suggestionsView
             } else if model.results.isEmpty && !model.query.isEmpty {
-                HubEmptyState(text: "No results", state: .sleeping, color: "#22D3EE")
+                HubEmptyState(text: String(localized: "hub.memory.search.no-results"), state: .sleeping, color: "#22D3EE")
                     .frame(maxWidth: .infinity)
                     .padding(.top, 40)
             } else {
@@ -635,6 +661,40 @@ struct HubMemorySearchPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder private var suggestionsView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let s = model.suggestions, !s.searches.isEmpty {
+                    HubLabel(String(localized: "hub.memory.search.try"))
+                        .padding(.top, 8)
+                    HubWrap(spacing: 8) {
+                        ForEach(s.searches, id: \.self) { word in
+                            SuggestionChip(text: word) { model.searchFor(word) }
+                        }
+                    }
+                }
+                if let s = model.suggestions, !s.recent.isEmpty {
+                    HubLabel(String(localized: "hub.memory.search.recent"))
+                        .padding(.top, 8)
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(s.recent) { conv in
+                            MemoryResultRow(result: conv,
+                                            selected: model.selected?.id == conv.id,
+                                            query: "")
+                            { model.loadDetail(conv) }
+                        }
+                    }
+                } else if model.suggestions == nil {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.top, 40)
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 20)
+        }
     }
 
     // MARK: Detail panel
@@ -890,6 +950,34 @@ private struct MemorySourceBadge: View {
             .background(RoundedRectangle(cornerRadius: 4)
                 .fill(source == "claude" ? Color(hex: "#FB923C").opacity(0.2) : Color(hex: "#3B9EFF").opacity(0.2)))
             .foregroundColor(source == "claude" ? Color(hex: "#FB923C") : Color(hex: "#3B9EFF"))
+    }
+}
+
+// MARK: - SuggestionChip
+
+/// A search worth trying: a magnifier and a word, lit up under the pointer.
+private struct SuggestionChip: View {
+    let text: String
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(verbatim: text)
+                    .font(.system(size: 12))
+            }
+            .foregroundColor(hover ? Color(hex: "#22D3EE") : HubTheme.body)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(hover ? Color(hex: "#22D3EE").opacity(0.14) : Color.white.opacity(0.06)))
+            .overlay(Capsule().strokeBorder(hover ? Color(hex: "#22D3EE").opacity(0.45) : HubTheme.line))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
     }
 }
 
