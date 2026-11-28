@@ -53070,6 +53070,48 @@
         }
       }
     },
+    "hub.section.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مفتوح" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "খোলা" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Geöffnet" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abierta" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouverte" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "खुला" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Terbuka" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "開いています" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "열림" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Aberta" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Открыт" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เปิดอยู่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Açık" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已展开" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已展開" } }
+      }
+    },
+    "hub.section.closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مغلق" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "বন্ধ" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Geschlossen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Closed" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cerrada" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fermée" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "बंद" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tertutup" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "閉じています" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "닫힘" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Fechada" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Закрыт" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ปิดอยู่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kapalı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已收起" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已收合" } }
+      }
+    },
     "hub.settings.app" : {
       "extractionState" : "manual",
       "localizations" : {

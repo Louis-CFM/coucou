@@ -290,6 +290,8 @@ private struct HubSidebar: View {
     @ObservedObject var router: HubRouter
     @ObservedObject private var flow = FlowDictation.shared
     @ObservedObject private var search = SettingsSearch.shared
+    /// The open section ("flow", "notch", "mail", "memory"; "" = all closed), kept between launches.
+    @AppStorage("hub.sidebar.open-section") private var openSection = "flow"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -313,29 +315,24 @@ private struct HubSidebar: View {
                 if !search.query.trimmingCharacters(in: .whitespaces).isEmpty {
                     HubSearchResults(router: router)
                 } else {
+                    // One section open at a time: a click on a section's name opens it and closes the others.
                     VStack(alignment: .leading, spacing: 2) {
-                        HubSidebarHeader(text: "Flow")
-                        ForEach(HubPage.flowPages) { page in
-                            HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
+                        ForEach(Array(HubSidebarSection.all.enumerated()), id: \.element.id) { index, section in
+                            HubSidebarHeader(text: section.title, open: openSection == section.id) {
+                                withAnimation(.snappy(duration: 0.25)) {
+                                    openSection = openSection == section.id ? "" : section.id
+                                }
+                            }
+                            .padding(.top, index == 0 ? 0 : 8)
+                            if openSection == section.id {
+                                ForEach(section.pages) { page in
+                                    HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
+                                }
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
                         }
-                        HubSidebarHeader(text: String(localized: "hub.section.notch"))
-                            .padding(.top, 14)
-                        ForEach(HubPage.notchPages) { page in
-                            HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
-                        }
-                        HubSidebarHeader(text: "Mail")
-                            .padding(.top, 14)
-                        ForEach(HubPage.mailPages) { page in
-                            HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
-                        }
-                        #if !APPSTORE
-                        HubSidebarHeader(text: String(localized: "hub.section.memory"))
-                            .padding(.top, 14)
-                        ForEach(HubPage.memoryPages) { page in
-                            HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
-                        }
-                        #endif
                     }
+                    .clipped()
                 }
             }
             .scrollIndicators(.never)
@@ -347,6 +344,11 @@ private struct HubSidebar: View {
         .frame(width: 228)
         .frame(maxHeight: .infinity)
         .background(HubTheme.sidebar)
+        .onChange(of: router.page, initial: true) {
+            if let section = HubSidebarSection.all.first(where: { $0.pages.contains(router.page) }), section.id != openSection {
+                withAnimation(.snappy(duration: 0.25)) { openSection = section.id }
+            }
+        }
     }
 
     @ViewBuilder private var status: some View {
@@ -372,17 +374,55 @@ private struct HubSidebar: View {
     }
 }
 
-/// "FLOW", "NOTCH": the small capitals above a group of pages.
+/// The sections of the sidebar, in order.
+private struct HubSidebarSection: Identifiable {
+    let id: String
+    let title: String
+    let pages: [HubPage]
+
+    static var all: [HubSidebarSection] {
+        var list = [
+            HubSidebarSection(id: "flow", title: "Flow", pages: HubPage.flowPages),
+            HubSidebarSection(id: "notch", title: String(localized: "hub.section.notch"), pages: HubPage.notchPages),
+            HubSidebarSection(id: "mail", title: "Mail", pages: HubPage.mailPages),
+        ]
+        #if !APPSTORE
+        list.append(HubSidebarSection(id: "memory", title: String(localized: "hub.section.memory"), pages: HubPage.memoryPages))
+        #endif
+        return list
+    }
+}
+
+/// "FLOW", "NOTCH": the small capitals above a group of pages. A click opens or closes the group;
+/// the chevron says which.
 private struct HubSidebarHeader: View {
     let text: String
+    var open = false
+    var action: () -> Void = {}
+    @State private var hover = false
 
     var body: some View {
-        Text(text.uppercased(with: .current))
-            .font(.system(size: 10.5, weight: .bold))
-            .tracking(1.2)
-            .foregroundColor(HubTheme.muted)
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(text.uppercased(with: .current))
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(1.2)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .rotationEffect(.degrees(open ? 90 : 0))
+                    .opacity(hover || open ? 1 : 0.6)
+            }
+            .foregroundColor(open || hover ? Color(hex: "#B7BBC2") : HubTheme.muted)
             .padding(.horizontal, 10)
-            .padding(.bottom, 4)
+            .frame(height: 26)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(hover ? 0.03 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(open ? String(localized: "hub.section.open") : String(localized: "hub.section.closed"))
     }
 }
 
