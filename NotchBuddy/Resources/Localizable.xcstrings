@@ -48350,48 +48350,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%lld 次" } }
       }
     },
-    "hub.memory.usage.unused" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم تُستخدم أبدًا (%lld)" } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কখনো ব্যবহার হয়নি (%lld)" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nie genutzt (%lld)" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Never used (%lld)" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nunca usados (%lld)" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Jamais utilisés (%lld)" } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कभी इस्तेमाल नहीं (%lld)" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum pernah dipakai (%lld)" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未使用（%lld）" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "한 번도 안 쓰임 (%lld)" } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nunca usadas (%lld)" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ни разу (%lld)" } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ไม่เคยใช้ (%lld)" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hiç kullanılmadı (%lld)" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从未用过（%lld）" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "從未用過（%lld）" } }
-      }
-    },
-    "hub.memory.usage.unused-detail" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لم يحتجها أي وكيل بعد. الأقدم أولًا." } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "কোনো এজেন্টের এখনো দরকার পড়েনি। পুরনোগুলো আগে।" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch kein Agent hat sie gebraucht. Die ältesten zuerst." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "No agent has needed them yet. The oldest first." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ningún agente los ha necesitado aún. Los más antiguos primero." } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun agent n'en a encore eu besoin. Les plus anciens d'abord." } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी तक किसी एजेंट को इनकी ज़रूरत नहीं पड़ी। सबसे पुरानी पहले।" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada agen yang membutuhkannya. Yang tertua lebih dulu." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだどのエージェントも必要としていません。古い順に表示。" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 어떤 에이전트도 필요로 하지 않았어요. 오래된 순서예요." } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nenhum agente precisou delas ainda. As mais antigas primeiro." } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Пока ни одному агенту не понадобились. Сначала самые старые." } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มีเอเจนต์ต้องใช้ เรียงจากเก่าสุด" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz hiçbir ajan onlara ihtiyaç duymadı. Önce en eskiler." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有智能体需要过它们。按时间从旧到新。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有代理需要過它們。按時間從舊到新。" } }
-      }
-    },
     "hub.memory.usage.kind.task" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48432,6 +48390,258 @@
         "tr" : { "stringUnit" : { "state" : "translated", "value" : "Anı" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "记忆" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "記憶" } }
+      }
+    },
+    "hub.memory.usage.archive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أرشفة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আর্কাইভ" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Archivieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Archive" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Archivar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Archiver" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आर्काइव करें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Arsipkan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アーカイブ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "보관" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Arquivar" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "В архив" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เก็บถาวร" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Arşivle" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "归档" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "封存" } }
+      }
+    },
+    "hub.memory.usage.archive-all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أرشفة الكل (%lld)" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সব আর্কাইভ (%lld)" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle archivieren (%lld)" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Archive all (%lld)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Archivar todos (%lld)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tout archiver (%lld)" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सब आर्काइव करें (%lld)" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Arsipkan semua (%lld)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべてアーカイブ（%lld）" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "모두 보관 (%lld)" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Arquivar todas (%lld)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Всё в архив (%lld)" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เก็บถาวรทั้งหมด (%lld)" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Tümünü arşivle (%lld)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部归档（%lld）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部封存（%lld）" } }
+      }
+    },
+    "hub.memory.usage.archive-confirm-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أرشفة %lld ذكرى؟" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%lldটি স্মৃতি আর্কাইভ করবেন?" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld Erinnerungen archivieren?" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Archive %lld memories?" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "¿Archivar %lld recuerdos?" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Archiver %lld souvenirs ?" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld यादें आर्काइव करें?" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Arsipkan %lld ingatan?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld 件の記憶をアーカイブしますか？" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "기억 %lld개를 보관할까요?" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Arquivar %lld memórias?" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Отправить в архив %lld воспоминаний?" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เก็บถาวร %lld ความจำ?" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%lld anı arşivlensin mi?" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "归档 %lld 条记忆？" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "封存 %lld 則記憶？" } }
+      }
+    },
+    "hub.memory.usage.archive-confirm-message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تخرج مما يقرؤه وكلاؤك. لا يُحذف شيء: تبويب «مؤرشفة» يعيدها." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এগুলো আপনার এজেন্টদের পড়া থেকে সরে যাবে। কিছুই মোছা হয় না: «আর্কাইভ করা» ট্যাব থেকে ফিরিয়ে আনা যায়।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Sie verschwinden aus dem, was deine Agenten lesen. Nichts wird gelöscht: Der Tab „Archiviert“ holt sie zurück." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "They leave what your agents read. Nothing is deleted: the Archived tab brings them back." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Salen de lo que leen tus agentes. No se borra nada: la pestaña Archivados los recupera." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ils sortent de ce que tes agents lisent. Rien n'est supprimé : l'onglet Archivés les ramène." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "ये आपके एजेंटों के पढ़ने से हट जाएँगी। कुछ भी मिटता नहीं: «आर्काइव» टैब इन्हें वापस लाता है।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Ingatan ini keluar dari yang dibaca agenmu. Tidak ada yang dihapus: tab Diarsipkan mengembalikannya." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エージェントが読む記憶から外れます。削除はされません。「アーカイブ済み」タブから戻せます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "에이전트가 읽는 기억에서 빠져요. 지워지지는 않아요. ‘보관됨’ 탭에서 되돌릴 수 있어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Elas saem do que seus agentes leem. Nada é apagado: a aba Arquivadas as traz de volta." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Они пропадут из того, что читают твои агенты. Ничего не удаляется: вкладка «В архиве» вернёт их." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ความจำเหล่านี้จะออกจากสิ่งที่เอเจนต์อ่าน ไม่มีอะไรถูกลบ แท็บ “เก็บถาวรแล้ว” นำกลับมาได้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ajanlarının okuduklarından çıkarlar. Hiçbir şey silinmez: Arşivlenenler sekmesi geri getirir." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "它们会从智能体读取的记忆中移出。不会删除任何内容：“已归档”标签可以找回。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "它們會從代理讀取的記憶中移出。不會刪除任何內容：「已封存」分頁可以找回。" } }
+      }
+    },
+    "hub.memory.usage.archived" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مؤرشفة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আর্কাইভ করা" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Archiviert" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Archived" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Archivados" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Archivés" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आर्काइव" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Diarsipkan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アーカイブ済み" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "보관됨" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Arquivadas" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "В архиве" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เก็บถาวรแล้ว" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Arşivlenenler" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已归档" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已封存" } }
+      }
+    },
+    "hub.memory.usage.archived-detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "خارج ما يقرؤه وكلاؤك، محفوظة جانبًا. أعد أيًّا منها متى شئت." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এজেন্টদের পড়ার বাইরে, আলাদা করে রাখা। যখন খুশি ফিরিয়ে আনুন।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nicht mehr in dem, was deine Agenten lesen, aber aufbewahrt. Hol sie zurück, wann du willst." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Out of what your agents read, kept aside. Bring one back whenever you want." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Fuera de lo que leen tus agentes, guardados aparte. Recupera uno cuando quieras." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Hors de ce que tes agents lisent, gardés de côté. Ramènes-en un quand tu veux." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "एजेंटों के पढ़ने से बाहर, अलग रखी हुई। जब चाहें वापस लाएँ।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Di luar yang dibaca agenmu, disimpan terpisah. Kembalikan kapan pun kamu mau." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エージェントが読む記憶からは外れ、別に保管されています。いつでも戻せます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "에이전트가 읽는 기억에서는 빠져 따로 보관돼요. 언제든 되돌릴 수 있어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Fora do que seus agentes leem, guardadas à parte. Traga uma de volta quando quiser." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Вне того, что читают агенты, но сохранены. Верни любое, когда захочешь." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อยู่นอกสิ่งที่เอเจนต์อ่าน เก็บไว้แยก นำกลับมาเมื่อไหร่ก็ได้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ajanlarının okuduklarının dışında, kenarda saklanır. İstediğin zaman geri getir." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不在智能体读取的记忆中，另外保存。随时可以找回。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不在代理讀取的記憶中，另外保存。隨時可以找回。" } }
+      }
+    },
+    "hub.memory.usage.list-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا شيء هنا بعد." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এখানে এখনো কিছু নেই।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Hier ist noch nichts." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing here yet." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay nada aquí." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien ici pour l'instant." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "यहाँ अभी कुछ नहीं।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada apa-apa di sini." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ何もありません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 아무것도 없어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nada aqui ainda." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Здесь пока ничего нет." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มีอะไรที่นี่" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Burada henüz bir şey yok." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这里还没有内容。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這裡還沒有內容。" } }
+      }
+    },
+    "hub.memory.usage.more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "عرض %lld أخرى" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আরও %lldটি দেখুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld weitere anzeigen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show %lld more" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ver %lld más" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Voir %lld de plus" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld और दिखाएँ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tampilkan %lld lagi" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "さらに %lld 件表示" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%lld개 더 보기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ver mais %lld" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Показать ещё %lld" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "แสดงเพิ่ม %lld" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%lld tane daha göster" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "再显示 %lld 条" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "再顯示 %lld 則" } }
+      }
+    },
+    "hub.memory.usage.never-detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "%lld ذكرى لم يحتجها أي وكيل بعد، الأقدم أولًا. أرشفتها لن تجعل وكلاءك أسرع: البحث يستغرق بضعة أجزاء من الثانية، وهذه الذكريات لا تصل إليهم أصلًا. إنه ترتيب فقط، ويمكن التراجع عنه." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%lldটি স্মৃতি যা কোনো এজেন্টের এখনো দরকার হয়নি, পুরনোগুলো আগে। আর্কাইভ করলে এজেন্টরা দ্রুত হবে না: খোঁজে কয়েক মিলিসেকেন্ড লাগে, আর এই স্মৃতিগুলো তাদের কাছে পৌঁছায়ই না। এটা শুধু গোছানো, এবং ফেরানো যায়।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld Erinnerungen, die noch kein Agent gebraucht hat, die ältesten zuerst. Archivieren macht deine Agenten nicht schneller: Eine Suche dauert ein paar Millisekunden, und diese Erinnerungen erreichen sie ohnehin nie. Es ist Aufräumen – und rückgängig machbar." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld memories no agent has needed yet, the oldest first. Archiving them won't make your agents faster: a search takes a few milliseconds, and these memories never reach them anyway. It's tidying, and it can be undone." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%lld recuerdos que ningún agente ha necesitado aún, los más antiguos primero. Archivarlos no hará más rápidos a tus agentes: una búsqueda tarda unos milisegundos y estos recuerdos nunca les llegan. Es ordenar, y se puede deshacer." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld souvenirs dont aucun agent n'a encore eu besoin, les plus anciens d'abord. Les archiver ne rendra pas tes agents plus rapides : une recherche prend quelques millisecondes, et ces souvenirs ne leur arrivent de toute façon jamais. C'est du rangement, et c'est réversible." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld यादें जिनकी किसी एजेंट को अभी तक ज़रूरत नहीं पड़ी, सबसे पुरानी पहले। इन्हें आर्काइव करने से एजेंट तेज़ नहीं होंगे: खोज में कुछ मिलीसेकंड लगते हैं, और ये यादें उन तक पहुँचती ही नहीं। यह बस सफ़ाई है, और वापस ली जा सकती है।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%lld ingatan yang belum dibutuhkan agen mana pun, yang tertua lebih dulu. Mengarsipkannya tidak membuat agenmu lebih cepat: pencarian hanya butuh beberapa milidetik, dan ingatan ini memang tidak pernah sampai ke mereka. Ini sekadar merapikan, dan bisa dibatalkan." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだどのエージェントも必要としていない %lld 件の記憶（古い順）。アーカイブしてもエージェントは速くなりません。検索は数ミリ秒で終わり、これらの記憶はそもそもエージェントに届いていないからです。整理のためのもので、元に戻せます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 어떤 에이전트도 필요로 하지 않은 기억 %lld개예요(오래된 순). 보관해도 에이전트가 빨라지지는 않아요. 검색은 몇 밀리초면 끝나고, 이 기억들은 원래 에이전트에게 가지 않으니까요. 정리일 뿐이고, 되돌릴 수 있어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "%lld memórias de que nenhum agente precisou ainda, as mais antigas primeiro. Arquivá-las não deixará seus agentes mais rápidos: uma busca leva alguns milissegundos, e essas memórias nunca chegam a eles. É só arrumação, e dá para desfazer." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%lld воспоминаний, которые ещё не понадобились ни одному агенту, сначала самые старые. Архив не ускорит агентов: поиск занимает несколько миллисекунд, а эти воспоминания до них и так не доходят. Это просто порядок, и его можно отменить." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "%lld ความจำที่ยังไม่มีเอเจนต์ต้องใช้ เรียงจากเก่าสุด การเก็บถาวรไม่ทำให้เอเจนต์เร็วขึ้น เพราะการค้นหาใช้เวลาไม่กี่มิลลิวินาที และความจำเหล่านี้ก็ไม่เคยไปถึงเอเจนต์อยู่แล้ว เป็นแค่การจัดระเบียบ และย้อนกลับได้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz hiçbir ajanın ihtiyaç duymadığı %lld anı, önce en eskiler. Onları arşivlemek ajanlarını hızlandırmaz: bir arama birkaç milisaniye sürer ve bu anılar zaten onlara hiç ulaşmaz. Sadece düzenleme, geri alınabilir." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有智能体需要过的 %lld 条记忆，按从旧到新排列。归档并不会让智能体更快：一次搜索只需几毫秒，而这些记忆本来就不会传给它们。这只是整理，可以撤销。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有代理需要過的 %lld 則記憶，按從舊到新排列。封存並不會讓代理更快：一次搜尋只需幾毫秒，而這些記憶本來就不會傳給它們。這只是整理，可以復原。" } }
+      }
+    },
+    "hub.memory.usage.period.year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "سنة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "বছর" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Jahr" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Year" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Año" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Année" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "साल" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tahun" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "年" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "연" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ano" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Год" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ปี" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Yıl" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "年" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "年" } }
+      }
+    },
+    "hub.memory.usage.restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إعادة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ফিরিয়ে আনুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zurückholen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bring back" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Recuperar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ramener" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "वापस लाएँ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kembalikan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "戻す" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "되돌리기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Trazer de volta" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Вернуть" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "นำกลับมา" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Geri getir" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "找回" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "找回" } }
+      }
+    },
+    "hub.memory.usage.restore-all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إعادة الكل" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সব ফিরিয়ে আনুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle zurückholen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bring all back" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Recuperar todos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tout ramener" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सब वापस लाएँ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kembalikan semua" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべて戻す" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "모두 되돌리기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Trazer todas de volta" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Вернуть все" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "นำกลับมาทั้งหมด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Tümünü geri getir" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部找回" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部找回" } }
       }
     },
     "hub.page.memory-graph" : {

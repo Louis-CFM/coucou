@@ -1379,16 +1379,62 @@ program
     if (opts.json) { console.log(JSON.stringify(r)); return; }
     console.log(`\n📊 Mémoire utilisée : ${r.used}/${r.memories} souvenirs ont déjà servi`);
     console.log(`   30 derniers jours : ${r.uses30} utilisations dans ${r.sessions30} sessions (${r.picks30} cherchées par l'agent lui-même)`);
-    const list = (title: string, items: typeof r.top, what: (u: (typeof r.top)[number]) => string) => {
+    const list = (title: string, items: typeof r.useful, what: (u: (typeof r.useful)[number]) => string) => {
       if (!items.length) return;
       console.log(`\n${title}`);
       for (const u of items) console.log(`   ${what(u).padEnd(14)} [${u.project}] ${u.text.slice(0, 90)}`);
     };
-    list("Les plus utilisés", r.top, u => `${u.uses}×`);
+    list("Les plus utilisés (30 jours)", r.top.month, u => `${u.uses}×`);
     list("Les plus utiles", r.useful, u => `${u.sessions} sessions`);
-    list(`Jamais utilisés (${r.unusedCount})`, r.unused, u => u.date);
+    list(`Jamais utilisés (${r.unusedCount})`, r.unused.slice(0, 10), u => u.date);
+    if (r.archivedCount) console.log(`\n   ${r.archivedCount} souvenir(s) archivé(s) : « brain restore <id> » pour en ramener un.`);
     console.log();
   });
+
+/** After memories leave or come back: pages, search index, hooks and the galaxy follow. */
+async function refreshAfterArchive(config: ReturnType<typeof loadConfig>, message: string): Promise<void> {
+  rebuildAllPages(config);
+  try { rebuildFts(config); writeHooksConfig(config); } catch { /* the next ingest rebuilds it */ }
+  try {
+    const { buildGraph, saveGraphJson } = await import("./graph.js");
+    saveGraphJson(config, buildGraph(config));
+  } catch { /* the next index rebuilds it */ }
+  gitCommit(config, message);
+}
+
+program
+  .command("archive <ids...>")
+  .description("Take memories out of what the agents read (kept aside: « brain restore » brings them back)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (ids: string[], opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { archiveMemories } = await import("./archive.js");
+    const n = archiveMemories(config, ids);
+    if (n) await quiet(opts.json, () => refreshAfterArchive(config, `brain: ${n} souvenir(s) archivé(s)`));
+    if (opts.json) { console.log(JSON.stringify({ archived: n })); return; }
+    console.log(n ? `✓ ${n} souvenir(s) archivé(s). « brain restore <id> » pour en ramener.` : "Aucun de ces ids dans la mémoire.");
+  });
+
+program
+  .command("restore <ids...>")
+  .description("Bring archived memories back")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (ids: string[], opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { restoreMemories } = await import("./archive.js");
+    const n = restoreMemories(config, ids);
+    if (n) await quiet(opts.json, () => refreshAfterArchive(config, `brain: ${n} souvenir(s) restauré(s)`));
+    if (opts.json) { console.log(JSON.stringify({ restored: n })); return; }
+    console.log(n ? `✓ ${n} souvenir(s) de retour dans la mémoire.` : "Aucun de ces ids dans les archives.");
+  });
+
+/** With --json, stdout is for the app's JSON only: the logs of a step go to stderr. */
+async function quiet(json: boolean | undefined, fn: () => Promise<void>): Promise<void> {
+  if (!json) return fn();
+  const log = console.log;
+  console.log = (...a: unknown[]) => process.stderr.write(a.join(" ") + "\n");
+  try { await fn(); } finally { console.log = log; }
+}
 
 program
   .command("skill <id>")

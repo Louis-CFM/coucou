@@ -24,6 +24,7 @@ import {
   renderElement,
   validateLinks,
 } from "./elements.js";
+import { withoutArchived } from "./archive.js";
 
 // ── State types ───────────────────────────────────────────────────────────────
 
@@ -124,6 +125,7 @@ function loadProjectState(projectId: string, config: BrainConfig): ProjectState 
 }
 
 function saveProjectState(state: ProjectState, config: BrainConfig): void {
+  withoutArchived(state, config);   // an archived memory stays out, even found again
   const dir = stateDir(config);
   fs.mkdirSync(dir, { recursive: true });
   state.updated = today();
@@ -143,6 +145,7 @@ function loadGlobalState(id: string, config: BrainConfig): GlobalState {
 }
 
 function saveGlobalState(state: GlobalState, config: BrainConfig): void {
+  withoutArchived(state, config);
   const dir = stateDir(config);
   fs.mkdirSync(dir, { recursive: true });
   state.updated = today();

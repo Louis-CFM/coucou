@@ -16,6 +16,7 @@ import path from "node:path";
 import type { BrainConfig } from "./config.js";
 import type { StoredElement } from "./elements.js";
 import { expandHome } from "./utils.js";
+import { readArchive } from "./archive.js";
 
 export type UsageVia = "session" | "prompt" | "mcp";
 
@@ -40,6 +41,8 @@ export interface UsageItem {
   last: string | null;
 }
 
+export type UsagePeriod = "week" | "month" | "year" | "all";
+
 export interface UsageReport {
   since: string | null;    // first event known
   memories: number;        // memories in brain
@@ -49,10 +52,13 @@ export interface UsageReport {
   sessions30: number;      // sessions that got at least one memory
   byVia: Record<UsageVia, number>;
   days: { date: string; n: number }[];   // last 30 days, oldest first
-  top: UsageItem[];        // used the most
+  /** Used the most, over the last week, month, year, or ever (uses counted in that period) */
+  top: Record<UsagePeriod, UsageItem[]>;
   useful: UsageItem[];     // came back in the most sessions, agent picks count double
   unused: UsageItem[];     // never served (oldest first), memories younger than 14 days left out
   unusedCount: number;
+  archived: (UsageItem & { at: string })[];   // taken out of the memory, newest first
+  archivedCount: number;
   projects: { name: string; n: number }[];
 }
 
@@ -153,7 +159,7 @@ export function usageReport(config: BrainConfig, opts: { now?: number; events?: 
 
   // brain_rules hands over a whole list: only a search or a get is the agent picking a memory
   const isPick = (e: UsageEvent) => e.via === "mcp" && e.tool !== "brain_rules";
-  type Acc = { uses: number; sessions: Set<string>; picks: number; last: string | null };
+  type Acc = { uses: number; sessions: Set<string>; picks: number; last: string | null; times: string[] };
   const acc = new Map<string, Acc>();
   const since30 = new Date(now - 30 * 86_400_000).toISOString();
   const days = new Map<string, number>();
@@ -168,8 +174,9 @@ export function usageReport(config: BrainConfig, opts: { now?: number; events?: 
     if (ids.length === 0) continue;
     const recent = e.t >= since30;
     for (const id of ids) {
-      const a = acc.get(id) ?? { uses: 0, sessions: new Set<string>(), picks: 0, last: null };
+      const a = acc.get(id) ?? { uses: 0, sessions: new Set<string>(), picks: 0, last: null, times: [] };
       a.uses++;
+      a.times.push(e.t);
       if (e.session) a.sessions.add(e.session);
       if (isPick(e)) a.picks++;
       if (!a.last || e.t > a.last) a.last = e.t;
@@ -197,18 +204,32 @@ export function usageReport(config: BrainConfig, opts: { now?: number; events?: 
     };
   };
   const usedIds = [...acc.keys()];
-  const top = usedIds.map(item)
+  const LIST = 20;
+  const topSince = (since: string | null) => usedIds
+    .map(id => ({ ...item(id), uses: since ? acc.get(id)!.times.filter(t => t >= since).length : acc.get(id)!.uses }))
+    .filter(u => u.uses > 0)
     .sort((a, b) => b.uses - a.uses || (b.last ?? "").localeCompare(a.last ?? ""))
-    .slice(0, 8);
+    .slice(0, LIST);
+  const ago = (d: number) => new Date(now - d * 86_400_000).toISOString();
+  const top: Record<UsagePeriod, UsageItem[]> = {
+    week: topSince(ago(7)), month: topSince(ago(30)), year: topSince(ago(365)), all: topSince(null),
+  };
   const score = (u: UsageItem) => u.sessions + 2 * u.picks;
   const useful = usedIds.map(item)
     .filter(u => u.sessions >= 2 || u.picks >= 1)
     .sort((a, b) => score(b) - score(a) || b.uses - a.uses)
-    .slice(0, 8);
+    .slice(0, LIST);
   const young = new Date(now - 14 * 86_400_000).toISOString().slice(0, 10);
   const never = elements
     .filter(x => !acc.has(x.el.id) && (x.el.date ?? "") < young)
     .sort((a, b) => (a.el.date ?? "").localeCompare(b.el.date ?? ""));
+
+  const archive = Object.values(readArchive(config)).sort((a, b) => b.at.localeCompare(a.at));
+  const archived = archive.slice(0, 300).map(x => ({
+    id: x.id, kind: x.element.kind, text: x.element.texte, project: x.state.replace(/^proj_/, ""),
+    date: x.element.date ?? "", uses: acc.get(x.id)?.uses ?? 0, sessions: acc.get(x.id)?.sessions.size ?? 0,
+    picks: acc.get(x.id)?.picks ?? 0, last: acc.get(x.id)?.last ?? null, at: x.at,
+  }));
 
   return {
     since: events.length ? events[0].t : null,
@@ -219,8 +240,10 @@ export function usageReport(config: BrainConfig, opts: { now?: number; events?: 
     byVia,
     days: [...days].map(([date, n]) => ({ date, n })),
     top, useful,
-    unused: never.slice(0, 8).map(x => item(x.el.id)),
+    unused: never.slice(0, 400).map(x => item(x.el.id)),
     unusedCount: never.length,
+    archived,
+    archivedCount: archive.length,
     projects: [...projects].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n).slice(0, 6),
   };
 }

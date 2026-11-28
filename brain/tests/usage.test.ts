@@ -49,7 +49,7 @@ describe("usage", () => {
     const r = usageReport(config, { now: NOW });
     expect(r.memories).toBe(5);                       // the financial mesure is left out
     expect(r.used).toBe(3);
-    expect(r.top[0]).toMatchObject({ id: "dec_a", uses: 3, sessions: 2 });
+    expect(r.top.all[0]).toMatchObject({ id: "dec_a", uses: 3, sessions: 2 });
     expect(r.useful.map(u => u.id)).toEqual(["fait_b", "dec_a", "pref_d"]);   // a search counts double, rules don't
     expect(r.useful.find(u => u.id === "pref_d")!.picks).toBe(0);
     expect(r.unused.map(u => u.id)).toEqual(["les_c"]);   // the memory of yesterday is too young to judge
