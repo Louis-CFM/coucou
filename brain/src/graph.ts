@@ -1,9 +1,8 @@
 /**
  * brain graph — build a knowledge graph from rawindex + LLM state files.
  *
- * Galaxy layout: moi = black hole at origin, each project = logarithmic spiral arm,
- * convs placed along arm by age (recent near center r=120, old at edge r=3000).
- * XZ = galaxy disk plane, Y = disk thickness (σ≈20).
+ * Placement: see galaxy-layout.ts — moi = black hole at (0,0), each project = a galaxy
+ * (hub + sector), everything flat in the (x, y) plane, z = 0.
  *
  * Capped at 5000 newest nodes (by date).
  */
@@ -13,6 +12,7 @@ import { expandHome } from "./utils.js";
 import type { BrainConfig } from "./config.js";
 import { getAllConversations } from "./rawindex.js";
 import type { StoredElement } from "./elements.js";
+import { layoutGalaxy } from "./galaxy-layout.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -32,7 +32,7 @@ export interface GraphNode {
   label: string;
   date: string | null;
   projet: string | null;
-  x: number;  // galaxy disk plane (XZ), disk thickness (Y)
+  x: number;  // flat galaxy plane: (x, y); z is always 0
   y: number;
   z: number;
 }
@@ -262,10 +262,7 @@ export function buildGraph(
       convIds.push(id);
     }
 
-    // Sequential conv-conv links along the arm (guaranteed density)
-    for (let i = 1; i < convIds.length; i++) {
-      addEdge(convIds[i - 1], convIds[i]);
-    }
+    // (links between conversations are built from their positions in galaxy-layout.ts)
   }
 
   // ── Conv ↔ 2 nearest convs in same project (by title word overlap > 0) ──
@@ -425,5 +422,6 @@ export function buildGraph(
     }
   }
 
-  return { nodes, edges };
+  // Final placement: flat galaxy around the black hole (see galaxy-layout.ts)
+  return layoutGalaxy({ nodes, edges });
 }
