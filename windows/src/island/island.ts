@@ -43,6 +43,8 @@ const UPDATE_BLUE_RGB = hexToRGB(UPDATE_BLUE);
 const CLAUDE_DESKTOP_ID = "agent_claude-desktop";
 /** Extra canvas on each side of Mochi, for the witch hat's brim and the Santa hat's tip. */
 const BOT_SIDE = 24;
+/** The smallest Mochi the island's canvas is made for (px): bigger than any he is in the island, so it is made once. */
+const BOT_CANVAS_MIN = 128;
 /** Same margin as the Rust hit test (src-tauri/src/island.rs). */
 const HIT_MARGIN = 14;
 /** After a resize, how long WebKit's own (wrong) enter and leave are left to pass before the pointer is placed again. */
@@ -1422,13 +1424,23 @@ export class Island {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     // Drawn at the current ratio, so a bitmap sized for another monitor's
     // would show Mochi too big and cut, or too small.
-    if (this.canvasPx !== w || this.canvasDpr !== dpr) {
-      this.canvasPx = w;
+    //
+    // The bitmap is made for the biggest Mochi seen so far and kept: he is
+    // drawn in its top-left corner at his size of the moment, the rest left
+    // clear. It used to be made again at every size he passed through while
+    // growing or shrinking, some sixty times in one fold — and WebKitGTK
+    // (2.54, on a layer surface) then went on showing a bitmap of an earlier
+    // size, stretched over the canvas, under the one being drawn: a second,
+    // bigger, frozen Mochi in the closed island after a session finished.
+    if (w > this.canvasPx || this.canvasDpr !== dpr) {
+      this.canvasPx = Math.max(BOT_CANVAS_MIN, Math.ceil(w / 32) * 32);
       this.canvasDpr = dpr;
-      this.botCanvas.width = Math.round(wCss * dpr);
-      this.botCanvas.height = Math.round(hCss * dpr);
-      this.botCanvas.style.width = `${wCss}px`;
-      this.botCanvas.style.height = `${hCss}px`;
+      const boxW = this.canvasPx + BOT_SIDE * 2;
+      const boxH = this.canvasPx + BOT_OVERHANG;
+      this.botCanvas.width = Math.round(boxW * dpr);
+      this.botCanvas.height = Math.round(boxH * dpr);
+      this.botCanvas.style.width = `${boxW}px`;
+      this.botCanvas.style.height = `${boxH}px`;
     }
     this.botCanvas.style.left = `${this.botCx.value - wCss / 2}px`;
     this.botCanvas.style.top = `${this.botCy.value - BOT_OVERHANG / 2 - hCss / 2}px`;
