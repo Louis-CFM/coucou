@@ -38,14 +38,26 @@ final class BrainRunner: ObservableObject {
         let bin = try await resolvedBinary()
         return try await Task.detached(priority: .userInitiated) {
             let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: bin)
-            proc.arguments = args
+            // brain's native module only loads in the Node that installed it: `npm run build` writes
+            // that Node's path next to cli.js (dist/node-path). Run with it when it's there, never
+            // with whichever `node` comes first in the app's PATH.
+            let cli = URL(fileURLWithPath: bin).resolvingSymlinksInPath()
+            let pinned = (try? String(contentsOf: cli.deletingLastPathComponent().appendingPathComponent("node-path"), encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let node = pinned, FileManager.default.isExecutableFile(atPath: node) {
+                proc.executableURL = URL(fileURLWithPath: node)
+                proc.arguments = [cli.path] + args
+            } else {
+                proc.executableURL = URL(fileURLWithPath: bin)
+                proc.arguments = args
+            }
             // A Mac app gets a bare PATH: give brain its node (next to the binary) and `claude`.
             var env = ProcessInfo.processInfo.environment
             let home = NSHomeDirectory()
-            env["PATH"] = [URL(fileURLWithPath: bin).deletingLastPathComponent().path,
-                           "\(home)/.local/bin", "\(home)/.claude/local", "/opt/homebrew/bin", "/usr/local/bin",
-                           env["PATH"] ?? "/usr/bin:/bin"].joined(separator: ":")
+            let nodeDir = pinned.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
+            env["PATH"] = ([nodeDir, URL(fileURLWithPath: bin).deletingLastPathComponent().path,
+                            "\(home)/.local/bin", "\(home)/.claude/local", "/opt/homebrew/bin", "/usr/local/bin",
+                            env["PATH"] ?? "/usr/bin:/bin"] as [String?]).compactMap { $0 }.joined(separator: ":")
             proc.environment = env
             let pipe = Pipe()
             proc.standardOutput = pipe
@@ -305,6 +317,7 @@ final class SkillDetection: ObservableObject {
         guard !running else { return }
         running = true
         failure = nil
+        let started = Date()   // the arrow turns at least one full turn, even when brain answers at once
         do {
             let r = try await fetch(["patterns", "--json"])
             result = r
@@ -314,6 +327,8 @@ final class SkillDetection: ObservableObject {
         } catch {
             failure = "brain patterns"
         }
+        let shown = Date().timeIntervalSince(started)
+        if shown < 1.1 { try? await Task.sleep(for: .seconds(1.1 - shown)) }
         running = false
     }
 
@@ -1198,28 +1213,43 @@ private struct RefreshIconButton: View {
     let help: String
     let action: () -> Void
     @State private var hovering = false
+    @State private var angle: Double = 0
 
     var body: some View {
-        Button(action: action) {
-            // turns only while the analysis runs, so it costs nothing the rest of the time
-            TimelineView(.animation(minimumInterval: nil, paused: !spinning)) { ctx in
-                let angle = spinning ? ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1 * 360 : 0
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 13, weight: .semibold))
-                    .rotationEffect(.degrees(angle))
-            }
-            .foregroundColor(hovering || spinning ? Color(hex: "#22D3EE") : HubTheme.secondary)
-            .frame(width: 30, height: 30)
-            .background(Circle().fill(hovering ? Color(hex: "#22D3EE").opacity(0.14) : Color.white.opacity(0.06)))
-            .overlay(Circle().strokeBorder(hovering ? Color(hex: "#22D3EE").opacity(0.45) : HubTheme.line))
-            .scaleEffect(hovering && !spinning ? 1.06 : 1)
-            .contentShape(Circle())
+        Button {
+            guard !spinning else { return }
+            startTurning()          // turns at once, before brain even starts
+            action()
+        } label: {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 13, weight: .semibold))
+                .rotationEffect(.degrees(angle))
+                .foregroundColor(hovering || spinning ? Color(hex: "#22D3EE") : HubTheme.secondary)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(hovering ? Color(hex: "#22D3EE").opacity(0.14) : Color.white.opacity(0.06)))
+                .overlay(Circle().strokeBorder(hovering ? Color(hex: "#22D3EE").opacity(0.45) : HubTheme.line))
+                .scaleEffect(hovering && !spinning ? 1.06 : 1)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .disabled(spinning)
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
+        .onChange(of: spinning, initial: true) { _, now in
+            if now { startTurning() } else { stopTurning() }
+        }
         .help(help)
         .accessibilityLabel(help)
+    }
+
+    private func startTurning() {
+        guard angle == 0 else { return }
+        withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { angle = 360 }
+    }
+
+    // back to rest without animating (that also ends the endless turn)
+    private func stopTurning() {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { angle = 0 }
     }
 }
 

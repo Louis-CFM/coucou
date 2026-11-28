@@ -602,7 +602,11 @@ export function readAllConversations(config: BrainConfig): ConversationSummary[]
       project: r.project,
     }));
   } catch (e) {
-    throw new Error(`index illisible (${dbPath}) : ${(e as Error).message}`);
+    const msg = (e as Error).message;
+    if (/NODE_MODULE_VERSION|different Node\.js version/.test(msg)) {
+      throw new Error(`brain tourne avec une autre version de Node (${process.version}) que celle qui l'a installé : relance « npm run build » dans brain`);
+    }
+    throw new Error(`index illisible (${dbPath}) : ${msg}`);
   } finally {
     db?.close();
   }

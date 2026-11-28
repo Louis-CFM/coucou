@@ -7,7 +7,7 @@
     "brain": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/pin-node.cjs",
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest"
