@@ -90,7 +90,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .memorySearch:      return "magnifyingglass"
         case .memoryGraph:       return "point.3.connected.trianglepath.dotted"
         case .memoryRecurrences: return "arrow.trianglehead.2.counterclockwise.rotate.90"
-        case .memoryMochis:      return "face.smiling"
+        case .memoryMochis:      return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
         }
@@ -395,8 +395,7 @@ private struct HubSidebarItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 14, weight: .medium))
+                page.icon(size: 14)
                     .frame(width: 20)
                 Text(page.title)
                     .font(.system(size: 14, weight: selected ? .semibold : .regular))
@@ -415,6 +414,50 @@ private struct HubSidebarItem: View {
 }
 
 // MARK: - Shared pieces
+
+extension HubPage {
+    /// The page's icon in lists: an SF Symbol, or for Mochis a little crew of Mochis drawn in the
+    /// same line weight.
+    @ViewBuilder
+    func icon(size: CGFloat) -> some View {
+        if self == .memoryMochis {
+            MochiCrewIcon().frame(width: size * 1.45, height: size * 1.05)
+        } else {
+            Image(systemName: symbol).font(.system(size: size, weight: .medium))
+        }
+    }
+}
+
+/// Two Mochis: a big one in outline and a little solid one beside it, both with their eyes — the
+/// icon of the Mochis page. Drawn in the current foreground colour, like an SF Symbol.
+struct MochiCrewIcon: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 20, line = max(1.2, 1.45 * k)
+            func eyes(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ eyeW: CGFloat, _ eyeH: CGFloat) -> Path {
+                var p = Path()
+                let cy = (y + h * 0.5) * k, gap = w * 0.18 * k
+                for dx in [-gap, gap] {
+                    p.addRoundedRect(in: CGRect(x: (x + w / 2) * k + dx - eyeW * k / 2, y: cy - eyeH * k / 2, width: eyeW * k, height: eyeH * k),
+                                     cornerSize: CGSize(width: eyeW * k / 2, height: eyeW * k / 2))
+                }
+                return p
+            }
+            func body(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+                Path(roundedRect: CGRect(x: x * k, y: y * k, width: w * k, height: h * k), cornerRadius: h * 0.4 * k, style: .continuous)
+            }
+            // the big one: outline + eyes
+            ctx.stroke(body(0.9, 2.5, 11.6, 9.4), with: .foreground, lineWidth: line)
+            ctx.fill(eyes(0.9, 2.5, 11.6, 9.4, 1.5, 2.7), with: .foreground)
+            // the little one: solid, its eyes cut out
+            ctx.drawLayer { l in
+                l.fill(body(13.6, 5.8, 6.2, 5.4), with: .foreground)
+                l.blendMode = .destinationOut
+                l.fill(eyes(13.6, 5.8, 6.2, 5.4, 1.1, 1.8), with: .color(.black))
+            }
+        }
+    }
+}
 
 /// Mochi as a small logo: the white body and its two eyes.
 struct HubMochi: View {

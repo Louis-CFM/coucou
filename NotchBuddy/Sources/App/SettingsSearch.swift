@@ -296,8 +296,7 @@ private struct HubSearchRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: hit.entry.page.symbol)
-                    .font(.system(size: 13, weight: .medium))
+                hit.entry.page.icon(size: 13)
                     .frame(width: 20)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 2) {
