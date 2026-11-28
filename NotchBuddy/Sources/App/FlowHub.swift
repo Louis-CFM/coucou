@@ -295,8 +295,10 @@ private struct HubSidebar: View {
     @ObservedObject var router: HubRouter
     @ObservedObject private var flow = FlowDictation.shared
     @ObservedObject private var search = SettingsSearch.shared
-    /// The open section ("flow", "notch", "mail", "memory"; "" = all closed), kept between launches.
-    @AppStorage("hub.sidebar.open-section") private var openSection = "flow"
+    /// The open section ("flow", "notch", "mochis", "mail", "memory"; "" = all closed). A @State, so
+    /// opening and closing ride the click's animation (a change of @AppStorage arrives outside it,
+    /// and the group would snap shut); kept between launches through `savedSection`.
+    @State private var openSection = UserDefaults.standard.string(forKey: "hub.sidebar.open-section") ?? "flow"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -348,6 +350,7 @@ private struct HubSidebar: View {
         .frame(width: 228)
         .frame(maxHeight: .infinity)
         .background(HubTheme.sidebar)
+        .onChange(of: openSection) { UserDefaults.standard.set(openSection, forKey: "hub.sidebar.open-section") }
         .onChange(of: router.page, initial: true) {
             if let section = HubSidebarSection.all.first(where: { $0.pages.contains(router.page) }), section.id != openSection {
                 withAnimation(HubSidebarMotion.open) { openSection = section.id }
@@ -419,6 +422,7 @@ private struct HubSidebarGroup<Content: View>: View {
             .onPreferenceChange(HubSidebarHeightKey.self) { height = $0 }
             .frame(height: open ? height : 0, alignment: .top)
             .clipped()
+            .animation(HubSidebarMotion.open, value: open)
             .allowsHitTesting(open)
             .accessibilityHidden(!open)
     }
@@ -443,7 +447,7 @@ private struct HubSidebarReveal: ViewModifier {
             .scaleEffect(open ? 1 : 0.97, anchor: .topLeading)
             .animation(open
                        ? .spring(response: 0.36, dampingFraction: 0.82).delay(0.04 + Double(index) * 0.028)
-                       : .easeOut(duration: 0.14).delay(Double(count - 1 - index) * 0.012),
+                       : .easeIn(duration: 0.2).delay(Double(count - 1 - index) * 0.02),
                        value: open)
     }
 }
