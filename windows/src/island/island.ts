@@ -1183,6 +1183,29 @@ export class Island {
     this.pointerInside = inside;
   }
 
+  /**
+   * Where the pointer is on the desktop, for Mochi's eyes only: measured from
+   * the middle of the window's top edge, the one point that stays put while the
+   * window grows and shrinks. Null where nobody tells us (everywhere but
+   * Hyprland), and the eyes then make do with the cursor over the island.
+   */
+  private look: { x: number; y: number } | null = null;
+
+  /**
+   * Hyprland's pointer (Rust's `look`): the eyes follow it over the whole
+   * desktop while the island is out. Rust says nothing while it is folded.
+   */
+  onLook(x: number, y: number) {
+    this.look = { x, y };
+    this.ensureRunning();
+  }
+
+  /** The pointer the eyes follow, in window coordinates. */
+  private lookPoint(): { x: number; y: number } | null {
+    if (!this.look) return null;
+    return { x: this.look.x + window.innerWidth / 2, y: this.look.y };
+  }
+
   /** Cursor in window-logical coordinates. */
   onCursor(x: number, y: number) {
     // WebKitGTK can deliver a mousemove after the pointer has left the layer
@@ -1511,11 +1534,16 @@ export class Island {
     if (State.mode === "hidden") return this.closedLook.x;
     const rect = this.islandRect();
     const botScreenX = rect.x + this.botCx.value;
+    // Told where the pointer is on the desktop (Hyprland), he follows it there too.
+    const seen = this.lookPoint();
+    if (seen) return Math.tanh((seen.x - botScreenX) / 260);
     return Math.tanh((State.mouse.x - botScreenX) / 260);
   }
 
   private lookY(): number {
     if (State.mode === "hidden") return this.closedLook.y;
+    const seen = this.lookPoint();
+    if (seen) return -Math.tanh((seen.y - (this.islandRect().y + this.botCy.value)) / 200);
     return -Math.tanh((State.mouse.y - this.botCy.value) / 200);
   }
 

@@ -353,6 +353,10 @@ pub fn cursor_physical() -> Option<(f64, f64)> {
 /// `set_size` sizes a Win32 window.
 pub fn size_layer(_win: &WebviewWindow, _width: f64, _height: f64) {}
 
+/// Linux on Hyprland only (platform/linux.rs): here the cursor poll already
+/// carries the pointer to Mochi's eyes.
+pub fn spawn_look_feed(_app: AppHandle, _gate: std::sync::Arc<crate::island::PollGate>) {}
+
 /// True while the left mouse button is held — the only signal we get that a
 /// drag might be in flight before it reaches the window.
 pub fn left_button_down() -> bool {
