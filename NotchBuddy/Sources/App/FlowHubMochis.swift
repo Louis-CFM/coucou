@@ -333,6 +333,9 @@ struct HubHero<Trailing: View>: View {
                     Text(title)
                         .font(.system(size: compact ? 24 : 30, weight: .bold))
                         .tracking(-0.6)
+                        // a narrow window must never break the title letter by letter
+                        .lineLimit(1)
+                        .fixedSize()
                     if let subtitle {
                         Text(subtitle)
                             .font(.system(size: 14))

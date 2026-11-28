@@ -434,6 +434,14 @@ export function searchRaw(
  * First thing the user asked in each conversation (first human message), for pattern detection.
  * Masked text straight from the index; trimmed to `maxChars`.
  */
+/**
+ * Claude Code sessions store the tools' echoes as "human" lines: "[bash OK: …]", "[a lu /Users/…]",
+ * "[grep …]"… They are not what you asked: the first request skips them.
+ */
+export function isToolEcho(text: string): boolean {
+  return /^\[(bash (OK|KO)\b|a (lu|modifié|créé) |grep\b|glob\b|Agent\b|ToolSearch\b|TaskOutput\b|Skill\b|Request interrupted|plan approuvé)/.test(text.trim());
+}
+
 export function getFirstRequests(config: BrainConfig, maxChars = 280): Map<string, string> {
   const out = new Map<string, string>();
   const dbPath = rawDbPath(config);
@@ -451,7 +459,7 @@ export function getFirstRequests(config: BrainConfig, maxChars = 280): Map<strin
     for (const r of rows) {
       if (out.has(r.conv_id)) continue;
       const t = (r.text ?? "").replace(/\s+/g, " ").trim();
-      if (t) out.set(r.conv_id, t.slice(0, maxChars));
+      if (t && !isToolEcho(t)) out.set(r.conv_id, t.slice(0, maxChars));
     }
   } catch {
     // unreadable index: no requests

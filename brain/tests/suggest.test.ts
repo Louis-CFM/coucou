@@ -49,3 +49,14 @@ describe("suggest", () => {
     expect(s.searches).not.toContain("Galaxie");                    // seen once only
   });
 });
+
+describe("first requests", () => {
+  it("skip the tools' echoes stored as human lines", async () => {
+    const { isToolEcho } = await import("../src/rawindex.js");
+    expect(isToolEcho("[bash OK: cat ~/CoucouBrain/projects/sbe-hub.md → --- id: proj_sbe")).toBe(true);
+    expect(isToolEcho("[a lu /Users/louis/Developer/coucou/README.md]")).toBe(true);
+    expect(isToolEcho("[grep \"foo\" in src]")).toBe(true);
+    expect(isToolEcho("[Image #1] la page search est trop vide")).toBe(false);
+    expect(isToolEcho("Refais ce Reel")).toBe(false);
+  });
+});
