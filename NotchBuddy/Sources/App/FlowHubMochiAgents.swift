@@ -444,7 +444,21 @@ private struct MochiEditor: View {
     @State private var error: String?
     @State private var confirmRemove = false
 
-    static let colors = ["#22D3EE", "#A78BFA", "#F472B6", "#F7B32B", "#34D399", "#3B9EFF", "#F5F6F8"]
+    static let colors = [
+        "#FF453A", "#FF6B6B", "#FB7185", "#F472B6", "#E879F9", "#C084FC", "#A78BFA", "#7C5CFF", "#6366F1", "#3B9EFF", "#38BDF8", "#22D3EE",
+        "#2DD4BF", "#10B981", "#34D399", "#A3E635", "#FACC15", "#F7B32B", "#FB923C", "#F97316", "#E07950", "#D6B98C", "#8E939C", "#F5F6F8"
+    ]
+
+    /// The colour well's value, kept as the draft's hex.
+    private var customColor: Binding<Color> {
+        Binding(get: { Color(hex: draft.color) }, set: { draft.color = Self.hex($0) })
+    }
+
+    private static func hex(_ color: Color) -> String {
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return "#F5F6F8" }
+        func byte(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(c.redComponent), byte(c.greenComponent), byte(c.blueComponent))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -452,7 +466,7 @@ private struct MochiEditor: View {
             HStack(spacing: 16) {
                 HubLiveMochi(color: draft.color, size: 54, state: .idle, outfit: Outfit(rawValue: draft.outfit) ?? .none)
                     .frame(width: 70, height: 56)
-                    .background(Circle().fill(Color(hex: draft.color).opacity(0.14)).frame(width: 74, height: 74))
+                    .background(Circle().fill(Color.white.opacity(0.06)).frame(width: 74, height: 74))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(draft.mochiId == nil ? String(localized: "hub.mochis.new") : String(localized: "hub.mochis.edit-title"))
                         .font(.system(size: 11.5, weight: .bold))
@@ -527,24 +541,47 @@ private struct MochiEditor: View {
                         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
                     }
                     field(String(localized: "hub.mochis.field-look")) {
-                        HStack(spacing: 16) {
-                            HStack(spacing: 8) {
-                                ForEach(Self.colors, id: \.self) { c in
-                                    Button { draft.color = c } label: {
-                                        Circle().fill(Color(hex: c)).frame(width: 18, height: 18)
-                                            .overlay(Circle().strokeBorder(Color.white, lineWidth: draft.color == c ? 2 : 0).padding(-3))
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .top, spacing: 14) {
+                                Text(String(localized: "hub.mochis.look-color"))
+                                    .font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                                    .frame(width: 64, alignment: .leading)
+                                    .padding(.top, 2)
+                                LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 8), count: 12),
+                                          alignment: .leading, spacing: 8) {
+                                    ForEach(Self.colors, id: \.self) { c in
+                                        Button { draft.color = c } label: {
+                                            Circle().fill(Color(hex: c)).frame(width: 20, height: 20)
+                                                .overlay(Circle().strokeBorder(Color.white, lineWidth: 2).padding(-3)
+                                                    .opacity(draft.color.uppercased() == c ? 1 : 0))
+                                                .frame(width: 22, height: 22)
+                                                .contentShape(Circle())
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
-                            }
-                            Spacer(minLength: 0)
-                            Picker("", selection: $draft.outfit) {
-                                ForEach(Outfit.allCases.filter { $0 != .auto }, id: \.rawValue) { o in
-                                    Text(o.displayName).tag(o.rawValue)
+                                .fixedSize()
+                                VStack(spacing: 4) {
+                                    ColorPicker("", selection: customColor, supportsOpacity: false)
+                                        .labelsHidden()
+                                    Text(String(localized: "hub.mochis.look-custom"))
+                                        .font(.system(size: 10.5)).foregroundColor(HubTheme.muted)
                                 }
+                                Spacer(minLength: 0)
                             }
-                            .labelsHidden()
-                            .fixedSize()
+                            HStack(spacing: 14) {
+                                Text(String(localized: "hub.mochis.look-outfit"))
+                                    .font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                                    .frame(width: 64, alignment: .leading)
+                                Picker("", selection: $draft.outfit) {
+                                    ForEach(Outfit.allCases.filter { $0 != .auto }, id: \.rawValue) { o in
+                                        Text(o.displayName).tag(o.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .fixedSize()
+                                Spacer(minLength: 0)
+                            }
                         }
                     }
                     HStack(alignment: .top, spacing: 24) {

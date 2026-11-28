@@ -49715,6 +49715,69 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "外觀" } }
       }
     },
+    "hub.mochis.look-color" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اللون" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "রং" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Farbe" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Color" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Color" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Couleur" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "रंग" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Warna" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "色" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "색상" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Cor" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Цвет" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "สี" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Renk" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "颜色" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顏色" } }
+      }
+    },
+    "hub.mochis.look-outfit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الزي" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "পোশাক" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Outfit" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Outfit" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Atuendo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tenue" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पोशाक" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pakaian" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "衣装" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "의상" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Roupa" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Наряд" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ชุด" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kıyafet" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "装扮" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "裝扮" } }
+      }
+    },
+    "hub.mochis.look-custom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مخصص" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "নিজস্ব" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Eigene" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Otro" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Autre" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कस्टम" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kustom" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カスタム" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "직접" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Outra" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Своя" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "กำหนดเอง" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Özel" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "自定义" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "自訂" } }
+      }
+    },
     "mochi.card.draft-title %@ %@" : {
       "extractionState" : "manual",
       "localizations" : {

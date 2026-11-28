@@ -215,6 +215,8 @@ struct HubLiveMochi: View {
 
     var body: some View {
         HubMochiScene(cast: [HubMochiSpec(color: color, size: size / 0.68, outfit: outfit, state: state, roams: false)])
+            // the scene keeps its cast, so a new colour, outfit or state makes a new scene
+            .id("\(color)|\(outfit.rawValue)|\(state.rawValue)")
             .frame(width: size / 0.68, height: size / 0.68)
             .frame(width: size, height: size * 0.75)
     }
