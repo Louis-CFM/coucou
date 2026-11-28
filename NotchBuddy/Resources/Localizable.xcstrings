@@ -50114,6 +50114,48 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "打開 Mail 讓它監聽" } }
       }
     },
+    "hub.mochis.answering %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "يرد على آخر بريد من %@ — ستظهر المسودة في النوتش." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "%@-এর শেষ মেইলের উত্তর লিখছে — খসড়া নচে আসবে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Antwortet auf die letzte Mail von %@ — der Entwurf erscheint in der Notch." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Answering the latest mail from %@ — the draft will show in the notch." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Respondiendo al último correo de %@: el borrador aparecerá en el notch." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Il répond au dernier mail de %@ — le brouillon arrive dans le notch." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%@ के आख़िरी मेल का जवाब लिख रहा है — ड्राफ़्ट नॉच में आएगा।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Membalas email terakhir dari %@ — drafnya muncul di notch." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ からの最新メールに返信中 — 下書きはノッチに表示されます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@의 최근 메일에 답장 중 — 초안은 노치에 표시됩니다." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Respondendo ao último e-mail de %@ — o rascunho aparece no notch." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Отвечает на последнее письмо от %@ — черновик появится в «чёлке»." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "กำลังตอบอีเมลล่าสุดจาก %@ — ฉบับร่างจะขึ้นที่ notch" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "%@ adlı kişinin son e-postasını yanıtlıyor — taslak çentikte görünecek." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在回复 %@ 的最新邮件，草稿会显示在刘海中。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "正在回覆 %@ 的最新郵件，草稿會顯示在瀏海中。" } }
+      }
+    },
+    "hub.mochis.no-mail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا يوجد بريد يطابق ما يستمع إليه هذا الـ Mochi في صناديق الوارد." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এই Mochi যা শোনে তার সাথে মেলে এমন কোনো মেইল ইনবক্সে নেই।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Keine Mail in deinen Posteingängen passt zu diesem Mochi." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No mail in your inboxes matches what this Mochi listens to." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ningún correo de tus bandejas coincide con lo que escucha este Mochi." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun mail de tes boîtes ne correspond à ce que ce Mochi écoute." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "तुम्हारे इनबॉक्स में कोई मेल इस Mochi से मेल नहीं खाता।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada email di kotak masukmu yang cocok untuk Mochi ini." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "受信箱にこのMochiの条件に合うメールがありません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "받은편지함에 이 Mochi의 조건에 맞는 메일이 없습니다." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nenhum e-mail das suas caixas corresponde ao que este Mochi escuta." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "В твоих входящих нет письма, подходящего этому Mochi." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ไม่มีอีเมลในกล่องจดหมายที่ตรงกับ Mochi นี้" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Gelen kutularında bu Mochi'nin dinlediği bir e-posta yok." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "收件箱里没有符合这个 Mochi 条件的邮件。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "收件匣裡沒有符合這個 Mochi 條件的郵件。" } }
+      }
+    },
     "hub.page.memory-graph" : {
       "extractionState" : "manual",
       "localizations" : {

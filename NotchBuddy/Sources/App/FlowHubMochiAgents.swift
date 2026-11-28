@@ -150,6 +150,22 @@ struct HubMochisTeamPage: View {
     private func run(_ m: BrainMochi) {
         running.insert(m.id)
         notice = nil
+        if m.kind == "mail" {
+            // a mail Mochi answers the latest mail it listens to; its draft comes in the notch
+            Task {
+                switch await MochiCenter.shared.answerLatest(m) {
+                case .answering(let message):
+                    notice = String(format: String(localized: "hub.mochis.answering %@"), message.senderName)
+                case .mailClosed:
+                    notice = String(localized: "hub.mochis.mail-closed")
+                case .noMail:
+                    notice = String(localized: "hub.mochis.no-mail")
+                }
+                running.remove(m.id)
+                await load()
+            }
+            return
+        }
         Task {
             _ = try? await BrainRunner.shared.run(["mochi", "run", m.id, "--json"])
             running.remove(m.id)

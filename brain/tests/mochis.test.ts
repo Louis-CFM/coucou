@@ -173,8 +173,10 @@ describe("mail Mochis", () => {
     expect((r as { input: Record<string, unknown> }).input.text).toBeUndefined();   // the mail's text is not logged
     expect(prompts[0]).toContain("Objet : Charging page");
     expect(prompts[0]).toContain("Can you build the page?");
-    expect(() => runMochi(config, m.id, { llm: () => "x" })).not.toThrow();
-    expect(readRuns(config, m.id).at(-1)).toMatchObject({ status: "error" });       // no mail given: an error, logged
+    // without a mail it refuses, and nothing is logged or counted against the budget
+    const before = readRuns(config, m.id).length;
+    expect(() => runMochi(config, m.id, { llm: () => "x" })).toThrow(/mail/);
+    expect(readRuns(config, m.id)).toHaveLength(before);
   });
 });
 

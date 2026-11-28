@@ -135,22 +135,64 @@ final class MochiCenter: ObservableObject {
         var seen = d.stringArray(forKey: Self.mailSeenKey) ?? []
         let seenSet = Set(seen)
         let vip = MailTriageStore.shared.settings.vip
+        var bodyChecks: [(mochi: BrainMochi, message: MailMessage, word: String)] = []
         for m in listening {
             // only mails that arrive after the Mochi was turned on (never the whole inbox)
             if since[m.id] == nil { since[m.id] = Date().timeIntervalSince1970 }
             let start = Date(timeIntervalSince1970: since[m.id] ?? 0)
             let fresh = messages.filter { $0.date >= start && !seenSet.contains("\(m.id)|\($0.id)") }
-                .filter { Self.listens(m.mail ?? "vip", to: $0, vip: vip) }
                 .sorted { $0.date < $1.date }
                 .prefix(5)
             for message in fresh {
                 seen.append("\(m.id)|\(message.id)")
-                mailQueue.append((m, message))
+                let filter = m.mail ?? "vip"
+                if Self.listens(filter, to: message, vip: vip) {
+                    mailQueue.append((m, message))
+                } else if let word = Self.word(of: filter) {
+                    // the word may be in the mail itself, not in its sender or subject
+                    bodyChecks.append((m, message, word))
+                }
             }
         }
         d.set(since, forKey: Self.mailSinceKey)
         d.set(Array(seen.suffix(1000)), forKey: Self.mailSeenKey)
         answerNext()
+        guard !bodyChecks.isEmpty else { return }
+        Task {
+            for c in bodyChecks where await Self.bodyContains(c.message, c.word) {
+                mailQueue.append((c.mochi, c.message))
+            }
+            answerNext()
+        }
+    }
+
+    enum AnswerNow { case answering(MailMessage), mailClosed, noMail }
+
+    /// Run now on a mail Mochi: it answers the latest mail of the inboxes it listens to (again, if
+    /// it already did). Mail has to be open: its inboxes are what Coucou last read there.
+    func answerLatest(_ m: BrainMochi) async -> AnswerNow {
+        let messages = MailController.shared.messages.sorted { $0.date > $1.date }
+        guard MailController.shared.isMailRunning, !messages.isEmpty else { return .mailClosed }
+        let filter = m.mail ?? "vip"
+        let vip = MailTriageStore.shared.settings.vip
+        var hit = messages.first { Self.listens(filter, to: $0, vip: vip) }
+        if hit == nil, let word = Self.word(of: filter) {
+            for message in messages.prefix(10) where await Self.bodyContains(message, word) { hit = message; break }
+        }
+        guard let message = hit else { return .noMail }
+        mailQueue.append((m, message))
+        answerNext()
+        return .answering(message)
+    }
+
+    /// The word of a « containing » filter (nil for vip and all).
+    static func word(of filter: String) -> String? {
+        let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
+        return ["vip", "all", "tous", ""].contains(f) ? nil : f
+    }
+
+    private static func bodyContains(_ message: MailMessage, _ word: String) async -> Bool {
+        await MailController.shared.readText(message, limit: 4000).lowercased().contains(word)
     }
 
     static func listens(_ filter: String, to m: MailMessage, vip: [String]) -> Bool {

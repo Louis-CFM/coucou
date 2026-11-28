@@ -540,6 +540,10 @@ export function runMochi(config: BrainConfig, id: string, opts: { trigger?: Moch
   const trigger = opts.trigger ?? (opts.mail ? "mail" : "manual");
   const m = loadMochi(config, id);
   if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  // a mail Mochi without a mail is a mistake of the caller, not a run: nothing is logged or counted
+  if (m.kind === "mail" && !opts.mail) {
+    throw new Error(french(config) ? "ce Mochi répond aux mails : il se lance quand un mail arrive" : "this Mochi answers mails: it runs when a mail arrives");
+  }
   const input = opts.mail ? (({ text: _t, ...meta }) => meta)(opts.mail) : undefined;
   const runs = readRuns(config, id);
   if (isRunning(config, id, now)) return { t: now.toISOString(), trigger, status: "skipped", ms: 0, error: "déjà en cours" };
