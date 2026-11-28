@@ -650,10 +650,13 @@ enum GalaxyRenderer {
             // inside the circle, the shader's stars take over (the sky through the lens)
             let fa = min(1, max(0, (hypot(p.x - m.hx, p.y - m.hy) - m.hw * 0.75) / (m.hw * 0.25)))
             guard fa > 0 else { continue }
-            let sz = f.s * zs
-            paths[Int((f.al * fa * 10).rounded()), default: Path()].addRect(CGRect(x: p.x - sz / 2, y: p.y - sz / 2, width: sz, height: sz))
+            // never smaller than 1.2 pt: a sub-pixel dot sliding with the spin covers a varying share of a
+            // pixel and twinkles. A small star is drawn at 1.2 pt but dimmer (same light).
+            let raw = f.s * zs, sz = max(1.2, raw), dim = min(1, (raw / sz) * (raw / sz))
+            // 32 shades of opacity, not 10: a star fading near the lens no longer jumps from one to the next
+            paths[Int((f.al * fa * dim * 32).rounded()), default: Path()].addRect(CGRect(x: p.x - sz / 2, y: p.y - sz / 2, width: sz, height: sz))
         }
-        for (k, path) in paths { l.fill(path, with: .color(Color(red: 1, green: 252 / 255, blue: 246 / 255).opacity(Double(k) / 10))) }
+        for (k, path) in paths where k > 0 { l.fill(path, with: .color(Color(red: 1, green: 252 / 255, blue: 246 / 255).opacity(Double(k) / 32))) }
     }
 
     // Comets: 5 circles crossing the galaxy (0.45 to 1.05 × its radius), one turn in 35 to 70 s, continuous trail.

@@ -71,14 +71,17 @@ float4 disk(float3 p, float3 v, float3 n, float3 e1, float3 e2, float time) {
 }
 
 // sky behind the black hole: small stars on the celestial sphere (at most one per cell of a 3D grid,
-// 75 cells per radian, about the density of the stars in the rest of the space), drawn at ~1 px whatever the zoom
+// 75 cells per radian, about the density of the stars in the rest of the space), drawn at ~1 px whatever the zoom.
+// Each star is a soft gaussian dot (sigma 0.7 to 0.9 px), not a hard disc: as the sky slides under the
+// lens, a star moving across pixels keeps the same brightness instead of twinkling.
 float sky(float3 d, float pixA) {
     float S = 75.0;
     float3 q = d * S, c = floor(q);
     if (hash(c + 3.7) > 0.5) return 0.0;
     float3 sp = c + 0.15 + 0.7 * float3(hash(c + 11.1), hash(c + 23.7), hash(c + 37.3));
     float dist = length(normalize(sp) - d) / pixA;   // angular distance to the star centre, in pixels
-    return (0.3 + 0.5 * hash(c + 9.1)) * (1.0 - smoothstep(0.4, 1.1 + 0.6 * hash(c + 5.3), dist));
+    float sigma = 0.7 + 0.2 * hash(c + 5.3);
+    return (0.3 + 0.5 * hash(c + 9.1)) * exp(-0.5 * dist * dist / (sigma * sigma));
 }
 
 } // namespace galaxybh
@@ -136,7 +139,9 @@ float sky(float3 d, float pixA) {
         d = float3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
         float cp = cos(look.y), sp = sin(look.y);
         d = float3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
-        st = sky(d, 2.6 / radius / 60.0) * mask * smoothstep(2.65, 3.05, b);
+        // close to the ring the lens squeezes the sky into thin arcs where stars race across the pixels:
+        // they fade out there (2.7 to 3.9 units) instead of flickering
+        st = sky(d, 2.6 / radius / 60.0) * mask * smoothstep(2.7, 3.9, b);
     }
     float3 rgb = acc.rgb + (1.0 - acc.a) * (float3(1.0, 0.8, 0.55) * g + float3(1.0, 0.98, 0.95) * st);
     float back = min(1.0, g) * 0.6 + min(1.0, st);
