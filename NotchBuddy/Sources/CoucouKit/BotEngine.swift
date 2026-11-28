@@ -175,6 +175,8 @@ final class BotEngine: ObservableObject {
     var isMini: Bool = false
     /// A mini Mochi that still draws its outfit (the Mochis agents in the Hub).
     var miniWearsOutfit: Bool = false
+    /// The big Mochi showing a Mochis agent (its finished card): the agent's eyes, as in the Hub.
+    var agentLook: Bool = false
     var bodyColor: CGColor? = nil    // override for mini bots
     /// A new version waits (BotCanvasView sets it while Mochi has nothing else to say):
     /// the blue up-arrow badge instead of the state's own.
@@ -1541,7 +1543,7 @@ final class BotEngine: ObservableObject {
             let fx = lerp(f.fx, 1, morph * 0.7)
             let fy = lerp(f.fy, 1, morph * 0.7)
 
-            let eyeMult: CGFloat = isMini ? 1.9 : 1.0
+            let eyeMult: CGFloat = (isMini || agentLook) ? 1.9 : 1.0
             // Stressed (MochiMood.swift): a little smaller, like pupils tightening with fear,
             // and trembling.
             let fear = isMini ? 0 : min(1, moodBusy * 1.3)
@@ -1556,7 +1558,7 @@ final class BotEngine: ObservableObject {
     }
 
     private func drawEyeShape(ctx: inout GraphicsContext, shape: EyeShape, w: CGFloat, h: CGFloat, open: CGFloat, sd: CGFloat, R: CGFloat) {
-        let ink = isMini ? Color(cgColor: MochiConst.miniInk) : Color(cgColor: MochiConst.ink)
+        let ink = (isMini || agentLook) ? Color(cgColor: MochiConst.miniInk) : Color(cgColor: MochiConst.ink)
         let now = CGFloat(CACurrentMediaTime())
 
         switch shape {
