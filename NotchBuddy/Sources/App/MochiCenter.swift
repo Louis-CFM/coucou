@@ -170,7 +170,8 @@ struct MochiResultCardView: View {
             }
             .padding(.leading, 116)
             .padding(.trailing, 16)
-            .padding(.vertical, 4)
+            .padding(.top, 12)      // the title sat a little high with two lines under it
+            .padding(.bottom, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
