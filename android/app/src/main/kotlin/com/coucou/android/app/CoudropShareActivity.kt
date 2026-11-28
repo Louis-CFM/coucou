@@ -1,6 +1,7 @@
 package com.coucou.android.app
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -69,23 +70,52 @@ class CoudropShareActivity : Activity() {
             return
         }
 
-        if (model.linkState != LinkState.CONNECTED) {
+        if (model.mode != Mode.PAIRED) {
+            Toast.makeText(this, "Pair your computer first.", Toast.LENGTH_LONG).show()
+            val mainIntent = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(mainIntent)
+            finish()
+            return
+        }
+
+        // Preserve read access after ShareActivity closes by requesting persistable permission where
+        // supported and forwarding the ClipData URI grant to MainActivity.
+        for (uri in uris) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+
+        val wasConnected = model.linkState == LinkState.CONNECTED
+        if (!wasConnected) {
             model.resume()
         }
 
-        if (model.linkState == LinkState.CONNECTED) {
-            model.coudropManager.sendUris(uris)
-            Toast.makeText(this, "Sending to ${model.desktopName ?: "computer"}...", Toast.LENGTH_SHORT).show()
-            val mainIntent = Intent(this, MainActivity::class.java)
-                .putExtra("screen", "coudrop")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            startActivity(mainIntent)
+        model.coudropManager.sendUris(uris)
+        val toastText = if (wasConnected) {
+            "Sending to ${model.desktopName ?: "computer"}..."
         } else {
-            Toast.makeText(this, "Computer offline. Open Coucou on your PC first.", Toast.LENGTH_LONG).show()
-            val mainIntent = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            startActivity(mainIntent)
+            "Connecting to ${model.desktopName ?: "computer"} to send..."
         }
+        Toast.makeText(this, toastText, Toast.LENGTH_SHORT).show()
+
+        val mainIntent = Intent(this, MainActivity::class.java)
+            .putExtra("screen", "coudrop")
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+            .apply {
+                val clip = ClipData.newUri(contentResolver, "coudrop_share", uris.first())
+                for (i in 1 until uris.size) {
+                    clip.addItem(ClipData.Item(uris[i]))
+                }
+                clipData = clip
+            }
+        startActivity(mainIntent)
 
         finish()
     }

@@ -39,17 +39,26 @@ class FileTransferSender(
     private val reliableDone: ((transferId: String, sha256: String) -> Unit)? = null,
     private val reliableReject: ((transferId: String, reason: String) -> Unit)? = null,
     private val reliableCancel: ((transferId: String, reason: String) -> Unit)? = null,
+    private val isLinkConnected: () -> Boolean = { link() != null },
 ) {
     private val executor = Executors.newSingleThreadExecutor()
     private val disconnectExecutor = Executors.newCachedThreadPool { r ->
         Thread(r, "coucou-send-disconnect").apply { isDaemon = true }
     }
+    private val linkLock = Object()
     private val activeTransfers = ConcurrentHashMap<String, Boolean>()
     private val pausedTransfers = ConcurrentHashMap<String, Boolean>()
     private val cancelledTransfers = ConcurrentHashMap<String, Boolean>()
+    private val remoteResumeOffsets = ConcurrentHashMap<String, Long>()
     private val activeConnections = ConcurrentHashMap<String, HttpURLConnection>()
     private val pendingAccepts = ConcurrentHashMap<String, (Boolean, String, ServerMsg.DropAccept?) -> Unit>()
     private val pendingDone = ConcurrentHashMap<String, (Boolean, String) -> Unit>()
+
+    fun notifyLinkConnected() {
+        synchronized(linkLock) {
+            linkLock.notifyAll()
+        }
+    }
 
     private class CancelledTransferException : Exception("cancelled")
     private class NonRetryableTransferException(val fromPeer: Boolean, message: String) : Exception(message)
@@ -114,14 +123,16 @@ class FileTransferSender(
             if (cancelledTransfers[transferId] == true || coordinator.isTerminal(transferId)) {
                 throw CancelledTransferException()
             }
-            link()?.let { return it }
-            try {
-                Thread.sleep(250)
-            } catch (_: InterruptedException) {
-                break
+            if (isLinkConnected()) {
+                link()?.let { return it }
+            }
+            synchronized(linkLock) {
+                if (isLinkConnected() && link() != null) return@synchronized
+                val remaining = (deadline - System.currentTimeMillis()).coerceIn(1L, 250L)
+                runCatching { linkLock.wait(remaining) }.onFailure { return link().takeIf { isLinkConnected() } }
             }
         }
-        return link()
+        return if (isLinkConnected()) link() else null
     }
 
     private fun waitWhilePaused(transferId: String) {
@@ -185,7 +196,8 @@ class FileTransferSender(
     ): ServerStatusSnapshot? {
         val useTls = certSha256.isNotBlank()
         val scheme = if (useTls) "https" else "http"
-        val url = URL("$scheme://$host:$port/coudrop/v2/status/$transferId")
+        val safeHost = formatUrlHost(host)
+        val url = URL("$scheme://$safeHost:$port/coudrop/v2/status/$transferId")
         var conn: HttpURLConnection? = null
         return try {
             conn = (url.openConnection() as HttpURLConnection).apply {
@@ -223,8 +235,7 @@ class FileTransferSender(
         onError: ((transferId: String, error: String) -> Unit)? = null,
     ) {
         if (uris.isEmpty()) return
-        val currentLink = link()
-        if (currentLink == null) {
+        if (link() == null && !isLinkConnected()) {
             onError?.invoke("", "No active connection to computer")
             return
         }
@@ -271,12 +282,10 @@ class FileTransferSender(
 
                 activeTransfers[transferId] = true
                 cancelledTransfers.remove(transferId)
-                notifications.showProgress(transferId, meta.name, 0L, meta.size)
+                notifications.showProgress(transferId, meta.name, 0L, meta.size, isSending = true)
                 onProgress?.invoke(record, 0f, 0.0)
 
                 try {
-                    val offerLink = awaitActiveLink(transferId, 10_000L)
-                        ?: throw IOException("No active connection to computer")
                     val actualSize = meta.size
 
                     // Coordinate dropOffer / dropAccept
@@ -293,14 +302,29 @@ class FileTransferSender(
                     }
 
                     coordinator.transition(transferId, TransferPhase.CONNECTING)
-                    offerLink.dropOffer(
-                        transferId = transferId,
-                        name = meta.name,
-                        size = actualSize,
-                        sha256 = "",
-                        mimeType = meta.mimeType,
-                        protocolVersion = 2,
-                    )
+                    var offerDelivered = false
+                    for (offerTry in 0 until 3) {
+                        val waitMs = if (offerTry == 0) 25_000L else 10_000L
+                        val offerLink = awaitActiveLink(transferId, waitMs)
+                            ?: throw IOException("No active connection to computer")
+                        val sent = offerLink.dropOffer(
+                            transferId = transferId,
+                            name = meta.name,
+                            size = actualSize,
+                            sha256 = "",
+                            mimeType = meta.mimeType,
+                            protocolVersion = 2,
+                        )
+                        if (sent) {
+                            offerDelivered = true
+                            break
+                        }
+                        Thread.sleep(250)
+                    }
+                    if (!offerDelivered) {
+                        pendingAccepts.remove(transferId)
+                        throw IOException("Failed to deliver transfer offer over link")
+                    }
 
                     val responded = acceptLatch.await(12_000, TimeUnit.MILLISECONDS)
                     pendingAccepts.remove(transferId)
@@ -409,7 +433,7 @@ class FileTransferSender(
                         continue
                     }
 
-                    notifications.showComplete(transferId, meta.name, actualSize, uri, meta.mimeType)
+                    notifications.showComplete(transferId, meta.name, actualSize, uri, meta.mimeType, isSending = true)
                     onComplete?.invoke(completedRecord)
                 } catch (_: CancelledTransferException) {
                     notifications.dismiss(transferId)
@@ -439,6 +463,7 @@ class FileTransferSender(
                     activeTransfers.remove(transferId)
                     pausedTransfers.remove(transferId)
                     cancelledTransfers.remove(transferId)
+                    remoteResumeOffsets.remove(transferId)
                 }
             }
         }
@@ -456,18 +481,27 @@ class FileTransferSender(
         val token = acceptMsg.token
         val actualSize = meta.size
         var nextOffset = acceptMsg.offset.coerceAtLeast(0L)
+        var attemptIndex = 0
+        var errorAttempts = 0
 
-        for (attempt in 0 until MAX_RESUME_ATTEMPTS) {
+        while (true) {
             waitWhilePaused(transferId)
+            remoteResumeOffsets.remove(transferId)?.let { hintedOffset ->
+                val boundedHint = if (actualSize > 0L) hintedOffset.coerceIn(0L, actualSize) else hintedOffset.coerceAtLeast(0L)
+                if (boundedHint > nextOffset) {
+                    nextOffset = boundedHint
+                }
+            }
 
             val activeLink = awaitActiveLink(transferId)
                 ?: throw IOException("connection interrupted while device slept")
             val host = activeLink.desktopHost.ifBlank { "127.0.0.1" }
+            val safeHost = formatUrlHost(host)
             val certSha256 = activeLink.certSha256
             val useTls = certSha256.isNotBlank()
             val scheme = if (useTls) "https" else "http"
 
-            if (attempt > 0) {
+            if (attemptIndex > 0) {
                 val snap = queryServerStatus(host, port, certSha256, transferId, token)
                 if (snap != null) {
                     if (snap.status == "cancelled") throw CancelledTransferException()
@@ -491,10 +525,10 @@ class FileTransferSender(
 
             coordinator.transition(
                 transferId,
-                if (attempt == 0) TransferPhase.TRANSFERRING else TransferPhase.RESUMING,
+                if (attemptIndex == 0) TransferPhase.TRANSFERRING else TransferPhase.RESUMING,
             )
 
-            val url = URL("$scheme://$host:$port/coudrop/v2/upload/$transferId")
+            val url = URL("$scheme://$safeHost:$port/coudrop/v2/upload/$transferId")
             var conn: HttpURLConnection? = null
             var inStream: InputStream? = null
             var outStream: BufferedOutputStream? = null
@@ -562,7 +596,7 @@ class FileTransferSender(
                         }
                         val prog = if (actualSize > 0) (bytesTransferred.toFloat() / actualSize).coerceIn(0f, 0.99f) else 0f
                         coordinator.updateProgress(transferId, bytesTransferred, prog)
-                        notifications.showProgress(transferId, meta.name, bytesTransferred, actualSize)
+                        notifications.showProgress(transferId, meta.name, bytesTransferred, actualSize, isSending = true)
                         onProgress?.invoke(record, prog, speedMBps)
                         lastNotifyTime = now
                         lastNotifyBytes = bytesTransferred
@@ -611,10 +645,16 @@ class FileTransferSender(
                 if (cancelledTransfers[transferId] == true || coordinator.isTerminal(transferId)) {
                     throw CancelledTransferException()
                 }
-                if (attempt + 1 >= MAX_RESUME_ATTEMPTS) {
+                attemptIndex++
+                if (pausedTransfers[transferId] == true) {
+                    // Socket closed cleanly while transfer was paused by user/OS: wait for resume without consuming retry budget
+                    continue
+                }
+                errorAttempts++
+                if (errorAttempts >= MAX_RESUME_ATTEMPTS) {
                     throw e
                 }
-                val backoffMs = minOf(10_000L, 1_000L shl minOf(attempt, 3))
+                val backoffMs = minOf(10_000L, 1_000L shl minOf(errorAttempts - 1, 3))
                 val steps = (backoffMs / 100L).toInt().coerceAtLeast(1)
                 repeat(steps) {
                     if (cancelledTransfers[transferId] == true || coordinator.isTerminal(transferId)) {
@@ -633,7 +673,6 @@ class FileTransferSender(
                 activeConnections.remove(transferId)
             }
         }
-        throw IOException("Upload did not complete after retries")
     }
 
     private fun uploadV1(
@@ -680,7 +719,7 @@ class FileTransferSender(
                 val prog = if (actualSize > 0) (bytesTransferred.toFloat() / actualSize).coerceIn(0f, 0.99f) else 0f
 
                 coordinator.updateProgress(transferId, bytesTransferred, prog)
-                notifications.showProgress(transferId, meta.name, bytesTransferred, actualSize)
+                notifications.showProgress(transferId, meta.name, bytesTransferred, actualSize, isSending = true)
                 onProgress?.invoke(record, prog, speedMBps)
             }
             if (cancelledTransfers[transferId] == true || coordinator.isTerminal(transferId)) {
@@ -717,6 +756,13 @@ class FileTransferSender(
         pausedTransfers.remove(transferId)
     }
 
+    fun onRemoteResume(transferId: String, offset: Long) {
+        if (offset > 0L) {
+            remoteResumeOffsets[transferId] = offset
+        }
+        pausedTransfers.remove(transferId)
+    }
+
     fun cancel(transferId: String) {
         val entry = coordinator.get(transferId)
         if (entry?.phase == TransferPhase.COMPLETED) return
@@ -724,6 +770,7 @@ class FileTransferSender(
         cancelledTransfers[transferId] = true
         activeTransfers.remove(transferId)
         pausedTransfers.remove(transferId)
+        remoteResumeOffsets.remove(transferId)
         pendingAccepts.remove(transferId)
         pendingDone.remove(transferId)
         disconnectAsync(activeConnections.remove(transferId))
@@ -737,6 +784,7 @@ class FileTransferSender(
         cancelledTransfers[transferId] = true
         activeTransfers.remove(transferId)
         pausedTransfers.remove(transferId)
+        remoteResumeOffsets.remove(transferId)
         pendingAccepts.remove(transferId)
         pendingDone.remove(transferId)
         disconnectAsync(activeConnections.remove(transferId))
@@ -752,6 +800,9 @@ class FileTransferSender(
 
     companion object {
         private const val MAX_RESUME_ATTEMPTS = 8
+
+        internal fun formatUrlHost(host: String): String =
+            if (host.contains(":") && !host.startsWith("[")) "[$host]" else host
 
         internal fun advanceStreamWithDigest(
             stream: InputStream,

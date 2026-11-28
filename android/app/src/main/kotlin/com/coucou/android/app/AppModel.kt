@@ -86,7 +86,11 @@ class AppModel(private val context: Context) : LinkListener {
 
     /** Agent tasks finished today, for the Today widget. Kept on this phone only (see [TodayStore]). */
     private val todayCounter = com.coucou.android.core.TodayCounter(TodayStore(context))
-    val coudropManager = com.coucou.android.drop.CoudropManager(context, { link })
+    val coudropManager = com.coucou.android.drop.CoudropManager(
+        context = context,
+        linkProvider = { link },
+        isLinkConnected = { link != null && linkState == LinkState.CONNECTED },
+    )
     val fileReceiver get() = coudropManager.receiver
 
     var mode by mutableStateOf(Mode.NONE); private set

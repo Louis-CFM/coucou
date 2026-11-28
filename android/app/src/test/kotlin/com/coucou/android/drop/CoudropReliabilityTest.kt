@@ -1,7 +1,11 @@
 package com.coucou.android.drop
 
 import com.coucou.android.link.ApprovalBook
+import com.coucou.android.link.ClientMsg
 import com.coucou.android.link.DesktopLink
+import com.coucou.android.link.ServerMsg
+import com.coucou.android.link.Wire
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -247,5 +251,98 @@ class CoudropReliabilityTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun ipv6AndHostnameUrlFormattingIsSafeForDataServerUrls() {
+        assertEquals("192.168.1.42", FileTransferSender.formatUrlHost("192.168.1.42"))
+        assertEquals("desktop.local", FileTransferSender.formatUrlHost("desktop.local"))
+        assertEquals("[::1]", FileTransferSender.formatUrlHost("::1"))
+        assertEquals("[fe80::1]", FileTransferSender.formatUrlHost("fe80::1"))
+        assertEquals("[::1]", FileTransferSender.formatUrlHost("[::1]"))
+    }
+
+    @Test
+    fun dropProtocolV2WireMessagesRoundTripExactlyForDesktopInterop() {
+        val encodedOffer = JSONObject(
+            Wire.encode(
+                ClientMsg.DropOffer(
+                    transferId = "tx_wire_1",
+                    name = "clip.mp4",
+                    size = 42_000_000L,
+                    sha256 = "",
+                    mimeType = "video/mp4",
+                    protocolVersion = 2,
+                    dataPort = 47822,
+                    token = "tok_abc",
+                ),
+            ),
+        )
+        assertEquals("dropOffer", encodedOffer.getString("type"))
+        assertEquals("tx_wire_1", encodedOffer.getString("transferId"))
+        assertEquals(2, encodedOffer.getInt("protocolVersion"))
+        assertEquals(47822, encodedOffer.getInt("dataPort"))
+        assertEquals("tok_abc", encodedOffer.getString("token"))
+
+        val encodedResume = JSONObject(
+            Wire.encode(ClientMsg.DropResume(transferId = "tx_wire_1", origin = "android", offset = 1_048_576L)),
+        )
+        assertEquals("dropResume", encodedResume.getString("type"))
+        assertEquals("android", encodedResume.getString("origin"))
+        assertEquals(1_048_576L, encodedResume.getLong("offset"))
+
+        val decodedAccept = Wire.decodeServer(
+            """{"type":"dropAccept","transferId":"tx_wire_1","protocolVersion":2,"dataPort":47822,"token":"tok_srv","offset":2048}""",
+        ) as? ServerMsg.DropAccept
+        assertNotNull(decodedAccept)
+        assertEquals("tx_wire_1", decodedAccept?.transferId)
+        assertEquals(2, decodedAccept?.protocolVersion)
+        assertEquals(47822, decodedAccept?.dataPort)
+        assertEquals("tok_srv", decodedAccept?.token)
+        assertEquals(2048L, decodedAccept?.offset)
+
+        val decodedResume = Wire.decodeServer(
+            """{"type":"dropResume","transferId":"tx_wire_1","origin":"windows","offset":65536}""",
+        ) as? ServerMsg.DropResume
+        assertNotNull(decodedResume)
+        assertEquals("windows", decodedResume?.origin)
+        assertEquals(65536L, decodedResume?.offset)
+    }
+
+    @Test
+    fun outboxDoesNotFlushUsingNonNullDisconnectedLinkUntilConnected() {
+        var linkConnected = false
+        val delivered = CopyOnWriteArrayList<String>()
+        val nonNullReconnectingLink = object : DesktopLink {
+            override val approvals = ApprovalBook(clockMs = { 0L })
+            override fun start() {}
+            override fun checkNow() {}
+            override fun retryNow() {}
+            override fun decide(fingerprint: String, allow: Boolean) = false
+            override fun answer(fingerprint: String, picks: List<List<String>>) = false
+            override fun getDiff(pillId: String, fileId: Long) = false
+            override fun chatModels() {}
+            override fun chatSend(id: String, model: String, text: String) = false
+            override fun chatCancel(id: String) {}
+            override fun chatReset() {}
+            override fun dropDone(transferId: String, sha256: String): Boolean {
+                // Even if a link implementation accepted writes early, gating by isConnected prevents premature flush
+                return delivered.add("done:$transferId:$sha256")
+            }
+            override fun stop() {}
+        }
+
+        val outbox = DropControlOutbox()
+        val gatedLink: () -> DesktopLink? = { if (linkConnected) nonNullReconnectingLink else null }
+
+        assertFalse(outbox.sendOrQueue("done:tx_gate", gatedLink()) { it.dropDone("tx_gate", "sha1") })
+        assertEquals(1, outbox.pendingCount())
+        assertEquals(0, outbox.flush(gatedLink()))
+        assertTrue(delivered.isEmpty())
+
+        linkConnected = true
+        assertEquals(1, outbox.flush(gatedLink()))
+        assertEquals(0, outbox.pendingCount())
+        assertEquals(listOf("done:tx_gate:sha1"), delivered.toList())
     }
 }

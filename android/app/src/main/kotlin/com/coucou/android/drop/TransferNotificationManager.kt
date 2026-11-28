@@ -10,12 +10,15 @@ import android.net.Uri
 import android.os.Build
 import com.coucou.android.MainActivity
 import com.coucou.android.R
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Manages notifications for Vayli Drop file transfers.
  */
 class TransferNotificationManager(private val context: Context) {
     private val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val lastProgressPostMs = ConcurrentHashMap<String, Long>()
+    private val lastProgressPct = ConcurrentHashMap<String, Int>()
 
     init {
         createChannel()
@@ -23,15 +26,24 @@ class TransferNotificationManager(private val context: Context) {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val completeChannel = NotificationChannel(
                 CHANNEL_ID,
                 "Vayli Drop",
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "File transfers with your computer"
+                description = "Completed file transfers with your computer"
                 setShowBadge(true)
             }
-            nm.createNotificationChannel(channel)
+            val progressChannel = NotificationChannel(
+                CHANNEL_PROGRESS_ID,
+                "Active File Transfers",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Silent progress updates during active transfers"
+                setShowBadge(false)
+            }
+            nm.createNotificationChannel(completeChannel)
+            nm.createNotificationChannel(progressChannel)
         }
     }
 
@@ -43,54 +55,89 @@ class TransferNotificationManager(private val context: Context) {
         }
     }
 
-    fun showProgress(transferId: String, fileName: String, bytesReceived: Long, totalBytes: Long) {
-        val notifId = transferId.hashCode()
-        val pct = if (totalBytes > 0) ((bytesReceived * 100) / totalBytes).toInt().coerceIn(0, 100) else 0
+    fun showProgress(
+        transferId: String,
+        fileName: String,
+        bytesTransferred: Long,
+        totalBytes: Long,
+        isSending: Boolean = false,
+    ) {
+        val pct = if (totalBytes > 0) ((bytesTransferred * 100) / totalBytes).toInt().coerceIn(0, 100) else 0
+        val now = System.currentTimeMillis()
+        val prevMs = lastProgressPostMs[transferId] ?: 0L
+        val prevPct = lastProgressPct[transferId] ?: -1
+        if (prevMs != 0L && now - prevMs < PROGRESS_THROTTLE_MS && pct - prevPct < 2) {
+            return
+        }
+        lastProgressPostMs[transferId] = now
+        lastProgressPct[transferId] = pct
 
+        val notifId = transferId.hashCode()
         val contentIntent = PendingIntent.getActivity(
             context,
             notifId,
             Intent(context, MainActivity::class.java).apply {
+                putExtra("screen", "coudrop")
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(context, CHANNEL_ID)
+            Notification.Builder(context, CHANNEL_PROGRESS_ID)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }
 
-        builder.setContentTitle("Receiving $fileName")
-            .setContentText("$pct% (${formatBytes(bytesReceived)} / ${formatBytes(totalBytes)})")
+        val title = if (isSending) "Sending $fileName" else "Receiving $fileName"
+        val sizeText = if (totalBytes > 0L) {
+            "$pct% (${formatBytes(bytesTransferred)} / ${formatBytes(totalBytes)})"
+        } else {
+            formatBytes(bytesTransferred)
+        }
+
+        builder.setContentTitle(title)
+            .setContentText(sizeText)
             .setSmallIcon(R.drawable.ic_stat_mochi)
-            .setProgress(100, pct, false)
+            .setProgress(100, pct, totalBytes <= 0L)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setAutoCancel(false)
             .setContentIntent(contentIntent)
 
-        nm.notify(notifId, builder.build())
+        runCatching { nm.notify(notifId, builder.build()) }
     }
 
-    fun showComplete(transferId: String, fileName: String, totalBytes: Long, fileUri: Uri?, mimeType: String = "*/*") {
+    fun showComplete(
+        transferId: String,
+        fileName: String,
+        totalBytes: Long,
+        fileUri: Uri?,
+        mimeType: String = "*/*",
+        isSending: Boolean = false,
+    ) {
+        lastProgressPostMs.remove(transferId)
+        lastProgressPct.remove(transferId)
         val notifId = transferId.hashCode()
 
-        val viewIntent = if (fileUri != null) {
+        val clickIntent = if (!isSending && fileUri != null) {
             Intent(Intent.ACTION_VIEW).apply {
                 val resolvedMime = if (mimeType.isNotBlank() && mimeType != "application/octet-stream") mimeType else "*/*"
                 setDataAndType(fileUri, resolvedMime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         } else {
-            Intent(context, MainActivity::class.java)
+            Intent(context, MainActivity::class.java).apply {
+                putExtra("screen", "coudrop")
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
         }
 
         val contentIntent = PendingIntent.getActivity(
             context,
             notifId,
-            viewIntent,
+            clickIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -101,22 +148,30 @@ class TransferNotificationManager(private val context: Context) {
             Notification.Builder(context)
         }
 
-        builder.setContentTitle("File received")
+        builder.setContentTitle(if (isSending) "File sent" else "File received")
             .setContentText("$fileName (${formatBytes(totalBytes)})")
             .setSmallIcon(R.drawable.ic_stat_mochi)
             .setProgress(0, 0, false)
             .setOngoing(false)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
 
-        nm.notify(notifId, builder.build())
+        runCatching {
+            nm.cancel(notifId)
+            nm.notify(notifId, builder.build())
+        }
     }
 
     fun dismiss(transferId: String) {
-        nm.cancel(transferId.hashCode())
+        lastProgressPostMs.remove(transferId)
+        lastProgressPct.remove(transferId)
+        runCatching { nm.cancel(transferId.hashCode()) }
     }
 
     companion object {
         const val CHANNEL_ID = "coucou_vayli_drop"
+        const val CHANNEL_PROGRESS_ID = "coucou_vayli_drop_progress"
+        private const val PROGRESS_THROTTLE_MS = 500L
     }
 }

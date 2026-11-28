@@ -25,6 +25,7 @@ data class ActiveTransferUiState(
 class CoudropManager(
     private val context: Context,
     private val linkProvider: () -> DesktopLink?,
+    private val isLinkConnected: () -> Boolean = { linkProvider() != null },
     val historyStore: CoudropHistoryStore = CoudropHistoryStore(context),
     val notifications: TransferNotificationManager = TransferNotificationManager(context),
     val coordinator: TransferCoordinator = TransferCoordinator(),
@@ -41,18 +42,22 @@ class CoudropManager(
     }
     internal val outbox = DropControlOutbox()
 
+    private fun activeLinkOrNull(): DesktopLink? = if (isLinkConnected()) linkProvider() else null
+
     private fun sendOrQueueControl(key: String, sendFn: (DesktopLink) -> Boolean) {
-        outbox.sendOrQueue(key, linkProvider(), sendFn)
+        outbox.sendOrQueue(key, activeLinkOrNull(), sendFn)
     }
 
     /**
-     * Flushes any pending terminal/control acknowledgements (`dropDone`, `dropReject`, `dropCancel`)
-     * that could not be transmitted while the phone was sleeping or reconnecting.
+     * Wakes any pending transfers awaiting reconnect and flushes pending terminal/control
+     * acknowledgements (`dropDone`, `dropReject`, `dropCancel`) queued during sleep.
      */
     fun onLinkConnected() {
+        sender.notifyLinkConnected()
+        receiver.notifyLinkConnected()
         if (outbox.pendingCount() == 0) return
         outboxExecutor.execute {
-            outbox.flush(linkProvider())
+            outbox.flush(activeLinkOrNull())
         }
     }
 
@@ -125,6 +130,7 @@ class CoudropManager(
         reliableCancel = { transferId, reason ->
             sendOrQueueControl("cancel:$transferId") { it.dropCancel(transferId, reason) }
         },
+        isLinkConnected = isLinkConnected,
     )
 
     val sender = FileTransferSender(
@@ -141,6 +147,7 @@ class CoudropManager(
         reliableCancel = { transferId, reason ->
             sendOrQueueControl("cancel:$transferId") { it.dropCancel(transferId, reason) }
         },
+        isLinkConnected = isLinkConnected,
     )
 
     init {
@@ -239,7 +246,7 @@ class CoudropManager(
         coordinator.transition(transferId, TransferPhase.PAUSED)
         if (entry == null || entry.owner == TransferOwner.SENDER) sender.pause(transferId)
         if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.pause(transferId)
-        linkProvider()?.dropPause(transferId)
+        activeLinkOrNull()?.dropPause(transferId)
         activeMap[transferId]?.let { state ->
             val pausedRecord = state.record.copy(status = TransferStatus.PAUSED)
             activeMap[transferId] = state.copy(record = pausedRecord, isPaused = true, speedMBps = 0.0)
@@ -260,7 +267,8 @@ class CoudropManager(
         coordinator.transition(transferId, TransferPhase.TRANSFERRING)
         if (entry == null || entry.owner == TransferOwner.SENDER) sender.resume(transferId)
         if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.resume(transferId)
-        linkProvider()?.dropResume(transferId)
+        val resumeOffset = entry?.bytesTransferred ?: 0L
+        activeLinkOrNull()?.dropResume(transferId, resumeOffset)
         activeMap[transferId]?.let { state ->
             val resumedRecord = state.record.copy(status = TransferStatus.IN_PROGRESS)
             activeMap[transferId] = state.copy(record = resumedRecord, isPaused = false)
@@ -287,11 +295,20 @@ class CoudropManager(
         val entry = coordinator.get(transferId)
         if (entry?.phase?.isTerminal == true) return
         coordinator.transition(transferId, TransferPhase.TRANSFERRING)
-        if (entry == null || entry.owner == TransferOwner.SENDER) sender.resume(transferId)
+        if (entry == null || entry.owner == TransferOwner.SENDER) sender.onRemoteResume(transferId, offset)
         if (entry == null || entry.owner == TransferOwner.RECEIVER) receiver.resume(transferId)
+        if (offset > 0L && entry != null && entry.size > 0L) {
+            val prog = (offset.toFloat() / entry.size).coerceIn(0f, 0.99f)
+            coordinator.updateProgress(transferId, offset, prog)
+        }
         activeMap[transferId]?.let { state ->
+            val updatedProgress = if (offset > 0L && state.record.size > 0L) {
+                maxOf(state.progress, (offset.toFloat() / state.record.size).coerceIn(0f, 0.99f))
+            } else {
+                state.progress
+            }
             val resumedRecord = state.record.copy(status = TransferStatus.IN_PROGRESS)
-            activeMap[transferId] = state.copy(record = resumedRecord, isPaused = false)
+            activeMap[transferId] = state.copy(record = resumedRecord, progress = updatedProgress, isPaused = false)
             _activeTransfers.value = HashMap(activeMap)
         }
         syncForegroundService()

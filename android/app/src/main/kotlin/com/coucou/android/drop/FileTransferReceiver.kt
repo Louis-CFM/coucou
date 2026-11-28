@@ -46,14 +46,22 @@ class FileTransferReceiver(
     private val reliableDone: ((transferId: String, sha256: String) -> Unit)? = null,
     private val reliableReject: ((transferId: String, reason: String) -> Unit)? = null,
     private val reliableCancel: ((transferId: String, reason: String) -> Unit)? = null,
+    private val isLinkConnected: () -> Boolean = { link() != null },
 ) {
     private val executor = Executors.newCachedThreadPool()
     private val disconnectExecutor = Executors.newCachedThreadPool { r ->
         Thread(r, "coucou-drop-disconnect").apply { isDaemon = true }
     }
+    private val linkLock = Object()
     private val cancelledTransfers = ConcurrentHashMap<String, Boolean>()
     private val pausedTransfers = ConcurrentHashMap<String, Boolean>()
     private val activeConnections = ConcurrentHashMap<String, HttpURLConnection>()
+
+    fun notifyLinkConnected() {
+        synchronized(linkLock) {
+            linkLock.notifyAll()
+        }
+    }
 
     private class CancelledTransferException : Exception("cancelled")
     private class NonRetryableTransferException(message: String) : Exception(message)
@@ -207,14 +215,16 @@ class FileTransferReceiver(
             if (cancelledTransfers[transferId] == true || coordinator.isTerminal(transferId)) {
                 throw CancelledTransferException()
             }
-            link()?.let { return it }
-            try {
-                Thread.sleep(250)
-            } catch (_: InterruptedException) {
-                break
+            if (isLinkConnected()) {
+                link()?.let { return it }
+            }
+            synchronized(linkLock) {
+                if (isLinkConnected() && link() != null) return@synchronized
+                val remaining = (deadline - System.currentTimeMillis()).coerceIn(1L, 250L)
+                runCatching { linkLock.wait(remaining) }.onFailure { return link().takeIf { isLinkConnected() } }
             }
         }
-        return link()
+        return if (isLinkConnected()) link() else null
     }
 
     private fun waitWhilePaused(transferId: String) {
@@ -249,7 +259,9 @@ class FileTransferReceiver(
         var lastKnownTotal = 0L
         try {
             var downloadComplete = false
-            for (attempt in 0 until MAX_RESUME_ATTEMPTS) {
+            var attemptIndex = 0
+            var errorAttempts = 0
+            while (true) {
                 waitWhilePaused(offer.transferId)
 
                 val existingBytes = when {
@@ -269,10 +281,11 @@ class FileTransferReceiver(
                 val currentLink = awaitActiveLink(offer.transferId)
                     ?: throw IOException("connection interrupted while device slept")
                 val host = currentLink.desktopHost.ifBlank { "127.0.0.1" }
+                val safeHost = FileTransferSender.formatUrlHost(host)
                 val certSha256 = currentLink.certSha256
                 val useTls = certSha256.isNotBlank()
                 val scheme = if (useTls) "https" else "http"
-                val url = URL("$scheme://$host:${offer.dataPort}/coudrop/v2/download/${offer.transferId}")
+                val url = URL("$scheme://$safeHost:${offer.dataPort}/coudrop/v2/download/${offer.transferId}")
 
                 var conn: HttpURLConnection? = null
                 var inStream: BufferedInputStream? = null
@@ -281,7 +294,7 @@ class FileTransferReceiver(
                 try {
                     coordinator.transition(
                         offer.transferId,
-                        if (attempt == 0) TransferPhase.TRANSFERRING else TransferPhase.RESUMING,
+                        if (attemptIndex == 0) TransferPhase.TRANSFERRING else TransferPhase.RESUMING,
                     )
 
                     conn = (url.openConnection() as HttpURLConnection).apply {
@@ -371,10 +384,15 @@ class FileTransferReceiver(
                     if (cancelledTransfers[offer.transferId] == true || coordinator.isTerminal(offer.transferId)) {
                         throw CancelledTransferException()
                     }
-                    if (attempt + 1 >= MAX_RESUME_ATTEMPTS) {
+                    attemptIndex++
+                    if (pausedTransfers[offer.transferId] == true) {
+                        continue
+                    }
+                    errorAttempts++
+                    if (errorAttempts >= MAX_RESUME_ATTEMPTS) {
                         throw e
                     }
-                    val backoffMs = minOf(10_000L, 1_000L shl minOf(attempt, 3))
+                    val backoffMs = minOf(10_000L, 1_000L shl minOf(errorAttempts - 1, 3))
                     val steps = (backoffMs / 100L).toInt().coerceAtLeast(1)
                     repeat(steps) {
                         if (cancelledTransfers[offer.transferId] == true || coordinator.isTerminal(offer.transferId)) {
