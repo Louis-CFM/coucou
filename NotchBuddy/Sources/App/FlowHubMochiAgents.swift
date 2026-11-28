@@ -84,6 +84,7 @@ struct HubMochisTeamPage: View {
     @State private var running: Set<String> = []
     @State private var notice: String?
     @State private var editing: MochiDraft?
+    @State private var removing: BrainMochi?
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
@@ -109,6 +110,21 @@ struct HubMochisTeamPage: View {
         .task { await load() }
         .sheet(item: $editing) { d in
             MochiEditor(draft: d) { editing = nil; Task { await load() } }
+        }
+        .alert(String(format: String(localized: "hub.mochis.remove-title"), removing?.name ?? ""),
+               isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button(String(localized: "hub.mochis.remove"), role: .destructive) {
+                if let m = removing {
+                    Task {
+                        _ = try? await BrainRunner.shared.run(["mochi", "remove", m.id, "--json"])
+                        await load()
+                    }
+                }
+                removing = nil
+            }
+            Button(String(localized: "hub.memory.settings.wipe.cancel"), role: .cancel) { removing = nil }
+        } message: {
+            Text(String(localized: "hub.mochis.remove-message"))
         }
     }
 
@@ -177,21 +193,22 @@ struct HubMochisTeamPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 10) {
-                    Toggle("", isOn: Binding(get: { m.enabled }, set: { setEnabled(m, $0) }))
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                        .help(m.enabled ? String(localized: "hub.mochis.turn-off") : String(localized: "hub.mochis.turn-on"))
+                HStack(spacing: 10) {
                     Button {
                         run(m)
                     } label: {
-                        HStack(spacing: 6) {
-                            if busy { ProgressView().controlSize(.small) }
+                        HStack(spacing: 5) {
+                            if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "play.fill").font(.system(size: 9)) }
                             Text(busy ? String(localized: "hub.mochis.running") : String(localized: "hub.mochis.run-now"))
                         }
                     }
-                    .buttonStyle(HubButtonStyle(primary: !busy))
+                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: m.color)))
                     .disabled(busy || m.runsToday >= m.budget)
+                    Toggle("", isOn: Binding(get: { m.enabled }, set: { setEnabled(m, $0) }))
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .labelsHidden()
+                        .help(m.enabled ? String(localized: "hub.mochis.turn-off") : String(localized: "hub.mochis.turn-on"))
                 }
             }
             HubDivider()
@@ -216,6 +233,8 @@ struct HubMochisTeamPage: View {
                     .font(.system(size: 11.5))
                     .foregroundColor(HubTheme.muted)
                     .lineLimit(2)
+                Spacer(minLength: 8)
+                HubIconButton(symbol: "trash", help: String(localized: "hub.mochis.remove")) { removing = m }
             }
         }
     }
@@ -428,122 +447,139 @@ private struct MochiEditor: View {
     static let colors = ["#22D3EE", "#A78BFA", "#F472B6", "#F7B32B", "#34D399", "#3B9EFF", "#F5F6F8"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                HubLiveMochi(color: draft.color, size: 46, state: .idle, outfit: Outfit(rawValue: draft.outfit) ?? .none)
-                    .frame(width: 56)
-                Text(draft.mochiId == nil ? String(localized: "hub.mochis.new") : String(localized: "hub.mochis.edit-title"))
-                    .font(.system(size: 18, weight: .bold))
-            }
-            field(String(localized: "hub.mochis.field-name")) {
-                HubField(placeholder: String(localized: "hub.mochis.field-name-placeholder"), text: $draft.name)
-            }
-            field(String(localized: "hub.mochis.field-instructions")) {
-                ZStack(alignment: .topLeading) {
-                    if draft.instructions.isEmpty {
-                        Text(draft.when == .mail ? String(localized: "hub.mochis.field-instructions-mail")
-                                                 : String(localized: "hub.mochis.field-instructions-placeholder"))
-                            .font(.system(size: 13))
-                            .foregroundColor(HubTheme.muted)
-                            .padding(.horizontal, 12).padding(.vertical, 9)
-                            .allowsHitTesting(false)
-                    }
-                    TextEditor(text: $draft.instructions)
-                        .font(.system(size: 13))
-                        .scrollContentBackground(.hidden)
-                        .padding(.horizontal, 7).padding(.vertical, 6)
+        VStack(spacing: 0) {
+            // the Mochi, as it will look, and its name
+            HStack(spacing: 16) {
+                HubLiveMochi(color: draft.color, size: 54, state: .idle, outfit: Outfit(rawValue: draft.outfit) ?? .none)
+                    .frame(width: 70, height: 56)
+                    .background(Circle().fill(Color(hex: draft.color).opacity(0.14)).frame(width: 74, height: 74))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(draft.mochiId == nil ? String(localized: "hub.mochis.new") : String(localized: "hub.mochis.edit-title"))
+                        .font(.system(size: 11.5, weight: .bold))
+                        .tracking(1)
+                        .foregroundColor(HubTheme.muted)
+                    TextField(String(localized: "hub.mochis.field-name-placeholder"), text: $draft.name)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 20, weight: .bold))
                 }
-                .frame(height: 150)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+                Spacer(minLength: 0)
             }
-            field(String(localized: "hub.mochis.field-when")) {
-                HStack(spacing: 12) {
-                    Picker("", selection: $draft.when) {
-                        Text(String(localized: "hub.mochis.schedule-manual")).tag(MochiDraft.When.manual)
-                        Text(String(localized: "hub.mochis.when-daily")).tag(MochiDraft.When.daily)
-                        Text(String(localized: "hub.mochis.when-weekdays")).tag(MochiDraft.When.weekdays)
-                        Text(String(localized: "hub.mochis.when-mail")).tag(MochiDraft.When.mail)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    if draft.when == .daily || draft.when == .weekdays {
-                        DatePicker("", selection: $draft.time, displayedComponents: .hourAndMinute)
-                            .labelsHidden()
-                            .fixedSize()
-                    }
-                }
-            }
-            if draft.when == .mail {
-                field(String(localized: "hub.mochis.field-which-mails")) {
-                    HStack(spacing: 12) {
-                        Picker("", selection: $draft.mailFilter) {
-                            Text(String(localized: "hub.mochis.mail-vip")).tag(MochiDraft.MailFilter.vip)
-                            Text(String(localized: "hub.mochis.mail-all")).tag(MochiDraft.MailFilter.all)
-                            Text(String(localized: "hub.mochis.mail-containing")).tag(MochiDraft.MailFilter.words)
+            .padding(.horizontal, 24)
+            .padding(.top, 22)
+            .padding(.bottom, 16)
+            HubDivider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    field(String(localized: "hub.mochis.field-when")) {
+                        Picker("", selection: $draft.when) {
+                            Text(String(localized: "hub.mochis.schedule-manual")).tag(MochiDraft.When.manual)
+                            Text(String(localized: "hub.mochis.when-daily")).tag(MochiDraft.When.daily)
+                            Text(String(localized: "hub.mochis.when-weekdays")).tag(MochiDraft.When.weekdays)
+                            Text(String(localized: "hub.mochis.when-mail")).tag(MochiDraft.When.mail)
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .fixedSize()
-                        if draft.mailFilter == .words {
-                            HubField(placeholder: String(localized: "hub.mochis.mail-words-placeholder"), text: $draft.mailWords)
-                                .frame(maxWidth: 220)
-                        }
-                    }
-                }
-                Text(String(localized: "hub.mochis.mail-note"))
-                    .font(.system(size: 11.5))
-                    .foregroundColor(HubTheme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack(alignment: .top, spacing: 28) {
-                field(String(localized: "hub.mochis.field-color")) {
-                    HStack(spacing: 8) {
-                        ForEach(Self.colors, id: \.self) { c in
-                            Button { draft.color = c } label: {
-                                Circle().fill(Color(hex: c)).frame(width: 20, height: 20)
-                                    .overlay(Circle().strokeBorder(Color.white, lineWidth: draft.color == c ? 2 : 0).padding(-3))
+                        if draft.when == .daily || draft.when == .weekdays {
+                            HStack(spacing: 8) {
+                                Text(String(localized: "hub.mochis.at")).font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                                DatePicker("", selection: $draft.time, displayedComponents: .hourAndMinute)
+                                    .labelsHidden()
+                                    .fixedSize()
                             }
-                            .buttonStyle(.plain)
+                        }
+                        if draft.when == .mail {
+                            HStack(spacing: 10) {
+                                Picker("", selection: $draft.mailFilter) {
+                                    Text(String(localized: "hub.mochis.mail-vip")).tag(MochiDraft.MailFilter.vip)
+                                    Text(String(localized: "hub.mochis.mail-all")).tag(MochiDraft.MailFilter.all)
+                                    Text(String(localized: "hub.mochis.mail-containing")).tag(MochiDraft.MailFilter.words)
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .fixedSize()
+                                if draft.mailFilter == .words {
+                                    HubField(placeholder: String(localized: "hub.mochis.mail-words-placeholder"), text: $draft.mailWords)
+                                }
+                            }
+                            Text(String(localized: "hub.mochis.mail-note"))
+                                .font(.system(size: 11.5))
+                                .foregroundColor(HubTheme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .padding(.vertical, 4)
-                }
-                field(String(localized: "hub.mochis.field-outfit")) {
-                    Picker("", selection: $draft.outfit) {
-                        ForEach(Outfit.allCases.filter { $0 != .auto }, id: \.rawValue) { o in
-                            Text(o.displayName).tag(o.rawValue)
+                    field(String(localized: "hub.mochis.field-instructions")) {
+                        ZStack(alignment: .topLeading) {
+                            if draft.instructions.isEmpty {
+                                Text(draft.when == .mail ? String(localized: "hub.mochis.field-instructions-mail")
+                                                         : String(localized: "hub.mochis.field-instructions-placeholder"))
+                                    .font(.system(size: 13))
+                                    .foregroundColor(HubTheme.muted)
+                                    .padding(.horizontal, 12).padding(.vertical, 9)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $draft.instructions)
+                                .font(.system(size: 13))
+                                .scrollContentBackground(.hidden)
+                                .padding(.horizontal, 7).padding(.vertical, 6)
+                        }
+                        .frame(height: 170)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+                    }
+                    field(String(localized: "hub.mochis.field-look")) {
+                        HStack(spacing: 16) {
+                            HStack(spacing: 8) {
+                                ForEach(Self.colors, id: \.self) { c in
+                                    Button { draft.color = c } label: {
+                                        Circle().fill(Color(hex: c)).frame(width: 18, height: 18)
+                                            .overlay(Circle().strokeBorder(Color.white, lineWidth: draft.color == c ? 2 : 0).padding(-3))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            Picker("", selection: $draft.outfit) {
+                                ForEach(Outfit.allCases.filter { $0 != .auto }, id: \.rawValue) { o in
+                                    Text(o.displayName).tag(o.rawValue)
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
                         }
                     }
-                    .labelsHidden()
-                    .fixedSize()
-                }
-            }
-            HStack(alignment: .top, spacing: 28) {
-                field(String(localized: "hub.mochis.field-budget")) {
-                    Stepper(String(format: String(localized: "hub.mochis.budget-per-day"), draft.budget),
-                            value: $draft.budget, in: 1...10)
-                        .font(.system(size: 13))
-                }
-                field(String(localized: "hub.mochis.field-access")) {
-                    Picker("", selection: $draft.access) {
-                        Text(String(localized: "hub.mochis.access-sub-short")).tag("subscription")
-                        Text(String(localized: "hub.mochis.access-api-short")).tag("api")
+                    HStack(alignment: .top, spacing: 24) {
+                        field(String(localized: "hub.mochis.field-budget")) {
+                            Stepper(String(format: String(localized: "hub.mochis.budget-per-day"), draft.budget),
+                                    value: $draft.budget, in: 1...20)
+                                .font(.system(size: 13))
+                        }
+                        field(String(localized: "hub.mochis.field-access")) {
+                            Picker("", selection: $draft.access) {
+                                Text(String(localized: "hub.mochis.access-sub-short")).tag("subscription")
+                                Text(String(localized: "hub.mochis.access-api-short")).tag("api")
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    if let error {
+                        Text(error).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+                    }
                 }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let error {
-                Text(error).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
-            }
+            .frame(maxHeight: 520)
+            HubDivider()
             HStack(spacing: 10) {
                 if draft.mochiId != nil {
-                    Button(String(localized: "hub.mochis.remove")) { confirmRemove = true }
-                        .buttonStyle(HubButtonStyle())
-                        .foregroundColor(HubTheme.red)
+                    Button { confirmRemove = true } label: {
+                        Label(String(localized: "hub.mochis.remove"), systemImage: "trash")
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(HubTheme.red)
                 }
                 Spacer()
                 Button(String(localized: "hub.memory.settings.wipe.cancel")) { done() }
@@ -563,9 +599,10 @@ private struct MochiEditor: View {
                           || (draft.when != .mail && draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                           || (draft.when == .mail && draft.mailFilter == .words && draft.mailWords.trimmingCharacters(in: .whitespaces).isEmpty))
             }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
         }
-        .padding(24)
-        .frame(width: 600)
+        .frame(width: 620)
         .background(HubTheme.panel)
         .preferredColorScheme(.dark)
         .alert(String(format: String(localized: "hub.mochis.remove-title"), draft.name), isPresented: $confirmRemove) {
@@ -577,10 +614,11 @@ private struct MochiEditor: View {
     }
 
     private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HubLabel(label)
             content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func save() {
@@ -603,6 +641,23 @@ private struct MochiEditor: View {
             _ = try? await BrainRunner.shared.run(["mochi", "remove", id, "--json"])
             done()
         }
+    }
+}
+
+/// A small capsule button in the Mochi's colour (Run now on its card).
+private struct MochiSmallButtonStyle: ButtonStyle {
+    let tint: Color
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundColor(enabled ? tint : HubTheme.muted)
+            .padding(.horizontal, 11)
+            .frame(height: 26)
+            .background(Capsule().fill((enabled ? tint : HubTheme.muted).opacity(configuration.isPressed ? 0.26 : 0.16)))
+            .overlay(Capsule().strokeBorder((enabled ? tint : HubTheme.muted).opacity(0.35)))
+            .contentShape(Capsule())
     }
 }
 

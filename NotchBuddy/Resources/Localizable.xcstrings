@@ -49358,27 +49358,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯 Mochi" } }
       }
     },
-    "hub.mochis.field-name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الاسم" } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "নাম" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Name" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nombre" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nom" } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नाम" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Nama" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "名前" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이름" } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Nome" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Имя" } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ชื่อ" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ad" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "名称" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "名稱" } }
-      }
-    },
     "hub.mochis.field-name-placeholder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49503,48 +49482,6 @@
         "tr" : { "stringUnit" : { "state" : "translated", "value" : "Hafta içi" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "工作日" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "平日" } }
-      }
-    },
-    "hub.mochis.field-color" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اللون" } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "রং" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Farbe" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Color" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Color" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Couleur" } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "रंग" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Warna" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "色" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "색" } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Cor" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Цвет" } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "สี" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Renk" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "颜色" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顏色" } }
-      }
-    },
-    "hub.mochis.field-outfit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الزي" } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "পোশাক" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Outfit" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Outfit" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Atuendo" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tenue" } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पोशाक" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pakaian" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "衣装" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "의상" } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Roupa" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Наряд" } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ชุด" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kıyafet" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "装扮" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "裝扮" } }
       }
     },
     "hub.mochis.field-budget" : {
@@ -49734,6 +49671,48 @@
         "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kaydet" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "儲存" } }
+      }
+    },
+    "hub.mochis.at" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الساعة" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "সময়" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "um" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "at" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "a las" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "à" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "समय" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "pukul" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "時刻" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "시각" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "às" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "в" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "เวลา" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "saat" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "时间" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "時間" } }
+      }
+    },
+    "hub.mochis.field-look" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "المظهر" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "চেহারা" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aussehen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Look" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aspecto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Apparence" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "रूप" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tampilan" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見た目" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "모습" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Visual" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Внешний вид" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "รูปลักษณ์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Görünüm" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "外观" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "外觀" } }
       }
     },
     "mochi.card.draft-title %@ %@" : {
