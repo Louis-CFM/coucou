@@ -402,7 +402,25 @@ final class GalaxyModel: ObservableObject {
 
     func groupAt(_ p: CGPoint) -> Int { labelRects.first { $0.rect.contains(p) }?.group ?? -1 }
 
+    /// How many interface pieces (buttons, panels) the pointer is over: the stars under them are
+    /// not hovered (the galaxy's tracking area doesn't know they cover it).
+    private var chromeHovers = 0
+
+    func overChrome(_ inside: Bool) {
+        chromeHovers = max(0, chromeHovers + (inside ? 1 : -1))
+        if chromeHovers > 0 {
+            if hover != -1 { hover = -1 }
+            if tip != nil { tip = nil }
+            NSCursor.arrow.set()
+        }
+    }
+
     func hover(at p: CGPoint?) {
+        if chromeHovers > 0 {
+            if hover != -1 { hover = -1 }
+            if tip != nil { tip = nil }
+            return
+        }
         guard let p, let s = scene else { hover = -1; tip = nil; return }
         let h = pick(p)
         hover = h
@@ -923,6 +941,21 @@ private struct GlassCapsule: ViewModifier {
     }
 }
 
+/// Interface over the galaxy: while the pointer is on it, the stars beneath aren't hovered.
+private struct ChromeHover: ViewModifier {
+    let model: GalaxyModel
+    @State private var inside = false
+    func body(content: Content) -> some View {
+        content
+            .onHover { h in
+                guard h != inside else { return }
+                inside = h
+                model.overChrome(h)
+            }
+            .onDisappear { if inside { inside = false; model.overChrome(false) } }
+    }
+}
+
 private struct GalaxyChrome: View {
     @ObservedObject var model: GalaxyModel
 
@@ -933,6 +966,7 @@ private struct GalaxyChrome: View {
                     if model.inGroup >= 0 {
                         Button { model.leaveGroup() } label: { Text(verbatim: "← " + String(localized: "hub.memory.galaxy.back")).modifier(GlassCapsule()) }
                             .buttonStyle(.plain)
+                            .modifier(ChromeHover(model: model))
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(String(localized: "hub.section.memory")).font(.system(size: 14, weight: .semibold))
@@ -947,10 +981,12 @@ private struct GalaxyChrome: View {
                         Text(String(localized: "hub.memory.galaxy.list")).modifier(GlassCapsule())
                     }
                     .buttonStyle(.plain)
+                    .modifier(ChromeHover(model: model))
                 }
                 .overlay(alignment: .top) {
                     Button { model.dashboard.toggle() } label: { Text(String(localized: "hub.memory.galaxy.home")).modifier(GlassCapsule()) }
                         .buttonStyle(.plain)
+                        .modifier(ChromeHover(model: model))
                 }
                 Spacer()
                 controls
@@ -958,12 +994,13 @@ private struct GalaxyChrome: View {
             .padding(16)
 
             if model.panel != .closed {
-                HStack { Spacer(); GalaxySidePanel(model: model).frame(width: 360) }
+                HStack { Spacer(); GalaxySidePanel(model: model).frame(width: 360).modifier(ChromeHover(model: model)) }
                     .padding(.top, 58).padding([.trailing, .bottom], 16)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
             if model.dashboard {
                 GalaxyDashboard(model: model)
+                    .modifier(ChromeHover(model: model))
                     .padding(.top, 54).padding(.horizontal, 20).padding(.bottom, 64)
                     .transition(.opacity)
             }
@@ -986,6 +1023,8 @@ private struct GalaxyChrome: View {
         .background(Capsule().fill(Color(red: 22 / 255, green: 23 / 255, blue: 27 / 255).opacity(0.72)))
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.09)))
+        .contentShape(Capsule())
+        .modifier(ChromeHover(model: model))
     }
 
     private func icon(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
