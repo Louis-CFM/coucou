@@ -49085,27 +49085,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最新結果" } }
       }
     },
-    "hub.mochis.no-result" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا نتيجة بعد. شغّله مرة لترى ما يكتبه." } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এখনো কোনো ফলাফল নেই। কী লেখে দেখতে একবার চালান।" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch kein Ergebnis. Starte ihn einmal, um zu sehen, was er schreibt." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "No result yet. Run it once to see what it writes." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay resultado. Ejecútalo una vez para ver qué escribe." } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de résultat. Lance-le une fois pour voir ce qu'il écrit." } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी कोई नतीजा नहीं। एक बार चलाकर देखें कि यह क्या लिखता है।" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada hasil. Jalankan sekali untuk melihat apa yang ditulisnya." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ結果がありません。一度実行して、何を書くか見てみましょう。" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 결과가 없어요. 한 번 실행해서 무엇을 쓰는지 보세요." } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ainda não há resultado. Execute uma vez para ver o que ele escreve." } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Результата пока нет. Запусти его один раз, чтобы увидеть, что он пишет." } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มีผลลัพธ์ ลองเรียกใช้สักครั้งเพื่อดูว่ามันเขียนอะไร" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz sonuç yok. Ne yazdığını görmek için bir kez çalıştır." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有结果。运行一次，看看它会写什么。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有結果。執行一次，看看它會寫什麼。" } }
-      }
-    },
     "hub.mochis.open-file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49188,6 +49167,69 @@
         "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis planlanamadı: %@" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法安排 Mochis：%@" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法排程 Mochis：%@" } }
+      }
+    },
+    "hub.mochis.see-results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "عرض النتائج" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ফলাফল দেখুন" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ergebnisse ansehen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See results" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ver resultados" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Voir les résultats" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नतीजे देखें" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Lihat hasil" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "結果を見る" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "결과 보기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ver resultados" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Смотреть результаты" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ดูผลลัพธ์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Sonuçları gör" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "查看结果" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "查看結果" } }
+      }
+    },
+    "hub.mochis.results-subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "كل ما كتبه Mochis، الأحدث أولًا." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochis যা লিখেছে সব, নতুনগুলো আগে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alles, was deine Mochis geschrieben haben, das Neueste zuerst." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Everything your Mochis wrote, newest first." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Todo lo que escribieron tus Mochis, lo más reciente primero." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tout ce que tes Mochis ont écrit, le plus récent d'abord." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "आपके Mochis ने जो कुछ लिखा, नया पहले।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Semua yang ditulis Mochis-mu, yang terbaru dulu." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochis が書いたすべて。新しい順。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochis가 쓴 모든 것, 최신순이에요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Tudo o que seus Mochis escreveram, o mais recente primeiro." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Всё, что написали твои Mochis, сначала новое." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทุกอย่างที่ Mochis ของคุณเขียน ใหม่สุดก่อน" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis'inin yazdığı her şey, en yenisi önce." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "你的 Mochis 写下的一切，最新的在前。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "你的 Mochis 寫下的一切，最新的在前。" } }
+      }
+    },
+    "hub.mochis.results-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا نتائج بعد. شغّل Mochi من الفريق لترى ما يكتبه." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "এখনো কোনো ফলাফল নেই। দল থেকে একটি Mochi চালিয়ে দেখুন কী লেখে।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Noch keine Ergebnisse. Starte einen Mochi im Team, um zu sehen, was er schreibt." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No results yet. Run a Mochi from Team to see what it writes." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay resultados. Ejecuta un Mochi desde Equipo para ver qué escribe." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de résultat. Lance un Mochi depuis Équipe pour voir ce qu'il écrit." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "अभी कोई नतीजा नहीं। टीम से कोई Mochi चलाकर देखें कि वह क्या लिखता है।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Belum ada hasil. Jalankan Mochi dari Tim untuk melihat apa yang ditulisnya." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ結果がありません。チームから Mochi を実行して、何を書くか見てみましょう。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 결과가 없어요. 팀에서 Mochi를 실행해 무엇을 쓰는지 보세요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ainda não há resultados. Execute um Mochi em Equipe para ver o que ele escreve." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Результатов пока нет. Запусти Mochi из «Команды», чтобы увидеть, что он пишет." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ยังไม่มีผลลัพธ์ เรียกใช้ Mochi จากทีมเพื่อดูว่ามันเขียนอะไร" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Henüz sonuç yok. Ne yazdığını görmek için Ekip'ten bir Mochi çalıştır." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有结果。从团队里运行一个 Mochi，看看它会写什么。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有結果。從團隊裡執行一個 Mochi，看看它會寫什麼。" } }
       }
     },
     "hub.page.memory-graph" : {
@@ -49291,25 +49333,46 @@
         }
       }
     },
-    "hub.page.memory-mochis" : {
+    "hub.page.mochis-results" : {
       "extractionState" : "manual",
       "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Mochis" } }
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "النتائج" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "ফলাফল" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ergebnisse" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Results" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Resultados" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Résultats" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नतीजे" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hasil" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "結果" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "결과" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Resultados" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Результаты" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ผลลัพธ์" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Sonuçlar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "结果" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結果" } }
+      }
+    },
+    "hub.page.mochis-team" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الفريق" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "দল" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Team" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Team" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Equipo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Équipe" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "टीम" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tim" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "チーム" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "팀" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Equipe" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Команда" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทีม" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ekip" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "团队" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "團隊" } }
       }
     },
     "hub.page.memory-recurrences" : {

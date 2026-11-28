@@ -8,14 +8,16 @@ enum HubPage: String, CaseIterable, Identifiable {
     case dictation, notes, insights, dictionary, snippets, styles, settings
     case room, general, pills, agents, chat, integrations, voice, shortcuts
     case mailOverview, mailRules, mailBanned, mailVIP
-    case memorySearch, memoryGraph, memoryRecurrences, memoryMochis, memoryUsage, memorySettings
+    case memorySearch, memoryGraph, memoryRecurrences, memoryUsage, memorySettings
+    case mochisTeam, mochisResults
 
     var id: String { rawValue }
 
     static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles, .settings]
     static let notchPages: [HubPage] = [.room, .general, .pills, .agents, .chat, .integrations, .voice, .shortcuts]
     static let mailPages: [HubPage] = [.mailOverview, .mailRules, .mailBanned, .mailVIP]
-    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .memoryMochis, .memoryUsage, .memorySettings]
+    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .memoryUsage, .memorySettings]
+    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults]
 
     /// The section of Settings this page shows, for the notch's pages.
     var settingsSection: String? {
@@ -60,7 +62,8 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .memorySearch:      return String(localized: "hub.page.memory-search")
         case .memoryGraph:       return String(localized: "hub.page.memory-graph")
         case .memoryRecurrences: return String(localized: "hub.page.memory-recurrences")
-        case .memoryMochis:      return String(localized: "hub.page.memory-mochis")
+        case .mochisTeam:        return String(localized: "hub.page.mochis-team")
+        case .mochisResults:     return String(localized: "hub.page.mochis-results")
         case .memoryUsage:       return String(localized: "hub.page.memory-usage")
         case .memorySettings:    return String(localized: "hub.page.memory-settings")
         }
@@ -90,7 +93,8 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .memorySearch:      return "magnifyingglass"
         case .memoryGraph:       return "point.3.connected.trianglepath.dotted"
         case .memoryRecurrences: return "arrow.trianglehead.2.counterclockwise.rotate.90"
-        case .memoryMochis:      return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
+        case .mochisTeam:        return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
+        case .mochisResults:     return "tray.full"
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
         }
@@ -266,7 +270,8 @@ struct FlowHubView: View {
         case .memorySearch:      HubMemorySearchPage()
         case .memoryGraph:       HubMemoryGraphPage()
         case .memoryRecurrences: HubMemoryRecurrencesPage()
-        case .memoryMochis:      HubMemoryMochisPage()
+        case .mochisTeam:        HubMochisTeamPage(router: router)
+        case .mochisResults:     HubMochisResultsPage()
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()
         #endif
@@ -319,20 +324,19 @@ private struct HubSidebar: View {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(HubSidebarSection.all.enumerated()), id: \.element.id) { index, section in
                             HubSidebarHeader(text: section.title, open: openSection == section.id) {
-                                withAnimation(.snappy(duration: 0.25)) {
+                                withAnimation(HubSidebarMotion.open) {
                                     openSection = openSection == section.id ? "" : section.id
                                 }
                             }
                             .padding(.top, index == 0 ? 0 : 8)
-                            if openSection == section.id {
-                                ForEach(section.pages) { page in
+                            HubSidebarGroup(open: openSection == section.id) {
+                                ForEach(Array(section.pages.enumerated()), id: \.element) { i, page in
                                     HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
+                                        .modifier(HubSidebarReveal(open: openSection == section.id, index: i, count: section.pages.count))
                                 }
-                                .transition(.opacity.combined(with: .move(edge: .top)))
                             }
                         }
                     }
-                    .clipped()
                 }
             }
             .scrollIndicators(.never)
@@ -346,7 +350,7 @@ private struct HubSidebar: View {
         .background(HubTheme.sidebar)
         .onChange(of: router.page, initial: true) {
             if let section = HubSidebarSection.all.first(where: { $0.pages.contains(router.page) }), section.id != openSection {
-                withAnimation(.snappy(duration: 0.25)) { openSection = section.id }
+                withAnimation(HubSidebarMotion.open) { openSection = section.id }
             }
         }
     }
@@ -387,9 +391,60 @@ private struct HubSidebarSection: Identifiable {
             HubSidebarSection(id: "mail", title: "Mail", pages: HubPage.mailPages),
         ]
         #if !APPSTORE
+        list.append(HubSidebarSection(id: "mochis", title: "Mochis", pages: HubPage.mochiPages))
         list.append(HubSidebarSection(id: "memory", title: String(localized: "hub.section.memory"), pages: HubPage.memoryPages))
         #endif
         return list
+    }
+}
+
+/// A section's pages, unfolding: the group's height grows from 0 to its full height (measured,
+/// so the pages below slide down with it), and the pages appear one after the other.
+private enum HubSidebarMotion {
+    static var open: Animation { .spring(response: 0.38, dampingFraction: 0.86) }
+}
+
+private struct HubSidebarGroup<Content: View>: View {
+    let open: Bool
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) { content() }
+            .padding(.top, 2)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(GeometryReader { g in
+                Color.clear.preference(key: HubSidebarHeightKey.self, value: g.size.height)
+            })
+            .onPreferenceChange(HubSidebarHeightKey.self) { height = $0 }
+            .frame(height: open ? height : 0, alignment: .top)
+            .clipped()
+            .allowsHitTesting(open)
+            .accessibilityHidden(!open)
+    }
+}
+
+private struct HubSidebarHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Each page of an opening section fades in and drops into place a beat after the one above it;
+/// closing, they leave together, bottom first.
+private struct HubSidebarReveal: ViewModifier {
+    let open: Bool
+    let index: Int
+    let count: Int
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(open ? 1 : 0)
+            .offset(y: open ? 0 : -8)
+            .scaleEffect(open ? 1 : 0.97, anchor: .topLeading)
+            .animation(open
+                       ? .spring(response: 0.36, dampingFraction: 0.82).delay(0.04 + Double(index) * 0.028)
+                       : .easeOut(duration: 0.14).delay(Double(count - 1 - index) * 0.012),
+                       value: open)
     }
 }
 
@@ -460,7 +515,7 @@ extension HubPage {
     /// same line weight.
     @ViewBuilder
     func icon(size: CGFloat) -> some View {
-        if self == .memoryMochis {
+        if self == .mochisTeam {
             MochiCrewIcon().frame(width: size * 1.45, height: size * 1.05)
         } else {
             Image(systemName: symbol).font(.system(size: size, weight: .medium))

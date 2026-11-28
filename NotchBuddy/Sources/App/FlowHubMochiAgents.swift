@@ -2,7 +2,8 @@
 import AppKit
 import SwiftUI
 
-// Memory › Mochis: small agents that work from your memory (`brain mochi …`).
+// The Mochis section: small agents that work from your memory (`brain mochi …`).
+// Team: each Mochi, its schedule, its switch, Run now. Results: what they wrote, newest first.
 // Phase 0: a Mochi reads (your recent conversations, new memories, open tasks) and writes a result;
 // it can't act. Each one is a Markdown file in ~/CoucouBrain/mochis/, readable and editable by hand.
 
@@ -39,17 +40,16 @@ struct BrainMochiList: Decodable {
     let mochis: [BrainMochi]
 }
 
-struct HubMemoryMochisPage: View {
+struct HubMochisTeamPage: View {
+    @ObservedObject var router: HubRouter
     @State private var list: BrainMochiList?
     @State private var loading = true
     @State private var failed = false
     @State private var running: Set<String> = []
-    @State private var runs: [String: [BrainMochiRun]] = [:]
-    @State private var shown: [String: String] = [:]        // Mochi id → the result file shown
     @State private var notice: String?
 
     var body: some View {
-        HubPageScaffold(title: String(localized: "hub.page.memory-mochis"),
+        HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
                         subtitle: String(localized: "hub.mochis.subtitle")) {
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
@@ -70,17 +70,10 @@ struct HubMemoryMochisPage: View {
             let l = try await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self)
             list = l
             failed = false
-            for m in l.mochis { await loadRuns(m.id) }
         } catch {
             failed = true
         }
         loading = false
-    }
-
-    private func loadRuns(_ id: String) async {
-        if let r = try? await BrainRunner.shared.run(["mochi", "runs", id, "--json"], as: [BrainMochiRun].self) {
-            runs[id] = r
-        }
     }
 
     private func run(_ m: BrainMochi) {
@@ -89,7 +82,6 @@ struct HubMemoryMochisPage: View {
         Task {
             _ = try? await BrainRunner.shared.run(["mochi", "run", m.id, "--json"])
             running.remove(m.id)
-            shown[m.id] = nil
             await load()
         }
     }
@@ -147,8 +139,13 @@ struct HubMemoryMochisPage: View {
                 }
             }
             HubDivider()
-            resultView(m)
             HStack(spacing: 14) {
+                if m.last?.file != nil {
+                    Button(String(localized: "hub.mochis.see-results")) { router.page = .mochisResults }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color(hex: "#A78BFA"))
+                }
                 Button(String(localized: "hub.mochis.open-file")) {
                     NSWorkspace.shared.open(URL(fileURLWithPath: m.file))
                 }
@@ -160,33 +157,6 @@ struct HubMemoryMochisPage: View {
                     .foregroundColor(HubTheme.muted)
                     .lineLimit(2)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func resultView(_ m: BrainMochi) -> some View {
-        let history = (runs[m.id] ?? []).filter { $0.file != nil }
-        let file = shown[m.id] ?? history.first?.file
-        if let file, let text = try? String(contentsOfFile: file, encoding: .utf8) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    HubLabel(String(localized: "hub.mochis.result"))
-                    Spacer()
-                    if history.count > 1 {
-                        Picker("", selection: Binding(get: { file }, set: { shown[m.id] = $0 })) {
-                            ForEach(history) { r in Text(Self.when(r.t)).tag(r.file ?? "") }
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .fixedSize()
-                    }
-                }
-                MochiMarkdown(text: text)
-            }
-        } else {
-            Text(String(localized: "hub.mochis.no-result"))
-                .font(.system(size: 13))
-                .foregroundColor(HubTheme.secondary)
         }
     }
 
@@ -229,6 +199,80 @@ struct HubMemoryMochisPage: View {
         case "brouillon": return String(localized: "hub.mochis.level-draft")
         case "demander":  return String(localized: "hub.mochis.level-ask")
         default:          return String(localized: "hub.mochis.level-read")
+        }
+    }
+}
+
+/// Mochis › Results: everything the Mochis wrote, newest first. The newest is open; a click on
+/// another opens it.
+struct HubMochisResultsPage: View {
+    struct Entry: Identifiable {
+        let mochi: BrainMochi
+        let run: BrainMochiRun
+        var id: String { mochi.id + run.t }
+    }
+
+    @State private var entries: [Entry] = []
+    @State private var loading = true
+    @State private var open: String?
+
+    var body: some View {
+        HubPageScaffold(title: String(localized: "hub.page.mochis-results"),
+                        subtitle: String(localized: "hub.mochis.results-subtitle")) {
+            if loading {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            } else if entries.isEmpty {
+                HubEmptyState(text: String(localized: "hub.mochis.results-empty"), state: .sleeping, color: "#A78BFA")
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(entries) { e in entryCard(e) }
+                }
+            }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        var out: [Entry] = []
+        if let list = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) {
+            for m in list.mochis {
+                let runs = (try? await BrainRunner.shared.run(["mochi", "runs", m.id, "--json"], as: [BrainMochiRun].self)) ?? []
+                out += runs.filter { $0.status == "ok" && $0.file != nil }.map { Entry(mochi: m, run: $0) }
+            }
+        }
+        entries = out.sorted { $0.run.t > $1.run.t }
+        if open == nil { open = entries.first?.id }
+        loading = false
+    }
+
+    @ViewBuilder
+    private func entryCard(_ e: Entry) -> some View {
+        let isOpen = open == e.id
+        HubCard(padding: 18) {
+            Button {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { open = isOpen ? nil : e.id }
+            } label: {
+                HStack(spacing: 12) {
+                    HubLiveMochi(color: e.mochi.color, size: 30, state: .idle, outfit: Outfit(rawValue: e.mochi.outfit) ?? .none)
+                        .frame(width: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: e.mochi.name).font(.system(size: 14, weight: .semibold)).foregroundColor(HubTheme.text)
+                        Text(HubMochisTeamPage.when(e.run.t)).font(.system(size: 12)).foregroundColor(HubTheme.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(HubTheme.muted)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if isOpen, let file = e.run.file, let text = try? String(contentsOfFile: file, encoding: .utf8) {
+                HubDivider()
+                MochiMarkdown(text: text)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
     }
 }
