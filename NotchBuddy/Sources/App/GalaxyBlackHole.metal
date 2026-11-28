@@ -71,14 +71,14 @@ float4 disk(float3 p, float3 v, float3 n, float3 e1, float3 e2, float time) {
 }
 
 // sky behind the black hole: small stars on the celestial sphere (at most one per cell of a 3D grid,
-// 90 cells per radian), drawn at ~1 px whatever the zoom
+// 75 cells per radian, about the density of the stars in the rest of the space), drawn at ~1 px whatever the zoom
 float sky(float3 d, float pixA) {
-    float S = 90.0;
+    float S = 75.0;
     float3 q = d * S, c = floor(q);
     if (hash(c + 3.7) > 0.5) return 0.0;
     float3 sp = c + 0.15 + 0.7 * float3(hash(c + 11.1), hash(c + 23.7), hash(c + 37.3));
     float dist = length(normalize(sp) - d) / pixA;   // angular distance to the star centre, in pixels
-    return (0.5 + 0.9 * hash(c + 9.1)) * (1.0 - smoothstep(0.45, 1.3 + 0.9 * hash(c + 5.3), dist));
+    return (0.3 + 0.5 * hash(c + 9.1)) * (1.0 - smoothstep(0.4, 1.1 + 0.6 * hash(c + 5.3), dist));
 }
 
 } // namespace galaxybh
@@ -124,20 +124,22 @@ float sky(float3 d, float pixA) {
     float g = halo + band + ring;
     // the lens: inside a circle of 8.6 units (3.3 × the shadow) the background is replaced by the sky
     // seen through the black hole. The ray's FINAL direction (bent by gravity) is turned like the camera
-    // (look): when you move, those stars slide, stretch and wind around the ring. Near-black backdrop.
+    // (look): when you move, those stars slide, stretch and wind around the ring. No backdrop: the
+    // background is already black.
     float Lr = 8.6, mask = 1.0 - smoothstep(Lr * 0.8, Lr, b), st = 0.0;
     if (!captured && mask > 0.0) {
-        float3 d = normalize(v);
+        // softened deflection (75 %): the lens stays visible without packing the whole sky against the ring
+        float3 v0 = normalize(float3(s, -60.0)), d = normalize(v0 + (normalize(v) - v0) * 0.75);
         float cz = cos(look.z), sz = sin(look.z);
         d = float3(d.x * cz - d.y * sz, d.x * sz + d.y * cz, d.z);
         float cy = cos(look.x), sy = sin(look.x);
         d = float3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
         float cp = cos(look.y), sp = sin(look.y);
         d = float3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
-        st = sky(d, 2.6 / radius / 60.0) * mask;
+        st = sky(d, 2.6 / radius / 60.0) * mask * smoothstep(2.65, 3.05, b);
     }
     float3 rgb = acc.rgb + (1.0 - acc.a) * (float3(1.0, 0.8, 0.55) * g + float3(1.0, 0.98, 0.95) * st);
-    float back = 1.0 - (1.0 - 0.9 * mask) * (1.0 - min(1.0, g) * 0.6);
+    float back = min(1.0, g) * 0.6 + min(1.0, st);
     float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * back;
     rgb = 1.0 - exp(-rgb * 1.5);
     if (captured) return half4(half3(rgb), 1.0h);

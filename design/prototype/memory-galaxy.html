@@ -7,7 +7,7 @@
 <style>
   :root { --txt:#F2F3F5; --dim:#8E939C; --glass:rgba(16,17,20,.82); --line:rgba(255,255,255,.09); }
   * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; background:#040405; color:var(--txt); font:13px -apple-system,"SF Pro Text",system-ui,sans-serif; overflow:hidden; }
+  html,body { margin:0; height:100%; background:#000; color:var(--txt); font:13px -apple-system,"SF Pro Text",system-ui,sans-serif; overflow:hidden; }
   canvas { position:fixed; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
   canvas.drag { cursor:grabbing; }
   .ui { position:fixed; z-index:5; }
@@ -146,6 +146,8 @@ const addEdge = (a, b) => { if (a === b || nodes[a].adj.includes(b)) return; edg
 // régulièrement ; chaque projet occupe un territoire de forme libre, dont la taille suit son nombre de
 // souvenirs ; le cœur du projet au centre de son territoire ; rien à moins de HOLE_CLEAR du trou noir.
 const HOLE_CLEAR = 120;
+// PORT — seules les galaxies d'au moins 50 souvenirs ont un nom et un cœur un peu plus brillant.
+const LABEL_MIN = 50;
 const gIdx = new Map(), nIdx = new Map();
 GALAXY.nodes.forEach(([id, kind, label]) => { if (kind === 'projet') { gIdx.set(label, groups.length); groups.push({ name: label, count: 0, ids: [], hub: -1, reach: 0 }); } });
 GALAXY.nodes.forEach(([id, kind, label, projet, x, y, date]) => {
@@ -177,7 +179,7 @@ let spin = 0, fly = null, paused = false, grow = 1, sel = -1, hover = -1, inGrou
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth * DPR; H = cv.clientHeight * DPR; cv.width = W; cv.height = H; buildNebula(); }
 addEventListener('resize', resize);
 const F = 1500;
-const P = new Float32Array(nodes.length * 3);   // x, y écran ; f = facteur de perspective
+const P = new Float32Array(nodes.length * 3), U = new Float32Array(nodes.length * 2), WA = new Float32Array(nodes.length).fill(1);   // x, y écran ; f = facteur de perspective
 const tmp = [0, 0, 0, 0];
 // PORT — cadrage : en vue d'ensemble, le disque remplit la hauteur (il déborde un peu) : la mémoire paraît immense.
 function scale() { return cam.zoom * Math.min(W, H) / (2 * R_OUT * 0.95); }
@@ -215,7 +217,7 @@ function buildNebula() {
   }
   g.putImageData(img, 0, 0); neb = c;
 }
-const stars = Array.from({ length: 420 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 0.9 + 0.2, a: Math.random() * 0.5 + 0.15 }));
+const stars = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 0.7 + 0.3, a: Math.random() * 0.3 + 0.1 }));
 
 // ---------- 4. Trou noir (toi) — d'après la vidéo de référence ----------
 // PORT — le trou noir est calculé par un shader (GPU), pixel par pixel, comme Gargantua :
@@ -272,14 +274,14 @@ vec4 disk(vec3 p, vec3 v, vec3 n, vec3 e1, vec3 e2) {
   return vec4(col * e * 1.15, clamp(e * 1.3, 0.0, 1.0));
 }
 // ciel derrière le trou noir : de petites étoiles posées sur la sphère céleste (une au plus par cellule
-// d'une grille 3D, 90 cellules par radian), dessinées à ~1 px quel que soit le zoom
+// d'une grille 3D, 75 cellules par radian, à peu près la densité des étoiles du reste de l'espace), dessinées à ~1 px quel que soit le zoom
 float sky(vec3 d, float pixA) {
-  float S = 90.0;
+  float S = 75.0;
   vec3 q = d * S, c = floor(q);
   if (hash(c + 3.7) > 0.5) return 0.0;
   vec3 sp = c + 0.15 + 0.7 * vec3(hash(c + 11.1), hash(c + 23.7), hash(c + 37.3));
   float dist = length(normalize(sp) - d) / pixA;   // distance angulaire au centre de l'étoile, en pixels
-  return (0.5 + 0.9 * hash(c + 9.1)) * (1.0 - smoothstep(0.45, 1.3 + 0.9 * hash(c + 5.3), dist));
+  return (0.3 + 0.5 * hash(c + 9.1)) * (1.0 - smoothstep(0.4, 1.1 + 0.6 * hash(c + 5.3), dist));
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes * 2.0 - 1.0;
@@ -319,20 +321,21 @@ void main() {
   // la lentille : dans un cercle de 8,6 unités (3,3 × l'ombre), le fond est remplacé par le ciel vu à
   // travers le trou noir. On prend la direction FINALE du rayon (courbé par la gravité), tournée comme la
   // caméra (uLook : yaw, pitch + déplacement, et la rotation lente de la galaxie) : quand on bouge, ces
-  // étoiles glissent, s'étirent et s'enroulent autour de l'anneau. Fond presque noir dans le cercle.
+  // étoiles glissent, s'étirent et s'enroulent autour de l'anneau. Pas de fond : le noir est déjà là.
   float Lr = 8.6, mask = 1.0 - smoothstep(Lr * 0.8, Lr, b), st = 0.0;
   if (!captured && mask > 0.0) {
-    vec3 d = normalize(v);
+    // déviation adoucie (75 %) : la lentille reste visible sans tasser tout le ciel contre l'anneau
+    vec3 v0 = normalize(vec3(s, -60.0)), d = normalize(v0 + (normalize(v) - v0) * 0.75);
     float cz = cos(uLook.z), sz = sin(uLook.z);
     d = vec3(d.x * cz - d.y * sz, d.x * sz + d.y * cz, d.z);
     float cy = cos(uLook.x), sy = sin(uLook.x);
     d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
     float cp = cos(uLook.y), sp = sin(uLook.y);
     d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
-    st = sky(d, 2.6 / (uRes.x / (2.0 * uQ)) / 60.0) * mask;
+    st = sky(d, 2.6 / (uRes.x / (2.0 * uQ)) / 60.0) * mask * smoothstep(2.65, 3.05, b);
   }
   vec3 rgb = acc.rgb + (1.0 - acc.a) * (vec3(1.0, 0.8, 0.55) * g + vec3(1.0, 0.98, 0.95) * st);
-  float back = 1.0 - (1.0 - 0.9 * mask) * (1.0 - min(1.0, g) * 0.6);
+  float back = min(1.0, g) * 0.6 + min(1.0, st);
   float a = captured ? 1.0 : acc.a + (1.0 - acc.a) * back;
   rgb = 1.0 - exp(-rgb * 1.5);
   float fade = 1.0 - smoothstep(uQ * 2.6 * 0.78, uQ * 2.6, b);
@@ -355,6 +358,19 @@ function initBH() {
 // cliquer dessus), semées dans tout le disque, à plat ; elles tournent avec tout le reste (spin).
 // Autour du trou noir, ce sont les étoiles du shader (le ciel vu à travers la lentille) qui prennent le relais.
 const field = Array.from({ length: 1400 }, () => ({ r: Math.sqrt(Math.random()) * R_OUT * 1.08, a: Math.random() * 6.283, s: 0.5 + Math.random() * 0.6, al: 0.15 + Math.random() * 0.45 }));
+// PORT — aspiration : près du trou noir (cercle de 3,3 × l'ombre, le même que la lentille du shader),
+// tout ce qui est dessiné dans le plan (souvenirs, liens, signaux) est tiré vers lui et tourne en spirale
+// (jusqu'à 2,4 rad, et 60 % plus près au centre) ; au bord de l'ombre ça s'éteint.
+let HX = 0, HY = 0, HR = 1, HW = 1;
+const WARP = [0, 0, 1];
+function warp(x, y) {   // → WARP = [x, y, opacité]
+  const dx = x - HX, dy = y - HY, d = Math.hypot(dx, dy);
+  if (d >= HW || d < 1e-3) { WARP[0] = x; WARP[1] = y; WARP[2] = 1; return WARP; }
+  const t = 1 - d / HW, t2 = t * t, ang = 2.4 * t2, k = 1 - 0.6 * t2, c = Math.cos(ang), s = Math.sin(ang);
+  WARP[0] = HX + (dx * c - dy * s) * k; WARP[1] = HY + (dx * s + dy * c) * k;
+  WARP[2] = Math.min(1, Math.max(0, (d * k - HR * 1.02) / (HR * 0.6)));
+  return WARP;
+}
 function drawBlackHole(t, open) {
   project(0, 0, 0, tmp);
   const bx = tmp[0], by = tmp[1], R = BH_R * scale() * tmp[2];
@@ -382,12 +398,12 @@ function drawOrbits(t) {
     const pts = [];
     for (let k = 0; k <= N; k++) { const a = head - dir * len * (k / N); project(Math.cos(a) * o.r, Math.sin(a) * o.r, 0, tmp); pts.push([tmp[0], tmp[1]]); }
     for (let k = 0; k < N; k++) {
-      ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - k / N) ** 1.8})`; ctx.lineWidth = (1.3 - k / N * 0.7) * DPR;
+      ctx.strokeStyle = `rgba(255,255,255,${0.35 * (1 - k / N) ** 1.8})`; ctx.lineWidth = (1.3 - k / N * 0.7) * DPR;
       ctx.beginPath(); ctx.moveTo(pts[k][0], pts[k][1]); ctx.lineTo(pts[k + 1][0], pts[k + 1][1]); ctx.stroke();
     }
-    const g = ctx.createRadialGradient(pts[0][0], pts[0][1], 0, pts[0][0], pts[0][1], 7 * DPR);
+    const g = ctx.createRadialGradient(pts[0][0], pts[0][1], 0, pts[0][0], pts[0][1], 4 * DPR);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(pts[0][0] - 7 * DPR, pts[0][1] - 7 * DPR, 14 * DPR, 14 * DPR);
+    ctx.fillStyle = g; ctx.fillRect(pts[0][0] - 4 * DPR, pts[0][1] - 4 * DPR, 8 * DPR, 8 * DPR);
   }
   ctx.restore();
 }
@@ -420,9 +436,10 @@ function frame(now) {
   if (!dragging && (Math.abs(vel.yaw) > 1e-5 || Math.abs(vel.pitch) > 1e-5)) { cam.yaw += vel.yaw * dt; cam.pitch = clampPitch(cam.pitch + vel.pitch * dt); vel.yaw *= 0.94; vel.pitch *= 0.94; }
 
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  ctx.fillStyle = '#040405'; ctx.fillRect(0, 0, W, H);
-  if (neb) { const s = Math.max(W, H) * 1.6, ox = -cam.yaw * W * 0.12 - (s - W) / 2, oy = cam.pitch * H * 0.12 - (s - H) / 2; ctx.globalAlpha = 0.45; ctx.drawImage(neb, ox, oy, s, s); ctx.globalAlpha = 1; }
-  for (const s of stars) { const x = ((s.x - cam.yaw * 0.05) % 1 + 1) % 1 * W, y = ((s.y + cam.pitch * 0.05) % 1 + 1) % 1 * H; ctx.fillStyle = `rgba(255,255,255,${s.a * 0.7})`; ctx.fillRect(x, y, s.r * DPR, s.r * DPR); }
+  // PORT — fond : noir pur (OLED), pas de nébuleuse ; 160 étoiles lointaines très faibles.
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) { const x = ((s.x - cam.yaw * 0.05) % 1 + 1) % 1 * W, y = ((s.y + cam.pitch * 0.05) % 1 + 1) % 1 * H; ctx.fillStyle = `rgba(255,255,255,${s.a * 0.5})`; ctx.fillRect(x, y, s.r * DPR, s.r * DPR); }
+  project(0, 0, 0, tmp); HX = tmp[0]; HY = tmp[1]; HR = BH_R * scale() * tmp[2]; HW = HR * 3.3;
 
   // étoiles de champ : de simples points
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -430,15 +447,17 @@ function frame(now) {
   for (const f of field) {
     project(Math.cos(f.a) * f.r, Math.sin(f.a) * f.r, 0, tmp);
     if (tmp[2] <= 0 || tmp[0] < -4 || tmp[1] < -4 || tmp[0] > W + 4 || tmp[1] > H + 4) continue;
-    const sz = f.s * DPR * zs;
-    ctx.fillStyle = `rgba(255,252,246,${f.al})`; ctx.fillRect(tmp[0] - sz / 2, tmp[1] - sz / 2, sz, sz);
+    const sz = f.s * DPR * zs, dh = Math.hypot(tmp[0] - HX, tmp[1] - HY), fa = Math.min(1, Math.max(0, (dh - HW * 0.75) / (HW * 0.25)));
+    if (fa <= 0) continue;   // dans le cercle, ce sont les étoiles du shader (le ciel à travers la lentille)
+    ctx.fillStyle = `rgba(255,252,246,${f.al * fa})`; ctx.fillRect(tmp[0] - sz / 2, tmp[1] - sz / 2, sz, sz);
   }
   ctx.restore();
   // PORT — chaque point flotte de ±1,6 autour de sa place
   for (let i = 0; i < nodes.length; i++) {
     const n = nodes[i];
     project(n.x + Math.sin(now * 0.00045 + n.ph) * 1.6, n.y + Math.cos(now * 0.0004 + n.ph * 1.3) * 1.6, 0, tmp);
-    P[i * 3] = tmp[0]; P[i * 3 + 1] = tmp[1]; P[i * 3 + 2] = tmp[2];
+    U[i * 2] = tmp[0]; U[i * 2 + 1] = tmp[1];
+    warp(tmp[0], tmp[1]); P[i * 3] = WARP[0]; P[i * 3 + 1] = WARP[1]; P[i * 3 + 2] = tmp[2]; WA[i] = WARP[2];
     vis[i] = (filter.kinds.size === 0 || filter.kinds.has(n.kind) || n.kind === 'projet') && (grow >= 1 || n.kind === 'projet' || n.kind === 'personne' || n.age >= MAX_AGE * (1 - grow)) && tmp[2] > 0 ? 1 : 0;
   }
   drawOrbits(now);
@@ -446,11 +465,18 @@ function frame(now) {
   project(0, 0, 0, tmp); const hx = tmp[0], hy = tmp[1];
 
   // PORT — liens : fins, blancs, en 3 groupes dont l'opacité respire
-  const base = Math.min(0.2, 0.11 + (cam.zoom - 1) * 0.025) * (sel >= 0 ? 0.3 : 1);
+  const base = Math.min(0.2, 0.11 + (cam.zoom - 1) * 0.025) * (sel >= 0 ? 0.3 : 1), bent = [];
+  const segNear = (a, c) => {   // le segment (avant aspiration) passe-t-il dans le cercle d'aspiration ?
+    const ax = U[a * 2], ay = U[a * 2 + 1], dx = U[c * 2] - ax, dy = U[c * 2 + 1] - ay, L = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((HX - ax) * dx + (HY - ay) * dy) / L));
+    return Math.hypot(ax + dx * t - HX, ay + dy * t - HY) < HW;
+  };
   ctx.lineWidth = 0.6 * DPR;
   for (let b = 0; b < 3; b++) {
     ctx.strokeStyle = `rgba(255,255,255,${base * (0.62 + 0.38 * Math.sin(now * 0.0011 + b * 2.1))})`; ctx.beginPath();
-    for (let k = b; k < edges.length; k += 3) { const [a, c] = edges[k]; if (edgeLong[k] || !vis[a] || !vis[c]) continue; ctx.moveTo(P[a * 3], P[a * 3 + 1]); ctx.lineTo(P[c * 3], P[c * 3 + 1]); }
+    for (let k = b; k < edges.length; k += 3) { const [a, c] = edges[k]; if (edgeLong[k] || !vis[a] || !vis[c]) continue;
+      if (segNear(a, c)) { bent.push(k); continue; }
+      ctx.moveTo(P[a * 3], P[a * 3 + 1]); ctx.lineTo(P[c * 3], P[c * 3 + 1]); }
     ctx.stroke();
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'butt';
@@ -458,10 +484,15 @@ function frame(now) {
     const s = signals[k]; s.t += s.sp * dt / 16;
     if (s.t >= 1) { signals[k] = s.hops > 0 ? Object.assign(newSignal(s.b), { hops: s.hops - 1 }) : newSignal(); if (sel >= 0 && Math.random() < 0.35) signals[k] = newSignal(sel); continue; }
     if (!vis[s.a] || !vis[s.b]) continue;
-    const ax = P[s.a * 3], ay = P[s.a * 3 + 1], bx = P[s.b * 3], by = P[s.b * 3 + 1];
-    const t0 = Math.max(0, s.t - 0.16), x0 = ax + (bx - ax) * t0, y0 = ay + (by - ay) * t0, x1 = ax + (bx - ax) * s.t, y1 = ay + (by - ay) * s.t;
-    const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(255,255,255,${0.4 * Math.sin(Math.PI * Math.min(1, s.t * 1.2))})`);
-    ctx.strokeStyle = g; ctx.lineWidth = 0.6 * DPR; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const ax = U[s.a * 2], ay = U[s.a * 2 + 1], bx = U[s.b * 2], by = U[s.b * 2 + 1];
+    const t0 = Math.max(0, s.t - 0.16), amp = 0.4 * Math.sin(Math.PI * Math.min(1, s.t * 1.2));
+    ctx.lineWidth = 0.6 * DPR;
+    warp(ax + (bx - ax) * t0, ay + (by - ay) * t0); let qx = WARP[0], qy = WARP[1];
+    for (let j = 1; j <= 6; j++) {   // 6 petits morceaux, du plus faible au plus fort, aspirés eux aussi
+      const tt = t0 + (s.t - t0) * j / 6; warp(ax + (bx - ax) * tt, ay + (by - ay) * tt);
+      ctx.strokeStyle = `rgba(255,255,255,${amp * j / 6 * WARP[2]})`; ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(WARP[0], WARP[1]); ctx.stroke();
+      qx = WARP[0]; qy = WARP[1];
+    }
   }
   ctx.restore();
   const lit = (i, a, w) => { ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = w * DPR; ctx.beginPath();
@@ -471,8 +502,22 @@ function frame(now) {
 
   drawPoints(now);
   const bh = drawBlackHole(now, open);
+  // liens qui passent près du trou noir : dessinés PAR-DESSUS lui, découpés en 32 morceaux, chacun aspiré
+  // (spirale + extinction au bord de l'ombre)
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 0.7 * DPR;
+  for (const k of bent) {
+    const [a, c] = edges[k], ax = U[a * 2], ay = U[a * 2 + 1], cx = U[c * 2], cy = U[c * 2 + 1];
+    let px = P[a * 3], py = P[a * 3 + 1], pa = WA[a];
+    for (let j = 1; j <= 32; j++) {
+      const t = j / 32; warp(ax + (cx - ax) * t, ay + (cy - ay) * t);
+      const al = Math.min(pa, WARP[2]);
+      if (al > 0.02) { ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.5, base * 2.2) * al})`; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(WARP[0], WARP[1]); ctx.stroke(); }
+      px = WARP[0]; py = WARP[1]; pa = WARP[2];
+    }
+  }
+  ctx.restore();
 
-  // PORT — noms : tout petits et légers. De loin, seulement les galaxies (sous leur cœur : nom 10 pt +
+  // PORT — noms : tout petits et légers. De loin, seulement les galaxies d'au moins 50 souvenirs (sous leur cœur : nom 10 pt +
   // "N souvenirs" 8 pt), décalés ou cachés s'ils se chevauchent ; aucun nom sur le trou noir ;
   // de près, 18 titres au plus, jamais l'un sur l'autre.
   labelRects = [];
@@ -480,13 +525,15 @@ function frame(now) {
   const taken = [];
   const free = (x, y, w, h) => { for (const r of taken) if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) return false; taken.push([x, y, w, h]); return true; };
   taken.push([bh.bx - bh.R * 4, bh.by - bh.R * 2.4, bh.R * 8, bh.R * 4.8]);
-  if (inGroup < 0 || cam.zoom < 2.2) [...groups.keys()].sort((a, b) => groups[b].count - groups[a].count).forEach(gi => {
+  if (inGroup < 0 || cam.zoom < 2.2) [...groups.keys()].filter(gi => groups[gi].count >= LABEL_MIN).sort((a, b) => groups[b].count - groups[a].count).forEach(gi => {
     const g = groups[gi], i = g.hub; if (!vis[i]) return;
     const x = P[i * 3]; let y = P[i * 3 + 1] + 13 * DPR;
     ctx.font = `600 ${10 * DPR}px -apple-system,system-ui,sans-serif`;
     const lw = Math.max(ctx.measureText(g.name).width, 50 * DPR) + 8 * DPR, lh = 24 * DPR;
     const y0 = y;
-    const ok = [0, 1, -2, 2, 3].some(k => { const yy = y0 + k * 16 * DPR; if (free(x - lw / 2, yy - 11 * DPR, lw, lh)) { y = yy; return true; } return false; });
+    // garde la même place d'une image à l'autre tant qu'elle est libre (le nom ne saute pas)
+    const prev = g.slot ?? 0;
+    const ok = [prev, ...[0, 1, -2, 2, 3].filter(k => k !== prev)].some(k => { const yy = y0 + k * 16 * DPR; if (free(x - lw / 2, yy - 11 * DPR, lw, lh)) { y = yy; g.slot = k; return true; } return false; });
     if (!ok) return;
     ctx.globalAlpha = sel >= 0 ? 0.35 : (inGroup >= 0 && inGroup !== gi ? 0.4 : 1);
     ctx.fillStyle = 'rgba(236,238,242,.92)'; ctx.fillText(g.name, x, y);
@@ -526,25 +573,21 @@ function drawPoints(now) {
     const n = nodes[i], x = P[i * 3], y = P[i * 3 + 1], f = P[i * 3 + 2];
     if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
     const deg = n.adj.length, zf = Math.pow(cam.zoom, 0.35) * Math.min(1.6, f);
-    let a = (n.kind === 'projet' ? 1 : n.kind === 'conv' || n.kind === 'personne' ? 0.5 + Math.min(0.4, deg * 0.045) : 0.5) * (0.82 + 0.18 * Math.sin(now * 0.002 + n.ph * 3));
+    let a = (n.kind === 'projet' ? 0.9 : n.kind === 'conv' || n.kind === 'personne' ? 0.4 + Math.min(0.3, deg * 0.03) : 0.32) * (0.9 + 0.1 * Math.sin(now * 0.002 + n.ph * 3));
     if (sel >= 0 && !focus[i]) a *= 0.15; else if (inGroup >= 0 && n.g !== inGroup) a *= 0.3;
     if (i === sel || i === hover) a = 1;
-    if (n.kind === 'projet') {
+    a *= WA[i];
+    if (n.kind === 'projet' && groups[n.g].count >= LABEL_MIN) {
       const r = (1.0 + 0.09 * Math.sqrt(groups[n.g].count)) * DPR * zf;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const g2 = ctx.createRadialGradient(x, y, 0, x, y, r * 4); g2.addColorStop(0, `rgba(255,252,246,${0.5 * a})`); g2.addColorStop(0.4, `rgba(255,244,228,${0.14 * a})`); g2.addColorStop(1, 'rgba(255,240,220,0)');
-      ctx.fillStyle = g2; ctx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+      const g2 = ctx.createRadialGradient(x, y, 0, x, y, r * 3); g2.addColorStop(0, `rgba(255,252,246,${0.25 * a})`); g2.addColorStop(1, 'rgba(255,240,220,0)');
+      ctx.fillStyle = g2; ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
       ctx.fillStyle = `rgba(255,250,242,${a})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
       ctx.restore(); continue;
     }
     const r = (n.kind === 'conv' || n.kind === 'personne' ? 0.8 + Math.min(0.8, deg * 0.08) : 0.7) * DPR * zf;
     ctx.fillStyle = n.kind === 'personne' ? `rgba(255,220,180,${a})` : `rgba(236,238,243,${a})`;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
-    if (deg >= 7) {   // étoile très reliée : petit halo doux, pas de croix
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5); g.addColorStop(0, `rgba(255,255,255,${0.3 * a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - r * 5, y - r * 5, r * 10, r * 10); ctx.restore();
-    }
     if (i === sel) { ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.1 * DPR; ctx.beginPath(); ctx.arc(x, y, r + 5 * DPR, 0, 6.283); ctx.stroke(); }
   }
 }
