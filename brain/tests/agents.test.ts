@@ -1,0 +1,210 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import type { BrainConfig } from "../src/config.js";
+import {
+  addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
+  presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, type RepoRunner,
+} from "../src/mochis.js";
+import { nextItem, readSeen, replyPart, toolFlags, type Sh, type ShResult } from "../src/agents.js";
+import { PRESETS } from "../src/presets.js";
+
+let dir: string;
+let repo: string;
+let config: BrainConfig;
+const at = (d: string) => new Date(d);
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "agents"));
+  repo = path.join(dir, "repo");
+  fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
+  config = {
+    brainPath: path.join(dir, "brain"), claudeProjectsPath: path.join(dir, "none"), repoPaths: [],
+    chunkModel: "sonnet", mergeModel: "opus", maxChunkTokens: 100000, language: "en", repoAliases: {},
+  };
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+/** A fake shell: answers by the first words of the command, records every call. */
+function fakeSh(answers: Record<string, string | ShResult>) {
+  const calls: { cmd: string; args: string[]; input?: string }[] = [];
+  const sh: Sh = (cmd, args, opts = {}) => {
+    calls.push({ cmd, args, input: opts.input });
+    const line = [cmd, ...args].join(" ");
+    const hit = Object.keys(answers).filter(k => line.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+    const a = hit !== undefined ? answers[hit]! : "";
+    return typeof a === "string" ? { status: 0, stdout: a, stderr: "" } : a;
+  };
+  return { sh, calls };
+}
+
+describe("ready-made Mochis", () => {
+  it("nine presets, each with its own outfit and instructions in both languages", () => {
+    expect(PRESETS).toHaveLength(9);
+    expect(new Set(PRESETS.map(p => p.outfit)).size).toBe(9);
+    for (const p of PRESETS) {
+      expect(p.instructions.fr.length).toBeGreaterThan(60);
+      expect(p.instructions.en.length).toBeGreaterThan(60);
+      if (p.schedule !== "manual") expect(parseSchedule(p.schedule)).not.toBeNull();
+    }
+  });
+
+  it("adds one, off, as an ordinary Mochi file; the gallery knows it's there", () => {
+    expect(() => addPreset(config, "night-shift")).toThrow(/repository/);
+    const m = addPreset(config, "night-shift", { repo });
+    expect(m).toMatchObject({ preset: "night-shift", kind: "repo", on: "issue-label", label: "mochi", tools: "write", outfit: "headlamp", enabled: false, repo });
+    expect(fs.readFileSync(m.file, "utf8")).toContain("Fix the issue below");
+    expect(presetList(config).find(p => p.id === "night-shift")!.added).toBe(m.id);
+    expect(presetList(config).find(p => p.id === "ci-fixer")!.added).toBeNull();
+  });
+
+  it("Prod Watch needs addresses and keeps only http(s) ones", () => {
+    expect(() => addPreset(config, "prod-watch")).toThrow(/address/);
+    const m = addPreset(config, "prod-watch", { urls: "https://louisraille.fr, ftp://nope, http://example.com" });
+    expect(m.urls).toEqual(["https://louisraille.fr", "http://example.com"]);
+    expect(m.kind).toBe("watch");
+  });
+});
+
+describe("weekly schedules", () => {
+  it("runs on its day only, after its time", () => {
+    const s = parseSchedule("weekly fri 17:00")!;
+    expect(slotToday(s, at("2026-11-27T18:00:00"))).not.toBeNull();   // a Friday
+    expect(slotToday(s, at("2026-11-27T16:00:00"))).toBeNull();
+    expect(slotToday(s, at("2026-11-28T18:00:00"))).toBeNull();       // Saturday
+    expect(nextSlot(s, at("2026-11-28T18:00:00")).getDay()).toBe(5);
+    expect(parseSchedule("weekly xyz 17:00")).toBeNull();
+  });
+});
+
+describe("repo Mochis", () => {
+  const runner = (summary: string, proposal: ReturnType<RepoRunner>["proposal"]): RepoRunner => () => ({ summary, proposal });
+
+  it("a click runs a scheduled repo Mochi; its proposal waits until it is applied", () => {
+    const m = addPreset(config, "deps-security", { repo });
+    const proposal = { type: "pr" as const, branch: "mochi/deps-security/x", base: "main", title: "Deps", body: "## Updated" };
+    const r = runMochi(config, m.id, { repoRun: runner("## Updated\n- vitest", proposal), now: at("2026-11-30T03:10:00") });
+    expect(r.status).toBe("ok");
+    expect(r.proposal).toEqual(proposal);
+    let st = mochiStatuses(config).find(x => x.id === m.id)!;
+    expect(st.waiting.map(w => w.t)).toEqual([r.t]);
+
+    const { sh, calls } = fakeSh({ "gh pr create": "https://github.com/me/app/pull/7\n" });
+    expect(applyMochiProposal(config, m.id, r.t, sh)).toMatchObject({ state: "applied", url: "https://github.com/me/app/pull/7" });
+    expect(calls.map(c => `${c.cmd} ${c.args.slice(0, 2).join(" ")}`)).toEqual(["git push -u", "gh pr create"]);
+    expect(calls[1]!.args).toContain("--draft");
+    expect(calls[1]!.input).toBe("## Updated");
+    st = mochiStatuses(config).find(x => x.id === m.id)!;
+    expect(st.waiting).toEqual([]);
+    // a second click does nothing more
+    expect(applyMochiProposal(config, m.id, r.t, fakeSh({}).sh).state).toBe("applied");
+  });
+
+  it("a failed push leaves it waiting to try again; discard deletes the branch", () => {
+    const m = addPreset(config, "release-prep", { repo });
+    const proposal = { type: "pr" as const, branch: "mochi/release-prep/y", base: "main", title: "Release", body: "x" };
+    const r = runMochi(config, m.id, { repoRun: runner("## Proposed version\n0.8.0", proposal) });
+    const fail = fakeSh({ "git push": { status: 1, stdout: "", stderr: "denied" } });
+    expect(applyMochiProposal(config, m.id, r.t, fail.sh)).toMatchObject({ state: "failed", error: expect.stringContaining("denied") });
+    const { sh, calls } = fakeSh({});
+    expect(discardMochiProposal(config, m.id, r.t, sh).state).toBe("discarded");
+    expect(calls[0]!.args).toEqual(["branch", "-D", "mochi/release-prep/y"]);
+  });
+
+  it("GitHub Mochis first note what exists, then take only what is new", () => {
+    const m = addPreset(config, "issue-triage", { repo });
+    setEnabled(config, m.id, true);
+    let issues = [{ number: 1, title: "Old bug", body: "b", url: "u1" }];
+    const sh: Sh = (cmd, args) => ({ status: 0, stderr: "", stdout: cmd === "gh" && args[0] === "issue" ? JSON.stringify(issues) : "" });
+    const seen: string[] = [];
+    const repoRun: RepoRunner = (_m, item) => { seen.push(item.key); return { summary: "## Reply to post\nThanks!\n## Notes for me\nbug", proposal: { type: "issue-comment", issue: item.number!, body: "Thanks!" } }; };
+
+    expect(runDue(config, { sh, repoRun, now: at("2026-11-30T10:00:00") })).toEqual([]);   // primed, nothing run
+    expect(readSeen(config, m.id)).toEqual({ primed: true, keys: ["issue#1"] });
+    issues = [...issues, { number: 2, title: "New bug", body: "b", url: "u2" }];
+    const out = runDue(config, { sh, repoRun, now: at("2026-11-30T10:15:00") });
+    expect(out).toHaveLength(1);
+    expect(out[0]!.item).toMatchObject({ type: "issue", number: 2 });
+    expect(seen).toEqual(["issue#2"]);
+    expect(runDue(config, { sh, repoRun, now: at("2026-11-30T10:30:00") })).toEqual([]);
+  });
+
+  it("Night Shift picks labelled issues straight away, but only once its night slot has come", () => {
+    const m = addPreset(config, "night-shift", { repo });
+    setEnabled(config, m.id, true);
+    const sh: Sh = (cmd, args) => ({ status: 0, stderr: "", stdout: cmd === "gh" && args[0] === "issue" ? JSON.stringify([{ number: 5, title: "Dark mode", body: "", url: "u" }]) : "" });
+    const repoRun: RepoRunner = () => ({ summary: "## What I did\nx", proposal: null });
+    expect(isDue(loadMochi(config, m.id)!, [], at("2026-11-30T00:30:00"))).toBe(false);
+    expect(runDue(config, { sh, repoRun, now: at("2026-11-30T00:30:00") })).toEqual([]);
+    const out = runDue(config, { sh, repoRun, now: at("2026-11-30T01:45:00") });
+    expect(out.map(r => r.item?.number)).toEqual([5]);
+  });
+
+  it("PR Reviewer skips drafts and the Mochis' own PRs; CI Fixer reads the failed log", () => {
+    const pr = fakeSh({
+      "gh pr list": JSON.stringify([
+        { number: 3, title: "WIP", body: "", url: "", headRefOid: "a", headRefName: "feat", isDraft: true },
+        { number: 4, title: "Mochi", body: "", url: "", headRefOid: "b", headRefName: "mochi/night-shift/1", isDraft: false },
+        { number: 9, title: "Real", body: "", url: "", headRefOid: "c", headRefName: "fix", isDraft: false },
+      ]),
+    });
+    expect(nextItem(config, "rev", "pr-opened", repo, "mochi", pr.sh, false)).toMatchObject({ type: "pr", number: 9, key: "pr#9@c" });
+    const ci = fakeSh({
+      "git symbolic-ref": "origin/main\n",
+      "gh run list": JSON.stringify([{ databaseId: 42, workflowName: "CI", headSha: "abc", url: "u", displayTitle: "Merge" }]),
+      "gh run view": "error: test failed",
+    });
+    const item = nextItem(config, "ci", "ci-failed", repo, "mochi", ci.sh, false)!;
+    expect(item).toMatchObject({ type: "ci", number: 42, headRef: "abc" });
+    expect(item.body).toContain("test failed");
+    expect(ci.calls.find(c => c.args[0] === "run" && c.args[1] === "list")!.args).toContain("main");
+  });
+
+  it("works with no network tools at all", () => {
+    const flags = toolFlags("write").join(" ");
+    expect(flags).toContain("Bash(git push:*)");
+    expect(flags).toContain("Bash(gh:*)");
+    expect(flags).toContain("WebFetch");
+    expect(toolFlags("read").join(" ")).not.toContain("Edit");
+  });
+
+  it("Issue Triage posts only its reply, not its notes", () => {
+    expect(replyPart("## Reply to post\nThanks, I can reproduce it.\n\n## Notes for me\nbug, src/x.ts")).toBe("Thanks, I can reproduce it.");
+    expect(replyPart("no sections")).toBe("no sections");
+  });
+});
+
+describe("Prod Watch", () => {
+  it("logs a run only when an address goes down or comes back", async () => {
+    const m = addPreset(config, "prod-watch", { urls: "https://a.test, https://b.test" });
+    setEnabled(config, m.id, true);
+    let down = false;
+    const fetcher = async (url: string) => ({ status: url.includes("b.") && down ? 503 : 200 });
+    expect(await runWatches(config, { fetcher })).toEqual([]);
+    down = true;
+    const out = await runWatches(config, { fetcher });
+    expect(out).toHaveLength(1);
+    expect(out[0]!.output).toContain("https://b.test — HTTP 503");
+    expect(await runWatches(config, { fetcher })).toEqual([]);   // still down: said once
+    down = false;
+    expect((await runWatches(config, { fetcher }))[0]!.output).toContain("Back up");
+    expect(readRuns(config, m.id)).toHaveLength(2);
+  });
+});
+
+describe("Ship Log", () => {
+  it("reads the week's commits from its repository", () => {
+    fs.rmSync(repo, { recursive: true, force: true });
+    fs.mkdirSync(repo);
+    const git = (...a: string[]) => spawnSync("git", a, { cwd: repo, encoding: "utf8" });
+    git("init", "-q"); git("config", "user.email", "t@t"); git("config", "user.name", "t");
+    fs.writeFileSync(path.join(repo, "a.txt"), "1"); git("add", "."); git("commit", "-qm", "Add the memory graph");
+    const m = addPreset(config, "ship-log", { repo });
+    const prompts: string[] = [];
+    runMochi(config, m.id, { llm: p => { prompts.push(p); return "Title: x"; } });
+    expect(prompts[0]).toContain("Add the memory graph");
+    expect(saveMochi(config, { id: m.id, name: m.name, instructions: "x" }).repo).toBe(repo);
+  });
+});

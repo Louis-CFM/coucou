@@ -1571,11 +1571,77 @@ mochi
 
 mochi
   .command("due")
-  .description("Run the Mochis whose time has come (launchd calls this every 15 minutes)")
+  .description("Run the Mochis whose time has come, poll the GitHub ones, check Prod Watch (launchd, every 15 minutes)")
   .action(async () => {
     const config = loadConfig();
-    const { runDue } = await import("./mochis.js");
+    const { runDue, runWatches } = await import("./mochis.js");
+    for (const r of await runWatches(config)) console.log(`${new Date().toISOString()} watch ${r.file ?? ""}`);
     for (const r of runDue(config)) console.log(`${new Date().toISOString()} ${r.status} ${r.file ?? r.error ?? ""}`);
+  });
+
+mochi
+  .command("presets")
+  .description("The ready-made Mochis (Night Shift, CI Fixer, PR Reviewer…) and whether you have them")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { presetList } = await import("./mochis.js");
+    const list = presetList(config);
+    if (opts.json) { console.log(JSON.stringify(list)); return; }
+    for (const p of list) console.log(`${p.added ? "✓" : " "} ${p.name} (${p.id}) — ${p.pitch}`);
+  });
+
+mochi
+  .command("add <preset>")
+  .description("Add a ready-made Mochi, off (see brain mochi presets)")
+  .option("--repo <path>", "The local git repository it works on")
+  .option("--urls <list>", "Prod Watch: the addresses to check, separated by commas")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (preset: string, opts: { repo?: string; urls?: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { addPreset } = await import("./mochis.js");
+    try {
+      const m = addPreset(config, preset, { repo: opts.repo ? path.resolve(opts.repo) : undefined, urls: opts.urls });
+      if (opts.json) { console.log(JSON.stringify({ id: m.id })); return; }
+      console.log(`✓ ${m.name} (${m.id}) ajouté, éteint : « brain mochi enable ${m.id} on » pour le lancer`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("apply <id> <t>")
+  .description("Do what a Mochi proposed (open the draft PR, post the review or the reply): the click in Coucou")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, t: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { applyMochiProposal } = await import("./mochis.js");
+    try {
+      const st = applyMochiProposal(config, id, t);
+      if (opts.json) { console.log(JSON.stringify(st)); return; }
+      console.log(st.state === "applied" ? `✓ ${st.url ?? "fait"}` : `✗ ${st.error ?? st.state}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ state: "failed", error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("discard <id> <t>")
+  .description("Drop what a Mochi proposed (its branch is deleted, nothing was pushed)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, t: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { discardMochiProposal } = await import("./mochis.js");
+    try {
+      const st = discardMochiProposal(config, id, t);
+      if (opts.json) { console.log(JSON.stringify(st)); return; }
+      console.log("✓ abandonné");
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ state: "failed", error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
   });
 
 mochi
