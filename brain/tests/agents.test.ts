@@ -8,7 +8,7 @@ import {
   addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
   presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, type RepoRunner,
 } from "../src/mochis.js";
-import { checkRepo, githubRepo, nextItem, readSeen, replyPart, toolFlags, type Sh, type ShResult } from "../src/agents.js";
+import { checkRepo, githubRepo, nextItem, readSeen, replyPart, repoPrompt, toolFlags, type Sh, type ShResult } from "../src/agents.js";
 import { PRESETS } from "../src/presets.js";
 
 let dir: string;
@@ -206,6 +206,16 @@ describe("repo Mochis", () => {
     expect(checkRepo(repo, false, notGit)).toMatch(/not a git repository/);
     expect(checkRepo(repo, false, remotes("origin\thttps://gitlab.com/a/b.git (fetch)\n"))).toMatch(/no GitHub remote/);
     expect(checkRepo(repo, false, remotes("origin\thttps://github.com/a/b.git (fetch)\n"))).toBeNull();
+  });
+
+  it("what is posted on GitHub is in the repository's language; only the notes are in the brain's", () => {
+    const item = { type: "pr" as const, key: "pr#1@a", number: 1, title: "Fix", body: "" };
+    const fr = repoPrompt({ ...config, language: "fr" }, { instructions: "Relis", item });
+    expect(fr).toContain("langue du dépôt");
+    expect(fr).toMatch(/Notes pour moi.*s'écrit en français/);
+    expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/Notes pour moi.*s'écrit en anglais/);
+    // whatever the language of the reply, the notes are never posted
+    expect(replyPart("## Reply to post\nThanks, fixed in 0.8.\n\n## Notes pour moi\nbug UI")).toBe("Thanks, fixed in 0.8.");
   });
 
   it("works with no network tools at all", () => {
