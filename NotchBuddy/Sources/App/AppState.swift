@@ -439,6 +439,11 @@ final class AppState: ObservableObject {
     @Published var calcomLoaded: Bool = false
     @Published var calcomError: String? = nil
 
+    // Apple Calendar (populated by AppleCalendarPoller)
+    @Published var appleCalendarEvents: [AppleCalendarEvent] = []
+    @Published var appleCalendarLoaded: Bool = false
+    @Published var appleCalendarError: String? = nil
+
     // Notion (populated by NotionPoller)
     @Published var notionPages: [NotionPage] = []
     @Published var notionLoaded: Bool = false

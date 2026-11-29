@@ -352,6 +352,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GithubPoller.shared.start()
         StripePoller.shared.start()
         CalcomPoller.shared.start()
+        #if !APPSTORE
+        AppleCalendarPoller.shared.start()
+        #endif
         NotionPoller.shared.start()
         NotificationCenter.default.addObserver(self, selector: #selector(openSettingsFromNotification(_:)),
                                                name: .openFullSettings, object: nil)
