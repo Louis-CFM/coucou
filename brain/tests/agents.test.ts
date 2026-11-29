@@ -8,7 +8,9 @@ import {
   addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
   presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, type RepoRunner,
 } from "../src/mochis.js";
-import { checkRepo, githubRepo, nextItem, readSeen, replyPart, repoPrompt, toolFlags, type Sh, type ShResult } from "../src/agents.js";
+import {
+  applyProposal, checkRepo, githubRepo, looksLikeReport, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
+} from "../src/agents.js";
 import { PRESETS } from "../src/presets.js";
 
 let dir: string;
@@ -216,6 +218,35 @@ describe("repo Mochis", () => {
     expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/Notes pour moi.*s'écrit en anglais/);
     // whatever the language of the reply, the notes are never posted
     expect(replyPart("## Reply to post\nThanks, fixed in 0.8.\n\n## Notes pour moi\nbug UI")).toBe("Thanks, fixed in 0.8.");
+  });
+
+  it("a review that isn't one is asked for again, and never proposed as it is", () => {
+    const item = { type: "pr" as const, key: "pr#1142@a", number: 1142, title: "Dictation language", body: "" };
+    const run = (answers: string[]) => {
+      const calls: string[][] = [];
+      const sh: Sh = (cmd, args) => {
+        calls.push([cmd, ...args]);
+        if (cmd !== "claude") return { status: 0, stdout: "", stderr: "" };
+        const text = answers.shift() ?? "";
+        return { status: 0, stderr: "", stdout: JSON.stringify({ result: text, session_id: "s1" }) };
+      };
+      const input = { config, id: "pr-reviewer", name: "PR Reviewer", repo, instructions: "Review", tools: "read" as const,
+        model: "sonnet", item, stamp: "2026-11-29_201300", system: "", env: {}, sh };
+      return { calls, go: () => runInRepo(input) };
+    };
+    // the last message was about a test that finished in the background: asked again, it gives the review
+    const ok = run(["Background test finished — exit 0, already incorporated above.", "## Summary\nLooks right.\n## Problems\nNone."]);
+    expect(ok.go().proposal).toEqual({ type: "review", pr: 1142, body: "## Summary\nLooks right.\n## Problems\nNone." });
+    const again = ok.calls.filter(c => c[0] === "claude")[1]!;
+    expect(again.slice(again.indexOf("--resume"), again.indexOf("--resume") + 2)).toEqual(["--resume", "s1"]);
+    // a review leaves no branch behind
+    expect(ok.calls.some(c => c[0] === "git" && c[1] === "branch" && c[2] === "-D")).toBe(true);
+    // twice nothing: an error, no proposal
+    const bad = run(["Done.", "See above."]);
+    expect(() => bad.go()).toThrow(/pas de compte rendu complet/);
+    expect(looksLikeReport("Background test finished — exit 0, already incorporated above.")).toBe(false);
+    // and a review like that one, already waiting, is refused at the click
+    expect(() => applyProposal(repo, { type: "review", pr: 1142, body: "Background test finished." }, fakeSh({}).sh)).toThrow(/abandonne-la/);
   });
 
   it("works with no network tools at all", () => {
