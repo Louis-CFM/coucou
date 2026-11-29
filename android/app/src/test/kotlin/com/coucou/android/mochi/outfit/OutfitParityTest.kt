@@ -53,6 +53,10 @@ class RecGfx : Gfx {
     override fun stroke(path: Path2D, style: Style, width: Double, cap: Cap, join: Join) {
         ops.put(arr("stroke", segs(path), style(style), width, cap.name.lowercase(), join.name.lowercase()))
     }
+    override fun strokeDashed(path: Path2D, style: Style, width: Double, cap: Cap, join: Join, dash: DoubleArray) {
+        ops.put(arr("strokeDashed", segs(path), style(style), width, cap.name.lowercase(), join.name.lowercase(), JSONArray(dash.toList())))
+    }
+    override fun fillAdditive(path: Path2D, style: Style) { ops.put(arr("fillAdditive", segs(path), style(style))) }
     override fun layer(alpha: Double, block: () -> Unit) {
         val outer = ops
         ops = JSONArray()
@@ -139,7 +143,7 @@ class OutfitParityTest {
             val c = cases.getJSONObject(i)
             if (c.getString("kind") == "front" && c.getJSONArray("ops").length() > 0) byOutfit.merge(c.getString("outfit"), 1, Int::plus)
         }
-        // Every outfit but the bunny ears (all of them behind the head) has a front.
-        assertEquals(10, byOutfit.size)
+        // Every outfit but "none" and the bunny ears (all of them behind the head) has a front.
+        assertEquals(Outfit.entries.size - 2, byOutfit.size)
     }
 }

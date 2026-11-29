@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Тыква</string>
     <string name="outfit_santaHat">Колпак Деда Мороза</string>
     <string name="outfit_bunnyEars">Заячьи ушки</string>
+    <string name="outfit_headlamp">Налобный фонарик</string>
+    <string name="outfit_hardHat">Каска</string>
+    <string name="outfit_monocle">Монокль</string>
+    <string name="outfit_knightHelm">Рыцарский шлем</string>
+    <string name="outfit_deerstalker">Охотничья шапка</string>
+    <string name="outfit_captainHat">Капитанская фуражка</string>
+    <string name="outfit_headset">Гарнитура</string>
+    <string name="outfit_aviator">Шлем лётчика</string>
+    <string name="outfit_gardenHat">Соломенная шляпа</string>
     <string name="files_heading">Изменённые файлы</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">Новый файл</string>

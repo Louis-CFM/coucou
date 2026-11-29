@@ -1957,7 +1957,7 @@ mod tests {
     #[test]
     fn only_the_known_wardrobe_values_are_sent() {
         let (hub, _) = hub();
-        let (tx, mut rx) = mpsc::channel(16);
+        let (tx, mut rx) = mpsc::channel(64);
         hub.subscribe_with(tx, 1_000, Caps { prefs: true, ..Caps::default() });
         drain(&mut rx);
         for bad in ["", "topHat", "Beanie", "beanie ", "../../etc", "auto\nauto"] {

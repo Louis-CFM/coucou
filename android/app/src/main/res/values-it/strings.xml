@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Zucca</string>
     <string name="outfit_santaHat">Cappello di Babbo Natale</string>
     <string name="outfit_bunnyEars">Orecchie da coniglio</string>
+    <string name="outfit_headlamp">Lampada frontale</string>
+    <string name="outfit_hardHat">Elmetto da cantiere</string>
+    <string name="outfit_monocle">Monocolo</string>
+    <string name="outfit_knightHelm">Elmo da cavaliere</string>
+    <string name="outfit_deerstalker">Cappello alla Sherlock</string>
+    <string name="outfit_captainHat">Berretto da capitano</string>
+    <string name="outfit_headset">Cuffie con microfono</string>
+    <string name="outfit_aviator">Cuffia da aviatore</string>
+    <string name="outfit_gardenHat">Cappello di paglia</string>
     <string name="files_heading">File modificati</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">Nuovo file</string>

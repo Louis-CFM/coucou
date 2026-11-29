@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Labu</string>
     <string name="outfit_santaHat">Topi Sinterklas</string>
     <string name="outfit_bunnyEars">Telinga kelinci</string>
+    <string name="outfit_headlamp">Lampu kepala</string>
+    <string name="outfit_hardHat">Helm proyek</string>
+    <string name="outfit_monocle">Monokel</string>
+    <string name="outfit_knightHelm">Helm ksatria</string>
+    <string name="outfit_deerstalker">Topi detektif</string>
+    <string name="outfit_captainHat">Topi kapten</string>
+    <string name="outfit_headset">Headset</string>
+    <string name="outfit_aviator">Topi penerbang</string>
+    <string name="outfit_gardenHat">Topi jerami</string>
     <string name="files_heading">File yang berubah</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">File baru</string>
