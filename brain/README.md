@@ -12,6 +12,18 @@ brain index
 ```
 
 Then open Coucou → **Memory** and **Mochis**. Needs Node 20 or later and [Claude Code](https://claude.com/claude-code).
+
+Since 0.8, nine ready-made Mochis also work on your repositories (Night Shift, CI Fixer, PR Reviewer, Deps & Security,
+Issue Triage, Ship Log, Prod Watch, Release Prep, Memory Gardener). Each works in its own git worktree, with no
+network; what it made — a draft PR, a review, a reply — waits for your click in Coucou, then goes out with your own
+`git` and `gh`:
+
+```bash
+brain mochi presets
+brain mochi add pr-reviewer --repo ~/code/my-app
+brain mochi enable pr-reviewer on
+brain mochi list
+```
 Your settings live in `~/CoucouBrain/.state/config.json`, so an update keeps them. MIT license.
 
 ---
