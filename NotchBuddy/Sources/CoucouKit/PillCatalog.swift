@@ -130,6 +130,10 @@ enum PillCatalog {
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         .init(id: "integration_crypto",    name: "Crypto",      color: "#F7931A",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
+        // How the Mac is doing: processor, memory, battery, the apps working hardest. Local, read
+        // by MachineVitals only while the pill is on and the island shows.
+        .init(id: "integration_system", name: "System", color: "#A3E635",
+              category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
         // Local countdown: work, then rest, until the user stops. No account, no network.
         .init(id: "integration_coucoudoro", name: "Coucoudoro", color: "#0EA5E9",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),

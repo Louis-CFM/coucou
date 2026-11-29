@@ -22,6 +22,26 @@ final class MachineVitals: ObservableObject {
     /// The pointer is on Mochi (set by the island's poll).
     @Published var hovered = false
 
+    /// The numbers behind the System pill. Read only while that pill is on and the island shows.
+    struct Stats: Equatable {
+        var cpu: Double            // 0…1, all cores
+        var memoryUsed: UInt64     // bytes: app memory, wired and compressed, as Activity Monitor
+        var memoryTotal: UInt64
+        var memoryPressure: CGFloat // 0 normal, 0.6 warning, 1 critical
+        var battery: Int?          // nil on a desktop Mac
+        var onPower: Bool
+        var thermal: ProcessInfo.ThermalState
+        var top: [String]          // the apps using the processor the most
+    }
+    @Published private(set) var stats: Stats? = nil
+    static let systemPillId = "integration_system"
+
+    /// The System pill is in the notch: read the Mac even if Mochi doesn't react to it.
+    private var wantsStats: Bool {
+        AppState.shared.mainPillId == Self.systemPillId
+            || AppState.shared.activeIntegrations.contains(Self.systemPillId)
+    }
+
     /// Off in Settings → General: Mochi no longer reacts to the Mac.
     var enabled: Bool {
         get { UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true }
@@ -57,6 +77,9 @@ final class MachineVitals: ObservableObject {
         state.$mochiOnDesktop.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in
             Task { @MainActor in self?.refreshRunning() }
         }.store(in: &subscriptions)
+        state.$activeIntegrations.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            Task { @MainActor in self?.refreshRunning() }
+        }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in Task { @MainActor in self?.sample() } }
@@ -69,7 +92,7 @@ final class MachineVitals: ObservableObject {
     }
 
     private func refreshRunning() {
-        let run = enabled && onScreen
+        let run = (enabled || wantsStats) && onScreen
         if run, timer == nil {
             lastTicks = nil
             lastProcessTimes = [:]
@@ -87,6 +110,9 @@ final class MachineVitals: ObservableObject {
             memoryPressure?.cancel()
             memoryPressure = nil
             if !enabled { mood = .calm; summary = nil }
+            stats = nil
+        } else if run, !enabled {
+            mood = .calm; summary = nil
         }
     }
 
@@ -104,7 +130,7 @@ final class MachineVitals: ObservableObject {
     // MARK: - Reading the Mac
 
     private func sample() {
-        guard enabled else { return }
+        guard enabled || wantsStats else { return }
         if let ticks = Self.cpuTicks() {
             if let last = lastTicks, ticks.total > last.total {
                 cpu = Double(ticks.busy - last.busy) / Double(ticks.total - last.total)
@@ -121,7 +147,19 @@ final class MachineVitals: ObservableObject {
             NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.happy)
             SoundEngine.shared.play("pop")
         }
-        if busySamples >= 2 { topProcesses = topProcessNames() } else { lastProcessTimes = [:]; topProcesses = [] }
+        if busySamples >= 2 || wantsStats { topProcesses = topProcessNames() } else { lastProcessTimes = [:]; topProcesses = [] }
+        if wantsStats {
+            let next = Stats(cpu: cpu, memoryUsed: Self.memoryUsed() ?? 0,
+                             memoryTotal: ProcessInfo.processInfo.physicalMemory,
+                             memoryPressure: memoryLevel,
+                             battery: battery?.percent, onPower: battery?.onPower ?? true,
+                             thermal: ProcessInfo.processInfo.thermalState,
+                             top: topProcesses)
+            if next != stats { stats = next }
+        } else if stats != nil {
+            stats = nil
+        }
+        guard enabled else { return }
 
         var next = MochiMood()
         next.busy = busySamples >= 2 ? CGFloat(min(1, (cpu - 0.6) / 0.3)) : 0
@@ -196,6 +234,22 @@ final class MachineVitals: ObservableObject {
         return (user + system + nice, user + system + idle + nice)
     }
 
+    /// Memory in use, counted as Activity Monitor does: app memory (internal pages minus the
+    /// purgeable ones), wired and compressed.
+    private static func memoryUsed() -> UInt64? {
+        var info = vm_statistics64()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        let page = UInt64(getpagesize())
+        let app = UInt64(info.internal_page_count) - min(UInt64(info.internal_page_count), UInt64(info.purgeable_count))
+        return (app + UInt64(info.wire_count) + UInt64(info.compressor_page_count)) * page
+    }
+
     /// The internal battery: its charge and whether the Mac is plugged in. Nil on a desktop Mac.
     private static func readBattery() -> (percent: Int, onPower: Bool)? {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -242,7 +296,7 @@ final class MachineVitals: ObservableObject {
         for entry in deltas.sorted(by: { $0.delta > $1.delta }) {
             let name = Self.displayName(pid: entry.pid)
             if !name.isEmpty, !names.contains(name) { names.append(name) }
-            if names.count == 2 { break }
+            if names.count == 3 { break }
         }
         return names
         #endif
