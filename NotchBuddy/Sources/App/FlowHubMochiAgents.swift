@@ -127,7 +127,6 @@ struct HubMochisTeamPage: View {
     @State private var removing: BrainMochi?
     @State private var presets: [BrainMochiPreset] = []
     @State private var askingURLs: BrainMochiPreset?
-    @State private var acting: Set<String> = []
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
@@ -231,22 +230,6 @@ struct HubMochisTeamPage: View {
         panel.prompt = String(localized: "hub.mochis.pick-repo-button")
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         return url.path
-    }
-
-    /// The click: open the draft PR, post the review or the reply — or drop it.
-    private func act(_ m: BrainMochi, _ w: BrainMochiWaiting, apply: Bool) {
-        acting.insert(w.t)
-        notice = nil
-        Task {
-            struct Reply: Decodable { let state: String; let url: String?; let error: String? }
-            let r = try? await BrainRunner.shared.run(["mochi", apply ? "apply" : "discard", m.id, w.t, "--json"], as: Reply.self)
-            if apply, r?.state == "applied", let url = r?.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
-            if r?.state == "failed" || r == nil {
-                notice = String(format: String(localized: "mochi.proposal.failed %@"), r?.error ?? String(localized: "hub.mochis.error"))
-            }
-            acting.remove(w.t)
-            await load()
-        }
     }
 
     static func proposalText(_ w: BrainMochiWaiting) -> String {
@@ -363,28 +346,10 @@ struct HubMochisTeamPage: View {
                 }
             }
             ForEach(m.waiting ?? []) { w in
-                HStack(spacing: 10) {
-                    Image(systemName: w.proposal.type == "pr" ? "arrow.triangle.pull" : "text.bubble")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Color(hex: m.color))
-                    Text(verbatim: Self.proposalText(w))
-                        .font(.system(size: 12.5, weight: .medium))
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    if acting.contains(w.t) {
-                        ProgressView().controlSize(.mini)
-                    } else {
-                        Button(String(localized: "mochi.proposal.discard")) { act(m, w, apply: false) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(HubTheme.secondary)
-                        Button(Self.applyLabel(w.proposal.type)) { act(m, w, apply: true) }
-                            .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: m.color)))
-                    }
+                MochiProposalRow(mochi: m, waiting: w) { error in
+                    notice = error
+                    Task { await load() }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(hex: m.color).opacity(0.1)))
             }
             HubDivider()
             HStack(spacing: 14) {
@@ -486,6 +451,7 @@ struct HubMochisResultsPage: View {
     @State private var entries: [Entry] = []
     @State private var loading = true
     @State private var open: String?
+    @State private var notice: String?
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-results"),
@@ -496,11 +462,18 @@ struct HubMochisResultsPage: View {
                 HubEmptyState(text: String(localized: "hub.mochis.results-empty"), state: .sleeping, color: "#A78BFA")
             } else {
                 VStack(spacing: 12) {
+                    if let notice {
+                        Text(notice).font(.system(size: 12)).foregroundColor(HubTheme.body)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     ForEach(entries) { e in entryCard(e) }
                 }
             }
         }
         .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: MochiResultsFocus.changed)) { _ in
+            Task { await load() }
+        }
     }
 
     private func load() async {
@@ -512,7 +485,12 @@ struct HubMochisResultsPage: View {
             }
         }
         entries = out.sorted { $0.run.t > $1.run.t }
-        if open == nil { open = entries.first?.id }
+        if let f = MochiResultsFocus.file, let e = entries.first(where: { $0.run.file == f }) {
+            open = e.id
+            MochiResultsFocus.file = nil
+        } else if open == nil {
+            open = entries.first?.id
+        }
         loading = false
     }
 
@@ -541,6 +519,13 @@ struct HubMochisResultsPage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // what it proposes waits here too, open or not: no need to go back to the team
+            if let w = e.mochi.waiting?.first(where: { $0.t == e.run.t }) {
+                MochiProposalRow(mochi: e.mochi, waiting: w) { error in
+                    notice = error
+                    Task { await load() }
+                }
+            }
             if isOpen, let file = e.run.file, let text = try? String(contentsOfFile: file, encoding: .utf8) {
                 HubDivider()
                 MochiMarkdown(text: text)
@@ -553,6 +538,68 @@ struct HubMochisResultsPage: View {
                 }
             }
         }
+    }
+}
+
+/// A repo Mochi's proposal waiting for the click: what it is, Discard, and the button that does it
+/// (open the draft PR, post the review or the reply). On the team and on its result.
+struct MochiProposalRow: View {
+    let mochi: BrainMochi
+    let waiting: BrainMochiWaiting
+    /// Called when brain has answered: an error to show, or nil
+    let done: (String?) -> Void
+    @State private var acting = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: waiting.proposal.type == "pr" ? "arrow.triangle.pull" : "text.bubble")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(hex: mochi.color))
+            Text(verbatim: HubMochisTeamPage.proposalText(waiting))
+                .font(.system(size: 12.5, weight: .medium))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if acting {
+                ProgressView().controlSize(.mini)
+            } else {
+                Button(String(localized: "mochi.proposal.discard")) { act(apply: false) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(HubTheme.secondary)
+                Button(HubMochisTeamPage.applyLabel(waiting.proposal.type)) { act(apply: true) }
+                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: mochi.color)))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(hex: mochi.color).opacity(0.1)))
+    }
+
+    /// The click: open the draft PR, post the review or the reply — or drop it.
+    private func act(apply: Bool) {
+        acting = true
+        let (id, t) = (mochi.id, waiting.t)
+        Task {
+            struct Reply: Decodable { let state: String; let url: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["mochi", apply ? "apply" : "discard", id, t, "--json"], as: Reply.self)
+            if apply, r?.state == "applied", let url = r?.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
+            let failed = r?.state == "failed" || r == nil
+            acting = false
+            done(failed ? String(format: String(localized: "mochi.proposal.failed %@"), r?.error ?? String(localized: "hub.mochis.error")) : nil)
+        }
+    }
+}
+
+/// The result the notch's Read asked for: the Results page opens it.
+@MainActor
+enum MochiResultsFocus {
+    static var file: String?
+    static let changed = Notification.Name("CoucouMochiResultsFocus")
+
+    static func show(_ file: String?) {
+        self.file = file
+        FlowHubController.shared.show(.mochisResults)
+        NotificationCenter.default.post(name: changed, object: nil)
     }
 }
 
@@ -1142,6 +1189,16 @@ private struct MochiMarkdown: View {
                     .fixedSize(horizontal: false, vertical: true)
                 case .rule:
                     HubDivider().padding(.vertical, 4)
+                case .code:
+                    // a fenced block (a repo Mochi quotes code): as it is, in mono, scrolling sideways
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        Text(verbatim: b.text)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(HubTheme.body)
+                            .fixedSize(horizontal: true, vertical: true)
+                            .padding(10)
+                    }
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.05)))
                 }
             }
         }
@@ -1149,20 +1206,34 @@ private struct MochiMarkdown: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    enum Kind { case title, bullet, paragraph, quote, rule }
+    enum Kind { case title, bullet, paragraph, quote, rule, code }
     struct Block { let kind: Kind; let text: String }
 
     private var blocks: [Block] {
-        text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { raw in
+        var out: [Block] = []
+        var fence: [String]? = nil
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { return nil }
-            if line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 { return Block(kind: .rule, text: "") }
-            if line.hasPrefix(">") { return Block(kind: .quote, text: line.dropFirst().trimmingCharacters(in: .whitespaces)) }
-            if line.hasPrefix("#") { return Block(kind: .title, text: line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)) }
-            if line.hasPrefix("- ") || line.hasPrefix("* ") { return Block(kind: .bullet, text: String(line.dropFirst(2))) }
-            if let r = line.range(of: #"^\d+\. "#, options: .regularExpression) { return Block(kind: .bullet, text: String(line[r.upperBound...])) }
-            return Block(kind: .paragraph, text: line)
+            if line.hasPrefix("```") {
+                if let f = fence { out.append(Block(kind: .code, text: f.joined(separator: "\n"))); fence = nil }
+                else { fence = [] }
+                continue
+            }
+            if fence != nil { fence!.append(String(raw)); continue }
+            if let b = Self.block(line) { out.append(b) }
         }
+        if let f = fence, !f.isEmpty { out.append(Block(kind: .code, text: f.joined(separator: "\n"))) }
+        return out
+    }
+
+    private static func block(_ line: String) -> Block? {
+        if line.isEmpty { return nil }
+        if line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 { return Block(kind: .rule, text: "") }
+        if line.hasPrefix(">") { return Block(kind: .quote, text: line.dropFirst().trimmingCharacters(in: .whitespaces)) }
+        if line.hasPrefix("#") { return Block(kind: .title, text: line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)) }
+        if line.hasPrefix("- ") || line.hasPrefix("* ") { return Block(kind: .bullet, text: String(line.dropFirst(2))) }
+        if let r = line.range(of: #"^\d+\. "#, options: .regularExpression) { return Block(kind: .bullet, text: String(line[r.upperBound...])) }
+        return Block(kind: .paragraph, text: line)
     }
 
     private func inline(_ s: String) -> AttributedString {

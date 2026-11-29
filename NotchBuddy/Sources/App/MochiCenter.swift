@@ -242,9 +242,11 @@ final class MochiCenter: ObservableObject {
         close()
     }
 
+    /// Opens this very result in Mochis › Results (with its button, when it waits for a click).
     func read() {
+        let file = finished?.file
         close()
-        FlowHubController.shared.show(.mochisResults)
+        MochiResultsFocus.show(file)
     }
 
     /// The click on a repo Mochi's work: brain pushes its branch and opens the draft PR, or posts
