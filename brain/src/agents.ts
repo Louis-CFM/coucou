@@ -194,7 +194,35 @@ export interface RepoRunInput {
   sh?: Sh;
 }
 
-export interface RepoRunOutput { summary: string; proposal: Proposal | null; changed: boolean }
+export interface RepoRunOutput { summary: string; proposal: Proposal | null; changed: boolean; usage?: RunUsage }
+
+/**
+ * What a run cost, from Claude Code's JSON answer: tokens by kind and its price in USD at API rates
+ * (on a Claude subscription nothing is billed, but the number says what the run weighs). Summed when
+ * a run asks Claude Code more than once.
+ */
+export interface RunUsage { costUsd: number; input: number; cacheWrite: number; cacheRead: number; output: number; turns: number }
+
+export function usageOf(json: unknown): RunUsage | undefined {
+  if (!json || typeof json !== "object") return undefined;
+  const j = json as { total_cost_usd?: unknown; num_turns?: unknown; usage?: Record<string, unknown> };
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  if (j.total_cost_usd === undefined && !j.usage) return undefined;
+  const u = j.usage ?? {};
+  return {
+    costUsd: n(j.total_cost_usd), input: n(u.input_tokens), cacheWrite: n(u.cache_creation_input_tokens),
+    cacheRead: n(u.cache_read_input_tokens), output: n(u.output_tokens), turns: n(j.num_turns),
+  };
+}
+
+export function addUsage(a: RunUsage | undefined, b: RunUsage | undefined): RunUsage | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return {
+    costUsd: a.costUsd + b.costUsd, input: a.input + b.input, cacheWrite: a.cacheWrite + b.cacheWrite,
+    cacheRead: a.cacheRead + b.cacheRead, output: a.output + b.output, turns: a.turns + b.turns,
+  };
+}
 
 /** What the repo Mochi may use: no network, no gh, no push. */
 export function toolFlags(tools: "write" | "read"): string[] {
@@ -262,6 +290,11 @@ export function languageRule(config: BrainConfig): string {
   ].join("\n");
 }
 
+/** A run that failed after Claude Code worked: the error, and what it cost. */
+export class UsageError extends Error {
+  constructor(readonly usage: RunUsage | undefined, message: string) { super(message); }
+}
+
 /** A report a Mochi can propose: its sections (## …), or at least a real text, not a line about a command. */
 export function looksLikeReport(text: string): boolean {
   return /^#{1,3}\s+\S/m.test(text) || text.trim().length >= 400;
@@ -296,6 +329,7 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
   if (!ok(add)) throw new Error(`git worktree : ${add.stderr.trim().slice(0, 300)}`);
   let keepBranch = false;
 
+  let usage: RunUsage | undefined;
   try {
     const ask = (prompt: string, resume?: string) => {
       const r = sh("claude", [
@@ -307,6 +341,7 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
       if (r.status !== 0) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr || r.stdout).slice(0, 300)}`);
       try {
         const j = JSON.parse(r.stdout) as { result?: unknown; session_id?: unknown };
+        usage = addUsage(usage, usageOf(j));
         return { text: String(j.result ?? "").trim(), session: typeof j.session_id === "string" ? j.session_id : undefined };
       } catch {
         return { text: r.stdout.trim(), session: undefined };
@@ -317,7 +352,7 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
     // finished in the background, say), it is asked for the whole report once more; then it gives up.
     if (!looksLikeReport(summary) && session) summary = ask(REPORT_AGAIN, session).text;
     if (!looksLikeReport(summary)) {
-      throw new Error(`pas de compte rendu complet, rien n'est proposé : « ${summary.replace(/\s+/g, " ").slice(0, 120)} »`);
+      throw new UsageError(usage, `pas de compte rendu complet, rien n'est proposé : « ${summary.replace(/\s+/g, " ").slice(0, 120)} »`);
     }
 
     let changed = false;
@@ -341,7 +376,11 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
       proposal = { type: "pr", branch, base, title, body: `${withoutNotes(summary)}${closes}\n\n---\nPrepared by the ${input.name} Mochi in Coucou, reviewed before opening.` };
     }
     keepBranch = proposal?.type === "pr";
-    return { summary, proposal, changed };
+    return { summary, proposal, changed, usage };
+  } catch (e) {
+    // what a failed run cost still counts
+    if (e instanceof UsageError || !usage) throw e;
+    throw new UsageError(usage, (e as Error).message);
   } finally {
     // the copy goes; the branch stays only when it carries a PR to open (a review or a failed run leaves none)
     sh("git", ["worktree", "remove", "--force", wt], { cwd: repo });

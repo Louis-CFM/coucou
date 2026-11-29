@@ -30,8 +30,8 @@ import { maskSecrets } from "./mask.js";
 import { searchFts } from "./fts.js";
 import { findPreset, PRESETS, type Preset, type PresetOn } from "./presets.js";
 import {
-  applyProposal, checkUrls, commitsSince, discardProposal, GitHubError, markSeen, nextItem, readProposalStates, readSeen, runInRepo,
-  setProposalState, watchReport, type Fetcher, type Proposal, type ProposalState, type Sh, type WorkItem,
+  addUsage, applyProposal, checkUrls, commitsSince, discardProposal, GitHubError, UsageError, usageOf, markSeen, nextItem, readProposalStates, readSeen, runInRepo,
+  setProposalState, watchReport, type Fetcher, type Proposal, type ProposalState, type RunUsage, type Sh, type WorkItem,
 } from "./agents.js";
 
 export type MochiLevel = "lire" | "brouillon" | "demander";
@@ -93,6 +93,8 @@ export interface MochiRun {
   ms: number;
   file?: string;            // the result (Markdown)
   error?: string;
+  /** Tokens and price at API rates, from Claude Code (absent for runs without a model, or before 0.8.1) */
+  usage?: RunUsage;
 }
 
 export interface MochiStatus extends Omit<Mochi, "instructions"> {
@@ -105,7 +107,8 @@ export interface MochiStatus extends Omit<Mochi, "instructions"> {
 }
 
 /** Calls the model. Injected in tests. */
-export type MochiLLM = (prompt: string, m: Mochi) => string;
+/** A brief Mochi's model: its text, or its text and what it cost. */
+export type MochiLLM = (prompt: string, m: Mochi) => string | { text: string; usage?: RunUsage };
 
 const LOCK_MINUTES = 20;
 /** A repo Mochi can work for up to an hour */
@@ -423,6 +426,25 @@ export function isDue(m: Mochi, runs: MochiRun[], now: Date): boolean {
   return runsToday(runs, now) < m.budget;
 }
 
+/** What each Mochi weighed over the last [days]: runs with a known cost, their average and total, in USD at API rates. */
+export function usageSummary(config: BrainConfig, days = 30, now = new Date()) {
+  const since = now.getTime() - days * 86_400_000;
+  return loadMochis(config).map(m => {
+    const runs = readRuns(config, m.id).filter(r => r.status !== "skipped" && Date.parse(r.t) >= since);
+    const priced = runs.filter(r => r.usage);
+    const total = priced.reduce<RunUsage | undefined>((a, r) => addUsage(a, r.usage), undefined);
+    return {
+      id: m.id, name: m.name, model: m.model, kind: m.kind, runs: runs.length, priced: priced.length,
+      avgUsd: priced.length ? total!.costUsd / priced.length : null,
+      totalUsd: total?.costUsd ?? 0,
+      avgTokens: priced.length ? {
+        input: total!.input / priced.length, cacheWrite: total!.cacheWrite / priced.length,
+        cacheRead: total!.cacheRead / priced.length, output: total!.output / priced.length, turns: total!.turns / priced.length,
+      } : null,
+    };
+  });
+}
+
 export function mochiStatuses(config: BrainConfig, now = new Date()): MochiStatus[] {
   return loadMochis(config).map(m => {
     const runs = readRuns(config, m.id);
@@ -600,7 +622,10 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
       ], { input: prompt, cwd: tmp, timeout: 360_000, maxBuffer: 20 * 1024 * 1024, encoding: "utf8", env });
       if (r.error) throw new Error(`claude : ${r.error.message}`);
       if (r.status !== 0) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr ?? "").slice(0, 300)}`);
-      try { return String(JSON.parse(r.stdout).result ?? r.stdout); } catch { return r.stdout; }
+      try {
+        const j = JSON.parse(r.stdout);
+        return { text: String(j.result ?? r.stdout), usage: usageOf(j) };
+      } catch { return r.stdout; }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -612,7 +637,7 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
 export interface RunResult extends MochiRun { output?: string }
 
 /** Runs a repo Mochi on one work item. Injected in tests. */
-export type RepoRunner = (m: Mochi, item: WorkItem, stamp: string) => { summary: string; proposal: Proposal | null };
+export type RepoRunner = (m: Mochi, item: WorkItem, stamp: string) => { summary: string; proposal: Proposal | null; usage?: RunUsage };
 
 export function repoRunner(config: BrainConfig, sh?: Sh): RepoRunner {
   return (m, item, stamp) => runInRepo({
@@ -693,16 +718,20 @@ export function runMochi(config: BrainConfig, id: string, opts: {
   try {
     let output: string;
     let proposal: Proposal | null = null;
+    let usage: RunUsage | undefined;
     if (m.kind === "repo") {
       const res = (opts.repoRun ?? repoRunner(config, opts.sh))(m, item!, stamp);
       output = res.summary.trim();
       proposal = res.proposal;
+      usage = res.usage;
     } else {
       const lastOk = [...runs].reverse().find(r => r.status === "ok");
       const weekly = parseSchedule(m.schedule)?.days === "weekly";
       const floor = now.getTime() - (weekly ? 8 * 24 : 72) * 3_600_000;
       const since = new Date(lastOk ? Math.max(Date.parse(lastOk.t), floor) : now.getTime() - (weekly ? 7 * 24 : 24) * 3_600_000);
-      output = (opts.llm ?? claudeLLM(config))(buildPrompt(config, m, since, now, opts.mail), m).trim();
+      const said = (opts.llm ?? claudeLLM(config))(buildPrompt(config, m, since, now, opts.mail), m);
+      output = (typeof said === "string" ? said : said.text).trim();
+      if (typeof said !== "string") usage = said.usage;
     }
     if (!output) throw new Error("réponse vide");
     const file = path.join(dir, `${stamp}.md`);
@@ -710,12 +739,14 @@ export function runMochi(config: BrainConfig, id: string, opts: {
     const r: RunResult = {
       t: now.toISOString(), trigger, status: "ok", ms: Date.now() - t0, file,
       ...(input ? { input } : {}), ...(itemMeta ? { item: itemMeta } : {}), ...(proposal ? { proposal } : {}),
+      ...(usage ? { usage } : {}),
     };
     logRun(config, id, r);
     return { ...r, output };
   } catch (e) {
     const r: MochiRun = {
       t: now.toISOString(), trigger, status: "error", ms: Date.now() - t0, error: (e as Error).message.slice(0, 300),
+      ...(e instanceof UsageError && e.usage ? { usage: e.usage } : {}),
       ...(input ? { input } : {}), ...(itemMeta ? { item: itemMeta } : {}),
     };
     logRun(config, id, r);

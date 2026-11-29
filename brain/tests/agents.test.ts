@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import type { BrainConfig } from "../src/config.js";
 import {
   addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
-  presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, type RepoRunner,
+  presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, usageSummary, type RepoRunner,
 } from "../src/mochis.js";
 import {
   applyProposal, checkRepo, githubRepo, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
@@ -259,6 +259,28 @@ describe("repo Mochis", () => {
     const { sh, calls } = fakeSh({ "gh pr create": "https://github.com/me/app/pull/8\n" });
     applyProposal(repo, { type: "pr", branch: "mochi/night-shift/x", base: "main", title: "brain: version", body: pr }, sh);
     expect(calls.find(c => c.cmd === "gh")!.input).not.toContain("Notes pour moi");
+  });
+
+  it("a run keeps what it cost, summed over its questions to Claude Code", () => {
+    const item = { type: "pr" as const, key: "pr#7@a", number: 7, title: "Fix", body: "" };
+    const answers = [
+      { result: "Tests finished in the background.", session_id: "s1", total_cost_usd: 0.4, num_turns: 18,
+        usage: { input_tokens: 900, cache_creation_input_tokens: 60000, cache_read_input_tokens: 700000, output_tokens: 9000 } },
+      { result: "## Summary\nGood.", session_id: "s1", total_cost_usd: 0.05, num_turns: 1,
+        usage: { input_tokens: 100, cache_creation_input_tokens: 2000, cache_read_input_tokens: 80000, output_tokens: 600 } },
+    ];
+    const sh: Sh = (cmd) => cmd === "claude" ? { status: 0, stderr: "", stdout: JSON.stringify(answers.shift()) } : { status: 0, stdout: "", stderr: "" };
+    const out = runInRepo({ config, id: "pr-reviewer", name: "PR Reviewer", repo, instructions: "Review", tools: "read", model: "sonnet",
+      item, stamp: "s", system: "", env: {}, sh });
+    expect(out.usage).toEqual({ costUsd: 0.45, input: 1000, cacheWrite: 62000, cacheRead: 780000, output: 9600, turns: 19 });
+
+    // stored with the run, and summed per Mochi
+    const m = addPreset(config, "pr-reviewer", { repo });
+    runMochi(config, m.id, { item, repoRun: () => ({ summary: "## Summary\nok", proposal: null, usage: out.usage }), now: at("2026-11-30T10:00:00") });
+    expect(readRuns(config, m.id).at(-1)!.usage!.costUsd).toBeCloseTo(0.45);
+    const sum = usageSummary(config, 30, at("2026-11-30T12:00:00")).find(x => x.id === m.id)!;
+    expect(sum).toMatchObject({ runs: 1, priced: 1, totalUsd: 0.45 });
+    expect(sum.avgUsd).toBeCloseTo(0.45);
   });
 
   it("works with no network tools at all", () => {
