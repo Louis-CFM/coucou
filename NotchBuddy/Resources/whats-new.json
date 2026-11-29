@@ -2,6 +2,128 @@
   "about": "What's new, shown once in the notch after Coucou updates itself (WhatsNew.swift). Every Mac release adds its entry here, in the 16 languages, before release.sh: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.0",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Ready-made Mochis",
+            "fr": "Des Mochis prêts à l'emploi",
+            "es": "Mochis listos para usar",
+            "pt-BR": "Mochis prontos para usar",
+            "ru": "Готовые Mochi",
+            "zh-Hans": "现成的 Mochi",
+            "hi": "तैयार Mochis",
+            "ar": "Mochis جاهزة",
+            "bn": "তৈরি Mochis",
+            "id": "Mochi siap pakai",
+            "de": "Fertige Mochis",
+            "tr": "Hazır Mochi'ler",
+            "th": "Mochi พร้อมใช้",
+            "zh-Hant": "現成的 Mochi",
+            "ko": "바로 쓰는 Mochi",
+            "ja": "すぐ使えるMochi"
+          },
+          "detail": {
+            "en": "Nine agents for your repos: night fixes, PR reviews, CI, triage, prod watch.",
+            "fr": "Neuf agents pour tes repos : correctifs la nuit, reviews de PR, CI, tri, surveillance.",
+            "es": "Nueve agentes para tus repos: arreglos de noche, revisiones de PR, CI, triaje, vigilancia.",
+            "pt-BR": "Nove agentes para seus repos: correções à noite, revisões de PR, CI, triagem, monitoramento.",
+            "ru": "Девять агентов для репозиториев: ночные фиксы, ревью PR, CI, разбор issues, мониторинг.",
+            "zh-Hans": "九个用于仓库的智能体：夜间修复、PR 审查、CI、分类、线上监控。",
+            "hi": "आपके repos के लिए नौ एजेंट: रात में फ़िक्स, PR रिव्यू, CI, ट्रायाज, प्रोड निगरानी।",
+            "ar": "تسعة وكلاء لمستودعاتك: إصلاحات ليلية، مراجعة PR، CI، فرز، مراقبة الإنتاج.",
+            "bn": "তোমার repo-র জন্য নয়টি এজেন্ট: রাতে ফিক্স, PR রিভিউ, CI, ট্রায়াজ, প্রোড নজরদারি।",
+            "id": "Sembilan agen untuk repo-mu: perbaikan malam, review PR, CI, triase, pantau produksi.",
+            "de": "Neun Agenten für deine Repos: nächtliche Fixes, PR-Reviews, CI, Triage, Prod-Überwachung.",
+            "tr": "Depoların için dokuz ajan: gece düzeltmeleri, PR incelemesi, CI, ayıklama, canlı izleme.",
+            "th": "เอเจนต์เก้าตัวสำหรับรีโพ: แก้บั๊กตอนกลางคืน รีวิว PR, CI คัดแยก issue เฝ้าระบบจริง",
+            "zh-Hant": "九個用於儲存庫的代理：夜間修復、PR 審查、CI、分類、線上監控。",
+            "ko": "저장소를 위한 에이전트 9개: 밤샘 수정, PR 리뷰, CI, 이슈 분류, 서비스 감시.",
+            "ja": "リポジトリ用の9体のエージェント：夜間修正、PRレビュー、CI、トリアージ、本番監視。"
+          }
+        },
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Nothing leaves without your click",
+            "fr": "Rien ne part sans ton clic",
+            "es": "Nada sale sin tu clic",
+            "pt-BR": "Nada sai sem o seu clique",
+            "ru": "Ничего не уходит без твоего клика",
+            "zh-Hans": "没有你的点击，什么都不会发出",
+            "hi": "आपके क्लिक के बिना कुछ नहीं जाता",
+            "ar": "لا يخرج شيء دون نقرتك",
+            "bn": "তোমার ক্লিক ছাড়া কিছুই যায় না",
+            "id": "Tak ada yang keluar tanpa klikmu",
+            "de": "Nichts geht ohne deinen Klick raus",
+            "tr": "Tıklaman olmadan hiçbir şey çıkmaz",
+            "th": "ไม่มีอะไรออกไปถ้าคุณไม่คลิก",
+            "zh-Hant": "沒有你的點擊，什麼都不會送出",
+            "ko": "클릭 없이는 아무것도 나가지 않아요",
+            "ja": "クリックするまで何も出ていきません"
+          },
+          "detail": {
+            "en": "A draft PR, a review or a reply waits in the notch until you click.",
+            "fr": "Une PR en brouillon, une review ou une réponse attend ton clic dans le notch.",
+            "es": "Una PR en borrador, una revisión o una respuesta espera tu clic en el notch.",
+            "pt-BR": "Uma PR em rascunho, uma revisão ou uma resposta espera seu clique no notch.",
+            "ru": "Черновик PR, ревью или ответ ждут твоего клика в вырезе.",
+            "zh-Hans": "草稿 PR、审查或回复会在刘海里等你点击。",
+            "hi": "ड्राफ़्ट PR, रिव्यू या जवाब नॉच में आपके क्लिक का इंतज़ार करता है।",
+            "ar": "طلب دمج مسودة أو مراجعة أو رد ينتظر نقرتك في النتوء.",
+            "bn": "খসড়া PR, রিভিউ বা উত্তর নচে তোমার ক্লিকের অপেক্ষায় থাকে।",
+            "id": "PR draf, review, atau balasan menunggu klikmu di notch.",
+            "de": "Ein Entwurfs-PR, ein Review oder eine Antwort wartet in der Notch auf deinen Klick.",
+            "tr": "Taslak PR, inceleme ya da yanıt çentikte tıklamanı bekler.",
+            "th": "PR ฉบับร่าง รีวิว หรือคำตอบ จะรอคุณคลิกในรอยบาก",
+            "zh-Hant": "草稿 PR、審查或回覆會在瀏海裡等你點擊。",
+            "ko": "초안 PR, 리뷰, 답변이 노치에서 클릭을 기다려요.",
+            "ja": "下書きPR、レビュー、返信はクリックするまでノッチで待ちます。"
+          }
+        },
+        {
+          "icon": "paint",
+          "title": {
+            "en": "Nine new outfits",
+            "fr": "Neuf nouvelles tenues",
+            "es": "Nueve atuendos nuevos",
+            "pt-BR": "Nove roupas novas",
+            "ru": "Девять новых нарядов",
+            "zh-Hans": "九套新装扮",
+            "hi": "नौ नए आउटफ़िट",
+            "ar": "تسعة أزياء جديدة",
+            "bn": "নয়টি নতুন পোশাক",
+            "id": "Sembilan kostum baru",
+            "de": "Neun neue Outfits",
+            "tr": "Dokuz yeni kıyafet",
+            "th": "ชุดใหม่เก้าแบบ",
+            "zh-Hant": "九套新裝扮",
+            "ko": "새 옷 9가지",
+            "ja": "新しい衣装が9つ"
+          },
+          "detail": {
+            "en": "Headlamp, monocle, knight helm, straw hat… in Mochi's wardrobe too.",
+            "fr": "Lampe frontale, monocle, heaume, chapeau de paille… aussi dans la garde-robe.",
+            "es": "Linterna frontal, monóculo, yelmo, sombrero de paja… también en el armario.",
+            "pt-BR": "Lanterna, monóculo, elmo, chapéu de palha… também no guarda-roupa.",
+            "ru": "Фонарик, монокль, шлем рыцаря, соломенная шляпа… и в гардеробе Mochi.",
+            "zh-Hans": "头灯、单片眼镜、骑士头盔、草帽……衣柜里也有。",
+            "hi": "हेडलैंप, मोनोकल, नाइट हेलमेट, स्ट्रॉ हैट… Mochi की अलमारी में भी।",
+            "ar": "مصباح رأس، مونوكل، خوذة فارس، قبعة قش… في خزانة Mochi أيضًا.",
+            "bn": "হেডল্যাম্প, মনোকল, নাইটের হেলমেট, খড়ের টুপি… Mochi-র আলমারিতেও।",
+            "id": "Lampu kepala, monokel, helm ksatria, topi jerami… juga di lemari Mochi.",
+            "de": "Stirnlampe, Monokel, Ritterhelm, Strohhut… auch in Mochis Kleiderschrank.",
+            "tr": "Kafa lambası, monokl, şövalye miğferi, hasır şapka… Mochi'nin gardırobunda da.",
+            "th": "ไฟฉายคาดหัว โมโนเคิล หมวกอัศวิน หมวกฟาง… อยู่ในตู้เสื้อผ้าของ Mochi ด้วย",
+            "zh-Hant": "頭燈、單片眼鏡、騎士頭盔、草帽……衣櫃裡也有。",
+            "ko": "헤드램프, 외알 안경, 기사 투구, 밀짚모자… Mochi 옷장에도 있어요.",
+            "ja": "ヘッドランプ、モノクル、騎士の兜、麦わら帽子…Mochiの衣装棚にも。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.7.0",
       "items": [
         {

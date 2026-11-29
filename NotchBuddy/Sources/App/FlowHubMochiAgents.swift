@@ -24,6 +24,23 @@ struct BrainMochiMailRef: Decodable, Equatable {
     }
 }
 
+/// What a repo Mochi worked on: an issue, a pull request, a CI run.
+struct BrainMochiItem: Decodable, Equatable {
+    let type: String
+    let number: Int?
+    let title: String
+    let url: String?
+}
+
+/// What a repo Mochi made and that waits for a click: open the draft PR, post the review, post the reply.
+struct BrainMochiProposal: Decodable, Equatable {
+    /// "pr", "review" or "issue-comment"
+    let type: String
+    let title: String?
+    let pr: Int?
+    let issue: Int?
+}
+
 struct BrainMochiRun: Decodable, Identifiable {
     let t: String
     let trigger: String
@@ -32,14 +49,34 @@ struct BrainMochiRun: Decodable, Identifiable {
     let ms: Int
     let file: String?
     let error: String?
+    var item: BrainMochiItem? = nil
+    var proposal: BrainMochiProposal? = nil
     var id: String { t + status }
+}
+
+struct BrainMochiWaiting: Decodable, Identifiable {
+    let t: String
+    let proposal: BrainMochiProposal
+    let item: BrainMochiItem?
+    var id: String { t }
 }
 
 struct BrainMochi: Decodable, Identifiable {
     let id: String
     let name: String
-    /// "brief" (its schedule) or "mail" (a mail that arrived)
+    /// "brief" (its schedule), "mail" (a mail that arrived), "repo" (works in a copy of a
+    /// repository), "watch" (Prod Watch: checks addresses)
     let kind: String?
+    /// The ready-made Mochi it was made from, if any
+    var preset: String? = nil
+    /// A repo Mochi's repository
+    var repo: String? = nil
+    /// What starts it: schedule, manual, issue-label, ci-failed, pr-opened, issue-opened, watch
+    var on: String? = nil
+    var label: String? = nil
+    var urls: [String]? = nil
+    /// Proposals waiting for a click, newest first
+    var waiting: [BrainMochiWaiting]? = nil
     /// For a mail Mochi: "vip", "all", or words the sender or subject must contain
     let mail: String?
     let color: String
@@ -62,6 +99,9 @@ struct BrainMochiFull: Decodable {
     let id: String
     let name: String
     let kind: String?
+    var on: String? = nil
+    var repo: String? = nil
+    var urls: [String]? = nil
     let mail: String?
     let instructions: String
     let color: String
@@ -85,6 +125,8 @@ struct HubMochisTeamPage: View {
     @State private var notice: String?
     @State private var editing: MochiDraft?
     @State private var removing: BrainMochi?
+    @State private var presets: [BrainMochiPreset] = []
+    @State private var askingURLs: BrainMochiPreset?
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
@@ -103,6 +145,10 @@ struct HubMochisTeamPage: View {
                     Text(notice).font(.system(size: 12)).foregroundColor(HubTheme.body)
                 }
                 ForEach(list.mochis) { m in mochiBlock(m) }
+                if !presets.isEmpty {
+                    MochiPresetGallery(presets: presets) { add($0) }
+                        .padding(.top, 10)
+                }
             } else {
                 HubEmptyState(text: failed ? String(localized: "hub.mochis.error") : String(localized: "hub.mochis.empty"), state: .sleeping, color: "#22D3EE")
             }
@@ -110,6 +156,12 @@ struct HubMochisTeamPage: View {
         .task { await load() }
         .sheet(item: $editing) { d in
             MochiEditor(draft: d) { editing = nil; Task { await load() } }
+        }
+        .sheet(item: $askingURLs) { p in
+            MochiURLsSheet(preset: p) { urls in
+                askingURLs = nil
+                if let urls { add(p, urls: urls) }
+            }
         }
         .alert(String(format: String(localized: "hub.mochis.remove-title"), removing?.name ?? ""),
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
@@ -144,7 +196,71 @@ struct HubMochisTeamPage: View {
         } catch {
             failed = true
         }
+        presets = (try? await BrainRunner.shared.run(["mochi", "presets", "--json"], as: [BrainMochiPreset].self)) ?? []
         loading = false
+    }
+
+    /// A ready-made Mochi: its repository (or the addresses it watches) first, then it's added, off.
+    private func add(_ p: BrainMochiPreset, urls: String? = nil) {
+        var args = ["mochi", "add", p.id, "--json"]
+        if p.needsRepo {
+            guard let repo = Self.pickRepository() else { return }
+            args += ["--repo", repo]
+        }
+        if p.kind == "watch" {
+            guard let urls else { askingURLs = p; return }
+            args += ["--urls", urls]
+        }
+        notice = nil
+        Task {
+            struct Reply: Decodable { let id: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(args, as: Reply.self)
+            if let e = r?.error { notice = e }
+            await load()
+        }
+    }
+
+    /// The folder of a git repository, chosen in an open panel.
+    static func pickRepository() -> String? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.message = String(localized: "hub.mochis.pick-repo")
+        panel.prompt = String(localized: "hub.mochis.pick-repo-button")
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return url.path
+    }
+
+    static func proposalText(_ w: BrainMochiWaiting) -> String {
+        switch w.proposal.type {
+        case "pr":     return String(format: String(localized: "hub.mochis.proposal-pr %@"), w.proposal.title ?? w.item?.title ?? "")
+        case "review": return String(format: String(localized: "hub.mochis.proposal-review %lld"), w.proposal.pr ?? 0)
+        default:       return String(format: String(localized: "hub.mochis.proposal-reply %lld"), w.proposal.issue ?? 0)
+        }
+    }
+
+    static func applyLabel(_ type: String) -> String {
+        switch type {
+        case "pr":     return String(localized: "mochi.proposal.open-pr")
+        case "review": return String(localized: "mochi.proposal.post-review")
+        default:       return String(localized: "mochi.proposal.post-reply")
+        }
+    }
+
+    /// What starts a Mochi, said in a tag.
+    static func startText(_ m: BrainMochi) -> String {
+        if m.kind == "mail" { return mailText(m.mail ?? "vip") }
+        switch m.on {
+        case "issue-label":
+            let label = String(format: String(localized: "hub.mochis.on-issue-label %@"), m.label ?? "mochi")
+            return m.schedule == "manual" ? label : label + " · " + scheduleText(m.schedule)
+        case "ci-failed":    return String(localized: "hub.mochis.on-ci-failed")
+        case "pr-opened":    return String(localized: "hub.mochis.on-pr-opened")
+        case "issue-opened": return String(localized: "hub.mochis.on-issue-opened")
+        case "watch":        return String(localized: "hub.mochis.on-watch")
+        default:             return scheduleText(m.schedule)
+        }
     }
 
     private func run(_ m: BrainMochi) {
@@ -198,18 +314,28 @@ struct HubMochisTeamPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: m.name).font(.system(size: 16, weight: .bold))
                     HStack(spacing: 8) {
-                        MochiTag(text: m.kind == "mail" ? Self.mailText(m.mail ?? "vip") : Self.scheduleText(m.schedule),
-                                 color: HubTheme.secondary)
-                        MochiTag(text: Self.levelText(m.level), color: Color(hex: "#34D399"))
-                        MochiTag(text: String(format: String(localized: "hub.mochis.budget"), m.runsToday, m.budget), color: HubTheme.secondary)
+                        MochiTag(text: Self.startText(m), color: HubTheme.secondary)
+                        if let repo = m.repo {
+                            MochiTag(text: URL(fileURLWithPath: repo).lastPathComponent, color: Color(hex: m.color))
+                        }
+                        if m.kind == "watch" {
+                            // Prod Watch asks nothing and has no budget: its addresses instead
+                            ForEach(m.urls ?? [], id: \.self) { u in
+                                MochiTag(text: URL(string: u)?.host ?? u, color: Color(hex: m.color))
+                            }
+                        } else {
+                            MochiTag(text: Self.levelText(m.level), color: Color(hex: "#34D399"))
+                            MochiTag(text: String(format: String(localized: "hub.mochis.budget"), m.runsToday, m.budget), color: HubTheme.secondary)
+                        }
                     }
-                    Text(statusLine(m, busy: busy))
+                    Text(m.kind == "watch" && m.last == nil ? String(localized: "hub.mochis.urls-note") : statusLine(m, busy: busy))
                         .font(.system(size: 12))
                         .foregroundColor(m.last?.status == "error" && !busy ? Color(hex: "#FF6B6B") : HubTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 10) {
+                    if m.kind != "watch" {
                     Button {
                         run(m)
                     } label: {
@@ -220,11 +346,18 @@ struct HubMochisTeamPage: View {
                     }
                     .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: m.color)))
                     .disabled(busy || m.runsToday >= m.budget)
+                    }
                     Toggle("", isOn: Binding(get: { m.enabled }, set: { setEnabled(m, $0) }))
                         .toggleStyle(.switch)
                         .controlSize(.mini)
                         .labelsHidden()
                         .help(m.enabled ? String(localized: "hub.mochis.turn-off") : String(localized: "hub.mochis.turn-on"))
+                }
+            }
+            ForEach(m.waiting ?? []) { w in
+                MochiProposalRow(mochi: m, waiting: w) { error in
+                    notice = error
+                    Task { await load() }
                 }
             }
             HubDivider()
@@ -245,7 +378,8 @@ struct HubMochisTeamPage: View {
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(Color(hex: m.color))
-                Text(m.access == "api" ? String(localized: "hub.mochis.access-api") : String(localized: "hub.mochis.access-subscription"))
+                Text(m.kind == "watch" ? String(localized: "hub.mochis.watch-no-ai")
+                     : m.access == "api" ? String(localized: "hub.mochis.access-api") : String(localized: "hub.mochis.access-subscription"))
                     .font(.system(size: 11.5))
                     .foregroundColor(HubTheme.muted)
                     .lineLimit(2)
@@ -285,6 +419,10 @@ struct HubMochisTeamPage: View {
 
     static func scheduleText(_ s: String) -> String {
         let parts = s.split(separator: " ")
+        if parts.count == 3, parts[0].lowercased() == "weekly",
+           let dow = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].firstIndex(of: parts[1].lowercased()) {
+            return String(format: String(localized: "hub.mochis.schedule-weekly %@ %@"), Calendar.current.weekdaySymbols[dow], String(parts[2]))
+        }
         guard parts.count == 2 else { return String(localized: "hub.mochis.schedule-manual") }
         let time = String(parts[1])
         switch parts[0].lowercased() {
@@ -323,6 +461,7 @@ struct HubMochisResultsPage: View {
     @State private var entries: [Entry] = []
     @State private var loading = true
     @State private var open: String?
+    @State private var notice: String?
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-results"),
@@ -333,11 +472,18 @@ struct HubMochisResultsPage: View {
                 HubEmptyState(text: String(localized: "hub.mochis.results-empty"), state: .sleeping, color: "#A78BFA")
             } else {
                 VStack(spacing: 12) {
+                    if let notice {
+                        Text(notice).font(.system(size: 12)).foregroundColor(HubTheme.body)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     ForEach(entries) { e in entryCard(e) }
                 }
             }
         }
         .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: MochiResultsFocus.changed)) { _ in
+            Task { await load() }
+        }
     }
 
     private func load() async {
@@ -349,7 +495,12 @@ struct HubMochisResultsPage: View {
             }
         }
         entries = out.sorted { $0.run.t > $1.run.t }
-        if open == nil { open = entries.first?.id }
+        if let f = MochiResultsFocus.file, let e = entries.first(where: { $0.run.file == f }) {
+            open = e.id
+            MochiResultsFocus.file = nil
+        } else if open == nil {
+            open = entries.first?.id
+        }
         loading = false
     }
 
@@ -378,6 +529,13 @@ struct HubMochisResultsPage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // what it proposes waits here too, open or not: no need to go back to the team
+            if let w = e.mochi.waiting?.first(where: { $0.t == e.run.t }) {
+                MochiProposalRow(mochi: e.mochi, waiting: w) { error in
+                    notice = error
+                    Task { await load() }
+                }
+            }
             if isOpen, let file = e.run.file, let text = try? String(contentsOfFile: file, encoding: .utf8) {
                 HubDivider()
                 MochiMarkdown(text: text)
@@ -393,6 +551,185 @@ struct HubMochisResultsPage: View {
     }
 }
 
+/// A repo Mochi's proposal waiting for the click: what it is, Discard, and the button that does it
+/// (open the draft PR, post the review or the reply). On the team and on its result.
+struct MochiProposalRow: View {
+    let mochi: BrainMochi
+    let waiting: BrainMochiWaiting
+    /// Called when brain has answered: an error to show, or nil
+    let done: (String?) -> Void
+    @State private var acting = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: waiting.proposal.type == "pr" ? "arrow.triangle.pull" : "text.bubble")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(hex: mochi.color))
+            Text(verbatim: HubMochisTeamPage.proposalText(waiting))
+                .font(.system(size: 12.5, weight: .medium))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if acting {
+                ProgressView().controlSize(.mini)
+            } else {
+                Button(String(localized: "mochi.proposal.discard")) { act(apply: false) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(HubTheme.secondary)
+                Button(HubMochisTeamPage.applyLabel(waiting.proposal.type)) { act(apply: true) }
+                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: mochi.color)))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(hex: mochi.color).opacity(0.1)))
+    }
+
+    /// The click: open the draft PR, post the review or the reply — or drop it.
+    private func act(apply: Bool) {
+        acting = true
+        let (id, t) = (mochi.id, waiting.t)
+        Task {
+            struct Reply: Decodable { let state: String; let url: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["mochi", apply ? "apply" : "discard", id, t, "--json"], as: Reply.self)
+            if apply, r?.state == "applied", let url = r?.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
+            let failed = r?.state == "failed" || r == nil
+            acting = false
+            done(failed ? String(format: String(localized: "mochi.proposal.failed %@"), r?.error ?? String(localized: "hub.mochis.error")) : nil)
+        }
+    }
+}
+
+/// The result the notch's Read asked for: the Results page opens it.
+@MainActor
+enum MochiResultsFocus {
+    static var file: String?
+    static let changed = Notification.Name("CoucouMochiResultsFocus")
+
+    static func show(_ file: String?) {
+        self.file = file
+        FlowHubController.shared.show(.mochisResults)
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
+}
+
+// MARK: - Ready-made Mochis
+
+/// `brain mochi presets --json`: one ready-made Mochi of the gallery.
+struct BrainMochiPreset: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let pitch: String
+    let color: String
+    let outfit: String
+    /// "brief", "repo" or "watch"
+    let kind: String
+    let needsRepo: Bool
+    /// The Mochi made from it, once added
+    let added: String?
+}
+
+/// The gallery under the team: the Mochis ready to add, each in its own outfit.
+struct MochiPresetGallery: View {
+    let presets: [BrainMochiPreset]
+    let add: (BrainMochiPreset) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HubLabel(String(localized: "hub.mochis.presets-title"))
+            Text(String(localized: "hub.mochis.presets-subtitle"))
+                .font(.system(size: 12.5))
+                .foregroundColor(HubTheme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                ForEach(presets) { p in card(p) }
+            }
+        }
+    }
+
+    private func card(_ p: BrainMochiPreset) -> some View {
+        HubCard(padding: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                HubLiveMochi(color: p.color, size: 46, state: .idle,
+                             outfit: Outfit(rawValue: p.outfit) ?? .none, wearsOutfit: true)
+                    .frame(width: 54, height: 52)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: p.name).font(.system(size: 14, weight: .bold))
+                    Text(verbatim: p.pitch)
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack {
+                Spacer()
+                if p.added != nil {
+                    Label(String(localized: "hub.mochis.preset-added"), systemImage: "checkmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(HubTheme.muted)
+                } else {
+                    Button {
+                        add(p)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus").font(.system(size: 9, weight: .bold))
+                            Text(String(localized: "hub.mochis.preset-add"))
+                        }
+                    }
+                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: p.color)))
+                }
+            }
+        }
+    }
+}
+
+/// Prod Watch's addresses, asked for before it is added.
+struct MochiURLsSheet: View {
+    let preset: BrainMochiPreset
+    let done: (String?) -> Void
+    @State private var urls = ""
+
+    private var valid: Bool {
+        urls.split(whereSeparator: { $0 == "," || $0.isWhitespace })
+            .contains { $0.hasPrefix("https://") || $0.hasPrefix("http://") }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                HubLiveMochi(color: preset.color, size: 44, state: .idle,
+                             outfit: Outfit(rawValue: preset.outfit) ?? .none, wearsOutfit: true)
+                    .frame(width: 52, height: 50)
+                Text(String(localized: "hub.mochis.urls-title"))
+                    .font(.system(size: 15, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HubField(placeholder: String(localized: "hub.mochis.urls-placeholder"), text: $urls) {
+                if valid { done(urls) }
+            }
+            Text(String(localized: "hub.mochis.urls-note"))
+                .font(.system(size: 11.5))
+                .foregroundColor(HubTheme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(String(localized: "hub.memory.settings.wipe.cancel")) { done(nil) }
+                    .buttonStyle(HubButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                Button(String(localized: "hub.mochis.preset-add")) { done(urls) }
+                    .buttonStyle(HubButtonStyle(primary: true))
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!valid)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+        .background(HubTheme.panel)
+        .preferredColorScheme(.dark)
+    }
+}
+
 // MARK: - Creating and editing a Mochi
 
 /// What `brain mochi from-pattern <id> --json` prints.
@@ -405,7 +742,7 @@ struct BrainMochiFromPattern: Decodable {
 }
 
 struct MochiDraft: Identifiable {
-    enum When: String, CaseIterable { case manual, daily, weekdays, mail }
+    enum When: String, CaseIterable { case manual, daily, weekdays, weekly, mail }
     enum MailFilter: String, CaseIterable { case vip, all, words }
     let id = UUID()
     var mochiId: String?
@@ -419,6 +756,16 @@ struct MochiDraft: Identifiable {
     var access = "subscription"
     var mailFilter: MailFilter = .vip
     var mailWords = ""
+    /// Weekly: the day, as Calendar counts it (1 = Sunday)
+    var weekday = 2
+    /// A ready-made Mochi's kind ("repo", "watch"), kept as it is; nil for brief and mail Mochis
+    var kind: String?
+    /// What starts it (issue-label, ci-failed, pr-opened, issue-opened, watch…), kept as it is
+    var on: String?
+    var repo: String?
+    var urls = ""
+
+    private static let days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
     init() {}
 
@@ -438,6 +785,8 @@ struct MochiDraft: Identifiable {
     init(_ m: BrainMochiFull) {
         mochiId = m.id; name = m.name; instructions = m.instructions
         color = m.color; outfit = m.outfit; budget = m.budget; access = m.access
+        if m.kind == "repo" || m.kind == "watch" { kind = m.kind }
+        on = m.on; repo = m.repo; urls = (m.urls ?? []).joined(separator: ", ")
         if m.kind == "mail" {
             when = .mail
             switch (m.mail ?? "vip").lowercased() {
@@ -448,7 +797,12 @@ struct MochiDraft: Identifiable {
             return
         }
         let parts = m.schedule.split(separator: " ")
-        if parts.count == 2, let w = When(rawValue: String(parts[0])) {
+        if parts.count == 3, parts[0] == "weekly", let d = Self.days.firstIndex(of: String(parts[1])) {
+            when = .weekly
+            weekday = d + 1
+            let hm = parts[2].split(separator: ":").compactMap { Int($0) }
+            if hm.count == 2 { time = Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: Date()) ?? time }
+        } else if parts.count == 2, let w = When(rawValue: String(parts[0])) {
             when = w
             let hm = parts[1].split(separator: ":").compactMap { Int($0) }
             if hm.count == 2 { time = Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: Date()) ?? time }
@@ -460,13 +814,21 @@ struct MochiDraft: Identifiable {
     var schedule: String {
         guard when != .manual, when != .mail else { return "manual" }
         let c = Calendar.current.dateComponents([.hour, .minute], from: time)
+        if when == .weekly {
+            return String(format: "weekly %@ %02d:%02d", Self.days[max(0, min(6, weekday - 1))], c.hour ?? 8, c.minute ?? 30)
+        }
         return String(format: "%@ %02d:%02d", when.rawValue, c.hour ?? 8, c.minute ?? 30)
     }
+
+    /// A GitHub Mochi starts on GitHub, not on a schedule (Night Shift: on issues, at night).
+    var startsOnGitHub: Bool { ["issue-label", "ci-failed", "pr-opened", "issue-opened"].contains(on ?? "") }
 
     var json: [String: Any] {
         var d: [String: Any] = ["name": name, "instructions": instructions, "schedule": schedule,
                                 "color": color, "outfit": outfit, "budget": budget, "access": access,
-                                "kind": when == .mail ? "mail" : "brief"]
+                                "kind": kind ?? (when == .mail ? "mail" : "brief")]
+        if let repo { d["repo"] = repo }
+        if kind == "watch" { d["urls"] = urls }
         if when == .mail {
             d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
         }
@@ -524,17 +886,60 @@ struct MochiEditor: View {
             HubDivider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    if draft.kind == "repo" || draft.repo != nil {
+                        field(String(localized: "hub.mochis.field-repo")) {
+                            HStack(spacing: 10) {
+                                Text(verbatim: draft.repo ?? "—")
+                                    .font(.system(size: 12.5, design: .monospaced))
+                                    .foregroundColor(HubTheme.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.head)
+                                Spacer(minLength: 8)
+                                Button(String(localized: "hub.mochis.change")) {
+                                    if let r = HubMochisTeamPage.pickRepository() { draft.repo = r }
+                                }
+                                .buttonStyle(HubButtonStyle())
+                            }
+                        }
+                    }
+                    if draft.kind == "watch" {
+                        field(String(localized: "hub.mochis.field-urls")) {
+                            HubField(placeholder: String(localized: "hub.mochis.urls-placeholder"), text: $draft.urls)
+                            Text(String(localized: "hub.mochis.urls-note"))
+                                .font(.system(size: 11.5))
+                                .foregroundColor(HubTheme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
                     field(String(localized: "hub.mochis.field-when")) {
+                        if draft.startsOnGitHub {
+                            Text(verbatim: MochiEditor.startText(draft.on ?? ""))
+                                .font(.system(size: 13, weight: .medium))
+                        }
+                        if draft.on != "ci-failed" && draft.on != "pr-opened" && draft.on != "issue-opened" {
                         Picker("", selection: $draft.when) {
                             Text(String(localized: "hub.mochis.schedule-manual")).tag(MochiDraft.When.manual)
                             Text(String(localized: "hub.mochis.when-daily")).tag(MochiDraft.When.daily)
                             Text(String(localized: "hub.mochis.when-weekdays")).tag(MochiDraft.When.weekdays)
-                            Text(String(localized: "hub.mochis.when-mail")).tag(MochiDraft.When.mail)
+                            Text(String(localized: "hub.mochis.when-weekly")).tag(MochiDraft.When.weekly)
+                            if draft.kind == nil {
+                                Text(String(localized: "hub.mochis.when-mail")).tag(MochiDraft.When.mail)
+                            }
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        if draft.when == .daily || draft.when == .weekdays {
+                        }
+                        if draft.when == .daily || draft.when == .weekdays || draft.when == .weekly {
                             HStack(spacing: 8) {
+                                if draft.when == .weekly {
+                                    Picker("", selection: $draft.weekday) {
+                                        ForEach(1...7, id: \.self) { d in
+                                            Text(Calendar.current.weekdaySymbols[d - 1]).tag(d)
+                                        }
+                                    }
+                                    .labelsHidden()
+                                    .fixedSize()
+                                }
                                 Text(String(localized: "hub.mochis.at")).font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
                                 DatePicker("", selection: $draft.time, displayedComponents: .hourAndMinute)
                                     .labelsHidden()
@@ -560,6 +965,7 @@ struct MochiEditor: View {
                                 .foregroundColor(HubTheme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
                     }
                     field(String(localized: "hub.mochis.field-instructions")) {
                         ZStack(alignment: .topLeading) {
@@ -690,6 +1096,16 @@ struct MochiEditor: View {
         }
     }
 
+    /// What starts a GitHub Mochi, for the editor.
+    static func startText(_ on: String) -> String {
+        switch on {
+        case "issue-label":  return String(format: String(localized: "hub.mochis.on-issue-label %@"), "mochi")
+        case "ci-failed":    return String(localized: "hub.mochis.on-ci-failed")
+        case "pr-opened":    return String(localized: "hub.mochis.on-pr-opened")
+        default:             return String(localized: "hub.mochis.on-issue-opened")
+        }
+    }
+
     private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HubLabel(label)
@@ -783,6 +1199,16 @@ private struct MochiMarkdown: View {
                     .fixedSize(horizontal: false, vertical: true)
                 case .rule:
                     HubDivider().padding(.vertical, 4)
+                case .code:
+                    // a fenced block (a repo Mochi quotes code): as it is, in mono, scrolling sideways
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        Text(verbatim: b.text)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(HubTheme.body)
+                            .fixedSize(horizontal: true, vertical: true)
+                            .padding(10)
+                    }
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.05)))
                 }
             }
         }
@@ -790,20 +1216,34 @@ private struct MochiMarkdown: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    enum Kind { case title, bullet, paragraph, quote, rule }
+    enum Kind { case title, bullet, paragraph, quote, rule, code }
     struct Block { let kind: Kind; let text: String }
 
     private var blocks: [Block] {
-        text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { raw in
+        var out: [Block] = []
+        var fence: [String]? = nil
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { return nil }
-            if line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 { return Block(kind: .rule, text: "") }
-            if line.hasPrefix(">") { return Block(kind: .quote, text: line.dropFirst().trimmingCharacters(in: .whitespaces)) }
-            if line.hasPrefix("#") { return Block(kind: .title, text: line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)) }
-            if line.hasPrefix("- ") || line.hasPrefix("* ") { return Block(kind: .bullet, text: String(line.dropFirst(2))) }
-            if let r = line.range(of: #"^\d+\. "#, options: .regularExpression) { return Block(kind: .bullet, text: String(line[r.upperBound...])) }
-            return Block(kind: .paragraph, text: line)
+            if line.hasPrefix("```") {
+                if let f = fence { out.append(Block(kind: .code, text: f.joined(separator: "\n"))); fence = nil }
+                else { fence = [] }
+                continue
+            }
+            if fence != nil { fence!.append(String(raw)); continue }
+            if let b = Self.block(line) { out.append(b) }
         }
+        if let f = fence, !f.isEmpty { out.append(Block(kind: .code, text: f.joined(separator: "\n"))) }
+        return out
+    }
+
+    private static func block(_ line: String) -> Block? {
+        if line.isEmpty { return nil }
+        if line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 { return Block(kind: .rule, text: "") }
+        if line.hasPrefix(">") { return Block(kind: .quote, text: line.dropFirst().trimmingCharacters(in: .whitespaces)) }
+        if line.hasPrefix("#") { return Block(kind: .title, text: line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)) }
+        if line.hasPrefix("- ") || line.hasPrefix("* ") { return Block(kind: .bullet, text: String(line.dropFirst(2))) }
+        if let r = line.range(of: #"^\d+\. "#, options: .regularExpression) { return Block(kind: .bullet, text: String(line[r.upperBound...])) }
+        return Block(kind: .paragraph, text: line)
     }
 
     private func inline(_ s: String) -> AttributedString {

@@ -66,10 +66,12 @@ class TranslationsTest {
         )
         // These are also German words (and "Computer" is Italian too). Keep the exceptions local to their language so other translations remain checked.
         val germanSameAsEnglish = setOf("settings_section_computer", "session_details", "diag_problem", "channel_updates", "theme_system", "motion_system")
+        // Outfit names that are the word of the language too.
+        val sameWord = mapOf("de" to setOf("outfit_headset"), "fr" to setOf("outfit_monocle"), "id" to setOf("outfit_headset"), "pt-BR" to setOf("outfit_headset"))
         for (f in files) {
             val t = JSONObject(f.readText()).getJSONObject("strings")
             val same = english.keys().asSequence().filter { t.getString(it) == english.getString(it) }.toList()
-            for (k in same) assertTrue("${f.name}: $k is still the English text", k in allowed || english.getString(k).length <= 5 || (f.nameWithoutExtension == "de" && k in germanSameAsEnglish) || (f.nameWithoutExtension == "it" && k == "settings_section_computer"))
+            for (k in same) assertTrue("${f.name}: $k is still the English text", k in allowed || english.getString(k).length <= 5 || (f.nameWithoutExtension == "de" && k in germanSameAsEnglish) || (f.nameWithoutExtension == "it" && k == "settings_section_computer") || k in sameWord[f.nameWithoutExtension].orEmpty())
         }
     }
 
