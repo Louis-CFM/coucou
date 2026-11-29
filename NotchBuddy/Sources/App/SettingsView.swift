@@ -614,7 +614,7 @@ struct SettingsView: View {
                     .foregroundColor(state.activeIntegrations.count >= 4 ? .orange : .secondary)
 
                 Picker(String(localized: "settings.main-pill"), selection: $state.mainPillId) {
-                    ForEach(PillCatalog.available.filter { $0.category == .workspace && !$0.comingSoon }, id: \.id) { def in
+                    ForEach(PillCatalog.available.filter { $0.canBeMain }, id: \.id) { def in
                         Text(def.name).tag(def.id)
                     }
                 }
