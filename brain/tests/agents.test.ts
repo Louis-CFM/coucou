@@ -8,7 +8,7 @@ import {
   addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
   presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, type RepoRunner,
 } from "../src/mochis.js";
-import { nextItem, readSeen, replyPart, toolFlags, type Sh, type ShResult } from "../src/agents.js";
+import { checkRepo, githubRepo, nextItem, readSeen, replyPart, toolFlags, type Sh, type ShResult } from "../src/agents.js";
 import { PRESETS } from "../src/presets.js";
 
 let dir: string;
@@ -91,11 +91,17 @@ describe("repo Mochis", () => {
     let st = mochiStatuses(config).find(x => x.id === m.id)!;
     expect(st.waiting.map(w => w.t)).toEqual([r.t]);
 
-    const { sh, calls } = fakeSh({ "gh pr create": "https://github.com/me/app/pull/7\n" });
+    const { sh, calls } = fakeSh({
+      "gh pr create": "https://github.com/me/app/pull/7\n",
+      "git remote -v": "upstream\thttps://github.com/them/app.git (fetch)\norigin\tgit@github.com:me/app.git (fetch)\n",
+    });
     expect(applyMochiProposal(config, m.id, r.t, sh)).toMatchObject({ state: "applied", url: "https://github.com/me/app/pull/7" });
-    expect(calls.map(c => `${c.cmd} ${c.args.slice(0, 2).join(" ")}`)).toEqual(["git push -u", "gh pr create"]);
-    expect(calls[1]!.args).toContain("--draft");
-    expect(calls[1]!.input).toBe("## Updated");
+    const ghCalls = calls.filter(c => !(c.cmd === "git" && c.args[0] === "remote"));
+    expect(ghCalls.map(c => `${c.cmd} ${c.args.slice(0, 2).join(" ")}`)).toEqual(["git push -u", "gh pr create"]);
+    expect(ghCalls[1]!.args).toContain("--draft");
+    // gh is told which repository: it won't choose between two remotes on its own
+    expect(ghCalls[1]!.args.slice(-2)).toEqual(["-R", "me/app"]);
+    expect(ghCalls[1]!.input).toBe("## Updated");
     st = mochiStatuses(config).find(x => x.id === m.id)!;
     expect(st.waiting).toEqual([]);
     // a second click does nothing more
@@ -160,6 +166,46 @@ describe("repo Mochis", () => {
     expect(item).toMatchObject({ type: "ci", number: 42, headRef: "abc" });
     expect(item.body).toContain("test failed");
     expect(ci.calls.find(c => c.args[0] === "run" && c.args[1] === "list")!.args).toContain("main");
+  });
+
+  it("a GitHub Mochi that can't ask GitHub says so once; its first look says what it noted", () => {
+    const m = addPreset(config, "pr-reviewer", { repo });
+    setEnabled(config, m.id, true);
+    const repoRun: RepoRunner = () => ({ summary: "## Review\nok", proposal: null });
+    let fail = true;
+    const sh: Sh = (cmd, args) => cmd === "gh"
+      ? (fail ? { status: 1, stdout: "", stderr: "no default repository has been set\nmore" }
+        : { status: 0, stderr: "", stdout: JSON.stringify([{ number: 1, title: "Old", body: "", url: "", headRefOid: "a", headRefName: "x", isDraft: false }]) })
+      : { status: 0, stdout: "", stderr: "" };
+    const notes: string[] = [];
+    const onNote = (_m: unknown, r: { status: string; error?: string }) => notes.push(`${r.status}: ${r.error ?? ""}`);
+
+    expect(runDue(config, { sh, repoRun, onNote, now: at("2026-11-30T10:00:00") }).map(r => r.status)).toEqual(["error"]);
+    expect(readRuns(config, m.id).at(-1)!.error).toBe("GitHub : no default repository has been set");
+    expect(readSeen(config, m.id).primed).toBe(false);   // nothing noted while GitHub was out of reach
+    // the same error again isn't logged every 15 minutes
+    expect(runDue(config, { sh, repoRun, onNote, now: at("2026-11-30T10:15:00") })).toEqual([]);
+    expect(readRuns(config, m.id)).toHaveLength(1);
+
+    fail = false;
+    expect(runDue(config, { sh, repoRun, onNote, now: at("2026-11-30T10:30:00") })).toEqual([]);
+    expect(notes.at(-1)).toBe("skipped: first look: 1 open PRs noted, it will take the new ones");
+    runDue(config, { sh, repoRun, onNote, now: at("2026-11-30T10:45:00") });
+    expect(notes.at(-1)).toBe("skipped: nothing new for now");
+  });
+
+  it("finds the GitHub repository of a clone, and checks a repository before a Mochi gets it", () => {
+    const remotes = (out: string): Sh => (cmd, args) => ({ status: 0, stderr: "", stdout: cmd === "git" && args[0] === "remote" ? out : "" });
+    expect(githubRepo(remotes("origin\thttps://github.com/Louis-CFM/coucou (fetch)\n"), repo)).toBe("Louis-CFM/coucou");
+    expect(githubRepo(remotes("github\thttps://github.com/a/b.git (fetch)\norigin\thttps://github.com/c/d.git (fetch)\n"), repo)).toBe("c/d");
+    expect(githubRepo(remotes("origin\thttps://gitlab.com/a/b.git (fetch)\nmirror\tgit@github.com:e/f.git (push)\n"), repo)).toBe("e/f");
+    expect(githubRepo(remotes("origin\thttps://gitlab.com/a/b.git (fetch)\n"), repo)).toBeNull();
+
+    expect(checkRepo(path.join(dir, "ton-repo-test"), true)).toMatch(/dossier introuvable/);
+    const notGit: Sh = () => ({ status: 128, stdout: "", stderr: "not a git repository" });
+    expect(checkRepo(repo, false, notGit)).toMatch(/not a git repository/);
+    expect(checkRepo(repo, false, remotes("origin\thttps://gitlab.com/a/b.git (fetch)\n"))).toMatch(/no GitHub remote/);
+    expect(checkRepo(repo, false, remotes("origin\thttps://github.com/a/b.git (fetch)\n"))).toBeNull();
   });
 
   it("works with no network tools at all", () => {

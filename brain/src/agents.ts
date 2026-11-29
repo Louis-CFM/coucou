@@ -79,10 +79,43 @@ export function writeSeen(config: BrainConfig, id: string, seen: Seen): void {
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n) + "\n…" : s);
 const tail = (s: string, n: number) => (s.length > n ? "…\n" + s.slice(-n) : s);
 
-function ghJson<T>(sh: Sh, repo: string, args: string[]): T | null {
-  const r = sh("gh", args, { cwd: repo, timeout: 60_000 });
+/** GitHub could not be asked (gh missing, signed out, the repository not found…): the run says so. */
+export class GitHubError extends Error {}
+
+/**
+ * The GitHub repository of a local clone, "owner/name", from its origin remote (else the first remote on github.com).
+ * Every gh call names it with -R: gh refuses to guess between several remotes when it isn't run from a terminal.
+ */
+export function githubRepo(sh: Sh, repo: string): string | null {
+  const r = sh("git", ["remote", "-v"], { cwd: repo, timeout: 15_000 });
   if (!ok(r)) return null;
-  try { return JSON.parse(r.stdout) as T; } catch { return null; }
+  const lines = r.stdout.split("\n").map(l => l.trim().split(/\s+/)).filter(l => l.length >= 2);
+  const slug = (url: string) => /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(url);
+  const pick = lines.find(l => l[0] === "origin" && slug(l[1]!)) ?? lines.find(l => slug(l[1]!));
+  if (!pick) return null;
+  const m = slug(pick[1]!)!;
+  return `${m[1]}/${m[2]}`;
+}
+
+/** What `brain mochi add` checks before a Mochi gets a repository: an error message, or null when it is fine. */
+export function checkRepo(repo: string, fr: boolean, sh: Sh = realSh): string | null {
+  if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) return fr ? `dossier introuvable : ${repo}` : `no such folder: ${repo}`;
+  const top = sh("git", ["rev-parse", "--show-toplevel"], { cwd: repo, timeout: 15_000 });
+  if (!ok(top)) return fr ? `ce n'est pas un dépôt git : ${repo}` : `not a git repository: ${repo}`;
+  if (!githubRepo(sh, repo)) return fr ? `ce dépôt n'a pas de remote GitHub : ${repo}` : `this repository has no GitHub remote: ${repo}`;
+  return null;
+}
+
+/** gh on the repository of [repo], or a GitHubError with what gh said. */
+function gh(sh: Sh, repo: string, args: string[], opts: { input?: string; timeout?: number } = {}): ShResult {
+  const slug = githubRepo(sh, repo);
+  return sh("gh", slug ? [...args, "-R", slug] : args, { cwd: repo, input: opts.input, timeout: opts.timeout ?? 60_000 });
+}
+
+function ghJson<T>(sh: Sh, repo: string, args: string[]): T {
+  const r = gh(sh, repo, args);
+  if (!ok(r)) throw new GitHubError(`GitHub : ${(r.stderr || r.stdout).trim().split("\n")[0]!.slice(0, 240) || "gh a échoué"}`);
+  try { return JSON.parse(r.stdout) as T; } catch { throw new GitHubError("GitHub : réponse illisible de gh"); }
 }
 
 export function defaultBranch(sh: Sh, repo: string): string {
@@ -102,24 +135,24 @@ export function nextItem(config: BrainConfig, id: string, on: string, repo: stri
 
   if (on === "issue-label") {
     const list = ghJson<{ number: number; title: string; body: string; url: string }[]>(sh, repo,
-      ["issue", "list", "--state", "open", "--label", label, "--json", "number,title,body,url", "--limit", "20"]) ?? [];
+      ["issue", "list", "--state", "open", "--label", label, "--json", "number,title,body,url", "--limit", "20"]);
     items = list.sort((a, b) => a.number - b.number)
       .map(i => ({ type: "issue" as const, key: `issue#${i.number}`, number: i.number, title: i.title, url: i.url, body: i.body }));
   } else if (on === "issue-opened") {
     const list = ghJson<{ number: number; title: string; body: string; url: string }[]>(sh, repo,
-      ["issue", "list", "--state", "open", "--json", "number,title,body,url", "--limit", "30"]) ?? [];
+      ["issue", "list", "--state", "open", "--json", "number,title,body,url", "--limit", "30"]);
     items = list.sort((a, b) => a.number - b.number)
       .map(i => ({ type: "issue" as const, key: `issue#${i.number}`, number: i.number, title: i.title, url: i.url, body: i.body }));
   } else if (on === "pr-opened") {
     const list = ghJson<{ number: number; title: string; body: string; url: string; headRefOid: string; headRefName: string; isDraft: boolean }[]>(sh, repo,
-      ["pr", "list", "--state", "open", "--json", "number,title,body,url,headRefOid,headRefName,isDraft", "--limit", "30"]) ?? [];
+      ["pr", "list", "--state", "open", "--json", "number,title,body,url,headRefOid,headRefName,isDraft", "--limit", "30"]);
     // drafts aren't ready, and a Mochi doesn't review the PRs the Mochis opened
     items = list.filter(p => !p.isDraft && !(p.headRefName ?? "").startsWith("mochi/")).sort((a, b) => a.number - b.number)
       .map(p => ({ type: "pr" as const, key: `pr#${p.number}@${p.headRefOid}`, number: p.number, title: p.title, url: p.url, body: p.body, headRef: `refs/pull/${p.number}/head` }));
   } else if (on === "ci-failed") {
     const branch = defaultBranch(sh, repo);
     const list = ghJson<{ databaseId: number; workflowName: string; headSha: string; url: string; displayTitle: string }[]>(sh, repo,
-      ["run", "list", "--branch", branch, "--status", "failure", "--json", "databaseId,workflowName,headSha,url,displayTitle", "--limit", "5"]) ?? [];
+      ["run", "list", "--branch", branch, "--status", "failure", "--json", "databaseId,workflowName,headSha,url,displayTitle", "--limit", "5"]);
     items = list.slice(0, 1).map(r => ({ type: "ci" as const, key: `ci#${r.databaseId}`, number: r.databaseId, title: `${r.workflowName}: ${r.displayTitle}`, url: r.url, headRef: r.headSha }));
   } else {
     return null;
@@ -133,7 +166,7 @@ export function nextItem(config: BrainConfig, id: string, on: string, repo: stri
   if (!seen.primed) writeSeen(config, id, { ...seen, primed: true });
   const next = items.find(i => !has(i.key)) ?? null;
   if (next?.type === "ci") {
-    const log = sh("gh", ["run", "view", String(next.number), "--log-failed"], { cwd: repo, timeout: 90_000 });
+    const log = gh(sh, repo, ["run", "view", String(next.number), "--log-failed"], { timeout: 90_000 });
     next.body = tail(log.stdout, 14_000) || "(journal indisponible)";
   }
   return next;
@@ -298,16 +331,16 @@ export function applyProposal(repo: string, p: Proposal, sh: Sh = realSh): { url
   if (p.type === "pr") {
     const push = sh("git", ["push", "-u", "origin", p.branch], { cwd: repo, timeout: 180_000 });
     if (!ok(push)) throw new Error(`git push : ${push.stderr.trim().slice(0, 300)}`);
-    const pr = sh("gh", ["pr", "create", "--draft", "--base", p.base, "--head", p.branch, "--title", p.title, "--body-file", "-"], { cwd: repo, input: p.body, timeout: 120_000 });
+    const pr = gh(sh, repo, ["pr", "create", "--draft", "--base", p.base, "--head", p.branch, "--title", p.title, "--body-file", "-"], { input: p.body, timeout: 120_000 });
     if (!ok(pr)) throw new Error(`gh pr create : ${pr.stderr.trim().slice(0, 300)}`);
     return { url: pr.stdout.trim().split("\n").pop() };
   }
   if (p.type === "review") {
-    const r = sh("gh", ["pr", "review", String(p.pr), "--comment", "--body-file", "-"], { cwd: repo, input: p.body, timeout: 120_000 });
+    const r = gh(sh, repo, ["pr", "review", String(p.pr), "--comment", "--body-file", "-"], { input: p.body, timeout: 120_000 });
     if (!ok(r)) throw new Error(`gh pr review : ${r.stderr.trim().slice(0, 300)}`);
     return {};
   }
-  const r = sh("gh", ["issue", "comment", String(p.issue), "--body-file", "-"], { cwd: repo, input: p.body, timeout: 120_000 });
+  const r = gh(sh, repo, ["issue", "comment", String(p.issue), "--body-file", "-"], { input: p.body, timeout: 120_000 });
   if (!ok(r)) throw new Error(`gh issue comment : ${r.stderr.trim().slice(0, 300)}`);
   return { url: r.stdout.trim().split("\n").pop() };
 }

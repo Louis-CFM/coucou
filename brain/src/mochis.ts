@@ -30,7 +30,7 @@ import { maskSecrets } from "./mask.js";
 import { searchFts } from "./fts.js";
 import { findPreset, PRESETS, type Preset, type PresetOn } from "./presets.js";
 import {
-  applyProposal, checkUrls, commitsSince, discardProposal, markSeen, nextItem, readProposalStates, runInRepo,
+  applyProposal, checkUrls, commitsSince, discardProposal, GitHubError, markSeen, nextItem, readProposalStates, readSeen, runInRepo,
   setProposalState, watchReport, type Fetcher, type Proposal, type ProposalState, type Sh, type WorkItem,
 } from "./agents.js";
 
@@ -650,8 +650,30 @@ export function runMochi(config: BrainConfig, id: string, opts: {
   if (m.kind === "repo" && !item) {
     if (GITHUB_ON.has(m.on)) {
       // a click takes what is there; on its own, a Mochi first notes what already exists
-      item = nextItem(config, m.id, m.on, m.repo!, m.label, opts.sh, trigger !== "manual");
-      if (!item) return { t: now.toISOString(), trigger, status: "skipped", ms: 0, error: french(config) ? "rien à faire pour l'instant" : "nothing to do for now" };
+      const fr = french(config);
+      const before = readSeen(config, m.id);
+      try {
+        item = nextItem(config, m.id, m.on, m.repo!, m.label, opts.sh, trigger !== "manual");
+      } catch (e) {
+        if (!(e instanceof GitHubError)) throw e;
+        // GitHub could not be asked: one error in the runs (not one every 15 minutes), nothing marked seen
+        const last = runs.at(-1);
+        if (trigger !== "manual" && last?.status === "error" && last.error === e.message) {
+          return { t: now.toISOString(), trigger, status: "skipped", ms: 0, error: e.message };
+        }
+        const r: MochiRun = { t: now.toISOString(), trigger, status: "error", ms: 0, error: e.message };
+        logRun(config, id, r);
+        return r;
+      }
+      if (!item) {
+        const after = readSeen(config, m.id);
+        const noted = !before.primed && after.primed ? after.keys.length - before.keys.length : -1;
+        const what = m.on === "pr-opened" ? (fr ? "PR" : "PRs") : m.on === "ci-failed" ? (fr ? "échec de CI" : "CI failures") : "issues";
+        const error = noted >= 0
+          ? (fr ? `premier regard : ${noted} ${what} déjà ouvertes notées, il s'occupera des nouvelles` : `first look: ${noted} open ${what} noted, it will take the new ones`)
+          : (fr ? "rien de nouveau pour l'instant" : "nothing new for now");
+        return { t: now.toISOString(), trigger, status: "skipped", ms: 0, error };
+      }
     } else {
       item = { type: "none", key: `run@${now.toISOString()}`, title: m.name };
     }
@@ -706,7 +728,11 @@ export function runMochi(config: BrainConfig, id: string, opts: {
 }
 
 /** Run every Mochi that is due (launchd calls this every 15 minutes), and poll the GitHub ones. */
-export function runDue(config: BrainConfig, opts: { now?: Date; llm?: MochiLLM; repoRun?: RepoRunner; sh?: Sh } = {}): RunResult[] {
+export function runDue(config: BrainConfig, opts: {
+  now?: Date; llm?: MochiLLM; repoRun?: RepoRunner; sh?: Sh;
+  /** What each GitHub Mochi did, run or not (for `brain mochi due` in a terminal). */
+  onNote?: (m: Mochi, r: RunResult) => void;
+} = {}): RunResult[] {
   const now = opts.now ?? new Date();
   const out: RunResult[] = [];
   for (const m of loadMochis(config)) {
@@ -716,6 +742,7 @@ export function runDue(config: BrainConfig, opts: { now?: Date; llm?: MochiLLM; 
     } else if (m.enabled && m.kind === "repo" && GITHUB_ON.has(m.on) && m.on !== "issue-label"
       && runsToday(runs, now) < m.budget && !isRunning(config, m.id, now, REPO_LOCK_MINUTES)) {
       const r = runMochi(config, m.id, { trigger: "github", now, repoRun: opts.repoRun, sh: opts.sh });
+      opts.onNote?.(m, r);
       if (r.status !== "skipped") out.push(r);
     }
   }
