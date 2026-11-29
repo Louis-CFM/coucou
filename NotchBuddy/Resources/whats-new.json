@@ -2,6 +2,128 @@
   "about": "What's new, shown once in the notch after Coucou updates itself (WhatsNew.swift). Every Mac release adds its entry here, in the 16 languages, before release.sh: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.7.0",
+      "items": [
+        {
+          "icon": "puzzle",
+          "title": {
+            "en": "Memory",
+            "fr": "Mémoire",
+            "es": "Memoria",
+            "pt-BR": "Memória",
+            "ru": "Память",
+            "zh-Hans": "记忆",
+            "hi": "मेमोरी",
+            "ar": "الذاكرة",
+            "bn": "মেমোরি",
+            "id": "Memori",
+            "de": "Gedächtnis",
+            "tr": "Hafıza",
+            "th": "ความจำ",
+            "zh-Hant": "記憶",
+            "ko": "메모리",
+            "ja": "メモリー"
+          },
+          "detail": {
+            "en": "Coucou remembers your Claude sessions and conversations. npm install -g coucou-brain",
+            "fr": "Coucou se souvient de tes sessions et discussions Claude. npm install -g coucou-brain",
+            "es": "Coucou recuerda tus sesiones y chats de Claude. npm install -g coucou-brain",
+            "pt-BR": "O Coucou lembra suas sessões e conversas do Claude. npm install -g coucou-brain",
+            "ru": "Coucou помнит твои сессии и чаты с Claude. npm install -g coucou-brain",
+            "zh-Hans": "Coucou 会记住你的 Claude 会话和对话。npm install -g coucou-brain",
+            "hi": "Coucou आपके Claude सेशन और बातचीत याद रखता है। npm install -g coucou-brain",
+            "ar": "يتذكّر Coucou جلسات Claude ومحادثاتك. npm install -g coucou-brain",
+            "bn": "Coucou তোমার Claude সেশন ও কথোপকথন মনে রাখে। npm install -g coucou-brain",
+            "id": "Coucou mengingat sesi dan obrolan Claude-mu. npm install -g coucou-brain",
+            "de": "Coucou merkt sich deine Claude-Sitzungen und -Chats. npm install -g coucou-brain",
+            "tr": "Coucou, Claude oturumlarını ve sohbetlerini hatırlar. npm install -g coucou-brain",
+            "th": "Coucou จำเซสชันและแชต Claude ของคุณ npm install -g coucou-brain",
+            "zh-Hant": "Coucou 會記住你的 Claude 工作階段和對話。npm install -g coucou-brain",
+            "ko": "Coucou가 Claude 세션과 대화를 기억해요. npm install -g coucou-brain",
+            "ja": "CoucouがClaudeのセッションと会話を覚えます。npm install -g coucou-brain"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Mochis, small agents",
+            "fr": "Les Mochis, des petits agents",
+            "es": "Mochis, pequeños agentes",
+            "pt-BR": "Mochis, pequenos agentes",
+            "ru": "Mochis — маленькие агенты",
+            "zh-Hans": "Mochis，小小智能体",
+            "hi": "Mochis, छोटे एजेंट",
+            "ar": "Mochis، وكلاء صغار",
+            "bn": "Mochis, ছোট এজেন্ট",
+            "id": "Mochis, agen kecil",
+            "de": "Mochis, kleine Agenten",
+            "tr": "Mochis, küçük ajanlar",
+            "th": "Mochis เอเจนต์ตัวจิ๋ว",
+            "zh-Hant": "Mochis，小小代理",
+            "ko": "Mochis, 작은 에이전트",
+            "ja": "Mochis、小さなエージェント"
+          },
+          "detail": {
+            "en": "A morning brief of your projects, or any task, written from your memory.",
+            "fr": "Un brief du matin sur tes projets, ou toute tâche, écrit depuis ta mémoire.",
+            "es": "Un resumen matinal de tus proyectos, o cualquier tarea, desde tu memoria.",
+            "pt-BR": "Um resumo matinal dos seus projetos, ou qualquer tarefa, a partir da memória.",
+            "ru": "Утренняя сводка по проектам или любая задача — по твоей памяти.",
+            "zh-Hans": "根据你的记忆，写项目晨报或任何任务。",
+            "hi": "आपकी मेमोरी से प्रोजेक्ट्स का सुबह का ब्रीफ़, या कोई भी काम।",
+            "ar": "ملخّص صباحي لمشاريعك، أو أي مهمة، من ذاكرتك.",
+            "bn": "তোমার মেমোরি থেকে প্রজেক্টের সকালের ব্রিফ, বা যেকোনো কাজ।",
+            "id": "Ringkasan pagi proyekmu, atau tugas apa pun, dari memorimu.",
+            "de": "Ein Morgenbrief zu deinen Projekten oder jede Aufgabe, aus deinem Gedächtnis.",
+            "tr": "Hafızandan projelerinin sabah özeti ya da herhangi bir görev.",
+            "th": "สรุปโปรเจกต์ยามเช้า หรืองานใดก็ได้ จากความจำของคุณ",
+            "zh-Hant": "根據你的記憶，寫專案晨報或任何任務。",
+            "ko": "메모리로 쓰는 프로젝트 아침 브리핑이나 원하는 작업.",
+            "ja": "メモリーから書く、プロジェクトの朝のまとめや好きな作業。"
+          }
+        },
+        {
+          "icon": "chat",
+          "title": {
+            "en": "Draft replies to your mails",
+            "fr": "Des brouillons de réponse à tes mails",
+            "es": "Borradores de respuesta a tus correos",
+            "pt-BR": "Rascunhos de resposta aos seus e-mails",
+            "ru": "Черновики ответов на письма",
+            "zh-Hans": "为你的邮件起草回复",
+            "hi": "आपके मेल के जवाब के ड्राफ़्ट",
+            "ar": "مسودات ردود على بريدك",
+            "bn": "তোমার মেইলের উত্তরের খসড়া",
+            "id": "Draf balasan untuk email-mu",
+            "de": "Antwortentwürfe für deine Mails",
+            "tr": "E-postalarına yanıt taslakları",
+            "th": "ร่างคำตอบอีเมลของคุณ",
+            "zh-Hant": "為你的郵件草擬回覆",
+            "ko": "메일 답장 초안",
+            "ja": "メールの返信の下書き"
+          },
+          "detail": {
+            "en": "A Mochi writes the reply when a mail arrives. You send it yourself.",
+            "fr": "Un Mochi écrit la réponse quand un mail arrive. C'est toi qui l'envoies.",
+            "es": "Un Mochi escribe la respuesta al llegar un correo. Tú la envías.",
+            "pt-BR": "Um Mochi escreve a resposta quando chega um e-mail. Você que envia.",
+            "ru": "Mochi пишет ответ, когда приходит письмо. Отправляешь ты сам.",
+            "zh-Hans": "邮件到达时，Mochi 写好回复。由你自己发送。",
+            "hi": "मेल आने पर Mochi जवाब लिखता है। भेजते आप ख़ुद हैं।",
+            "ar": "يكتب Mochi الرد عند وصول بريد. وأنت من يرسله.",
+            "bn": "মেইল এলে Mochi উত্তর লেখে। পাঠাও তুমি নিজেই।",
+            "id": "Mochi menulis balasan saat email masuk. Kamu yang mengirimnya.",
+            "de": "Ein Mochi schreibt die Antwort, wenn eine Mail kommt. Senden tust du.",
+            "tr": "E-posta gelince bir Mochi yanıtı yazar. Gönderen sensin.",
+            "th": "Mochi เขียนคำตอบเมื่ออีเมลมาถึง คุณเป็นคนส่งเอง",
+            "zh-Hant": "郵件到達時，Mochi 寫好回覆。由你自己寄出。",
+            "ko": "메일이 오면 Mochi가 답장을 써요. 보내는 건 당신이에요.",
+            "ja": "メールが届くとMochiが返信を書きます。送るのはあなたです。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.2",
       "items": [
         {

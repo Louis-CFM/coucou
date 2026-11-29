@@ -173,6 +173,10 @@ let BotStates: [BotState: BotStateCfg] = [
 @MainActor
 final class BotEngine: ObservableObject {
     var isMini: Bool = false
+    /// A mini Mochi that still draws its outfit (the Mochis agents in the Hub).
+    var miniWearsOutfit: Bool = false
+    /// The big Mochi showing a Mochis agent (its finished card): the agent's eyes, as in the Hub.
+    var agentLook: Bool = false
     var bodyColor: CGColor? = nil    // override for mini bots
     /// A new version waits (BotCanvasView sets it while Mochi has nothing else to say):
     /// the blue up-arrow badge instead of the state's own.
@@ -1335,7 +1339,7 @@ final class BotEngine: ObservableObject {
     }
 
     func drawOutfitBehind(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini else { return }
+        guard outfit != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
@@ -1344,12 +1348,12 @@ final class BotEngine: ObservableObject {
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
         drawOutfitBehindStatic(context: context, outfit: outfit, H: mH,
                                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                               roll: outfitRoll, morph: morph, isMini: isMini,
+                               roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                                presence: outfitPresence, rollTurns: rollTurns)
     }
 
     func drawOutfitFront(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini else { return }
+        guard outfit != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
@@ -1358,7 +1362,7 @@ final class BotEngine: ObservableObject {
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
         drawOutfitFrontStatic(context: context, outfit: outfit, H: mH,
                               cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                              roll: outfitRoll, morph: morph, isMini: isMini,
+                              roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                               presence: outfitPresence, rollTurns: rollTurns)
     }
 
@@ -1539,7 +1543,7 @@ final class BotEngine: ObservableObject {
             let fx = lerp(f.fx, 1, morph * 0.7)
             let fy = lerp(f.fy, 1, morph * 0.7)
 
-            let eyeMult: CGFloat = isMini ? 1.9 : 1.0
+            let eyeMult: CGFloat = (isMini || agentLook) ? 1.9 : 1.0
             // Stressed (MochiMood.swift): a little smaller, like pupils tightening with fear,
             // and trembling.
             let fear = isMini ? 0 : min(1, moodBusy * 1.3)
@@ -1554,7 +1558,7 @@ final class BotEngine: ObservableObject {
     }
 
     private func drawEyeShape(ctx: inout GraphicsContext, shape: EyeShape, w: CGFloat, h: CGFloat, open: CGFloat, sd: CGFloat, R: CGFloat) {
-        let ink = isMini ? Color(cgColor: MochiConst.miniInk) : Color(cgColor: MochiConst.ink)
+        let ink = (isMini || agentLook) ? Color(cgColor: MochiConst.miniInk) : Color(cgColor: MochiConst.ink)
         let now = CGFloat(CACurrentMediaTime())
 
         switch shape {
@@ -1593,10 +1597,12 @@ final class BotEngine: ObservableObject {
             ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.5, lineCap: .round))
 
         case .closed:
+            // Asleep: two small arcs, about as wide as an open eye, well apart (they used to be
+            // so wide they met in the middle on a small Mochi).
             var p = Path()
-            p.addArc(center: CGPoint(x: 0, y: -h*0.08), radius: w*0.78,
-                     startAngle: .degrees(15), endAngle: .degrees(165), clockwise: false)
-            ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.36, lineCap: .round))
+            p.addArc(center: CGPoint(x: 0, y: h*0.05), radius: w*0.5,
+                     startAngle: .degrees(20), endAngle: .degrees(160), clockwise: false)
+            ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.32, lineCap: .round))
 
         case .spiral:
             var p = Path()

@@ -1,6 +1,6 @@
 cask "coucou" do
-  version "0.6.2"
-  sha256 "e1d50c1939aba83fe06b0252cfdcf4fa157bff6b6ac24b002fa5dced5e603848"
+  version "0.7.0"
+  sha256 "a69b85bde89e5a6a99a9daadbd26df5ae80dd2637afb3ddcea2354943c5699f2"
 
   url "https://github.com/Louis-CFM/coucou/releases/download/v#{version}/Coucou.zip"
   name "Coucou"

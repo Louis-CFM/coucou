@@ -6259,21 +6259,6 @@
       "ko": "메시지",
       "ja": "メッセージ"
     },
-    "You": {
-      "zh-Hans": "你",
-      "hi": "आप",
-      "es": "Tú",
-      "ar": "أنت",
-      "fr": "Toi",
-      "bn": "আপনি",
-      "pt-BR": "Você",
-      "ru": "Вы",
-      "id": "Kamu",
-      "de": "Du",
-      "tr": "Sen",
-      "ko": "나",
-      "ja": "あなた"
-    },
     "Turned off in Settings": {
       "zh-Hans": "已在设置中关闭",
       "hi": "सेटिंग्स में बंद है",
@@ -7818,21 +7803,6 @@
       "tr": "Başlamak için herhangi bir şeyi kopyalayın. Kopyalanan metin, resim ve bağlantılar burada görünecek ve gerektiğinde yeniden kullanıma hazır olacaktır.",
       "ko": "시작하려면 아무 항목이나 복사하세요. 복사한 텍스트, 이미지 및 링크가 여기에 표시되며 언제든지 다시 사용할 수 있습니다.",
       "ja": "コピーして始めましょう。コピーしたテキスト、画像、リンクがここに表示され、いつでも再利用できます。"
-    },
-    "Links": {
-      "zh-Hans": "链接",
-      "hi": "लिंक",
-      "es": "Enlaces",
-      "ar": "الروابط",
-      "fr": "Liens",
-      "bn": "লিঙ্ক",
-      "pt-BR": "Links",
-      "ru": "Ссылки",
-      "id": "Tautan",
-      "de": "Links",
-      "tr": "Bağlantılar",
-      "ko": "링크",
-      "ja": "リンク"
     },
     "Clipboard monitoring is paused": {
       "zh-Hans": "剪贴板监听已暂停",

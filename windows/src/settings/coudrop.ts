@@ -175,7 +175,7 @@ export function coudropSettingsSection(
   });
   const openFolderBtn = h("button", {
     class: "coudrop-mac-btn",
-    text: "Open folder",
+    text: tl("Open folder"),
     onclick: () => void Bridge.coudropOpenFolder(),
   });
 

@@ -521,7 +521,7 @@ export function buildFileShelf(_actions: ViewActions): ViewHost {
   function openCardContextMenu(anchor: HTMLElement, file: ParkedFile) {
     const items: Parameters<typeof dropdown>[0] = [
       {
-        label: tr("Open file"),
+        label: t("Open file"),
         onClick: () => void openFile(file),
       },
       {
@@ -768,7 +768,7 @@ export function buildFileShelf(_actions: ViewActions): ViewHost {
         // Hover quick action bar (Open, Reveal, Copy path, Remove)
         const openBtn = h("button", {
           class: "fileshelf-card-btn",
-          title: tr("Open file"),
+          title: t("Open file"),
           type: "button",
           onclick: (e) => {
             e.stopPropagation();
