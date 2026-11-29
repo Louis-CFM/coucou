@@ -283,7 +283,7 @@ End with:
       fr: "Chaque semaine, il range ta mémoire : doublons, contradictions, leçons à garder.",
       en: "Every week, it tends your memory: duplicates, contradictions, lessons to keep.",
     },
-    color: "#C4B5FD", outfit: "strawHat", kind: "brief", on: "schedule", schedule: "weekly sun 18:00",
+    color: "#C4B5FD", outfit: "gardenHat", kind: "brief", on: "schedule", schedule: "weekly sun 18:00",
     tools: "read", needsRepo: false, budget: 1, model: "sonnet",
     instructions: {
       fr: `Range ma mémoire à partir de ce qu'elle contient ci-dessous.

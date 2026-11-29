@@ -1547,6 +1547,21 @@
    "ko": "자동화가 허용되지 않았어요",
    "ja": "オートメーションが許可されていません"
   },
+  "Aviator cap": {
+   "zh-Hans": "飞行帽",
+   "hi": "पायलट टोपी",
+   "es": "Gorro de aviador",
+   "ar": "قبعة طيار",
+   "fr": "Bonnet d'aviateur",
+   "bn": "বৈমানিকের টুপি",
+   "pt-BR": "Gorro de aviador",
+   "ru": "Шлем лётчика",
+   "id": "Topi penerbang",
+   "de": "Fliegermütze",
+   "tr": "Pilot başlığı",
+   "ko": "비행 모자",
+   "ja": "飛行帽"
+  },
   "Back": {
    "zh-Hans": "返回",
    "hi": "वापस",
@@ -2041,6 +2056,21 @@
    "tr": "~/.claude/settings.json okunamıyor",
    "ko": "~/.claude/settings.json을 읽을 수 없습니다",
    "ja": "~/.claude/settings.json を読み込めません"
+  },
+  "Captain hat": {
+   "zh-Hans": "船长帽",
+   "hi": "कप्तान की टोपी",
+   "es": "Gorra de capitán",
+   "ar": "قبعة القبطان",
+   "fr": "Casquette de capitaine",
+   "bn": "ক্যাপ্টেনের টুপি",
+   "pt-BR": "Quepe de capitão",
+   "ru": "Капитанская фуражка",
+   "id": "Topi kapten",
+   "de": "Kapitänsmütze",
+   "tr": "Kaptan şapkası",
+   "ko": "선장 모자",
+   "ja": "船長帽"
   },
   "Capture the screen for Claude": {
    "zh-Hans": "为 Claude 截取屏幕",
@@ -3857,6 +3887,21 @@
    "ko": "DeepSeek 키 저장 완료!",
    "ja": "DeepSeek のキーを保存しました。"
   },
+  "Deerstalker": {
+   "zh-Hans": "猎鹿帽",
+   "hi": "जासूसी टोपी",
+   "es": "Gorra de detective",
+   "ar": "قبعة المحقق",
+   "fr": "Casquette de détective",
+   "bn": "ডিয়ারস্টকার টুপি",
+   "pt-BR": "Chapéu de detetive",
+   "ru": "Охотничья шапка",
+   "id": "Topi detektif",
+   "de": "Deerstalker",
+   "tr": "Dedektif şapkası",
+   "ko": "탐정 모자",
+   "ja": "鹿撃ち帽"
+  },
   "Default": {
    "zh-Hans": "默认",
    "hi": "डिफ़ॉल्ट",
@@ -5237,6 +5282,21 @@
    "ko": "한 번 눌러 핸즈프리",
    "ja": "1 回押すだけでハンズフリー"
   },
+  "Hard hat": {
+   "zh-Hans": "安全帽",
+   "hi": "हार्ड हैट",
+   "es": "Casco de obra",
+   "ar": "خوذة عمل",
+   "fr": "Casque de chantier",
+   "bn": "হার্ড হ্যাট",
+   "pt-BR": "Capacete de obra",
+   "ru": "Каска",
+   "id": "Helm proyek",
+   "de": "Bauhelm",
+   "tr": "Baret",
+   "ko": "안전모",
+   "ja": "ヘルメット"
+  },
   "He sweats when the processor is at full load, flushes when the Mac is hot, puffs up when memory is short and gets sleepy when the battery is low. Point at Mochi to see why. Read only while Mochi is on screen; nothing leaves your Mac.": {
    "zh-Hans": "处理器满载时他会流汗，Mac 发热时他会脸红，内存不足时他会鼓起来，电量低时他会犯困。把指针放到 Mochi 上就能看到原因。仅在 Mochi 显示时读取，所有数据都留在你的 Mac 上。",
    "hi": "प्रोसेसर पूरी तरह व्यस्त हो तो उसे पसीना आता है, Mac गर्म हो तो वह लाल हो जाता है, मेमोरी कम हो तो फूल जाता है और बैटरी कम हो तो उसे नींद आती है। वजह देखने के लिए मोची पर पॉइंटर रखें। सिर्फ़ तब पढ़ा जाता है जब मोची स्क्रीन पर हो; कुछ भी आपके Mac से बाहर नहीं जाता।",
@@ -5251,6 +5311,36 @@
    "tr": "İşlemci tam yükteyken terler, Mac ısındığında kızarır, bellek azaldığında şişer ve pil azaldığında uykusu gelir. Nedenini görmek için imleci Mochi'nin üzerine getir. Bilgiler yalnızca Mochi ekrandayken okunur; hiçbir şey Mac'inden dışarı çıkmaz.",
    "ko": "프로세서가 풀가동이면 땀을 뻘뻘, Mac이 뜨거우면 얼굴이 빨개지고, 메모리가 모자라면 빵빵하게 부풀고, 배터리가 부족하면 꾸벅꾸벅 졸아요. 모찌를 가리키면 이유를 알려 줘요. 모찌가 화면에 있을 때만 읽고, Mac 밖으로는 아무것도 안 나가요.",
    "ja": "プロセッサがフル稼働すると汗をかき、Mac が熱いと赤くなり、メモリが足りないとふくらみ、バッテリーが少ないと眠そうになります。Mochi を指すと理由がわかります。Mochi が画面にいる間だけ読み取り、何も Mac の外に出ません。"
+  },
+  "Headlamp": {
+   "zh-Hans": "头灯",
+   "hi": "हेडलैंप",
+   "es": "Linterna frontal",
+   "ar": "مصباح رأس",
+   "fr": "Lampe frontale",
+   "bn": "হেডল্যাম্প",
+   "pt-BR": "Lanterna de cabeça",
+   "ru": "Налобный фонарик",
+   "id": "Lampu kepala",
+   "de": "Stirnlampe",
+   "tr": "Kafa lambası",
+   "ko": "헤드램프",
+   "ja": "ヘッドランプ"
+  },
+  "Headset": {
+   "zh-Hans": "耳麦",
+   "hi": "हेडसेट",
+   "es": "Auriculares con micro",
+   "ar": "سماعة رأس",
+   "fr": "Casque micro",
+   "bn": "হেডসেট",
+   "pt-BR": "Headset",
+   "ru": "Гарнитура",
+   "id": "Headset",
+   "de": "Headset",
+   "tr": "Kulaklık",
+   "ko": "헤드셋",
+   "ja": "ヘッドセット"
   },
   "Heard, e.g. cloud code": {
    "zh-Hans": "听到的，例如 cloud code",
@@ -6301,6 +6391,21 @@
    "tr": "Tuşlar",
    "ko": "키",
    "ja": "キー"
+  },
+  "Knight helm": {
+   "zh-Hans": "骑士头盔",
+   "hi": "शूरवीर का टोप",
+   "es": "Yelmo de caballero",
+   "ar": "خوذة فارس",
+   "fr": "Heaume de chevalier",
+   "bn": "নাইটের শিরস্ত্রাণ",
+   "pt-BR": "Elmo de cavaleiro",
+   "ru": "Рыцарский шлем",
+   "id": "Helm ksatria",
+   "de": "Ritterhelm",
+   "tr": "Şövalye miğferi",
+   "ko": "기사 투구",
+   "ja": "騎士の兜"
   },
   "LM Studio disconnected.": {
    "zh-Hans": "LM Studio 已断开连接。",
@@ -7531,6 +7636,21 @@
    "tr": "Model kimliği (ör. claude-sonnet-4-6)",
    "ko": "모델 ID (예: claude-sonnet-4-6)",
    "ja": "モデル ID（例：claude-sonnet-4-6）"
+  },
+  "Monocle": {
+   "zh-Hans": "单片眼镜",
+   "hi": "मोनोकल",
+   "es": "Monóculo",
+   "ar": "مونوكل",
+   "fr": "Monocle",
+   "bn": "মনোকল",
+   "pt-BR": "Monóculo",
+   "ru": "Монокль",
+   "id": "Monokel",
+   "de": "Monokel",
+   "tr": "Monokl",
+   "ko": "외알 안경",
+   "ja": "モノクル"
   },
   "Month": {
    "zh-Hans": "月",
@@ -12961,6 +13081,21 @@
    "tr": "Mac'inde yerel olarak saklanır. Hiçbir veri Mac'inden çıkmaz. 12 hafta tutulur.",
    "ko": "Mac에만 저장되고 밖으로는 하나도 안 나가요. 12주 동안 보관해요.",
    "ja": "Mac 上にローカル保存されます。何も Mac の外に出ません。12 週間保持されます。"
+  },
+  "Straw hat": {
+   "zh-Hans": "草帽",
+   "hi": "पुआल की टोपी",
+   "es": "Sombrero de paja",
+   "ar": "قبعة قش",
+   "fr": "Chapeau de paille",
+   "bn": "খড়ের টুপি",
+   "pt-BR": "Chapéu de palha",
+   "ru": "Соломенная шляпа",
+   "id": "Topi jerami",
+   "de": "Strohhut",
+   "tr": "Hasır şapka",
+   "ko": "밀짚모자",
+   "ja": "麦わら帽子"
   },
   "Streak": {
    "zh-Hans": "连续",
