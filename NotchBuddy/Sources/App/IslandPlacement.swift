@@ -3,18 +3,22 @@ import Foundation
 import CoreGraphics
 #endif
 
-/// Where the island lives: at the notch (top centre), or in one of the screen's four corners.
-/// In a corner it is a small floating pill that opens from its corner, downwards from the top
-/// corners (just under the menu bar), upwards from the bottom ones (just above the Dock).
+/// Where the island lives: at the notch (top centre), in one of the screen's four corners, or
+/// in the middle of its bottom, left or right edge. Away from the notch it is a small floating
+/// pill that opens from where it sits, downwards from the top corners (just under the menu bar),
+/// upwards from the bottom (just above the Dock), and both ways from the middle of a side.
 ///
 /// Pure geometry (tested by scripts/test-island-placement.sh). AppKit coordinates: y goes up.
 enum IslandPlacement: String, CaseIterable, Sendable {
-    case notch, topLeft, topRight, bottomLeft, bottomRight
+    case notch, topLeft, topRight, bottomLeft, bottomRight, bottom, left, right
 
+    /// Anywhere but the notch: the floating island (the corners and the three edges alike).
     var isCorner: Bool { self != .notch }
-    var isBottom: Bool { self == .bottomLeft || self == .bottomRight }
-    var isLeft: Bool { self == .topLeft || self == .bottomLeft }
-    var isRight: Bool { self == .topRight || self == .bottomRight }
+    var isBottom: Bool { self == .bottomLeft || self == .bottomRight || self == .bottom }
+    var isLeft: Bool { self == .topLeft || self == .bottomLeft || self == .left }
+    var isRight: Bool { self == .topRight || self == .bottomRight || self == .right }
+    /// The middle of the left or right edge: centred on the screen's height.
+    var isSide: Bool { self == .left || self == .right }
 
     /// Room the corner island keeps from the screen's edges (inside the visible frame).
     static let margin: CGFloat = 10
@@ -88,10 +92,10 @@ enum IslandPlacement: String, CaseIterable, Sendable {
         let c = cornerArcCenter(in: size), r = Self.arcRadius
         // Angles (degrees, y down): the quarter facing away from the corner.
         let (from, to): (Double, Double) = switch self {
-        case .topRight: (180, 90)
-        case .topLeft: (0, 90)
+        case .topRight, .right: (180, 90)
+        case .topLeft, .left: (0, 90)
         case .bottomRight: (180, 270)
-        case .bottomLeft: (0, -90)
+        case .bottomLeft, .bottom: (0, -90)
         case .notch: (0, 0)
         }
         let pad = 4.0
@@ -124,22 +128,26 @@ enum IslandPlacement: String, CaseIterable, Sendable {
         case .topRight:    return CGPoint(x: visible.maxX - m + s - panelSize.width, y: visible.maxY - m - panelSize.height)
         case .bottomLeft:  return CGPoint(x: visible.minX + m - s, y: visible.minY + m)
         case .bottomRight: return CGPoint(x: visible.maxX - m + s - panelSize.width, y: visible.minY + m)
+        case .bottom:      return CGPoint(x: visible.midX - panelSize.width / 2, y: visible.minY + m)
+        case .left:        return CGPoint(x: visible.minX + m - s, y: visible.midY - panelSize.height / 2)
+        case .right:       return CGPoint(x: visible.maxX - m + s - panelSize.width, y: visible.midY - panelSize.height / 2)
         }
     }
 
     /// The island's rect inside the panel (panel coordinates, y up) for an island of `size`:
-    /// centred at the top for the notch, held by its corner otherwise.
+    /// centred at the top for the notch, held by its corner or the middle of its edge otherwise.
     func islandRect(panelSize: CGSize, size: CGSize) -> CGRect {
         let x: CGFloat
         if isLeft { x = Self.side }
         else if isRight { x = panelSize.width - Self.side - size.width }
         else { x = (panelSize.width - size.width) / 2 }
-        let y = isBottom ? 0 : panelSize.height - size.height
+        let y = isSide ? (panelSize.height - size.height) / 2 : isBottom ? 0 : panelSize.height - size.height
         return CGRect(x: x, y: y, width: size.width, height: size.height)
     }
 
     /// Where Mochi dropped at `point` sends the island: a corner when the drop is near one,
-    /// the notch when it is near the top centre, else nil (the drop does what it did before).
+    /// the notch when it is near the top centre, the middle of the bottom, left or right edge
+    /// when it is near that, else nil (the drop does what it did before).
     static func snap(_ point: CGPoint, screen: CGRect) -> IslandPlacement? {
         let d = snapDistance
         let nearLeft = point.x - screen.minX < d, nearRight = screen.maxX - point.x < d
@@ -148,7 +156,11 @@ enum IslandPlacement: String, CaseIterable, Sendable {
         if nearTop && nearRight { return .topRight }
         if nearBottom && nearLeft { return .bottomLeft }
         if nearBottom && nearRight { return .bottomRight }
-        if screen.maxY - point.y < 90 && abs(point.x - screen.midX) < 220 { return .notch }
+        let midX = abs(point.x - screen.midX) < 220, midY = abs(point.y - screen.midY) < 220
+        if screen.maxY - point.y < 90 && midX { return .notch }
+        if point.y - screen.minY < 90 && midX { return .bottom }
+        if nearLeft && midY { return .left }
+        if nearRight && midY { return .right }
         return nil
     }
 }

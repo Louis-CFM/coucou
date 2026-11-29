@@ -68,12 +68,29 @@ body {
   background: transparent;
 }
 
+/* Settings → General → Position: the strip runs along the island's edge. */
+[data-edge="bottom"] #wake-strip {
+  top: auto;
+  bottom: 0;
+}
+
+[data-edge="left"] #wake-strip,
+[data-edge="right"] #wake-strip {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 240px;
+}
+
+[data-edge="left"] #wake-strip { left: 0; }
+[data-edge="right"] #wake-strip { left: auto; right: 0; }
+
 /* ── Island ─────────────────────────────────────────────────────────────── */
 
 #island {
   position: absolute;
   top: 0;
-  left: 50%;
+  left: 0;
   background: #000;
   border-radius: 0 0 14px 14px;
   overflow: visible;
@@ -197,7 +214,7 @@ body {
   cursor: pointer;
   pointer-events: auto;
   opacity: 0;
-  transition: opacity 0.25s ease-in-out, right 0.2s ease, background 0.18s, border-color 0.18s, color 0.18s;
+  transition: opacity 0.25s ease-in-out, right 0.2s ease, bottom 0.2s ease, background 0.18s, border-color 0.18s, color 0.18s;
   user-select: none;
   z-index: 2;
 }
@@ -231,6 +248,27 @@ body {
   color: rgba(255, 255, 255, 0.85);
   pointer-events: none;
   transition: opacity 0.25s ease-in-out;
+}
+
+/* On the left or right edge the folded island stands up (core/position.ts): its text runs down it. */
+#island.upright #island-clock {
+  left: 0;
+  right: auto;
+  top: 50px;
+  bottom: 56px;
+  writing-mode: vertical-rl;
+}
+
+#island.upright #compact-plan {
+  top: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 3px;
+  writing-mode: vertical-rl;
+}
+
+#island.upright #island-closed {
+  writing-mode: vertical-rl;
 }
 
 /* The closed island's one line (core/closed.ts): the time, the plan, the song. */
@@ -3814,4 +3852,42 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 }
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgba(255, 255, 255, 0.3);
+}
+
+/* On the left or right edge the open island is a tall column (core/position.ts): a view takes
+   the height its content needs (the island measures it), the overview's pills go under its card. */
+#island.side .view:not(:has(.chat-card, .code-view)) {
+  bottom: auto;
+}
+
+#island.side .view:not(:has(.chat-card, .code-view)) .card,
+#island.side .stack {
+  height: auto;
+  min-height: 84px;
+}
+
+#island.side .overview {
+  flex-direction: column;
+  height: auto;
+}
+
+#island.side .overview > .left,
+#island.side .overview > .right {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+/* The column's header is narrower: the tabs and the icons sit closer. */
+#island.side .tabs {
+  gap: 2px;
+  padding-left: 10px;
+}
+
+#island.side .tab {
+  width: 26px;
+}
+
+#island.side .header-actions {
+  gap: 10px;
+  padding-right: 12px;
 }

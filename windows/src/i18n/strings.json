@@ -1742,6 +1742,21 @@
    "ko": "아래",
    "ja": "下"
   },
+  "Bottom centre": {
+   "zh-Hans": "底部中间",
+   "hi": "नीचे बीच में",
+   "es": "Abajo en el centro",
+   "ar": "أسفل الوسط",
+   "fr": "En bas au centre",
+   "bn": "নিচে মাঝখানে",
+   "pt-BR": "Inferior central",
+   "ru": "Внизу по центру",
+   "id": "Bawah tengah",
+   "de": "Unten mittig",
+   "tr": "Alt orta",
+   "ko": "하단 가운데",
+   "ja": "下中央"
+  },
   "Bottom left": {
    "zh-Hans": "左下角",
    "hi": "नीचे बाएँ",
@@ -6466,6 +6481,21 @@
    "tr": "Sol",
    "ko": "왼쪽",
    "ja": "左"
+  },
+  "Left edge": {
+   "zh-Hans": "左侧边缘",
+   "hi": "बायाँ किनारा",
+   "es": "Borde izquierdo",
+   "ar": "الحافة اليسرى",
+   "fr": "Bord gauche",
+   "bn": "বাঁ কিনারা",
+   "pt-BR": "Borda esquerda",
+   "ru": "Левый край",
+   "id": "Tepi kiri",
+   "de": "Linker Rand",
+   "tr": "Sol kenar",
+   "ko": "왼쪽 가장자리",
+   "ja": "左端"
   },
   "Lesson": {
    "zh-Hans": "教训",
@@ -11461,6 +11491,21 @@
    "tr": "Sağ",
    "ko": "오른쪽",
    "ja": "右"
+  },
+  "Right edge": {
+   "zh-Hans": "右侧边缘",
+   "hi": "दायाँ किनारा",
+   "es": "Borde derecho",
+   "ar": "الحافة اليمنى",
+   "fr": "Bord droit",
+   "bn": "ডান কিনারা",
+   "pt-BR": "Borda direita",
+   "ru": "Правый край",
+   "id": "Tepi kanan",
+   "de": "Rechter Rand",
+   "tr": "Sağ kenar",
+   "ko": "오른쪽 가장자리",
+   "ja": "右端"
   },
   "Right {0}": {
    "zh-Hans": "右侧 {0}",

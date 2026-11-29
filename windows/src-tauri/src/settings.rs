@@ -26,6 +26,9 @@ pub struct Settings {
     pub main_pill: String,
     /// "primary" = the main display, "cursor" = whichever display the mouse is on.
     pub screen: String,
+    /// Settings → General → Position: "top", "bottom", "left" or "right", the
+    /// middle of that screen edge (island::Edge).
+    pub island_position: String,
     pub autostart: bool,
     pub hooks_installed: bool,
     /// Claude model used by the chat. Changeable in the settings window.
@@ -162,6 +165,7 @@ impl Default for Settings {
             ],
             main_pill: "integration_claude".into(),
             screen: "primary".into(),
+            island_position: "top".into(),
             autostart: false,
             hooks_installed: false,
             model: default_model(),
@@ -466,6 +470,7 @@ mod tests {
   "activeIntegrations": ["integration_notion"],
   "mainPill": "agent_cursor",
   "screen": "cursor",
+  "islandPosition": "left",
   "autostart": true,
   "hooksInstalled": true,
   "model": "some-model",
@@ -999,6 +1004,7 @@ mod tests {
                 "activeIntegrations",
                 "mainPill",
                 "screen",
+                "islandPosition",
                 "autostart",
                 "hooksInstalled",
                 "model",
