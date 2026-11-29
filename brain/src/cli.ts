@@ -1497,7 +1497,27 @@ mochi
     const { readRuns } = await import("./mochis.js");
     const runs = readRuns(config, id).slice(-30).reverse();
     if (opts.json) { console.log(JSON.stringify(runs)); return; }
-    for (const r of runs) console.log(`${r.t.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.trigger}  ${(r.ms / 1000).toFixed(0)} s  ${r.error ?? r.file ?? ""}`);
+    for (const r of runs) {
+      const cost = r.usage ? `  $${r.usage.costUsd.toFixed(2)}` : "";
+      console.log(`${r.t.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.trigger}  ${(r.ms / 1000).toFixed(0)} s${cost}  ${r.error ?? r.file ?? ""}`);
+    }
+  });
+
+mochi
+  .command("usage")
+  .description("What each Mochi cost over the last days: runs, average and total, at API rates")
+  .option("--days <n>", "How many days back", "30")
+  .option("--json", "Output JSON")
+  .action(async (opts: { days: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { usageSummary } = await import("./mochis.js");
+    const list = usageSummary(config, Math.max(1, Number(opts.days) || 30));
+    if (opts.json) { console.log(JSON.stringify(list)); return; }
+    for (const m of list) {
+      const avg = m.avgUsd === null ? "—" : `$${m.avgUsd.toFixed(2)}/run`;
+      const tok = m.avgTokens ? ` · ${Math.round(m.avgTokens.turns)} turns, ${Math.round((m.avgTokens.input + m.avgTokens.cacheWrite + m.avgTokens.cacheRead) / 1000)}k in, ${Math.round(m.avgTokens.output / 1000)}k out` : "";
+      console.log(`${m.name} (${m.id}, ${m.model}) · ${m.runs} runs, ${m.priced} priced · ${avg} · $${m.totalUsd.toFixed(2)} total${tok}`);
+    }
   });
 
 mochi
