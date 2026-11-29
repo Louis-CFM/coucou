@@ -61,6 +61,8 @@ enum EntityResolver {
         "n8n":                  "integration_n8n",
         "calcom":               "integration_calcom",
         "cal":                  "integration_calcom",
+        "apple calendar":       "integration_applecalendar",
+        "calendrier":           "integration_applecalendar",
         "spotify":              "integration_spotify",
         "apple music":          "integration_music",
         "music":                "integration_music",
