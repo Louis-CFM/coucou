@@ -9,7 +9,7 @@ import {
   presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, type RepoRunner,
 } from "../src/mochis.js";
 import {
-  applyProposal, checkRepo, githubRepo, looksLikeReport, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
+  applyProposal, checkRepo, githubRepo, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
 } from "../src/agents.js";
 import { PRESETS } from "../src/presets.js";
 
@@ -247,6 +247,18 @@ describe("repo Mochis", () => {
     expect(looksLikeReport("Background test finished — exit 0, already incorporated above.")).toBe(false);
     // and a review like that one, already waiting, is refused at the click
     expect(() => applyProposal(repo, { type: "review", pr: 1142, body: "Background test finished." }, fakeSh({}).sh)).toThrow(/abandonne-la/);
+  });
+
+  it("the notes for the user are never posted: not in a PR, not in a review", () => {
+    const summary = "Outputs 0.7.0.\n\n---\n\n## What I did\nRead it from package.json.\n\n---\n\n## Notes pour moi\nChangement minimal.";
+    const pr = `${summary}\n\nCloses #1185\n\n---\nPrepared by the Night Shift Mochi in Coucou, reviewed before opening.`;
+    expect(withoutNotes(pr)).toBe("Outputs 0.7.0.\n\n---\n\n## What I did\nRead it from package.json.\n\nCloses #1185\n\n---\nPrepared by the Night Shift Mochi in Coucou, reviewed before opening.");
+    expect(withoutNotes("## Summary\nOk.\n## Notes for me\nfine\n## Problems\nNone.")).toBe("## Summary\nOk.\n## Problems\nNone.");
+    expect(withoutNotes("## Summary\nNothing to say.")).toBe("## Summary\nNothing to say.");
+    // a proposal made before this is cleaned at the click
+    const { sh, calls } = fakeSh({ "gh pr create": "https://github.com/me/app/pull/8\n" });
+    applyProposal(repo, { type: "pr", branch: "mochi/night-shift/x", base: "main", title: "brain: version", body: pr }, sh);
+    expect(calls.find(c => c.cmd === "gh")!.input).not.toContain("Notes pour moi");
   });
 
   it("works with no network tools at all", () => {

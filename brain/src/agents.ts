@@ -331,13 +331,13 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
     }
 
     let proposal: Proposal | null = null;
-    if (item.type === "pr" && item.number) proposal = { type: "review", pr: item.number, body: summary };
+    if (item.type === "pr" && item.number) proposal = { type: "review", pr: item.number, body: withoutNotes(summary) };
     else if (input.tools === "read" && item.type === "issue" && item.number) {
       proposal = { type: "issue-comment", issue: item.number, body: replyPart(summary) };
     } else if (changed) {
       const title = item.type === "issue" ? item.title : item.type === "ci" ? `Fix CI: ${item.title}` : `${input.name}: ${new Date().toISOString().slice(0, 10)}`;
       const closes = item.type === "issue" && item.number ? `\n\nCloses #${item.number}` : "";
-      proposal = { type: "pr", branch, base, title, body: `${summary}${closes}\n\n---\nPrepared by the ${input.name} Mochi in Coucou, reviewed before opening.` };
+      proposal = { type: "pr", branch, base, title, body: `${withoutNotes(summary)}${closes}\n\n---\nPrepared by the ${input.name} Mochi in Coucou, reviewed before opening.` };
     }
     keepBranch = proposal?.type === "pr";
     return { summary, proposal, changed };
@@ -347,6 +347,18 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
     fs.rmSync(wt, { recursive: true, force: true });
     if (!keepBranch) sh("git", ["branch", "-D", branch], { cwd: repo });
   }
+}
+
+/** Everything but the notes for the user ("## Notes pour moi" / "## Notes for me" to the next section): what may be posted. */
+export function withoutNotes(text: string): string {
+  return text
+    // the notes run to the next title, the "Closes #…" line, the footer, or the end
+    .replace(/^#{1,3}\s*Notes (pour moi|for me)\s*$[\s\S]*?(?=^#{1,3}\s|^Closes #\d|^---\s*\nPrepared by|(?![\s\S]))/gim, "")
+    // a rule left with nothing after it before "Closes", or at the end
+    .replace(/\n\s*---\s*\n\s*(?=Closes #\d)/g, "\n\n")
+    .replace(/(\n\s*---\s*)+$/, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /** Issue Triage writes "## Reply to post" then its notes: only the reply is posted. */
@@ -372,6 +384,7 @@ export function setProposalState(config: BrainConfig, id: string, runT: string, 
 
 /** The click: push and open the draft PR, or post the review or the reply. */
 export function applyProposal(repo: string, p: Proposal, sh: Sh = realSh): { url?: string } {
+  p = { ...p, body: withoutNotes(p.body) } as Proposal;
   if (p.type === "review" && !looksLikeReport(p.body)) {
     throw new Error("cette review n'est pas un compte rendu complet : abandonne-la");
   }
