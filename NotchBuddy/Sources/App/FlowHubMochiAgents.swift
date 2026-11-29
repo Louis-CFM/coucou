@@ -1,0 +1,813 @@
+#if !APPSTORE
+import AppKit
+import SwiftUI
+
+// The Mochis section: small agents that work from your memory (`brain mochi …`).
+// Team: each Mochi, its schedule, its switch, Run now. Results: what they wrote, newest first.
+// Phase 0: a Mochi reads (your recent conversations, new memories, open tasks) and writes a result;
+// it can't act. Each one is a Markdown file in ~/CoucouBrain/mochis/, readable and editable by hand.
+
+/// The mail a mail Mochi answered (its text stays in Mail).
+struct BrainMochiMailRef: Decodable, Equatable {
+    let from: String
+    let subject: String
+    let date: String?
+    let account: String?
+    let mailbox: String?
+    let messageId: Int?
+
+    /// Enough of the message to open a reply to it in Mail.
+    var message: MailMessage? {
+        guard let account, let mailbox, let messageId else { return nil }
+        return MailMessage(messageId: messageId, account: account, mailbox: mailbox, sender: from,
+                           subject: subject, date: Date(), isRead: true)
+    }
+}
+
+struct BrainMochiRun: Decodable, Identifiable {
+    let t: String
+    let trigger: String
+    let status: String
+    let input: BrainMochiMailRef?
+    let ms: Int
+    let file: String?
+    let error: String?
+    var id: String { t + status }
+}
+
+struct BrainMochi: Decodable, Identifiable {
+    let id: String
+    let name: String
+    /// "brief" (its schedule) or "mail" (a mail that arrived)
+    let kind: String?
+    /// For a mail Mochi: "vip", "all", or words the sender or subject must contain
+    let mail: String?
+    let color: String
+    let outfit: String
+    let schedule: String
+    let level: String
+    let budget: Int
+    let model: String
+    let access: String
+    let enabled: Bool
+    let file: String
+    let last: BrainMochiRun?
+    let next: String?
+    let runsToday: Int
+    let running: Bool
+}
+
+/// `brain mochi show <id> --json`: a Mochi with its instructions, for the editor.
+struct BrainMochiFull: Decodable {
+    let id: String
+    let name: String
+    let kind: String?
+    let mail: String?
+    let instructions: String
+    let color: String
+    let outfit: String
+    let schedule: String
+    let budget: Int
+    let access: String
+}
+
+struct BrainMochiList: Decodable {
+    let scheduler: Bool
+    let mochis: [BrainMochi]
+}
+
+struct HubMochisTeamPage: View {
+    @ObservedObject var router: HubRouter
+    @State private var list: BrainMochiList?
+    @State private var loading = true
+    @State private var failed = false
+    @State private var running: Set<String> = []
+    @State private var notice: String?
+    @State private var editing: MochiDraft?
+    @State private var removing: BrainMochi?
+
+    var body: some View {
+        HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
+                        subtitle: String(localized: "hub.mochis.subtitle")) {
+            Button {
+                editing = MochiDraft()
+            } label: {
+                Label(String(localized: "hub.mochis.new"), systemImage: "plus")
+            }
+            .buttonStyle(HubButtonStyle(primary: true))
+        } content: {
+            if loading {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            } else if let list {
+                if let notice {
+                    Text(notice).font(.system(size: 12)).foregroundColor(HubTheme.body)
+                }
+                ForEach(list.mochis) { m in mochiBlock(m) }
+            } else {
+                HubEmptyState(text: failed ? String(localized: "hub.mochis.error") : String(localized: "hub.mochis.empty"), state: .sleeping, color: "#22D3EE")
+            }
+        }
+        .task { await load() }
+        .sheet(item: $editing) { d in
+            MochiEditor(draft: d) { editing = nil; Task { await load() } }
+        }
+        .alert(String(format: String(localized: "hub.mochis.remove-title"), removing?.name ?? ""),
+               isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button(String(localized: "hub.mochis.remove"), role: .destructive) {
+                if let m = removing {
+                    Task {
+                        _ = try? await BrainRunner.shared.run(["mochi", "remove", m.id, "--json"])
+                        await load()
+                    }
+                }
+                removing = nil
+            }
+            Button(String(localized: "hub.memory.settings.wipe.cancel"), role: .cancel) { removing = nil }
+        } message: {
+            Text(String(localized: "hub.mochis.remove-message"))
+        }
+    }
+
+    private func edit(_ m: BrainMochi) {
+        Task {
+            if let full = try? await BrainRunner.shared.run(["mochi", "show", m.id, "--json"], as: BrainMochiFull.self) {
+                editing = MochiDraft(full)
+            }
+        }
+    }
+
+    private func load() async {
+        do {
+            let l = try await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self)
+            list = l
+            failed = false
+        } catch {
+            failed = true
+        }
+        loading = false
+    }
+
+    private func run(_ m: BrainMochi) {
+        running.insert(m.id)
+        notice = nil
+        if m.kind == "mail" {
+            // a mail Mochi answers the latest mail it listens to; its draft comes in the notch
+            Task {
+                switch await MochiCenter.shared.answerLatest(m) {
+                case .answering(let message):
+                    notice = String(format: String(localized: "hub.mochis.answering %@"), message.senderName)
+                case .mailClosed:
+                    notice = String(localized: "hub.mochis.mail-closed")
+                case .noMail:
+                    notice = String(localized: "hub.mochis.no-mail")
+                }
+                running.remove(m.id)
+                await load()
+            }
+            return
+        }
+        Task {
+            _ = try? await BrainRunner.shared.run(["mochi", "run", m.id, "--json"])
+            running.remove(m.id)
+            await load()
+        }
+    }
+
+    private func setEnabled(_ m: BrainMochi, _ on: Bool) {
+        Task {
+            struct Reply: Decodable { let ok: Bool; let scheduler: Bool; let error: String? }
+            if let r = try? await BrainRunner.shared.run(["mochi", "enable", m.id, on ? "on" : "off", "--json"], as: Reply.self),
+               let e = r.error {
+                notice = String(format: String(localized: "hub.mochis.scheduler-error"), e)
+            }
+            await load()
+        }
+    }
+
+    // MARK: One Mochi: its card, its last result, its runs
+
+    @ViewBuilder
+    private func mochiBlock(_ m: BrainMochi) -> some View {
+        let busy = running.contains(m.id) || m.running
+        HubCard(padding: 20) {
+            HStack(alignment: .top, spacing: 16) {
+                HubLiveMochi(color: m.color, size: 52,
+                             state: busy ? .working : (m.enabled ? .idle : .sleeping),
+                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                    .frame(width: 60)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: m.name).font(.system(size: 16, weight: .bold))
+                    HStack(spacing: 8) {
+                        MochiTag(text: m.kind == "mail" ? Self.mailText(m.mail ?? "vip") : Self.scheduleText(m.schedule),
+                                 color: HubTheme.secondary)
+                        MochiTag(text: Self.levelText(m.level), color: Color(hex: "#34D399"))
+                        MochiTag(text: String(format: String(localized: "hub.mochis.budget"), m.runsToday, m.budget), color: HubTheme.secondary)
+                    }
+                    Text(statusLine(m, busy: busy))
+                        .font(.system(size: 12))
+                        .foregroundColor(m.last?.status == "error" && !busy ? Color(hex: "#FF6B6B") : HubTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 10) {
+                    Button {
+                        run(m)
+                    } label: {
+                        HStack(spacing: 5) {
+                            if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "play.fill").font(.system(size: 9)) }
+                            Text(busy ? String(localized: "hub.mochis.running") : String(localized: "hub.mochis.run-now"))
+                        }
+                    }
+                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: m.color)))
+                    .disabled(busy || m.runsToday >= m.budget)
+                    Toggle("", isOn: Binding(get: { m.enabled }, set: { setEnabled(m, $0) }))
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .labelsHidden()
+                        .help(m.enabled ? String(localized: "hub.mochis.turn-off") : String(localized: "hub.mochis.turn-on"))
+                }
+            }
+            HubDivider()
+            HStack(spacing: 14) {
+                if m.last?.file != nil {
+                    Button(String(localized: "hub.mochis.see-results")) { router.page = .mochisResults }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color(hex: "#A78BFA"))
+                }
+                Button(String(localized: "hub.mochis.edit")) { edit(m) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(HubTheme.text)
+                Button(String(localized: "hub.mochis.open-file")) {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: m.file))
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(hex: m.color))
+                Text(m.access == "api" ? String(localized: "hub.mochis.access-api") : String(localized: "hub.mochis.access-subscription"))
+                    .font(.system(size: 11.5))
+                    .foregroundColor(HubTheme.muted)
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+                HubIconButton(symbol: "trash", help: String(localized: "hub.mochis.remove")) { removing = m }
+            }
+        }
+    }
+
+    private func statusLine(_ m: BrainMochi, busy: Bool) -> String {
+        if busy { return String(localized: "hub.mochis.status-running") }
+        var parts: [String] = []
+        if let last = m.last {
+            switch last.status {
+            case "ok":    parts.append(String(format: String(localized: "hub.mochis.status-ok"), Self.when(last.t), Double(last.ms) / 1000))
+            case "error": parts.append(String(format: String(localized: "hub.mochis.status-error"), last.error ?? ""))
+            default:      parts.append(String(format: String(localized: "hub.mochis.status-skipped"), last.error ?? ""))
+            }
+        } else {
+            parts.append(String(localized: "hub.mochis.status-never"))
+        }
+        if let next = m.next { parts.append(String(format: String(localized: "hub.mochis.status-next"), Self.when(next))) }
+        // a mail Mochi listens only while Mail is open (Coucou never opens it)
+        if m.kind == "mail", m.enabled,
+           !NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == "com.apple.mail" }) {
+            parts.append(String(localized: "hub.mochis.mail-closed"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    static func when(_ iso: String) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let d = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return iso }
+        return d.formatted(.relative(presentation: .named))
+    }
+
+    static func scheduleText(_ s: String) -> String {
+        let parts = s.split(separator: " ")
+        guard parts.count == 2 else { return String(localized: "hub.mochis.schedule-manual") }
+        let time = String(parts[1])
+        switch parts[0].lowercased() {
+        case "daily":    return String(format: String(localized: "hub.mochis.schedule-daily"), time)
+        case "weekdays": return String(format: String(localized: "hub.mochis.schedule-weekdays"), time)
+        default:         return String(localized: "hub.mochis.schedule-manual")
+        }
+    }
+
+    static func mailText(_ filter: String) -> String {
+        switch filter.lowercased() {
+        case "vip":        return String(localized: "hub.mochis.mail-vip")
+        case "all", "tous": return String(localized: "hub.mochis.mail-all")
+        default:           return String(format: String(localized: "hub.mochis.mail-words %@"), filter)
+        }
+    }
+
+    static func levelText(_ level: String) -> String {
+        switch level {
+        case "brouillon": return String(localized: "hub.mochis.level-draft")
+        case "demander":  return String(localized: "hub.mochis.level-ask")
+        default:          return String(localized: "hub.mochis.level-read")
+        }
+    }
+}
+
+/// Mochis › Results: everything the Mochis wrote, newest first. The newest is open; a click on
+/// another opens it.
+struct HubMochisResultsPage: View {
+    struct Entry: Identifiable {
+        let mochi: BrainMochi
+        let run: BrainMochiRun
+        var id: String { mochi.id + run.t }
+    }
+
+    @State private var entries: [Entry] = []
+    @State private var loading = true
+    @State private var open: String?
+
+    var body: some View {
+        HubPageScaffold(title: String(localized: "hub.page.mochis-results"),
+                        subtitle: String(localized: "hub.mochis.results-subtitle")) {
+            if loading {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            } else if entries.isEmpty {
+                HubEmptyState(text: String(localized: "hub.mochis.results-empty"), state: .sleeping, color: "#A78BFA")
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(entries) { e in entryCard(e) }
+                }
+            }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        var out: [Entry] = []
+        if let list = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) {
+            for m in list.mochis {
+                let runs = (try? await BrainRunner.shared.run(["mochi", "runs", m.id, "--json"], as: [BrainMochiRun].self)) ?? []
+                out += runs.filter { $0.status == "ok" && $0.file != nil }.map { Entry(mochi: m, run: $0) }
+            }
+        }
+        entries = out.sorted { $0.run.t > $1.run.t }
+        if open == nil { open = entries.first?.id }
+        loading = false
+    }
+
+    @ViewBuilder
+    private func entryCard(_ e: Entry) -> some View {
+        let isOpen = open == e.id
+        HubCard(padding: 18) {
+            Button {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { open = isOpen ? nil : e.id }
+            } label: {
+                HStack(spacing: 12) {
+                    HubLiveMochi(color: e.mochi.color, size: 30, state: .idle, outfit: Outfit(rawValue: e.mochi.outfit) ?? .none, wearsOutfit: true)
+                        .frame(width: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: e.mochi.name).font(.system(size: 14, weight: .semibold)).foregroundColor(HubTheme.text)
+                        Text((e.run.input.map { String(format: String(localized: "hub.mochis.reply-to %@ %@"), $0.from, $0.subject) + " · " } ?? "")
+                             + HubMochisTeamPage.when(e.run.t))
+                            .font(.system(size: 12)).foregroundColor(HubTheme.secondary).lineLimit(1)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(HubTheme.muted)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if isOpen, let file = e.run.file, let text = try? String(contentsOfFile: file, encoding: .utf8) {
+                HubDivider()
+                MochiMarkdown(text: text)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                if let message = e.run.input?.message {
+                    Button(String(localized: "mochi.card.open-draft")) {
+                        MailController.shared.replyWithDraft(message, draft: text.trimmingCharacters(in: .whitespacesAndNewlines))
+                    }
+                    .buttonStyle(HubButtonStyle(primary: true))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Creating and editing a Mochi
+
+/// What `brain mochi from-pattern <id> --json` prints.
+struct BrainMochiFromPattern: Decodable {
+    let name: String
+    let instructions: String
+    let schedule: String
+    let color: String
+    let outfit: String
+}
+
+struct MochiDraft: Identifiable {
+    enum When: String, CaseIterable { case manual, daily, weekdays, mail }
+    enum MailFilter: String, CaseIterable { case vip, all, words }
+    let id = UUID()
+    var mochiId: String?
+    var name = ""
+    var instructions = ""
+    var when: When = .daily
+    var time = Calendar.current.date(bySettingHour: 8, minute: 30, second: 0, of: Date()) ?? Date()
+    var color = "#22D3EE"
+    var outfit = "none"
+    var budget = 3
+    var access = "subscription"
+    var mailFilter: MailFilter = .vip
+    var mailWords = ""
+
+    init() {}
+
+    /// A new Mochi written from a pattern (`brain mochi from-pattern`): reviewed in the editor, saved on click.
+    init(fromPattern p: BrainMochiFromPattern) {
+        name = p.name; instructions = p.instructions; color = p.color; outfit = p.outfit
+        let parts = p.schedule.split(separator: " ")
+        if parts.count == 2, let w = When(rawValue: String(parts[0])) {
+            when = w
+            let hm = parts[1].split(separator: ":").compactMap { Int($0) }
+            if hm.count == 2 { time = Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: Date()) ?? time }
+        } else {
+            when = .manual
+        }
+    }
+
+    init(_ m: BrainMochiFull) {
+        mochiId = m.id; name = m.name; instructions = m.instructions
+        color = m.color; outfit = m.outfit; budget = m.budget; access = m.access
+        if m.kind == "mail" {
+            when = .mail
+            switch (m.mail ?? "vip").lowercased() {
+            case "vip": mailFilter = .vip
+            case "all", "tous": mailFilter = .all
+            default: mailFilter = .words; mailWords = m.mail ?? ""
+            }
+            return
+        }
+        let parts = m.schedule.split(separator: " ")
+        if parts.count == 2, let w = When(rawValue: String(parts[0])) {
+            when = w
+            let hm = parts[1].split(separator: ":").compactMap { Int($0) }
+            if hm.count == 2 { time = Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: Date()) ?? time }
+        } else {
+            when = .manual
+        }
+    }
+
+    var schedule: String {
+        guard when != .manual, when != .mail else { return "manual" }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: time)
+        return String(format: "%@ %02d:%02d", when.rawValue, c.hour ?? 8, c.minute ?? 30)
+    }
+
+    var json: [String: Any] {
+        var d: [String: Any] = ["name": name, "instructions": instructions, "schedule": schedule,
+                                "color": color, "outfit": outfit, "budget": budget, "access": access,
+                                "kind": when == .mail ? "mail" : "brief"]
+        if when == .mail {
+            d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
+        }
+        if let mochiId { d["id"] = mochiId }
+        return d
+    }
+}
+
+struct MochiEditor: View {
+    @State var draft: MochiDraft
+    let done: () -> Void
+    /// Called once the Mochi is saved (before done)
+    var saved: (() -> Void)? = nil
+    @State private var saving = false
+    @State private var error: String?
+    @State private var confirmRemove = false
+
+    static let colors = [
+        "#FF453A", "#FF6B6B", "#FB7185", "#F472B6", "#E879F9", "#C084FC", "#A78BFA", "#7C5CFF", "#6366F1", "#3B9EFF", "#38BDF8", "#22D3EE",
+        "#2DD4BF", "#10B981", "#34D399", "#A3E635", "#FACC15", "#F7B32B", "#FB923C", "#F97316", "#E07950", "#D6B98C", "#8E939C", "#F5F6F8"
+    ]
+
+    /// The colour well's value, kept as the draft's hex.
+    private var customColor: Binding<Color> {
+        Binding(get: { Color(hex: draft.color) }, set: { draft.color = Self.hex($0) })
+    }
+
+    private static func hex(_ color: Color) -> String {
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return "#F5F6F8" }
+        func byte(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(c.redComponent), byte(c.greenComponent), byte(c.blueComponent))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // the Mochi, as it will look, and its name
+            HStack(spacing: 16) {
+                HubLiveMochi(color: draft.color, size: 54, state: .idle, outfit: Outfit(rawValue: draft.outfit) ?? .none, wearsOutfit: true)
+                    .frame(width: 70, height: 56)
+                    .background(Circle().fill(Color.white.opacity(0.06)).frame(width: 74, height: 74))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(draft.mochiId == nil ? String(localized: "hub.mochis.new") : String(localized: "hub.mochis.edit-title"))
+                        .font(.system(size: 11.5, weight: .bold))
+                        .tracking(1)
+                        .foregroundColor(HubTheme.muted)
+                    TextField(String(localized: "hub.mochis.field-name-placeholder"), text: $draft.name)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 20, weight: .bold))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 22)
+            .padding(.bottom, 16)
+            HubDivider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    field(String(localized: "hub.mochis.field-when")) {
+                        Picker("", selection: $draft.when) {
+                            Text(String(localized: "hub.mochis.schedule-manual")).tag(MochiDraft.When.manual)
+                            Text(String(localized: "hub.mochis.when-daily")).tag(MochiDraft.When.daily)
+                            Text(String(localized: "hub.mochis.when-weekdays")).tag(MochiDraft.When.weekdays)
+                            Text(String(localized: "hub.mochis.when-mail")).tag(MochiDraft.When.mail)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        if draft.when == .daily || draft.when == .weekdays {
+                            HStack(spacing: 8) {
+                                Text(String(localized: "hub.mochis.at")).font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                                DatePicker("", selection: $draft.time, displayedComponents: .hourAndMinute)
+                                    .labelsHidden()
+                                    .fixedSize()
+                            }
+                        }
+                        if draft.when == .mail {
+                            HStack(spacing: 10) {
+                                Picker("", selection: $draft.mailFilter) {
+                                    Text(String(localized: "hub.mochis.mail-vip")).tag(MochiDraft.MailFilter.vip)
+                                    Text(String(localized: "hub.mochis.mail-all")).tag(MochiDraft.MailFilter.all)
+                                    Text(String(localized: "hub.mochis.mail-containing")).tag(MochiDraft.MailFilter.words)
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .fixedSize()
+                                if draft.mailFilter == .words {
+                                    HubField(placeholder: String(localized: "hub.mochis.mail-words-placeholder"), text: $draft.mailWords)
+                                }
+                            }
+                            Text(String(localized: "hub.mochis.mail-note"))
+                                .font(.system(size: 11.5))
+                                .foregroundColor(HubTheme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    field(String(localized: "hub.mochis.field-instructions")) {
+                        ZStack(alignment: .topLeading) {
+                            if draft.instructions.isEmpty {
+                                Text(draft.when == .mail ? String(localized: "hub.mochis.field-instructions-mail")
+                                                         : String(localized: "hub.mochis.field-instructions-placeholder"))
+                                    .font(.system(size: 13))
+                                    .foregroundColor(HubTheme.muted)
+                                    .padding(.horizontal, 12).padding(.vertical, 9)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $draft.instructions)
+                                .font(.system(size: 13))
+                                .scrollContentBackground(.hidden)
+                                .padding(.horizontal, 7).padding(.vertical, 6)
+                        }
+                        .frame(height: 170)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+                    }
+                    field(String(localized: "hub.mochis.field-look")) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .top, spacing: 14) {
+                                Text(String(localized: "hub.mochis.look-color"))
+                                    .font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                                    .frame(width: 64, alignment: .leading)
+                                    .padding(.top, 2)
+                                LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 8), count: 12),
+                                          alignment: .leading, spacing: 8) {
+                                    ForEach(Self.colors, id: \.self) { c in
+                                        Button { draft.color = c } label: {
+                                            Circle().fill(Color(hex: c)).frame(width: 20, height: 20)
+                                                .overlay(Circle().strokeBorder(Color.white, lineWidth: 2).padding(-3)
+                                                    .opacity(draft.color.uppercased() == c ? 1 : 0))
+                                                .frame(width: 22, height: 22)
+                                                .contentShape(Circle())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .fixedSize()
+                                VStack(spacing: 4) {
+                                    ColorPicker("", selection: customColor, supportsOpacity: false)
+                                        .labelsHidden()
+                                    Text(String(localized: "hub.mochis.look-custom"))
+                                        .font(.system(size: 10.5)).foregroundColor(HubTheme.muted)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            HStack(spacing: 14) {
+                                Text(String(localized: "hub.mochis.look-outfit"))
+                                    .font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                                    .frame(width: 64, alignment: .leading)
+                                Picker("", selection: $draft.outfit) {
+                                    ForEach(Outfit.allCases.filter { $0 != .auto }, id: \.rawValue) { o in
+                                        Text(o.displayName).tag(o.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .fixedSize()
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                    HStack(alignment: .top, spacing: 24) {
+                        field(String(localized: "hub.mochis.field-budget")) {
+                            Stepper(String(format: String(localized: "hub.mochis.budget-per-day"), draft.budget),
+                                    value: $draft.budget, in: 1...20)
+                                .font(.system(size: 13))
+                        }
+                        field(String(localized: "hub.mochis.field-access")) {
+                            Picker("", selection: $draft.access) {
+                                Text(String(localized: "hub.mochis.access-sub-short")).tag("subscription")
+                                Text(String(localized: "hub.mochis.access-api-short")).tag("api")
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                    }
+                    if let error {
+                        Text(error).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 520)
+            HubDivider()
+            HStack(spacing: 10) {
+                if draft.mochiId != nil {
+                    Button { confirmRemove = true } label: {
+                        Label(String(localized: "hub.mochis.remove"), systemImage: "trash")
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(HubTheme.red)
+                }
+                Spacer()
+                Button(String(localized: "hub.memory.settings.wipe.cancel")) { done() }
+                    .buttonStyle(HubButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                Button {
+                    save()
+                } label: {
+                    HStack(spacing: 6) {
+                        if saving { ProgressView().controlSize(.small) }
+                        Text(String(localized: "hub.mochis.save"))
+                    }
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+                .keyboardShortcut(.defaultAction)
+                .disabled(saving || draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+                          || (draft.when != .mail && draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                          || (draft.when == .mail && draft.mailFilter == .words && draft.mailWords.trimmingCharacters(in: .whitespaces).isEmpty))
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+        }
+        .frame(width: 620)
+        .background(HubTheme.panel)
+        .preferredColorScheme(.dark)
+        .alert(String(format: String(localized: "hub.mochis.remove-title"), draft.name), isPresented: $confirmRemove) {
+            Button(String(localized: "hub.mochis.remove"), role: .destructive) { remove() }
+            Button(String(localized: "hub.memory.settings.wipe.cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "hub.mochis.remove-message"))
+        }
+    }
+
+    private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HubLabel(label)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func save() {
+        guard let data = try? JSONSerialization.data(withJSONObject: draft.json) else { return }
+        saving = true
+        error = nil
+        Task {
+            struct Reply: Decodable { let id: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["mochi", "save", "--json", "--data", data.base64EncodedString()], as: Reply.self)
+            saving = false
+            if let e = r?.error { error = e; return }
+            if r?.id == nil { error = String(localized: "hub.mochis.error"); return }
+            saved?()
+            done()
+        }
+    }
+
+    private func remove() {
+        guard let id = draft.mochiId else { return }
+        Task {
+            _ = try? await BrainRunner.shared.run(["mochi", "remove", id, "--json"])
+            done()
+        }
+    }
+}
+
+/// A small capsule button in the Mochi's colour (Run now on its card).
+private struct MochiSmallButtonStyle: ButtonStyle {
+    let tint: Color
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundColor(enabled ? tint : HubTheme.muted)
+            .padding(.horizontal, 11)
+            .frame(height: 26)
+            .background(Capsule().fill((enabled ? tint : HubTheme.muted).opacity(configuration.isPressed ? 0.26 : 0.16)))
+            .overlay(Capsule().strokeBorder((enabled ? tint : HubTheme.muted).opacity(0.35)))
+            .contentShape(Capsule())
+    }
+}
+
+private struct MochiTag: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundColor(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(color.opacity(0.12)))
+            .lineLimit(1)
+    }
+}
+
+/// The result, as Markdown: "## " titles, "- " bullets, paragraphs, **bold** and links inline.
+private struct MochiMarkdown: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
+                switch b.kind {
+                case .title:
+                    Text(inline(b.text)).font(.system(size: 14, weight: .bold)).padding(.top, 6)
+                case .bullet:
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: "•").foregroundColor(HubTheme.muted)
+                        Text(inline(b.text)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.system(size: 13))
+                    .foregroundColor(HubTheme.body)
+                case .paragraph:
+                    Text(inline(b.text)).font(.system(size: 13)).foregroundColor(HubTheme.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .quote:
+                    HStack(alignment: .top, spacing: 10) {
+                        RoundedRectangle(cornerRadius: 1.5).fill(Color(hex: "#A78BFA").opacity(0.7)).frame(width: 3)
+                        Text(inline(b.text)).font(.system(size: 13)).italic().foregroundColor(HubTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                case .rule:
+                    HubDivider().padding(.vertical, 4)
+                }
+            }
+        }
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    enum Kind { case title, bullet, paragraph, quote, rule }
+    struct Block { let kind: Kind; let text: String }
+
+    private var blocks: [Block] {
+        text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { raw in
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { return nil }
+            if line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 { return Block(kind: .rule, text: "") }
+            if line.hasPrefix(">") { return Block(kind: .quote, text: line.dropFirst().trimmingCharacters(in: .whitespaces)) }
+            if line.hasPrefix("#") { return Block(kind: .title, text: line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)) }
+            if line.hasPrefix("- ") || line.hasPrefix("* ") { return Block(kind: .bullet, text: String(line.dropFirst(2))) }
+            if let r = line.range(of: #"^\d+\. "#, options: .regularExpression) { return Block(kind: .bullet, text: String(line[r.upperBound...])) }
+            return Block(kind: .paragraph, text: line)
+        }
+    }
+
+    private func inline(_ s: String) -> AttributedString {
+        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+    }
+}
+#endif

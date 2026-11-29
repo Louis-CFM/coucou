@@ -72,6 +72,11 @@ Since 0.4, Coucou has its own window and sits in the Dock. On the left, **Flow**
 </tr>
 </table>
 
+Since 0.7, two more sections *(macOS, GitHub build)*:
+
+- 🧠 **Memory** — Coucou remembers your Claude Code sessions and your Claude conversations: search them, fly through your projects as a galaxy, see the tasks you keep asking Claude (and turn them into skills), and which memories help the most. Claude Code reads it too, only what relates to what you ask. On your Mac only: `npm install -g coucou-brain`, then `brain index`.
+- 🍡 **Mochis** — small agents that work from that memory: a morning brief of what moved on your projects, a draft reply when a mail arrives, or any task you write for them. They can only write, run on your Claude subscription through Claude Code, show up in the notch when they're done, and never send anything without your click.
+
 Flow dictation and the Notetaker are on the Mac for now; Windows and Linux are next.
 
 ## Features
@@ -168,6 +173,7 @@ macOS releases are published as `v*` tags. See [CHANGELOG.md](CHANGELOG.md) for 
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| [0.7.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.7.0) | Nov 29, 2026 | Memory and Mochis: Coucou remembers your Claude sessions and conversations, and small agents work from it (a morning brief, draft replies to your mails) |
 | [0.6.2](https://github.com/Louis-CFM/coucou/releases/tag/v0.6.2) | Nov 24, 2026 | Mochi's room: a page of the Coucou window where Mochi, your CI weather and your tools are live in a little room, approvals at the door |
 | [0.6.1](https://github.com/Louis-CFM/coucou/releases/tag/v0.6.1) | Nov 19, 2026 | Mochi light on 120 Hz Macs (60 fps open, 30 folded), Botan founders list, crash fixes for speech permission and Flow on macOS 27 |
 | [0.6.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.6.0) | Nov 12, 2026 | Start a Claude Code session from the notch, drop a file on a session, ⌘⇧2 screenshot copied, approve Antigravity commands, Android phone link, Coucoudoro |

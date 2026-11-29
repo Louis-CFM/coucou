@@ -1,0 +1,209 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
+import type { BrainConfig } from "../src/config.js";
+import { rawDbPath } from "../src/rawindex.js";
+import {
+  briefContext, isDue, loadMochi, loadMochis, mochiStatuses, mochisDir, nextSlot, parseSchedule,
+  plistContent, readRuns, runDue, runMochi, setEnabled, slotToday, type Mochi,
+} from "../src/mochis.js";
+
+let dir: string;
+let config: BrainConfig;
+// local times: the schedule is in the Mac's time zone
+const at = (d: string) => new Date(d);
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "mochis"));
+  config = {
+    brainPath: dir, claudeProjectsPath: path.join(dir, "none"), repoPaths: [],
+    chunkModel: "sonnet", mergeModel: "opus", maxChunkTokens: 100000, language: "fr", repoAliases: {},
+  };
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const fake = (out = "## Ce qui a bougé\n- coucou : la page Usage") => {
+  const prompts: string[] = [];
+  const llm = (p: string, _m: Mochi) => { prompts.push(p); return out; };
+  return { llm, prompts };
+};
+
+describe("mochis", () => {
+  it("writes the morning brief the first time, off, and reads it back", () => {
+    const list = loadMochis(config);
+    expect(list.map(m => m.id)).toEqual(["brief-du-matin"]);
+    expect(list[0]).toMatchObject({ name: "Brief du matin", schedule: "daily 08:30", level: "lire", enabled: false, budget: 3, access: "subscription" });
+    expect(list[0]!.instructions).toContain("## À vérifier");
+  });
+
+  it("turns on and off without touching the rest of the file", () => {
+    loadMochis(config);
+    const file = path.join(mochisDir(config), "brief-du-matin.md");
+    const before = fs.readFileSync(file, "utf8");
+    expect(setEnabled(config, "brief-du-matin", true)).toBe(true);
+    expect(loadMochi(config, "brief-du-matin")!.enabled).toBe(true);
+    setEnabled(config, "brief-du-matin", false);
+    expect(fs.readFileSync(file, "utf8")).toBe(before);
+    expect(setEnabled(config, "nope", true)).toBe(false);
+  });
+
+  it("schedules: today's slot once passed, weekdays skip the weekend, the next one", () => {
+    const s = parseSchedule("daily 08:30")!;
+    expect(slotToday(s, at("2026-11-28T08:00:00"))).toBeNull();
+    expect(slotToday(s, at("2026-11-28T09:00:00"))!.getHours()).toBe(8);
+    const w = parseSchedule("weekdays 08:30")!;
+    expect(slotToday(w, at("2026-11-28T09:00:00"))).toBeNull();          // a Saturday
+    expect(nextSlot(w, at("2026-11-28T09:00:00")).getDay()).toBe(1);      // Monday
+    expect(parseSchedule("manual")).toBeNull();
+    expect(parseSchedule("daily 25:00")).toBeNull();
+  });
+
+  it("is due once a day after its time, catching up after sleep, within its budget", () => {
+    loadMochis(config);
+    setEnabled(config, "brief-du-matin", true);
+    const m = loadMochi(config, "brief-du-matin")!;
+    expect(isDue(m, [], at("2026-11-28T08:00:00"))).toBe(false);
+    expect(isDue(m, [], at("2026-11-28T10:30:00"))).toBe(true);           // asleep at 8:30, wakes at 10:30
+    const ran = [{ t: at("2026-11-28T10:31:00").toISOString(), trigger: "schedule" as const, status: "ok" as const, ms: 1 }];
+    expect(isDue(m, ran, at("2026-11-28T11:00:00"))).toBe(false);
+    expect(isDue({ ...m, enabled: false }, [], at("2026-11-28T10:30:00"))).toBe(false);
+    const three = Array.from({ length: 3 }, (_, i) => ({ t: at(`2026-11-28T0${i + 5}:00:00`).toISOString(), trigger: "manual" as const, status: "ok" as const, ms: 1 }));
+    expect(isDue(m, three, at("2026-11-28T10:30:00"))).toBe(false);       // the day's budget is spent
+  });
+
+  it("runs: writes the result, logs it, reads memory since the last run", () => {
+    const proj = path.join(dir, ".state", "proj");
+    fs.mkdirSync(proj, { recursive: true });
+    fs.writeFileSync(path.join(proj, "proj_coucou.json"), JSON.stringify({ id: "proj_coucou", elements: [
+      { id: "tach_a", kind: "tâche", texte: "Finir la page Mochis", date: "2026-11-27", sources: [], projets: [] },
+      { id: "dec_b", kind: "décision", texte: "Les agents s'appellent des Mochis", date: "2026-11-28", sources: [], projets: [] },
+      { id: "mes_c", kind: "mesure", texte: "CA 2 000 €", date: "2026-11-28", sources: [], projets: [] },
+    ] }));
+    const { llm, prompts } = fake();
+    const r = runMochi(config, "brief-du-matin", { now: at("2026-11-28T08:40:00"), llm });
+    expect(r.status).toBe("ok");
+    expect(fs.readFileSync(r.file!, "utf8")).toContain("la page Usage");
+    expect(prompts[0]).toContain("Les agents s'appellent des Mochis");
+    expect(prompts[0]).toContain("Finir la page Mochis");
+    expect(prompts[0]).not.toContain("2 000 €");                          // never the money
+    expect(prompts[0]).toContain("## À vérifier");                         // its instructions
+    expect(readRuns(config, "brief-du-matin")).toHaveLength(1);
+    expect(mochiStatuses(config, at("2026-11-28T09:00:00"))[0]).toMatchObject({ runsToday: 1, running: false, last: { status: "ok" } });
+  });
+
+  it("an error is logged, not thrown; the budget stops the next runs", () => {
+    loadMochis(config);
+    const boom = () => { throw new Error("quota"); };
+    expect(runMochi(config, "brief-du-matin", { now: at("2026-11-28T08:40:00"), llm: boom })).toMatchObject({ status: "error", error: "quota" });
+    const { llm } = fake();
+    runMochi(config, "brief-du-matin", { now: at("2026-11-28T09:00:00"), llm });
+    runMochi(config, "brief-du-matin", { now: at("2026-11-28T09:10:00"), llm });
+    expect(runMochi(config, "brief-du-matin", { now: at("2026-11-28T09:20:00"), llm }).status).toBe("skipped");
+  });
+
+  it("runDue runs only what is on and due", () => {
+    loadMochis(config);
+    const { llm, prompts } = fake();
+    expect(runDue(config, { now: at("2026-11-28T09:00:00"), llm })).toHaveLength(0);   // off
+    setEnabled(config, "brief-du-matin", true);
+    expect(runDue(config, { now: at("2026-11-28T09:00:00"), llm })).toHaveLength(1);
+    expect(runDue(config, { now: at("2026-11-28T09:15:00"), llm })).toHaveLength(0);   // already ran today
+    expect(prompts).toHaveLength(1);
+  });
+
+  it("the brief reads the conversations since then from the raw index", () => {
+    const p = rawDbPath(config);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const db = new Database(p);
+    db.exec(`CREATE VIRTUAL TABLE raw_messages USING fts5(conv_id UNINDEXED, conv_title UNINDEXED, conv_date UNINDEXED,
+      conv_link UNINDEXED, msg_index UNINDEXED, role UNINDEXED, source UNINDEXED, project UNINDEXED, text)`);
+    const ins = db.prepare(`INSERT INTO raw_messages VALUES (?, ?, ?, '', 0, 'human', 'session', 'coucou', ?)`);
+    ins.run("a", "Page Mochis", "2026-11-28T07:00:00.000Z", "Construis la page Mochis");
+    ins.run("b", "Vieux sujet", "2026-11-20T07:00:00.000Z", "Ancien");
+    db.close();
+    const ctx = briefContext(config, at("2026-11-27T08:30:00"), at("2026-11-28T08:40:00"));
+    expect(ctx).toContain("Page Mochis — Construis la page Mochis");
+    expect(ctx).not.toContain("Vieux sujet");
+  });
+
+  it("the launchd agent runs `brain mochi due` every 15 minutes with the node that built brain", () => {
+    const xml = plistContent(config, "/opt/homebrew/bin/node", "/Users/x/coucou/brain/dist/cli.js");
+    expect(xml).toContain("<string>mochi</string><string>due</string>");
+    expect(xml).toContain("<integer>900</integer>");
+    expect(xml).toContain("/opt/homebrew/bin/node");
+    expect(xml).toContain("COUCOU_BRAIN_INTERNAL");
+  });
+});
+
+describe("creating Mochis", () => {
+  it("creates, rewrites and removes; a removed brief doesn't come back", async () => {
+    const { saveMochi, removeMochi } = await import("../src/mochis.js");
+    loadMochis(config);
+    const m = saveMochi(config, { name: "Brouillon de Reel", instructions: "Écris la description.", schedule: "weekdays 18:00", color: "#F472B6", outfit: "bow" });
+    expect(m).toMatchObject({ id: "brouillon-de-reel", schedule: "weekdays 18:00", color: "#F472B6", outfit: "bow", enabled: false, level: "lire" });
+    const again = saveMochi(config, { name: "Brouillon de Reel", instructions: "Autre" });
+    expect(again.id).toBe("brouillon-de-reel-2");
+    const edited = saveMochi(config, { id: "brouillon-de-reel", name: "Reel", instructions: "Plus court.", schedule: "n'importe quoi" });
+    expect(edited).toMatchObject({ id: "brouillon-de-reel", name: "Reel", schedule: "manual", color: "#F472B6", instructions: "Plus court." });
+    expect(() => saveMochi(config, { name: " ", instructions: "x" })).toThrow();
+    expect(() => saveMochi(config, { id: "nope", name: "x", instructions: "x" })).toThrow();
+    expect(removeMochi(config, "brief-du-matin")).toBe(true);
+    expect(loadMochis(config).map(x => x.id).sort()).toEqual(["brouillon-de-reel", "brouillon-de-reel-2"].sort());
+    expect(fs.readdirSync(path.join(dir, ".state", "mochis-trash"))).toHaveLength(1);
+  });
+});
+
+describe("mail Mochis", () => {
+  it("answers a mail from the memory that relates to it, never on a schedule", async () => {
+    const { saveMochi, runMochi, isDue, loadMochi } = await import("../src/mochis.js");
+    loadMochis(config);
+    const m = saveMochi(config, { name: "Réponses clients", instructions: "", kind: "mail", mail: "vip", enabled: true });
+    expect(m).toMatchObject({ kind: "mail", mail: "vip", level: "brouillon", schedule: "manual" });
+    expect(m.instructions).toContain("brouillon de réponse");                 // the default answer
+    expect(isDue(loadMochi(config, m.id)!, [], at("2026-11-28T09:00:00"))).toBe(false);
+    const prompts: string[] = [];
+    const r = runMochi(config, m.id, {
+      now: at("2026-11-28T10:00:00"),
+      llm: p => { prompts.push(p); return "Salut Pratap,\n\nOui, je peux le faire pour [prix]."; },
+      mail: { from: "Pratap <p@x.in>", subject: "Charging page", text: "Can you build the page?", account: "Gmail", mailbox: "INBOX", messageId: 42 },
+    });
+    expect(r).toMatchObject({ status: "ok", trigger: "mail", input: { from: "Pratap <p@x.in>", subject: "Charging page", messageId: 42 } });
+    expect((r as { input: Record<string, unknown> }).input.text).toBeUndefined();   // the mail's text is not logged
+    expect(prompts[0]).toContain("Objet : Charging page");
+    expect(prompts[0]).toContain("Can you build the page?");
+    // without a mail it refuses, and nothing is logged or counted against the budget
+    const before = readRuns(config, m.id).length;
+    expect(() => runMochi(config, m.id, { llm: () => "x" })).toThrow(/mail/);
+    expect(readRuns(config, m.id)).toHaveLength(before);
+  });
+});
+
+describe("Mochi from a pattern", () => {
+  it("picks a schedule from how often the task comes back", async () => {
+    const { scheduleFor } = await import("../src/mochis.js");
+    expect(scheduleFor({ freqJours: 1 })).toBe("daily 08:30");
+    expect(scheduleFor({ freqJours: 2.5 })).toBe("weekdays 08:30");
+    expect(scheduleFor({ freqJours: 7 })).toBe("manual");
+    expect(scheduleFor({ freqJours: null })).toBe("manual");
+  });
+
+  it("reads Claude's answer, and refuses an empty one", async () => {
+    const { parseFromPatternReply } = await import("../src/mochis.js");
+    const ok = parseFromPatternReply('Voici :\n{"name":"Prépa Reel","instructions":"## Ce qui a bougé\\nÉcris le point sur le Reel en cours."}');
+    expect(ok?.name).toBe("Prépa Reel");
+    expect(ok?.instructions).toContain("## Ce qui a bougé");
+    expect(parseFromPatternReply('{"name":"x","instructions":""}')).toBeNull();
+    expect(parseFromPatternReply("pas de json")).toBeNull();
+  });
+
+  it("asks for a Mochi that can only write", async () => {
+    const { buildFromPatternPrompt } = await import("../src/mochis.js");
+    const p = buildFromPatternPrompt({ id: "a", nom: "Préparer la release", description: "d", projet: "coucou",
+      conversations: [], count: 4, freqJours: 3, histogram: [] }, "MATIERE", "fr");
+    expect(p).toContain("Préparer la release");
+    expect(p).toContain("MATIERE");
+    expect(p).toContain("ne peut RIEN faire d'autre qu'écrire");
+  });
+});
