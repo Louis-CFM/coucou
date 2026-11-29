@@ -23,7 +23,7 @@ import {
   formatConversationAsSessionCondensed,
 } from "./collect.js";
 import { Manifest } from "./manifest.js";
-import { digestSessionWithRetry, digestRepo, digestPromptHash } from "./digest.js";
+import { digestSessionWithRetry, digestRepo, digestPromptHash, ClaudeLimitError } from "./digest.js";
 import {
   ensureBrainDir,
   writeRecord,
@@ -285,6 +285,11 @@ program
             doneCount++;
             console.log(`    ✓ ${recordId}`);
           } catch (e) {
+            if (e instanceof ClaudeLimitError) {
+              // Not the session's fault: leave it to the next run and stop asking Claude now.
+              console.error(`    ⏸  Claude refuse pour l'instant : ${e.message.slice(0, 200)}`);
+              break;
+            }
             console.error(`    ✗ Échec: ${(e as Error).message.slice(0, 200)}`);
             manifest.markSessionFailed(s.id);
             failCount++;
@@ -406,8 +411,8 @@ program
         let desktopDone = 0;
         let desktopFail = 0;
 
-        // Sonnet alias + compute valid projects list once (known slugs + fixed domains)
-        const desktopConfig = { ...config, mergeModel: "sonnet" };
+        // Compute valid projects list once (known slugs + fixed domains)
+        const desktopConfig = config;
         const knownSlugs = getKnownProjectSlugs(config.brainPath);
         const validProjects = [...knownSlugs, ...FIXED_DOMAINS];
 
@@ -518,6 +523,10 @@ program
             desktopDone++;
             console.log(`    ✓ ${recordId}`);
           } catch (e) {
+            if (e instanceof ClaudeLimitError) {
+              console.error(`    ⏸  Claude refuse pour l'instant : ${e.message.slice(0, 200)}`);
+              break;
+            }
             console.error(`    ✗ Échec: ${(e as Error).message.slice(0, 200)}`);
             manifest.markDesktopConversationFailed(entry.uuid);
             desktopFail++;

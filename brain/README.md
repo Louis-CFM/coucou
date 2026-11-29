@@ -116,6 +116,7 @@ brain reset
   "repoPaths": ["~/Developer"],
   "additionalRepoPaths": ["~/Documents/Projets"],
   "mergeModel": "opus",
+  "digestModel": "sonnet",
   "maxChunkTokens": 100000,
   "language": "fr",
   "repoAliases": {}
@@ -129,6 +130,8 @@ brain reset
   "mergeModel": "sonnet"
 }
 ```
+
+`digestModel` est le modèle qui lit chaque session pour écrire sa fiche (`brain ingest`) : Sonnet par défaut, parce que c'est l'appel le plus fréquent. `mergeModel` sert aux brouillons de skills et de Mochis, plus rares. Quand Claude refuse pour une limite (quota atteint, rate limit, prompt trop long), `brain ingest` s'arrête là sans relancer et sans marquer les sessions en échec : elles repassent au prochain run.
 
 ## Cache et re-ingestion
 
