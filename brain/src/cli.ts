@@ -52,12 +52,16 @@ import {
   remapDesktopProjects,
 } from "./desktop-routing.js";
 
+const pkg = JSON.parse(
+  fs.readFileSync(new URL("../package.json", import.meta.url), "utf-8"),
+);
+
 const program = new Command();
 
 program
   .name("brain")
   .description("Coucou Brain — digest Claude Code sessions and repos into a Markdown knowledge base")
-  .version("0.7.0");
+  .version(pkg.version);
 
 // ── safety guard ──────────────────────────────────────────────────────────────
 
