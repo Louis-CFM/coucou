@@ -13,6 +13,8 @@ export interface BrainConfig {
   repoScanMaxDepth?: number;
   chunkModel: string;
   mergeModel: string;
+  /** Model that reads each session to write its record (`brain ingest`). Defaults to Sonnet. */
+  digestModel?: string;
   maxChunkTokens: number;
   language: string;
   repoAliases: Record<string, string>;

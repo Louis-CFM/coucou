@@ -90,6 +90,19 @@ const DIGEST_SYSTEM_PROMPT =
   "N'appelle aucun outil. N'explore aucun fichier. " +
   "Ta seule sortie est le JSON demandé dans le message utilisateur.";
 
+/**
+ * Claude Code said no for a reason that a retry cannot fix (usage or rate limit, prompt too long,
+ * not logged in). Retrying would only spend the user's limits again, so callers stop instead.
+ */
+export class ClaudeLimitError extends Error {}
+
+const LIMIT_RE = /usage limit|rate.?limit|limit reached|overloaded|prompt is too long|too long for|credit balance|not logged in|invalid api key|please run \/login/i;
+
+/** The model reading a session: `digestModel`, Sonnet when unset. */
+export function digestModelOf(config: BrainConfig): string {
+  return config.digestModel || "sonnet";
+}
+
 export function runClaude(
   prompt: string,
   model: string,
@@ -123,16 +136,17 @@ export function runClaude(
 
     if (result.error) throw new Error(`claude spawn: ${result.error.message}`);
     if (result.status !== 0) {
-      const stderr = result.stderr?.toString().slice(0, 500) ?? "";
-      throw new Error(`claude exited ${result.status}: ${stderr}`);
+      const said = `${result.stderr?.toString() ?? ""} ${result.stdout?.toString() ?? ""}`.slice(0, 500);
+      if (LIMIT_RE.test(said)) throw new ClaudeLimitError(`claude refused: ${said.trim()}`);
+      throw new Error(`claude exited ${result.status}: ${said.trim()}`);
     }
 
-    try {
-      const envelope = JSON.parse(result.stdout);
-      return envelope.result ?? result.stdout;
-    } catch {
-      return result.stdout;
+    let envelope: { result?: string; is_error?: boolean } | null = null;
+    try { envelope = JSON.parse(result.stdout); } catch { return result.stdout; }
+    if (envelope?.is_error && LIMIT_RE.test(String(envelope.result ?? ""))) {
+      throw new ClaudeLimitError(`claude refused: ${String(envelope.result).slice(0, 300)}`);
     }
+    return envelope?.result ?? result.stdout;
   } finally {
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
   }
@@ -429,7 +443,7 @@ export async function digestSession(
       openElements,
       validProjects
     );
-    return parseDigest(runClaude(prompt, config.mergeModel, timeoutMs));
+    return parseDigest(runClaude(prompt, digestModelOf(config), timeoutMs));
   }
 
   // Multi-chunk: extract elements from each chunk independently, then merge
@@ -452,9 +466,10 @@ export async function digestSession(
         await new Promise<void>((r) => setTimeout(r, 8_000));
       }
       try {
-        partial = parseDigest(runClaude(prompt, config.mergeModel, timeoutMs));
+        partial = parseDigest(runClaude(prompt, digestModelOf(config), timeoutMs));
         break;
       } catch (e) {
+        if (e instanceof ClaudeLimitError) throw e;
         if (attempt === 1) {
           console.warn(`    ⚠ Morceau ${chunk.index + 1} ignoré (2 erreurs) : ${(e as Error).message.slice(0, 80)}`);
         }
@@ -463,9 +478,9 @@ export async function digestSession(
     if (partial) partials.push(partial);
   }
 
-  // If every chunk failed, let the session-level retry handle it
+  // Every part already had its retry: the session-level retry does not read it all again
   if (partials.length === 0) {
-    throw new Error(`Tous les morceaux ont échoué (${chunks.length} morceaux)`);
+    throw new ChunksFailedError(`Tous les morceaux ont échoué (${chunks.length} morceaux)`);
   }
   return mergeChunkDigests(partials);
 }
@@ -480,6 +495,9 @@ export function digestPromptHash(): string {
   return createHash("sha256").update(template).digest("hex").slice(0, 12);
 }
 
+/** Every part of a long session failed, each after its own retry. */
+export class ChunksFailedError extends Error {}
+
 export async function digestSessionWithRetry(
   session: SessionCondensed,
   config: BrainConfig,
@@ -489,6 +507,9 @@ export async function digestSessionWithRetry(
   try {
     return await digestSession(session, config, openElements, opts);
   } catch (firstError) {
+    // A limit won't lift in a second, and a long session already retried each of its parts:
+    // a second full pass would only read the whole session again.
+    if (firstError instanceof ClaudeLimitError || firstError instanceof ChunksFailedError) throw firstError;
     console.warn(`  Retry après erreur: ${(firstError as Error).message.slice(0, 100)}`);
     try {
       return await digestSession(session, config, openElements, opts);
