@@ -123,7 +123,8 @@ export const VIEW_LAYOUTS: Record<IslandViewName, ViewLayout> = {
 export const QUESTION_PICKER_H = 200;
 
 /** Chat view grows with the conversation — IslandContainer.chatPromptHeight. */
-export function chatPromptHeight(messageCount: number): number {
+export function chatPromptHeight(messageCount: number, picking = false): number {
+  if (picking) return 300;
   return Math.min(300, 240 + messageCount * 40);
 }
 
@@ -131,6 +132,7 @@ export function islandSize(
   mode: IslandMode,
   view: IslandViewName,
   chatCount = 0,
+  chatPicking = false,
 ): { w: number; h: number } {
   switch (mode) {
     case "hidden":
@@ -140,7 +142,7 @@ export function islandSize(
     case "compact":
       return { w: COMPACT_W, h: NOTCH_H };
     case "expanded": {
-      const h = view === "prompt" ? chatPromptHeight(chatCount) : VIEW_LAYOUTS[view].height;
+      const h = view === "prompt" ? chatPromptHeight(chatCount, chatPicking) : VIEW_LAYOUTS[view].height;
       return { w: EXPANDED_W, h };
     }
   }

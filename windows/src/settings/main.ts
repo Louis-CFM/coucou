@@ -4,7 +4,7 @@
 // island's settings are drawn here, one Notch page at a time.
 
 import "./settings.css";
-import { Bridge, onEvent, type HookPreview, type HookStatus, type ShortcutsReport, type SubscriptionStatus } from "../core/bridge";
+import { Bridge, onEvent, type HookStatus, type ShortcutsReport, type SubscriptionStatus } from "../core/bridge";
 import { CUSTOM_SERVER_KEY, providerDef, urlExposure } from "../core/providers";
 import {
   ISLAND_SHORTCUTS, SHORTCUTS, SHORTCUT_TEXT, activeKeys, displayKeys, duplicates, effective,
@@ -17,8 +17,7 @@ import { closedIsland } from "../core/closed";
 import type { UpdateStatus } from "../core/update";
 import { Sound, SOUND_NAMES } from "../core/sound";
 import {
-  MAX_DECLARED, PILL_CATEGORIES, availablePills, chooseMainPill, isComingSoon, mainPillChoices,
-  sanitizeDeclared, toggleDeclared, type PillDefinition,
+  MAX_DECLARED, availablePills, sanitizeDeclared,
 } from "../core/pills";
 import { h, clear, svg } from "../views/dom";
 import { startHub, type PageId } from "../hub/shell";
@@ -35,7 +34,8 @@ import { WHATSAPP_ID } from "../core/whatsapp";
 import { CoucoudoroController } from "../core/coucoudoro";
 import { updateRows, updatesListener } from "./updates";
 import { colorDot } from "./colors";
-import { renderDiff, statusDot } from "./parts";
+import { reviewChange, statusDot, type Change } from "./parts";
+import { activePillsSection, planSection } from "./pills";
 import { dropdownSelect } from "../views/dropdown";
 import {
   LANGUAGES, N_, isRtl, onLanguageChange, resolveLanguage, setLanguage, systemLanguages, t, tn,
@@ -88,18 +88,6 @@ function setSwitch(el: HTMLElement, on: boolean) {
 
 // ── Changes to Claude Code's settings.json ────────────────────────────────────
 
-/** One kind of change to ~/.claude/settings.json, with the words that go with it. */
-interface Change {
-  preview: (install: boolean) => Promise<HookPreview | null>;
-  apply: (install: boolean, fingerprint: string) => Promise<string | null>;
-  installText: string;
-  removeText: string;
-  installButton: string;
-  removeButton: string;
-  /** The note once written; `backup` is "" when there was no file to back up. */
-  done: (backup: string) => string;
-}
-
 const HOOKS_CHANGE: Change = {
   preview: Bridge.hooksPreview,
   apply: Bridge.hooksApply,
@@ -111,76 +99,6 @@ const HOOKS_CHANGE: Change = {
     ? t("Done. Previous settings saved as {backup}. Open a new Claude Code session to pick the hooks up.", { backup })
     : t("Done. Open a new Claude Code session to pick the hooks up."),
 };
-
-const STATUS_LINE_CHANGE: Change = {
-  preview: Bridge.statusLinePreview,
-  apply: Bridge.statusLineApply,
-  get installText() { return t("This is exactly what will change: only the status line. If you already have one it keeps working, Coucou's relay runs it for you."); },
-  get removeText() { return t("This puts your previous status line back, or removes the entry if there was none."); },
-  get installButton() { return t("Back up and write"); },
-  get removeButton() { return t("Back up and remove"); },
-  done: (backup) => backup
-    ? t("Done. Previous settings saved as {backup}. The numbers appear after the next reply of a Claude Code session.", { backup })
-    : t("Done. The numbers appear after the next reply of a Claude Code session."),
-};
-
-/**
- * Shows the diff of a change in `body` and writes it only after an explicit
- * click, and only if settings.json still matches the diff that was shown.
- * `back` redraws the section; `applied` runs a moment after a successful write.
- */
-async function reviewChange(
-  body: HTMLElement,
-  change: Change,
-  install: boolean,
-  back: () => void,
-  applied: () => void,
-) {
-  let preview;
-  try {
-    preview = await change.preview(install);
-  } catch (err) {
-    // An unreadable or invalid settings.json stops here rather than being
-    // treated as empty and written over.
-    clear(body);
-    body.append(
-      h("div", { class: "notice err", text: String(err).replace(/^Error:\s*/, "") }),
-      h("div", { class: "row" }, h("button", { text: t("Back"), onclick: back })),
-    );
-    return;
-  }
-  if (!preview) return;
-  clear(body);
-  body.append(
-    h("div", { class: "hint", text: install ? change.installText : change.removeText }),
-    renderDiff(preview.diff),
-    h("div", { class: "row" },
-      h("span", {
-        class: "path",
-        text: preview.backup
-          ? t("Backup → {path}", { path: preview.backup })
-          : t("No settings.json yet — nothing to back up."),
-      }),
-    ),
-  );
-  const confirm = h("button", {
-    class: install ? "primary" : "danger",
-    text: install ? change.installButton : change.removeButton,
-  });
-  confirm.addEventListener("click", async () => {
-    confirm.disabled = true;
-    try {
-      const backup = await change.apply(install, preview.fingerprint);
-      clear(body);
-      body.append(h("div", { class: "notice ok", text: change.done(backup ?? "") }));
-      window.setTimeout(applied, 2600);
-    } catch (err) {
-      confirm.disabled = false;
-      body.append(h("div", { class: "notice err", text: t("Could not write: {error}", { error: String(err) }) }));
-    }
-  });
-  body.append(h("div", { class: "row" }, confirm, h("button", { text: t("Cancel"), onclick: back })));
-}
 
 // ── Claude Code section ───────────────────────────────────────────────────────
 
@@ -267,116 +185,6 @@ function claudeSection(status: HookStatus): HTMLElement {
     status.relayError = err ?? null;
     redraw();
   });
-  return section;
-}
-
-// ── Plan usage section ────────────────────────────────────────────────────────
-
-/**
- * The 5-hour and weekly limits in the island's header. They come from Claude
- * Code's status line, so the relay has to be the status line first: turning the
- * switch on without it starts the install, and the switch only stays on once
- * that has been confirmed. A status line the user had keeps working.
- */
-const PLAN_SETTINGS_TEXT = {
-  get claude() { return t("Shows your Claude plan usage (5-hour and weekly limits) in the island's header. Coucou adds a status line relay in ~/.claude/settings.json. If you already have a status line, it keeps working as before. Pro and Max plans only."); },
-  get claudeCli() { return t("The numbers come from the Claude Code command-line tool. The Claude desktop app does not report them, so the gauge stays empty if you only use the desktop app."); },
-  get showClaude() { return t("Show Claude plan in the notch"); },
-  get showClaudeCompact() { return t("Show in compact island"); },
-  get codex() { return t("Shows your Codex plan usage (weekly limit and free resets left) in the island's header. Coucou asks the Codex CLI (codex app-server) when the pill shows; nothing is installed. Codex must be signed in with ChatGPT."); },
-  get showCodex() { return t("Show Codex plan in the notch"); },
-};
-
-function planSection(status: HookStatus): HTMLElement {
-  const body = h("div", { style: "display:flex;flex-direction:column;gap:12px" });
-  const section = h("section", {}, h("h2", {}, h("span", { text: t("Plan usage") })), body);
-
-  const redraw = () => {
-    clear(body);
-    draw();
-  };
-  const rebuild = async () => {
-    const fresh = await Bridge.hooksStatus();
-    if (fresh) Object.assign(status, fresh);
-    settings.planRelayInstalled = status.planRelayInstalled;
-    // Cancelled or failed: a switch that was waiting for the install falls back.
-    if (!status.planRelayInstalled) {
-      settings.showPlanInNotch = false;
-      settings.showPlanInCompactIsland = false;
-    }
-    redraw();
-  };
-
-  function draw() {
-    // The switch shows "on" while the install it asked for is being reviewed.
-    const sw = toggle(settings.showPlanInNotch, (on) => {
-      if (!on) {
-        settings.showPlanInNotch = false;
-        void save();
-      } else if (status.planRelayInstalled) {
-        settings.showPlanInNotch = true;
-        void save();
-      } else {
-        // Turned on before the relay is in: install it first; it stays on once confirmed.
-        void reviewChange(body, STATUS_LINE_CHANGE, true, () => void rebuild(), () => {
-          settings.planRelayInstalled = true;
-          settings.showPlanInNotch = true;
-          void save().then(rebuild);
-        });
-      }
-    });
-    const swCompact = toggle(settings.showPlanInCompactIsland, (on) => {
-      if (!on) {
-        settings.showPlanInCompactIsland = false;
-        void save();
-      } else if (status.planRelayInstalled) {
-        settings.showPlanInCompactIsland = true;
-        void save();
-      } else {
-        void reviewChange(body, STATUS_LINE_CHANGE, true, () => void rebuild(), () => {
-          settings.planRelayInstalled = true;
-          settings.showPlanInCompactIsland = true;
-          void save().then(rebuild);
-        });
-      }
-    });
-    body.append(
-      h("div", {
-        class: "hint",
-        text: PLAN_SETTINGS_TEXT.claude,
-      }),
-      h("div", { class: "hint", text: PLAN_SETTINGS_TEXT.claudeCli }),
-      h("div", { class: "row" }, h("label", { text: PLAN_SETTINGS_TEXT.showClaude }), sw),
-      h("div", { class: "row", style: "display: none !important;" }, h("label", { text: PLAN_SETTINGS_TEXT.showClaudeCompact }), swCompact),
-      h("div", { class: "row" },
-        h("label", { text: t("Relay") }),
-        statusDot(status.planRelayInstalled),
-        h("span", { class: "hint", text: status.planRelayInstalled ? t("installed") : t("not installed") }),
-        status.planRelayInstalled
-          ? h("button", {
-              class: "danger",
-              text: t("Uninstall relay…"),
-              onclick: () => void reviewChange(body, STATUS_LINE_CHANGE, false, redraw, () => void rebuild()),
-            })
-          : h("button", {
-              class: "primary",
-              text: t("Install relay…"),
-              onclick: () => void reviewChange(body, STATUS_LINE_CHANGE, true, redraw, () => void rebuild()),
-            }),
-      ),
-      // Codex: nothing to install, Coucou asks the Codex CLI when the pill shows.
-      h("div", { class: "hint", text: PLAN_SETTINGS_TEXT.codex }),
-      h("div", { class: "row" },
-        h("label", { text: PLAN_SETTINGS_TEXT.showCodex }),
-        toggle(settings.showCodexPlanInNotch, (on) => {
-          settings.showCodexPlanInNotch = on;
-          void save();
-        }),
-      ),
-    );
-  }
-
-  draw();
   return section;
 }
 
@@ -522,90 +330,7 @@ function apiSection(hasKey: boolean, relay: boolean): HTMLElement {
   );
 }
 
-// ── Active pills section ──────────────────────────────────────────────────────
-
-/**
- * The tools you use (Mac 0.1.1–0.1.2): pick the main workspace tool, which is
- * always on and takes no slot, and declare the agents and chat providers you
- * want as pills. Services are declared in Integrations below, next to their keys.
- */
-function activePillsSection(connected: Record<string, boolean>): HTMLElement {
-  const slots = h("div", { class: "hint" });
-  const pillChoices: [string, string][] = mainPillChoices().map((def) => [def.id, def.name]);
-  const main = dropdownSelect(pillChoices, settings.mainPill, (chosenId) => {
-    const next = chooseMainPill(settings, chosenId);
-    if (!next) return;
-    settings.mainPill = next.mainPill;
-    settings.activeIntegrations = next.activeIntegrations;
-    declaredChanged();
-  });
-  const groups = h("div", { style: "display:flex;flex-direction:column;gap:12px" });
-
-  /** Why a pill would show nothing yet, as on the Mac's row. */
-  function hint(def: PillDefinition): string | null {
-    if (isComingSoon(def.id)) return t("Coming soon");
-    if (def.connect.kind === "hooks" && !connected[def.id]) return t("Hooks not installed");
-    if (def.connect.kind === "key" && !connected[def.id]) return t("Key not configured");
-    if (def.connect.kind === "server" && !settings[def.connect.field]) return t("Not connected");
-    return null;
-  }
-
-  function row(def: PillDefinition): HTMLElement {
-    const isMain = def.id === settings.mainPill;
-    const on = settings.activeIntegrations.includes(def.id);
-    const full = !isMain && !on && settings.activeIntegrations.length >= MAX_ACTIVE;
-    const el = h("div", { class: full ? "pill-row full" : "pill-row" },
-      colorDot(def, "width:10px;height:10px", () => settings.pillColors, pickColor),
-      h("span", { class: "name", text: def.name }),
-    );
-    if (isMain) {
-      el.append(h("span", { class: "state", text: t("Main") }));
-      return el;
-    }
-    const why = hint(def);
-    el.append(h("span", { class: "state", text: why ?? "" }));
-    const sw = h("button", { class: on ? "switch on" : "switch" }) as HTMLButtonElement;
-    sw.disabled = full;
-    sw.addEventListener("click", () => {
-      const next = toggleDeclared(settings, def.id);
-      if (!next) return;
-      settings.activeIntegrations = next;
-      declaredChanged();
-    });
-    el.append(sw);
-    return el;
-  }
-
-  function draw() {
-    const used = settings.activeIntegrations.length;
-    slots.textContent = t("{used}/{max} slots in use — the main tool doesn't take one.", { used, max: MAX_ACTIVE });
-    slots.classList.toggle("full", used >= MAX_ACTIVE);
-    main.value = settings.mainPill;
-    clear(groups);
-    for (const cat of PILL_CATEGORIES) {
-      if (cat.id === "service") continue;
-      const pills = availablePills().filter((p) => p.category === cat.id);
-      if (pills.length === 0) continue;
-      groups.append(h("div", { class: "pill-group" }, h("h3", { text: t(cat.title) }), ...pills.map(row)));
-    }
-    const timerPills = availablePills().filter((p) => p.id === "integration_coucoudoro");
-    if (timerPills.length > 0) {
-      groups.append(h("div", { class: "pill-group" }, h("h3", { text: t("Services") }), ...timerPills.map(row)));
-    }
-  }
-  declaredViews.push(draw);
-  draw();
-
-  return h(
-    "section",
-    {},
-    h("h2", {}, h("span", { text: t("Active pills") })),
-    h("div", { class: "hint", text: t("Choose the tools you use. Coucou only shows what you declare here.") }),
-    slots,
-    h("div", { class: "row" }, h("label", { text: t("Main tool") }), main),
-    groups,
-  );
-}
+// ── Active pills section lives in ./pills.ts ──────────────────────────────────
 
 // ── Chat providers section ────────────────────────────────────────────────────
 
@@ -2036,8 +1761,23 @@ async function render() {
   const sections: Partial<Record<PageId, () => HTMLElement[]>> = {
     general: () => [generalSection()],
     appearance: () => [appearanceSection(settings, save, toggle, setSwitch, buildSmartNotchCard, (sync) => { appearanceSync = sync; })],
-    pills: () => [activePillsSection(connected), planSection(status)],
-    agents: () => [claudeSection(status), agentsSection(agents), planSection(status)],
+    pills: () => [
+      activePillsSection({
+        settings,
+        connected,
+        declaredViews,
+        pickColor,
+        onDeclaredChange: declaredChanged,
+        toggle,
+        setSwitch,
+      }),
+      planSection({ settings, status, save, toggle }),
+    ],
+    agents: () => [
+      claudeSection(status),
+      agentsSection(agents),
+      planSection({ settings, status, save, toggle }),
+    ],
     chat: () => [subscriptionsSection(), apiSection(hasKey, claudeRelay), chatProvidersSection(chatKeys, keyChanged), localSection(customKey)],
     integrations: () => [integrationsSection(present), ...whatsappSections()],
     phone: () => [phoneSection(settings.phoneLink ?? false, toggle, settings)],

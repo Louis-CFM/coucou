@@ -28,6 +28,7 @@ export function colorDot(
     title: t("Color"),
     "aria-label": `${def.name} · ${t("Color")}`,
     "aria-haspopup": "true",
+    "aria-expanded": "false",
   });
 
   const open = () => {
@@ -36,8 +37,10 @@ export function colorDot(
 
     const close = () => {
       palette.remove();
+      dot.setAttribute("aria-expanded", "false");
       document.removeEventListener("mousedown", outside, true);
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
       closeOpen = null;
     };
@@ -46,9 +49,22 @@ export function colorDot(
       if (!palette.contains(at) && at !== dot) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      close();
-      dot.focus();
+      if (e.key === "Escape") {
+        close();
+        dot.focus();
+        return;
+      }
+      if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      const items = Array.from(palette.children).filter((el): el is HTMLElement => el.tagName === "BUTTON");
+      if (items.length === 0) return;
+      const idx = items.indexOf(document.activeElement as HTMLElement);
+      let next = idx < 0 ? 0 : idx;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (next + 1) % items.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (next - 1 + items.length) % items.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = items.length - 1;
+      e.preventDefault();
+      items[next]?.focus();
     };
     const choose = (hex: string | null) => {
       pick(withPillColor(colors(), def.id, hex, def.color));
@@ -61,6 +77,7 @@ export function colorDot(
     for (const hex of PILL_PALETTE) {
       const swatch = h("button", {
         class: hex === now ? "swatch on" : "swatch",
+        type: "button",
         style: `background:${hex}`,
         title: hex,
         "aria-label": hex,
@@ -71,20 +88,27 @@ export function colorDot(
     }
     // Back to the catalog's colour: only offered once it has been changed.
     if (now !== pillColor(def.id, def.color, null)) {
-      const reset = h("button", { class: "reset", text: t("Default") });
+      const reset = h("button", { class: "reset", type: "button", text: t("Default") });
       reset.addEventListener("click", () => choose(null));
       palette.append(reset);
     }
 
     document.body.append(palette);
-    // Under the dot, kept inside the window whichever way the text runs.
+    dot.setAttribute("aria-expanded", "true");
+    // Under the dot, flipping above or shifting inward so the palette stays in view.
     const at = dot.getBoundingClientRect();
     const left = Math.max(8, Math.min(at.left - 10, window.innerWidth - palette.offsetWidth - 8));
+    let top = at.bottom + 8;
+    if (top + palette.offsetHeight > window.innerHeight - 8) {
+      top = at.top - palette.offsetHeight - 8;
+    }
+    top = Math.max(8, Math.min(top, window.innerHeight - palette.offsetHeight - 8));
     palette.style.left = `${left}px`;
-    palette.style.top = `${at.bottom + 8}px`;
+    palette.style.top = `${top}px`;
 
     document.addEventListener("mousedown", outside, true);
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
     closeOpen = close;
     (palette.querySelector<HTMLElement>(".swatch.on") ?? palette.querySelector<HTMLElement>(".swatch"))?.focus();

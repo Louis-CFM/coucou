@@ -212,13 +212,20 @@ export async function startHub(root: HTMLElement, opts: HubOptions) {
     updateNavIndicator(true);
     updateSearchRowHighlights();
     const token = ++rendering;
-    const page_ = h("div", { class: "hub-page" });
+    const PAGE_VARIANTS: Partial<Record<PageId, string>> = {
+      appearance: "appearance",
+      pills: "pills",
+    };
+    const variant = PAGE_VARIANTS[def.id];
+    const page_ = h("div", { class: variant ? `hub-page ${variant}-page` : "hub-page" });
     const renderer = opts.flowPages[def.id];
     if (renderer) {
       await renderer(page_, ctx);
     } else {
       if (def.id !== "phone") {
-        page_.append(hero(def.id, def.title(), def.subtitle?.() ?? null));
+        const heroEl = hero(def.id, def.title(), def.subtitle?.() ?? null);
+        if (variant) heroEl.classList.add(`${variant}-hero`);
+        page_.append(heroEl);
       }
       const container = h("div", { id: "settings-root" });
       page_.append(container);

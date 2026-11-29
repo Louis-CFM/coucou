@@ -390,3 +390,82 @@ button.hub-select.dd-trigger {
 .dd-panel.cb-dropdown-menu .dd-item.dd-danger:focus .dd-icon-col {
   color: #f87171;
 }
+
+/* ── Chat Composer Tools Menu ────────────────────────────────────────────── */
+.dd-panel.chat-tools-menu {
+  padding: 5px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.dd-panel.chat-tools-menu .dd-item {
+  min-height: 30px;
+  gap: 8px;
+  padding: 0 9px;
+}
+
+.dd-panel.chat-tools-menu .dd-shortcut {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* ── Searchable Dropdown Popover (Styles Add App, etc.) ─────────────────── */
+.dd-panel.has-search {
+  padding-top: 0;
+}
+
+.dd-search-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px 8px;
+  margin: 0 -5px 4px;
+  background: rgba(20, 21, 24, 0.98);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #98989F;
+}
+
+.dd-search-wrap svg {
+  flex: 0 0 13px;
+  width: 13px;
+  height: 13px;
+  opacity: 0.72;
+}
+
+.dd-search-input,
+.dd-search-input:focus {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  font-family: var(--font-sub, "Inter", sans-serif) !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: #F5F5F7 !important;
+}
+
+.dd-search-input::placeholder {
+  color: #98989F !important;
+  opacity: 0.75 !important;
+}
+
+.dd-empty {
+  padding: 10px 10px;
+  font-size: 12px;
+  color: #98989F;
+  text-align: center;
+}

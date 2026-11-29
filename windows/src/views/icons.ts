@@ -93,4 +93,8 @@ export const ICONS = {
   chevronDown: "M5.5 9 12 15.5 18.5 9",
   // phone with arrow up (Coudrop)
   phoneArrowUp: "M7 2.5h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zm5 4.5l-3 3h2v6h2v-6h2l-3-3z",
+  // slider.horizontal.3 (stroked): composer tools menu
+  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  // envelope (stroked): Mail context toggle
+  mail: "M4 6.5h16a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 17.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5zm0 1.5 8 5.2L20 8",
 } as const;

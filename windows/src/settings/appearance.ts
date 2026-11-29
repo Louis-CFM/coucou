@@ -1,5 +1,5 @@
-// Settings → Appearance: Visibility mode, resting notch mode, display position,
-// Mochi's wardrobe, and visual styling of the Dynamic Island.
+// Settings → Appearance: Visibility mode, notch shape & scale, resting notch,
+// expanded navigation tabs, display monitor, and companion wardrobe.
 
 import { Bridge } from "../core/bridge";
 import { resolveCompanionName } from "../core/companion-identity";
@@ -37,6 +37,71 @@ import {
 
 const ICON_SIZE = 28;
 
+/** Enables Arrow/Home/End keyboard navigation across radio tiles in a radiogroup. */
+function wireRadioGroupKeyNav(group: HTMLElement) {
+  group.addEventListener("keydown", (e) => {
+    const key = (e as KeyboardEvent).key;
+    if (key !== "ArrowRight" && key !== "ArrowDown" && key !== "ArrowLeft" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
+    const radios = Array.from(group.children).filter((el): el is HTMLElement => el.getAttribute("role") === "radio");
+    if (radios.length === 0) return;
+    const idx = radios.indexOf(document.activeElement as HTMLElement);
+    let next = idx < 0 ? 0 : idx;
+    if (key === "ArrowRight" || key === "ArrowDown") next = (next + 1) % radios.length;
+    else if (key === "ArrowLeft" || key === "ArrowUp") next = (next - 1 + radios.length) % radios.length;
+    else if (key === "Home") next = 0;
+    else if (key === "End") next = radios.length - 1;
+    e.preventDefault();
+    const target = radios[next];
+    target.focus();
+    target.click();
+  });
+}
+
+/** Builds a standardized right-aligned preference row inside an Appearance card. */
+function prefRow(labelText: string, descText: string | null, control: HTMLElement): HTMLElement {
+  const info = h(
+    "div",
+    { class: "appearance-row-info" },
+    h("div", { class: "appearance-row-label", text: labelText }),
+    descText ? h("div", { class: "appearance-row-desc", text: descText }) : null,
+  );
+  return h("div", { class: "appearance-row" }, info, h("div", { class: "appearance-row-control" }, control));
+}
+
+/** Wires radiogroup keyboard activation (Enter / Space / Arrow keys) for selectable preview tiles. */
+function makeSelectableTile(
+  className: string,
+  selected: boolean,
+  onSelect: () => void,
+  previewContent: HTMLElement,
+  titleText: string,
+  descText: string,
+): HTMLElement {
+  const checkMark = h(
+    "span",
+    { class: "appearance-tile-check", "aria-hidden": "true" },
+    svg("M5 12.5 9.5 17 19 7.5", 10, { stroke: 2.5 }),
+  );
+  const el = h(
+    "button",
+    {
+      class: `${className}${selected ? " selected" : ""}`,
+      type: "button",
+      role: "radio",
+      "aria-checked": String(selected),
+      onclick: () => onSelect(),
+    },
+    h("div", { class: `${className === "visibility-card" ? "visibility-preview" : "style-preview"}` }, previewContent, checkMark),
+    h(
+      "div",
+      { class: `${className === "visibility-card" ? "visibility-info" : "style-info"}` },
+      h("div", { class: `${className === "visibility-card" ? "visibility-title" : "style-title"}`, text: titleText }),
+      h("div", { class: `${className === "visibility-card" ? "visibility-desc" : "style-desc"}`, text: descText }),
+    ),
+  );
+  return el;
+}
+
 export function appearanceSection(
   settings: Settings,
   save: () => Promise<void>,
@@ -55,7 +120,9 @@ export function appearanceSection(
   const syncVisibilityCards = () => {
     const current = resolveVisibility(settings);
     for (const [mode, cardEl] of cardMap) {
-      cardEl.classList.toggle("selected", mode === current);
+      const active = mode === current;
+      cardEl.classList.toggle("selected", active);
+      cardEl.setAttribute("aria-checked", String(active));
     }
   };
 
@@ -64,10 +131,7 @@ export function appearanceSection(
     if (mode === "smart") {
       settings.smartNotch = true;
       if (settings.closedIsland === "hidden") settings.closedIsland = "mochi";
-    } else if (mode === "always") {
-      settings.smartNotch = false;
-      if (settings.closedIsland === "hidden") settings.closedIsland = "mochi";
-    } else if (mode === "minimal") {
+    } else if (mode === "always" || mode === "minimal") {
       settings.smartNotch = false;
       if (settings.closedIsland === "hidden") settings.closedIsland = "mochi";
     } else if (mode === "hidden") {
@@ -87,26 +151,18 @@ export function appearanceSection(
     descText: string,
     previewContent: HTMLElement,
   ): HTMLElement => {
-    const isSelected = resolveVisibility(settings) === mode;
-    const card = h(
-      "div",
-      {
-        class: `visibility-card${isSelected ? " selected" : ""}`,
-        onclick: () => selectVisibility(mode),
-      },
-      h("div", { class: "visibility-preview" }, previewContent),
-      h(
-        "div",
-        { class: "visibility-info" },
-        h("div", { class: "visibility-title", text: titleText }),
-        h("div", { class: "visibility-desc", text: descText }),
-      ),
+    const tile = makeSelectableTile(
+      "visibility-card",
+      resolveVisibility(settings) === mode,
+      () => selectVisibility(mode),
+      previewContent,
+      titleText,
+      descText,
     );
-    cardMap.set(mode, card);
-    return card;
+    cardMap.set(mode, tile);
+    return tile;
   };
 
-  // Preview Always
   const previewAlways = h(
     "div",
     { class: "preview-always" },
@@ -114,7 +170,6 @@ export function appearanceSection(
     h("div", { class: "notch-full" }),
   );
 
-  // Preview Smart
   const previewSmart = h(
     "div",
     { class: "preview-smart" },
@@ -130,28 +185,18 @@ export function appearanceSection(
       h(
         "div",
         { class: "max-app-window" },
-        h(
-          "div",
-          { class: "notch-tucked" },
-          svg("M6 9l6 6 6-6", 9, { stroke: 2.2 }),
-        ),
+        h("div", { class: "notch-tucked" }, svg("M6 9l6 6 6-6", 9, { stroke: 2.2 })),
       ),
     ),
   );
 
-  // Preview Minimal
   const previewMinimal = h(
     "div",
     { class: "preview-minimal" },
     h("div", { class: "screen-edge" }),
-    h(
-      "div",
-      { class: "notch-tucked" },
-      svg("M6 9l6 6 6-6", 9, { stroke: 2.2 }),
-    ),
+    h("div", { class: "notch-tucked" }, svg("M6 9l6 6 6-6", 9, { stroke: 2.2 })),
   );
 
-  // Preview Hidden
   const previewHidden = h(
     "div",
     { class: "preview-hidden" },
@@ -161,40 +206,23 @@ export function appearanceSection(
 
   const visibilityGrid = h(
     "div",
-    { class: "visibility-grid" },
-    createVisibilityCard(
-      "always",
-      t("Always"),
-      "Always on screen. Fullscreen rules below still apply.",
-      previewAlways,
-    ),
-    createVisibilityCard(
-      "smart",
-      t("Smart"),
-      t("Full on the desktop; tucked away over maximized apps."),
-      previewSmart,
-    ),
-    createVisibilityCard(
-      "minimal",
-      t("Minimal"),
-      "Just a small arrow at the top. Hover to peek, open on hover or click.",
-      previewMinimal,
-    ),
-    createVisibilityCard(
-      "hidden",
-      "Hidden",
-      "Nothing on screen. Open it from the tray icon (or set a shortcut in General).",
-      previewHidden,
-    ),
+    { class: "visibility-grid", role: "radiogroup", "aria-label": t("Visibility") },
+    createVisibilityCard("always", t("Always"), "Always on screen. Fullscreen rules below still apply.", previewAlways),
+    createVisibilityCard("smart", t("Smart"), t("Full on the desktop; tucked away over maximized apps."), previewSmart),
+    createVisibilityCard("minimal", t("Minimal"), "Just a small arrow at the top. Hover to peek, open on hover or click.", previewMinimal),
+    createVisibilityCard("hidden", "Hidden", "Nothing on screen. Open it from the tray icon (or set a shortcut in General).", previewHidden),
   );
+  wireRadioGroupKeyNav(visibilityGrid);
 
-  // ── Style Category ─────────────────────────────────────────────────────────
+  // ── Style & Scale Category ────────────────────────────────────────────────
   const styleCardMap = new Map<NotchStyle, HTMLElement>();
 
   const syncStyleCards = () => {
     const current = resolveNotchStyle(settings);
     for (const [st, cardEl] of styleCardMap) {
-      cardEl.classList.toggle("selected", st === current);
+      const active = st === current;
+      cardEl.classList.toggle("selected", active);
+      cardEl.setAttribute("aria-checked", String(active));
     }
   };
 
@@ -212,23 +240,16 @@ export function appearanceSection(
     descText: string,
     previewContent: HTMLElement,
   ): HTMLElement => {
-    const isSelected = resolveNotchStyle(settings) === mode;
-    const card = h(
-      "div",
-      {
-        class: `style-card${isSelected ? " selected" : ""}`,
-        onclick: () => selectStyle(mode),
-      },
-      h("div", { class: "style-preview" }, previewContent),
-      h(
-        "div",
-        { class: "style-info" },
-        h("div", { class: "style-title", text: titleText }),
-        h("div", { class: "style-desc", text: descText }),
-      ),
+    const tile = makeSelectableTile(
+      "style-card",
+      resolveNotchStyle(settings) === mode,
+      () => selectStyle(mode),
+      previewContent,
+      titleText,
+      descText,
     );
-    styleCardMap.set(mode, card);
-    return card;
+    styleCardMap.set(mode, tile);
+    return tile;
   };
 
   const previewNotch = h(
@@ -247,34 +268,29 @@ export function appearanceSection(
 
   const styleGrid = h(
     "div",
-    { class: "style-grid" },
-    createStyleCard(
-      "notch",
-      t("Notch"),
-      "Grows out of the screen edge",
-      previewNotch,
-    ),
-    createStyleCard(
-      "island",
-      t("Island"),
-      "A pill floating just below the edge",
-      previewIsland,
-    ),
+    { class: "style-grid", role: "radiogroup", "aria-label": t("Style") },
+    createStyleCard("notch", t("Notch"), "Grows out of the screen edge", previewNotch),
+    createStyleCard("island", t("Island"), "A pill floating just below the edge", previewIsland),
   );
+  wireRadioGroupKeyNav(styleGrid);
 
-  // ── Size Slider (exact native Coucou slider as for sounds) ─────────────────
+  // ── Size Slider ───────────────────────────────────────────────────────────
   const currentScale = resolveNotchScale(settings);
+  const sizePctText = (scale: number) => `${Math.round(scale * 100)}%`;
   const sizeValueEl = h("span", {
     class: "size-value",
-    text: `${Math.round(currentScale * 100)}%`,
+    text: sizePctText(currentScale),
   });
 
   const sizeInput = h("input", {
+    class: "appearance-range",
     type: "range",
     min: "70",
     max: "130",
     step: "1",
     value: String(Math.round(currentScale * 100)),
+    "aria-label": "Size",
+    "aria-valuetext": sizePctText(currentScale),
   }) as HTMLInputElement;
 
   const updateSizeFill = () => {
@@ -290,6 +306,7 @@ export function appearanceSection(
     updateSizeFill();
     const val = parseInt(sizeInput.value, 10);
     sizeValueEl.textContent = `${val}%`;
+    sizeInput.setAttribute("aria-valuetext", `${val}%`);
     settings.notchScale = val / 100;
     Sound.resume();
     Sound.play("tick");
@@ -298,19 +315,19 @@ export function appearanceSection(
 
   const sizeRow = h(
     "div",
-    { class: "size-row" },
+    { class: "appearance-row appearance-size-row" },
     h(
       "div",
-      { class: "size-info" },
-      h("div", { class: "size-title", text: "Size" }),
-      h("div", { class: "size-desc", text: "Scales the resting notch" }),
+      { class: "appearance-row-info" },
+      h("div", { class: "appearance-row-label", text: "Size" }),
+      h("div", { class: "appearance-row-desc", text: "Scales the resting notch" }),
     ),
-    h("div", { class: "size-control" }, sizeValueEl, sizeInput),
+    h("div", { class: "appearance-row-control size-control" }, sizeValueEl, sizeInput),
   );
 
-  // ── Mochi's Wardrobe ────────────────────────────────────────────────────────
+  // ── Companion Wardrobe ────────────────────────────────────────────────────
   const wardrobeNote = h("span", { class: "wardrobe-note" });
-  const wardrobeGrid = h("div", { class: "wardrobe-grid" });
+  const wardrobeGrid = h("div", { class: "wardrobe-grid", role: "radiogroup", "aria-label": t("Wardrobe") });
 
   let hovered: OutfitSelection | null = null;
   let drawnSeason: Outfit | null = null;
@@ -341,12 +358,15 @@ export function appearanceSection(
 
   for (const sel of OUTFIT_SELECTIONS) {
     const canvas = h("canvas") as HTMLCanvasElement;
+    const selected = sel === parseOutfit(settings.mochiOutfit);
     const btn = h(
       "button",
       {
-        class: `wardrobe-item${sel === parseOutfit(settings.mochiOutfit) ? " on" : ""}`,
+        class: `wardrobe-item${selected ? " on" : ""}`,
         title: tl(OUTFIT_KEYS[sel]),
         "aria-label": tl(OUTFIT_KEYS[sel]),
+        role: "radio",
+        "aria-checked": String(selected),
         type: "button",
       },
       canvas,
@@ -368,7 +388,9 @@ export function appearanceSection(
       Sound.resume();
       Sound.play("tick");
       for (const [s, item] of items) {
-        item.button.classList.toggle("on", s === sel);
+        const active = s === sel;
+        item.button.classList.toggle("on", active);
+        item.button.setAttribute("aria-checked", String(active));
       }
       updateWardrobeNote();
       void save();
@@ -380,6 +402,7 @@ export function appearanceSection(
 
   setTimeout(drawWardrobeIcons, 0);
   updateWardrobeNote();
+  wireRadioGroupKeyNav(wardrobeGrid);
 
   // ── Resting Notch Options ───────────────────────────────────────────────────
   const companion = resolveCompanionName(settings);
@@ -392,24 +415,34 @@ export function appearanceSection(
     ["coucoudoro", t("Coucoudoro timer")],
     ["empty", t("Nothing, just the island")],
   ];
-  const closed = dropdownSelect(closedOptions, closedIsland(settings.closedIsland), (v) => {
-    settings.closedIsland = v;
-    if (settings.visibility === "hidden" && v !== "hidden") {
-      settings.visibility = settings.smartNotch ? "smart" : "always";
-      syncVisibilityCards();
-    }
-    void save();
-  });
+  const closed = dropdownSelect(
+    closedOptions,
+    closedIsland(settings.closedIsland),
+    (v) => {
+      settings.closedIsland = v;
+      if (settings.visibility === "hidden" && v !== "hidden") {
+        settings.visibility = settings.smartNotch ? "smart" : "always";
+        syncVisibilityCards();
+      }
+      void save();
+    },
+    { class: "hub-select appearance-select", ariaLabel: t("Closed island shows") },
+  );
 
   // ── Monitor Selection ───────────────────────────────────────────────────────
   const screenOptions: [string, string][] = [
     ["primary", t("Main display")],
     ["cursor", t("Display under the cursor")],
   ];
-  const screen = dropdownSelect(screenOptions, settings.screen, (v) => {
-    settings.screen = v;
-    void save();
-  });
+  const screen = dropdownSelect(
+    screenOptions,
+    settings.screen,
+    (v) => {
+      settings.screen = v;
+      void save();
+    },
+    { class: "hub-select appearance-select", ariaLabel: t("Island lives on") },
+  );
   void Bridge.listMonitors().then((list) => {
     const extra: [string, string][] = (list ?? []).map((m) => [m.key, m.label]);
     screen.setOptions([...screenOptions, ...extra]);
@@ -489,205 +522,101 @@ export function appearanceSection(
     syncStyleCards();
     const sc = resolveNotchScale(settings);
     sizeInput.value = String(Math.round(sc * 100));
-    sizeValueEl.textContent = `${Math.round(sc * 100)}%`;
+    sizeValueEl.textContent = sizePctText(sc);
+    sizeInput.setAttribute("aria-valuetext", sizePctText(sc));
     updateSizeFill();
     syncRestingControls();
     const current = parseOutfit(settings.mochiOutfit);
     for (const [sel, { button }] of items) {
-      button.classList.toggle("on", sel === current);
+      const active = sel === current;
+      button.classList.toggle("on", active);
+      button.setAttribute("aria-checked", String(active));
     }
     updateWardrobeNote();
   };
 
   onRegisterSync(syncAppearance);
 
-  // ── Assemble Appearance Page ────────────────────────────────────────────────
-  return h(
-    "section",
-    {},
-    h("h2", {}, h("span", { text: t("Appearance") })),
-
-    // Category: VISIBILITY
-    h(
-      "div",
-      {
-        class: "hub-label",
-        style:
-          "font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--dim);margin:10px 0 2px;text-transform:uppercase;",
-        text: t("Visibility"),
-      },
-    ),
+  // ── Assemble Grouped Preferences Surface ────────────────────────────────────
+  const visibilityGroup = h(
+    "div",
+    { class: "appearance-group" },
+    h("div", { class: "appearance-group-title", text: t("Visibility") }),
     visibilityGrid,
+  );
+  visibilityGroup.dataset.anchor = "appearance.notch";
 
-    // Category: STYLE
-    h(
-      "div",
-      {
-        class: "hub-label",
-        style:
-          "font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--dim);margin:16px 0 2px;text-transform:uppercase;",
-        text: t("Style"),
-      },
+  const styleGroup = h(
+    "div",
+    { class: "appearance-group" },
+    h("div", { class: "appearance-group-title", text: t("Style") }),
+    h("div", { class: "appearance-surface appearance-style-surface" },
+      h("div", { class: "appearance-style-pad" }, styleGrid),
+      sizeRow,
     ),
-    styleGrid,
-    sizeRow,
+  );
 
-    // Category: RESTING NOTCH
-    h(
-      "div",
-      {
-        class: "hub-label",
-        style:
-          "font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--dim);margin:16px 0 4px;text-transform:uppercase;",
-        text: t("Resting Notch"),
-      },
+  const restingGroup = h(
+    "div",
+    { class: "appearance-group" },
+    h("div", { class: "appearance-group-title", text: t("Resting Notch") }),
+    h("div", { class: "appearance-surface appearance-list-surface" },
+      prefRow(t("Closed island shows"), "What appears in the compact notch when resting at the top of the screen.", closed),
+      prefRow("Battery indicator", "Show dynamic battery level and charging status on the right side of the resting notch.", showBattery),
+      prefRow("Battery percentage", "Show exact numeric percentage next to the battery icon.", showBatteryPct),
+      prefRow(t("Show clock in the island"), t("The date and the time in the middle of the island when it is compact."), showClock),
+      prefRow(t("Open on hover"), t("Hovering the island opens it; it folds again shortly after the pointer leaves. Click inside to keep it open."), openOnHover),
     ),
-    h("div", { class: "row" }, h("label", { text: t("Closed island shows") }), closed),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "What appears in the compact notch when resting at the top of the screen.",
-      }),
-    ),
-    h("div", { class: "row" }, h("label", { text: "Battery indicator" }), showBattery),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "Show dynamic battery level and charging status on the right side of the resting notch.",
-      }),
-    ),
-    h("div", { class: "row" }, h("label", { text: "Battery percentage" }), showBatteryPct),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "Show exact numeric percentage next to the battery icon.",
-      }),
-    ),
-    h("div", { class: "row" }, h("label", { text: t("Show clock in the island") }), showClock),
-    h("div", { class: "hint", text: t("The date and the time in the middle of the island when it is compact.") }),
-    h("div", { class: "row" }, h("label", { text: t("Open on hover") }), openOnHover),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: t("Hovering the island opens it; it folds again shortly after the pointer leaves. Click inside to keep it open."),
-      }),
-    ),
+  );
 
-    // Category: NAVIGATION & FEATURES
-    h(
-      "div",
-      {
-        class: "hub-label",
-        style:
-          "font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--dim);margin:16px 0 4px;text-transform:uppercase;",
-        text: "Navigation & Features",
-      },
+  const navigationGroup = h(
+    "div",
+    { class: "appearance-group" },
+    h("div", { class: "appearance-group-title", text: "Navigation & Features" }),
+    h("div", { class: "appearance-surface appearance-list-surface" },
+      prefRow("Ask (AI Chat)", "Show the chat bubble tab in the header to ask Claude or local models.", showTabChat),
+      prefRow("File Shelf", "Show the folder tab for parking files and documents in the notch.", showTabShelf),
+      prefRow("Drop & Upload", "Show the plus tab to drop and ingest files into active sessions.", showTabDrop),
+      prefRow("Coudrop (Quick Share)", "Show the phone transfer tab to beam files between your PC and phone.", showTabCoudrop),
+      prefRow("Terminal (Claude Code)", "Show the terminal tab to start new Claude Code sessions from the island.", showTabLaunch),
     ),
-    h("div", { class: "row" }, h("label", { text: "Ask (AI Chat)" }), showTabChat),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "Show the chat bubble tab in the header to ask Claude or local models.",
-      }),
-    ),
-    h("div", { class: "row" }, h("label", { text: "File Shelf" }), showTabShelf),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "Show the folder tab for parking files and documents in the notch.",
-      }),
-    ),
-    h("div", { class: "row" }, h("label", { text: "Drop & Upload" }), showTabDrop),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "Show the plus tab to drop and ingest files into active sessions.",
-      }),
-    ),
-    h("div", { class: "row" }, h("label", { text: "Coudrop (Quick Share)" }), showTabCoudrop),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "Show the phone transfer tab to beam files between your PC and phone.",
-      }),
-    ),
-    h("div", { class: "row" }, h("label", { text: "Terminal (Claude Code)" }), showTabLaunch),
-    h(
-      "div",
-      { class: "hint" },
-      h("span", {
-        text: "Show the terminal tab to start new Claude Code sessions from the island.",
-      }),
-    ),
+  );
 
-    // Category: DISPLAY POSITION
-    h(
-      "div",
-      {
-        class: "hub-label",
-        style:
-          "font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--dim);margin:16px 0 4px;text-transform:uppercase;",
-        text: t("Display"),
-      },
+  const displayGroup = h(
+    "div",
+    { class: "appearance-group" },
+    h("div", { class: "appearance-group-title", text: t("Display") }),
+    h("div", { class: "appearance-surface appearance-list-surface" },
+      prefRow(t("Island lives on"), null, screen),
     ),
-    h("div", { class: "row" }, h("label", { text: t("Island lives on") }), screen),
+  );
 
-    // Category: COMPANION WARDROBE
-    h(
-      "div",
-      {
-        class: "hub-label",
-        style:
-          "font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--dim);margin:16px 0 4px;text-transform:uppercase;",
-        text: t("{name}'s Wardrobe", { name: companion }),
-      },
-    ),
-    h(
-      "div",
-      {
-        style:
-          "background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px;margin:4px 0 10px;",
-      },
-      h(
-        "div",
-        { class: "wardrobe-head", style: "margin-bottom:10px" },
-        h("span", { class: "wardrobe-title", style: "font-size:13px;font-weight:600", text: t("Wardrobe") }),
+  const wardrobeGroup = h(
+    "div",
+    { class: "appearance-group" },
+    h("div", { class: "appearance-group-title", text: t("{name}'s Wardrobe", { name: companion }) }),
+    h("div", { class: "appearance-surface appearance-surface-padded appearance-wardrobe-surface" },
+      h("div", { class: "wardrobe-head" },
+        h("span", { class: "wardrobe-title", text: t("Wardrobe") }),
         wardrobeNote,
       ),
       wardrobeGrid,
       h("div", {
-        class: "hint",
-        style: "margin-top:8px",
+        class: "appearance-wardrobe-desc",
         text: t("Select an outfit for {name}, or choose Auto to dress for holidays and seasons.", { name: companion }),
       }),
     ),
+  );
+  wardrobeGroup.dataset.anchor = "appearance.wardrobe";
 
-    // Theme info (clean project UI theme, no neon glow)
-    h(
-      "div",
-      {
-        style:
-          "display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px 14px;margin-top:8px;",
-      },
-      h(
-        "div",
-        {},
-        h("div", { style: "font-weight:600;font-size:12.5px;color:var(--ink)", text: "macOS Dynamic Island" }),
-        h("div", { style: "font-size:11.5px;color:var(--dim)", text: "Adaptive dark glass, fluid spring morphing, and tactile feedback." }),
-      ),
-      h("span", {
-        class: "tag",
-        style: "background:rgba(59,130,246,0.12);color:#93c5fd;border:1px solid rgba(59,130,246,0.22);font-size:10.5px",
-        text: "Liquid Glass",
-      }),
-    ),
+  return h(
+    "div",
+    { class: "appearance-root" },
+    visibilityGroup,
+    styleGroup,
+    restingGroup,
+    navigationGroup,
+    displayGroup,
+    wardrobeGroup,
   );
 }

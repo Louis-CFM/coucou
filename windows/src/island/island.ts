@@ -1351,7 +1351,7 @@ export class Island {
         r: isIsland ? 999 : 10,
       };
     }
-    let { w, h } = islandSize(State.mode, State.view, State.chatHistory.length);
+    let { w, h } = islandSize(State.mode, State.view, State.chatHistory.length, State.chatPicking);
     if (State.mode === "compact") {
       const compactH = isIsland ? CLOSED_ISLAND_H : NOTCH_H;
       w = Math.round(w * scale);
@@ -2717,6 +2717,6 @@ export class Island {
   }
 
   get chatHeight() {
-    return chatPromptHeight(State.chatHistory.length);
+    return chatPromptHeight(State.chatHistory.length, State.chatPicking);
   }
 }

@@ -32,6 +32,8 @@ export interface DropdownItem {
   disabled?: boolean;
   /** Whether the item shows a checkmark. */
   checked?: boolean;
+  /** Optional status/accent dot color shown in the icon column. */
+  dotColor?: string;
   onClick(): void;
 }
 
@@ -64,6 +66,9 @@ const INLINE_ICONS: Record<string, string> = {
   dots:     "M6 12h.01M12 12h.01M18 12h.01",
   chart:    "M5 20v-7M10 20V6M15 20v-9M20 20V9",
   puzzle:   "M9 4h4v2a1.8 1.8 0 1 0 3.6 0V4H20v5.5h-2a1.8 1.8 0 1 0 0 3.6h2V20h-5.5v-2a1.8 1.8 0 1 0-3.6 0v2H4v-6.4h2a1.8 1.8 0 1 0 0-3.6H4V4h5z",
+  mail:     "M4 6.5h16a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 17.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5zm0 1.5 8 5.2L20 8",
+  sparkles: "M12 3l1.7 4.7L18.5 9.5l-4.8 1.8L12 16l-1.7-4.7L5.5 9.5l4.8-1.8L12 3zm6.5 11.5.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z",
+  search:   "M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.24-1.4 1.4-4.24-4.24A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z",
 };
 
 // SVG icon builder.
@@ -137,6 +142,7 @@ export interface PlacementOptions {
   padding?: number;
   offset?: number;
   maxHeightCap?: number;
+  align?: "left" | "right";
 }
 
 export interface PlacementResult {
@@ -213,8 +219,8 @@ export function calculateDropdownPlacement(
   top = Math.max(padding, Math.min(top, viewportHeight - effectiveHeight - padding));
 
   // Compute horizontal coordinate
-  let left = anchorRect.left;
-  let isRightAligned = false;
+  let left = options.align === "right" ? anchorRect.right - panelWidth : anchorRect.left;
+  let isRightAligned = options.align === "right";
 
   // If overflowing right edge, align right edge of panel to right edge of anchor
   if (left + panelWidth > viewportWidth - padding) {
@@ -240,11 +246,18 @@ export function calculateDropdownPlacement(
   };
 }
 
+export interface DropdownSearchOptions {
+  placeholder?: string;
+  emptyText?: string;
+}
+
 export interface DropdownOptions {
   className?: string;
   minWidth?: number;
   maxWidth?: number;
   matchAnchorWidth?: boolean;
+  align?: "left" | "right";
+  searchable?: boolean | DropdownSearchOptions;
 }
 
 /** Creates and returns a dropdown menu controller. */
@@ -252,18 +265,45 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
   const hasAnyCheck = items.some(
     (entry) => entry.type !== "separator" && entry.type !== "label" && (entry as DropdownItem).checked !== undefined,
   );
+  const hasEnabledItem = items.some(
+    (entry) => entry.type !== "separator" && entry.type !== "label" && !(entry as DropdownItem).disabled,
+  );
+  const searchOpts: DropdownSearchOptions | null = options.searchable && hasEnabledItem
+    ? (typeof options.searchable === "object" ? options.searchable : {})
+    : null;
 
-  function buildPanel(): HTMLElement {
-    const classes = ["dd-panel", hasAnyCheck ? "has-checks" : "no-checks", options.className].filter(Boolean).join(" ");
+  function buildPanel(): { panel: HTMLElement; searchInput: HTMLInputElement | null; applyFilter: (q: string) => void } {
+    const classes = ["dd-panel", hasAnyCheck ? "has-checks" : "no-checks", searchOpts ? "has-search" : "", options.className].filter(Boolean).join(" ");
     const panel = h("div", { class: classes, role: "menu" });
+    const rowEntries: { btn: HTMLElement; label: string }[] = [];
+    const structuralEls: HTMLElement[] = [];
+    let searchInput: HTMLInputElement | null = null;
+    let emptyEl: HTMLElement | null = null;
+
+    if (searchOpts) {
+      const searchWrap = h("div", { class: "dd-search-wrap" });
+      searchInput = h("input", {
+        class: "dd-search-input hub-search-input",
+        type: "text",
+        placeholder: searchOpts.placeholder ?? "…",
+        autocomplete: "off",
+        spellcheck: "false",
+      }) as HTMLInputElement;
+      searchWrap.append(iconSvg("search", 13), searchInput);
+      panel.append(searchWrap);
+    }
 
     for (const entry of items) {
       if (entry.type === "separator") {
-        panel.append(h("div", { class: "dd-separator", role: "separator" }));
+        const sep = h("div", { class: "dd-separator", role: "separator" });
+        structuralEls.push(sep);
+        panel.append(sep);
         continue;
       }
       if (entry.type === "label") {
-        panel.append(h("div", { class: "dd-label", text: entry.label }));
+        const lbl = h("div", { class: "dd-label", text: entry.label });
+        structuralEls.push(lbl);
+        panel.append(lbl);
         continue;
       }
 
@@ -291,8 +331,12 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
         btn.append(checkCol);
       }
 
-      // Optional icon.
-      if (item.icon) {
+      // Optional icon or color dot.
+      if (item.dotColor) {
+        const iconEl = h("span", { class: "dd-icon-col", "aria-hidden": "true" });
+        iconEl.append(h("i", { style: `width:7px;height:7px;border-radius:50%;background:${item.dotColor};display:block` }));
+        btn.append(iconEl);
+      } else if (item.icon) {
         const iconEl = h("span", { class: "dd-icon-col", "aria-hidden": "true" });
         iconEl.append(iconSvg(item.icon));
         btn.append(iconEl);
@@ -306,10 +350,33 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
         btn.append(h("kbd", { class: "dd-shortcut", text: item.shortcut }));
       }
 
+      rowEntries.push({ btn, label: item.label.toLowerCase() });
       panel.append(btn);
     }
 
-    return panel;
+    if (searchOpts) {
+      emptyEl = h("div", { class: "dd-empty", text: searchOpts.emptyText ?? "—" });
+      emptyEl.hidden = true;
+      panel.append(emptyEl);
+    }
+
+    const applyFilter = (raw: string) => {
+      const q = raw.trim().toLowerCase();
+      let visible = 0;
+      for (const row of rowEntries) {
+        const show = q === "" || row.label.includes(q);
+        row.btn.hidden = !show;
+        if (show) visible++;
+      }
+      for (const el of structuralEls) el.hidden = q !== "";
+      if (emptyEl) emptyEl.hidden = visible > 0;
+    };
+
+    searchInput?.addEventListener("input", () => {
+      applyFilter(searchInput!.value);
+    });
+
+    return { panel, searchInput, applyFilter };
   }
 
   /** Opens the menu anchored to `anchor`. */
@@ -325,7 +392,7 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
     Sound.resume();
     Sound.play("open");
 
-    const panel = buildPanel();
+    const { panel, searchInput, applyFilter } = buildPanel();
     document.body.append(panel);
     activePanel = panel;
 
@@ -367,7 +434,7 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
         actualH,
         window.innerWidth,
         window.innerHeight,
-        { padding: 8, offset: 6 }
+        { padding: 8, offset: 6, align: options.align }
       );
 
       panel.style.left = `${placement.left}px`;
@@ -410,18 +477,48 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
     }
 
     // Close on outside click / Escape / Keyboard navigation
+    const visibleButtons = () =>
+      Array.from(panel.querySelectorAll<HTMLElement>(".dd-item:not(.dd-disabled)")).filter((b) => !b.hidden);
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { closeActive(); return; }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (searchInput && searchInput.value) {
+          searchInput.value = "";
+          applyFilter("");
+          searchInput.focus();
+          return;
+        }
+        closeActive();
+        return;
+      }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        const btns = Array.from(panel.querySelectorAll<HTMLElement>(".dd-item:not(.dd-disabled)"));
+        const btns = visibleButtons();
         if (btns.length === 0) return;
         const idx = btns.indexOf(document.activeElement as HTMLElement);
+        if (searchInput && document.activeElement === searchInput) {
+          if (e.key === "ArrowDown") btns[0]?.focus();
+          else btns[btns.length - 1]?.focus();
+          return;
+        }
+        if (searchInput && e.key === "ArrowUp" && idx === 0) {
+          searchInput.focus();
+          return;
+        }
         const next = e.key === "ArrowDown" ? (idx + 1) % btns.length : (idx - 1 + btns.length) % btns.length;
         btns[next]?.focus();
         return;
       }
       if (e.key === "Enter" || e.key === " ") {
+        if (searchInput && document.activeElement === searchInput) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            visibleButtons()[0]?.click();
+          }
+          return;
+        }
         const focused = document.activeElement as HTMLElement | null;
         if (focused && panel.contains(focused) && focused.classList.contains("dd-item")) {
           e.preventDefault();
@@ -429,14 +526,11 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
           return;
         }
       }
-      // macOS typeahead search: jump to option starting with typed character
-      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      // macOS typeahead search when focus is not inside search input
+      if (!searchInput && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
         const char = e.key.toLowerCase();
-        const btns = Array.from(panel.querySelectorAll<HTMLElement>(".dd-item:not(.dd-disabled)"));
-        const match = btns.find((btn) => btn.textContent?.trim().toLowerCase().startsWith(char));
-        if (match) {
-          match.focus();
-        }
+        const match = visibleButtons().find((btn) => btn.textContent?.trim().toLowerCase().startsWith(char));
+        if (match) match.focus();
       }
     };
     const onDown = (e: MouseEvent) => {
@@ -450,22 +544,22 @@ export function dropdown(items: DropdownEntry[], options: DropdownOptions = {}) 
     };
 
     const cleanup = () => {
-      document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("mousedown", onDown, true);
-      window.removeEventListener("resize", onReposition);
-      window.removeEventListener("scroll", onReposition, true);
+      document.removeEventListener?.("keydown", onKey, true);
+      document.removeEventListener?.("mousedown", onDown, true);
+      window.removeEventListener?.("resize", onReposition);
+      window.removeEventListener?.("scroll", onReposition, true);
     };
 
     activeCleanup = cleanup;
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("mousedown", onDown, true);
-    window.addEventListener("resize", onReposition, { passive: true });
-    window.addEventListener("scroll", onReposition, { passive: true, capture: true });
+    document.addEventListener?.("keydown", onKey, true);
+    document.addEventListener?.("mousedown", onDown, true);
+    window.addEventListener?.("resize", onReposition, { passive: true });
+    window.addEventListener?.("scroll", onReposition, { passive: true, capture: true });
 
-    // Focus first item.
+    // Focus search field (when present) or first item.
     requestAnimationFrame(() => {
-      const first = panel.querySelector<HTMLElement>(".dd-item:not(.dd-disabled)");
-      first?.focus();
+      if (searchInput) searchInput.focus();
+      else visibleButtons()[0]?.focus();
     });
   }
 

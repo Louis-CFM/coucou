@@ -1377,6 +1377,398 @@ small {
   opacity: 0.5;
 }
 
+/* ── Styles Preferences Page (Scoped macOS Dark Aesthetic) ─────────────────── */
+
+.hub-page.styles-page {
+  width: 100%;
+  max-width: none;
+  gap: 24px;
+}
+
+.styles-page .hub-hero.styles-hero {
+  height: 156px;
+  border-radius: 18px;
+  border: 2px solid #303034;
+  background: #09090b;
+}
+
+.styles-page .styles-hero canvas.backdrop {
+  opacity: 0.45;
+}
+
+.styles-page .styles-hero .copy {
+  padding: 0 28px;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100% - 310px);
+}
+
+.styles-page .styles-hero h1 {
+  font: 700 28px/1.15 var(--font);
+  letter-spacing: -0.025em;
+  color: #f5f5f7;
+}
+
+.styles-page .styles-hero p {
+  font: 400 14px/1.45 var(--font-sub);
+  color: #98989f;
+  max-width: 470px;
+}
+
+/* Cards inside Styles page */
+.styles-page .hub-card.styles-global-card,
+.styles-page .hub-card.styles-apps-card {
+  background: #111113;
+  border: 2px solid #303034;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: border-color 0.16s ease;
+}
+
+.styles-page .hub-card.styles-global-card:hover,
+.styles-page .hub-card.styles-apps-card:hover {
+  border-color: #3a3a40;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  transform: none;
+}
+
+/* Keep toggle calm macOS green without excessive neon halo */
+.styles-page .switch {
+  background: #27272c;
+  border-color: #303034;
+}
+
+.styles-page .switch.on {
+  background: var(--hub-green, #34d399);
+  border-color: rgba(52, 211, 153, 0.45);
+  box-shadow: none;
+}
+
+/* Global cleanup section */
+.styles-page .hub-card.styles-global-card {
+  padding: 20px;
+  gap: 0;
+}
+
+.styles-setting-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.styles-setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.styles-setting-title {
+  font: 600 14px/1.3 var(--font-sub);
+  color: #f5f5f7;
+  letter-spacing: -0.01em;
+}
+
+.styles-setting-desc {
+  margin-top: 5px;
+  font: 400 13px/1.45 var(--font-sub);
+  color: #98989f;
+}
+
+.styles-key-banner {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #171719;
+  border: 1px solid #303034;
+}
+
+.styles-key-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
+  background: #f5a524;
+}
+
+.styles-key-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 400 12.5px/1.4 var(--font-sub);
+  color: #e1e3e6;
+}
+
+.styles-key-action {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid #303034;
+  background: #202023;
+  color: #f5f5f7;
+  font: 500 12px/1 var(--font-sub);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.styles-key-action:hover:not(:disabled) {
+  background: #2a2a2f;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.styles-default-block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.styles-default-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+}
+
+.styles-row-label {
+  font: 500 14px/1.3 var(--font-sub);
+  color: #f5f5f7;
+}
+
+.styles-privacy-note {
+  font: 400 12px/1.45 var(--font-sub);
+  color: #98989f;
+}
+
+/* Shared compact macOS select trigger for Styles page */
+.styles-page button.dd-trigger.styles-style-select {
+  width: 150px !important;
+  min-width: 150px !important;
+  max-width: 150px !important;
+  height: 36px !important;
+  padding: 0 12px !important;
+  background: #171719 !important;
+  border: 1px solid #303034 !important;
+  border-radius: 9px !important;
+  color: #f5f5f7 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.styles-page button.dd-trigger.styles-style-select:hover:not(:disabled) {
+  background: #202023 !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: none !important;
+}
+
+.styles-page button.dd-trigger.styles-style-select.open,
+.styles-page button.dd-trigger.styles-style-select:focus-visible {
+  background: #202023 !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.18) !important;
+}
+
+/* Section: Style per app */
+.styles-apps-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.styles-apps-section:hover {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.styles-apps-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.styles-section-title {
+  margin: 0;
+  font: 600 13px/1.3 var(--font-sub);
+  color: #f5f5f7;
+  letter-spacing: -0.01em;
+}
+
+.styles-page button.dd-trigger.styles-add-btn {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 34px !important;
+  padding: 0 12px !important;
+  gap: 6px !important;
+  background: #171719 !important;
+  border: 2px solid #303034 !important;
+  border-radius: 9px !important;
+  color: #f5f5f7 !important;
+  font: 500 12.5px/1 var(--font-sub) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.styles-page button.dd-trigger.styles-add-btn:hover:not(:disabled) {
+  background: #202023 !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  box-shadow: none !important;
+}
+
+.styles-page button.dd-trigger.styles-add-btn.open,
+.styles-page button.dd-trigger.styles-add-btn:focus-visible {
+  background: #202023 !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.18) !important;
+}
+
+.styles-page button.dd-trigger.styles-add-btn svg:first-child {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+/* Compact macOS preferences list */
+.styles-page .hub-card.styles-apps-card {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.styles-app-list {
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.18s ease;
+}
+
+.styles-app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  transition: background 0.14s ease, opacity 0.16s ease;
+}
+
+.styles-app-row + .styles-app-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.styles-app-row:hover {
+  background: #171719;
+}
+
+.styles-app-row.is-removing {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.styles-app-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 500 14px/1.3 var(--font-sub);
+  color: #f5f5f7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.styles-app-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.styles-page button.hub-icon.styles-remove-btn {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 9px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #98989f;
+  opacity: 0.72;
+  box-shadow: none;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.styles-app-row:hover button.hub-icon.styles-remove-btn,
+.styles-page button.hub-icon.styles-remove-btn:focus-visible {
+  opacity: 1;
+}
+
+.styles-page button.hub-icon.styles-remove-btn:hover:not(:disabled) {
+  background: #202023;
+  border-color: #303034;
+  color: #f87171;
+  transform: none;
+  box-shadow: none;
+}
+
+.styles-page button.hub-icon.styles-remove-btn:active:not(:disabled) {
+  background: #27272c;
+  transform: scale(0.96);
+}
+
+.styles-apps-empty {
+  padding: 20px 16px;
+  text-align: center;
+  font: 400 13px/1.4 var(--font-sub);
+  color: #98989f;
+}
+
+@media (max-width: 960px) {
+  .styles-page .styles-hero .copy {
+    max-width: calc(100% - 230px);
+  }
+}
+
+@media (max-width: 680px) {
+  .styles-page .styles-hero {
+    height: auto;
+    min-height: 150px;
+  }
+  .styles-page .styles-hero .copy {
+    padding: 20px 22px;
+    max-width: 100%;
+  }
+  .styles-key-banner {
+    flex-wrap: wrap;
+  }
+  .styles-default-row {
+    flex-wrap: wrap;
+  }
+}
+
 /* ── Notetaker ────────────────────────────────────────────────────────────── */
 
 .hub-notes {
