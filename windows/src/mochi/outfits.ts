@@ -1458,13 +1458,15 @@ function aviator(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
 // ── Straw hat — Memory Gardener ───────────────────────────────────────────────
 
 const STRAW_Y = 0.6;
+/** The brim's radius (head units): wide enough to shade, short enough to stay inside Mochi's space. */
+const STRAW_R = 1.18;
 
 function strawBrimPts(H: Head): P3[] {
   const pts: P3[] = [];
   for (let i = 0; i <= 120; i++) {
     const a = -Math.PI + (i / 120) * 2 * Math.PI;
     const wob = 1 + 0.025 * Math.sin(a * 5 + 0.4);
-    pts.push(proj(H, [1.62 * wob * Math.sin(a), STRAW_Y - 0.04 * Math.pow(Math.abs(Math.sin(a)), 2), 1.62 * wob * Math.cos(a)]));
+    pts.push(proj(H, [STRAW_R * wob * Math.sin(a), STRAW_Y - 0.04 * Math.pow(Math.abs(Math.sin(a)), 2), STRAW_R * wob * Math.cos(a)]));
   }
   return pts;
 }
@@ -1485,7 +1487,7 @@ function gardenHatFront(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
     ctx.clip(brim);
     ctx.strokeStyle = "rgba(150,105,30,0.28)";
     ctx.lineWidth = H.R * 0.025;
-    for (const r of [1.18, 1.32, 1.46]) {
+    for (const r of [1.0, 1.09]) {
       const ring2: P3[] = [];
       for (let i = 0; i <= 60; i++) {
         const a = -Math.PI + (i / 60) * 2 * Math.PI;

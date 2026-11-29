@@ -8372,6 +8372,21 @@
    "ko": "다음 곡",
    "ja": "次の曲"
   },
+  "No AI: a plain check of each address, nothing taken from your Claude plan.": {
+   "zh-Hans": "不用 AI：只是检查每个地址，不占用你的 Claude 套餐。",
+   "hi": "कोई AI नहीं: हर पते की साधारण जांच, आपके Claude प्लान से कुछ खर्च नहीं होता।",
+   "es": "Sin IA: una simple comprobación de cada dirección, no se descuenta nada de tu plan de Claude.",
+   "ar": "بلا ذكاء اصطناعي: فحص بسيط لكل عنوان، ولا يُستهلك شيء من خطة Claude.",
+   "fr": "Pas d'IA : une simple vérification de chaque adresse, rien n'est pris sur ton forfait Claude.",
+   "bn": "কোনো AI নেই: প্রতিটি ঠিকানার সাধারণ যাচাই, আপনার Claude প্ল্যান থেকে কিছুই খরচ হয় না।",
+   "pt-BR": "Sem IA: uma verificação simples de cada endereço, nada sai do seu plano do Claude.",
+   "ru": "Без ИИ: простая проверка каждого адреса, тариф Claude не расходуется.",
+   "id": "Tanpa AI: hanya pemeriksaan biasa tiap alamat, tidak memakai paket Claude-mu.",
+   "de": "Keine KI: eine einfache Prüfung jeder Adresse, nichts geht von deinem Claude-Plan ab.",
+   "tr": "Yapay zekâ yok: her adresin basit bir kontrolü, Claude planından hiçbir şey harcanmaz.",
+   "ko": "AI를 쓰지 않아요. 각 주소를 확인만 하고 Claude 요금제에서는 아무것도 쓰지 않아요.",
+   "ja": "AIは使いません。各アドレスを確認するだけで、Claudeのプランは消費しません。"
+  },
   "No Mochi yet.": {
    "zh-Hans": "还没有 Mochi。",
    "hi": "अभी कोई Mochi नहीं।",

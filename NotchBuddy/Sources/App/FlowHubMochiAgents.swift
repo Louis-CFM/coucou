@@ -318,16 +318,24 @@ struct HubMochisTeamPage: View {
                         if let repo = m.repo {
                             MochiTag(text: URL(fileURLWithPath: repo).lastPathComponent, color: Color(hex: m.color))
                         }
-                        MochiTag(text: Self.levelText(m.level), color: Color(hex: "#34D399"))
-                        MochiTag(text: String(format: String(localized: "hub.mochis.budget"), m.runsToday, m.budget), color: HubTheme.secondary)
+                        if m.kind == "watch" {
+                            // Prod Watch asks nothing and has no budget: its addresses instead
+                            ForEach(m.urls ?? [], id: \.self) { u in
+                                MochiTag(text: URL(string: u)?.host ?? u, color: Color(hex: m.color))
+                            }
+                        } else {
+                            MochiTag(text: Self.levelText(m.level), color: Color(hex: "#34D399"))
+                            MochiTag(text: String(format: String(localized: "hub.mochis.budget"), m.runsToday, m.budget), color: HubTheme.secondary)
+                        }
                     }
-                    Text(statusLine(m, busy: busy))
+                    Text(m.kind == "watch" && m.last == nil ? String(localized: "hub.mochis.urls-note") : statusLine(m, busy: busy))
                         .font(.system(size: 12))
                         .foregroundColor(m.last?.status == "error" && !busy ? Color(hex: "#FF6B6B") : HubTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 10) {
+                    if m.kind != "watch" {
                     Button {
                         run(m)
                     } label: {
@@ -337,7 +345,8 @@ struct HubMochisTeamPage: View {
                         }
                     }
                     .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: m.color)))
-                    .disabled(busy || m.runsToday >= m.budget || m.kind == "watch")
+                    .disabled(busy || m.runsToday >= m.budget)
+                    }
                     Toggle("", isOn: Binding(get: { m.enabled }, set: { setEnabled(m, $0) }))
                         .toggleStyle(.switch)
                         .controlSize(.mini)
@@ -369,7 +378,8 @@ struct HubMochisTeamPage: View {
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(Color(hex: m.color))
-                Text(m.access == "api" ? String(localized: "hub.mochis.access-api") : String(localized: "hub.mochis.access-subscription"))
+                Text(m.kind == "watch" ? String(localized: "hub.mochis.watch-no-ai")
+                     : m.access == "api" ? String(localized: "hub.mochis.access-api") : String(localized: "hub.mochis.access-subscription"))
                     .font(.system(size: 11.5))
                     .foregroundColor(HubTheme.muted)
                     .lineLimit(2)

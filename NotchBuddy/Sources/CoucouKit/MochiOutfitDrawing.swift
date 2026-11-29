@@ -1903,12 +1903,14 @@ private func drawAviatorFront(ctx: inout GraphicsContext, H: MochiH, bodyPath: P
 // MARK: Straw hat — Memory Gardener
 
 private let kStrawY: CGFloat = 0.6
+/// The brim's radius (head units): wide enough to shade, short enough to stay inside Mochi's space.
+private let kStrawR: CGFloat = 1.18
 
 private func strawBrimPts(_ H: MochiH) -> [P3] {
     (0...120).map { i in
         let a = -.pi + CGFloat(i) / 120 * 2 * .pi
         let wob = 1 + 0.025 * sin(a * 5 + 0.4)
-        return mProj(H, (1.62 * wob * sin(a), kStrawY - 0.04 * pow(abs(sin(a)), 2), 1.62 * wob * cos(a)))
+        return mProj(H, (kStrawR * wob * sin(a), kStrawY - 0.04 * pow(abs(sin(a)), 2), kStrawR * wob * cos(a)))
     }
 }
 
@@ -1923,7 +1925,7 @@ private func drawGardenHatFront(ctx: inout GraphicsContext, H: MochiH, bodyPath:
     if !simplified {
         var g = ctx
         g.clip(to: brim)
-        for r: CGFloat in [1.18, 1.32, 1.46] {
+        for r: CGFloat in [1.0, 1.09] {
             let ring: [P3] = (0...60).map { i in
                 let a = -.pi + CGFloat(i) / 60 * 2 * .pi
                 return mProj(H, (r * sin(a), kStrawY, r * cos(a)))

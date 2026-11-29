@@ -528,13 +528,15 @@ internal fun aviator(ctx: Ctx2D, h: Head, body: Path2D, simple: Boolean) {
 // ── Straw hat — Memory Gardener ───────────────────────────────────────────────
 
 private const val STRAW_Y = 0.6
+/** The brim's radius (head units): wide enough to shade, short enough to stay inside Mochi's space. */
+private const val STRAW_R = 1.18
 
 private fun strawBrimPts(h: Head): List<P3> {
     val pts = ArrayList<P3>()
     for (i in 0..120) {
         val a = -PI + i / 120.0 * 2 * PI
         val wob = 1 + 0.025 * sin(a * 5 + 0.4)
-        pts.add(proj(h, 1.62 * wob * sin(a), STRAW_Y - 0.04 * abs(sin(a)).pow(2), 1.62 * wob * cos(a)))
+        pts.add(proj(h, STRAW_R * wob * sin(a), STRAW_Y - 0.04 * abs(sin(a)).pow(2), STRAW_R * wob * cos(a)))
     }
     return pts
 }
@@ -555,7 +557,7 @@ internal fun gardenHatFront(ctx: Ctx2D, h: Head, body: Path2D, simple: Boolean) 
         ctx.clip(brim)
         ctx.strokeStyle("rgba(150,105,30,0.28)")
         ctx.lineWidth = h.R * 0.025
-        for (r in listOf(1.18, 1.32, 1.46)) {
+        for (r in listOf(1.0, 1.09)) {
             val ring2 = ArrayList<P3>()
             for (i in 0..60) {
                 val a = -PI + i / 60.0 * 2 * PI
