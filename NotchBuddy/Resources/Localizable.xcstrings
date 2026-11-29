@@ -38583,22 +38583,22 @@
     "hub.memory.patterns.mochi" : {
       "extractionState" : "manual",
       "localizations" : {
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "حوّله إلى Mochi" } },
-        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochi বানাও" } },
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Als Mochi" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make it a Mochi" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hacer un Mochi" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En faire un Mochi" } },
-        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Mochi बनाएँ" } },
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jadikan Mochi" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochiにする" } },
-        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochi로 만들기" } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Virar um Mochi" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сделать Mochi" } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทำเป็น Mochi" } },
-        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochi yap" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "做成 Mochi" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "做成 Mochi" } }
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "حوّله إلى Mochis" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "Mochis বানাও" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Als Mochis" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make it a Mochis" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hacer un Mochis" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En faire un Mochis" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Mochis बनाएँ" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jadikan Mochis" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Mochisにする" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Mochis로 만들기" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Virar um Mochis" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сделать Mochis" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ทำเป็น Mochis" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Mochis yap" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "做成 Mochis" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "做成 Mochis" } }
       }
     },
     "hub.memory.patterns.mochi-creating" : {

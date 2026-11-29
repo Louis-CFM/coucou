@@ -7082,20 +7082,20 @@
    "ko": "기본: {0}",
    "ja": "メイン：{0}"
   },
-  "Make it a Mochi": {
-   "zh-Hans": "做成 Mochi",
-   "hi": "Mochi बनाएँ",
-   "es": "Hacer un Mochi",
-   "ar": "حوّله إلى Mochi",
-   "fr": "En faire un Mochi",
-   "bn": "Mochi বানাও",
-   "pt-BR": "Virar um Mochi",
-   "ru": "Сделать Mochi",
-   "id": "Jadikan Mochi",
-   "de": "Als Mochi",
-   "tr": "Mochi yap",
-   "ko": "Mochi로 만들기",
-   "ja": "Mochiにする"
+  "Make it a Mochis": {
+   "zh-Hans": "做成 Mochis",
+   "hi": "Mochis बनाएँ",
+   "es": "Hacer un Mochis",
+   "ar": "حوّله إلى Mochis",
+   "fr": "En faire un Mochis",
+   "bn": "Mochis বানাও",
+   "pt-BR": "Virar um Mochis",
+   "ru": "Сделать Mochis",
+   "id": "Jadikan Mochis",
+   "de": "Als Mochis",
+   "tr": "Mochis yap",
+   "ko": "Mochis로 만들기",
+   "ja": "Mochisにする"
   },
   "Man": {
    "zh-Hans": "男声",
