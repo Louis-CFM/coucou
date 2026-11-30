@@ -14,6 +14,7 @@
  * today and that hasn't run since runs then (so a Mac asleep at 8:30 still gets its brief when it
  * wakes). Each Mochi has a budget of runs per day: every run uses the user's AI quota.
  */
+import { repoSystem } from "./prompt-core.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -647,9 +648,7 @@ export function repoRunner(config: BrainConfig, sh?: Sh): RepoRunner {
 }
 
 export function repoSystemPrompt(config: BrainConfig): string {
-  return french(config)
-    ? "Tu es un Mochi de Coucou qui travaille dans une copie d'un dépôt. Ton travail sera relu avant d'être poussé ou posté. Réponds à la fin par le compte rendu demandé, en Markdown, dans la langue du dépôt (ce qui est publié sur GitHub est lu par ses gens) ; seules tes notes pour moi sont en français."
-    : "You are a Coucou Mochi working in a copy of a repository. Your work will be reviewed before anything is pushed or posted. End with the report asked for, in Markdown, in the repository's language (what is posted on GitHub is read by its people); only your notes for me are in English.";
+  return repoSystem(french(config) ? "fr" : "en");
 }
 
 export function runMochi(config: BrainConfig, id: string, opts: {
