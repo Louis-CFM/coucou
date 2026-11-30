@@ -148,6 +148,7 @@ final class MusicController: ObservableObject {
             anchor(position(at: Date()))
         }
         AppState.shared.musicPlaying = playing
+        CompactNowPlaying.syncLayout()
         // Reveal only on transition from not-playing → playing
         if playing && !wasPlaying {
             NotificationCenter.default.post(name: .musicReveal, object: nil)
@@ -430,6 +431,7 @@ final class MusicController: ObservableObject {
         AppState.shared.musicPlaying = false
         anchor(0)
         syncTaskName()
+        CompactNowPlaying.syncLayout()
     }
 
     private func syncTaskName() {

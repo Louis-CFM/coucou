@@ -2220,6 +2220,7 @@ extension Notification.Name {
     static let openFullSettings    = Notification.Name("notchBuddy.openFullSettings")
     static let hookReveal       = Notification.Name("notchBuddy.hookReveal")
     static let musicReveal      = Notification.Name("notchBuddy.musicReveal")
+    static let compactNowPlayingChanged = Notification.Name("notchBuddy.compactNowPlayingChanged")
     // Greeting ↔ IslandWindowController
     static let greetComplete    = Notification.Name("notchBuddy.greetComplete")
     static let checkMondayRecap = Notification.Name("notchBuddy.checkMondayRecap")
@@ -2238,6 +2239,12 @@ enum MailLayout {
     static let readingHeight: CGFloat = 280
 }
 
+/// Compact-mode wing width when Apple Music or Spotify is actively playing.
+/// Applied symmetrically on both sides of the notch so the island stays centred.
+enum CompactMusicLayout {
+    nonisolated(unsafe) static var wingWidth: CGFloat?
+}
+
 // MARK: - islandSize (takes real notch dimensions)
 
 func islandSize(mode: IslandMode, view: IslandView,
@@ -2248,7 +2255,10 @@ func islandSize(mode: IslandMode, view: IslandView,
     switch mode {
     // In a corner, resting or compact: a square tile with Mochi alone.
     case .hidden:   return corner ? (IslandPlacement.tile, IslandPlacement.tile) : (nw, nh)
-    case .compact:  return corner ? (IslandPlacement.tile, IslandPlacement.tile) : (nw + 160, nh)
+    case .compact:
+        if corner { return (IslandPlacement.tile, IslandPlacement.tile) }
+        let wing = CompactMusicLayout.wingWidth ?? 80
+        return (nw + wing * 2, nh)
     case .expanded:
         if corner && view == .overview {
             let s = MailLayout.detailHeight != nil ? IslandPlacement.homeReadingSize : IslandPlacement.homeSize

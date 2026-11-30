@@ -189,6 +189,7 @@ final class SpotifyController: ObservableObject {
             artwork = artworkCache[newTrack.id]
         }
         syncTaskName()
+        CompactNowPlaying.syncLayout()
     }
 
     private func setPlaying(_ playing: Bool) {
@@ -198,6 +199,7 @@ final class SpotifyController: ObservableObject {
             anchor(position(at: Date()))
         }
         isPlaying = playing
+        CompactNowPlaying.syncLayout()
         // Reveal only on transition from not-playing → playing
         if playing && !wasPlaying {
             NotificationCenter.default.post(name: .musicReveal, object: nil)
@@ -215,6 +217,7 @@ final class SpotifyController: ObservableObject {
         isPlaying = false
         anchor(0)
         syncTaskName()
+        CompactNowPlaying.syncLayout()
     }
 
     private func syncTaskName() {
