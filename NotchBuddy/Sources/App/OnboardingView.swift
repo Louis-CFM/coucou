@@ -96,6 +96,9 @@ final class OnboardingStage: ObservableObject {
             guard let self else { return }
             // a little dizzy, then back on its feet
             hero.engine.setState(.dizzy, force: true)
+            // the dizzy state spins Mochi twice, and its eyes roll out of sight and back: the
+            // spiral eyes stay in front here
+            hero.engine.doRoll(duration: 1, turns: 0)
             SoundEngine.shared.play("dizzy")
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1100))
@@ -190,8 +193,10 @@ final class OnboardingStage: ObservableObject {
         }
         // the engine looks up for a positive y; the window's y grows downwards
         let cy = hero.y - hero.size * 0.45 * hero.scale
-        hero.engine.lookX = max(-1, min(1, (p.x - hero.x) / 260))
-        hero.engine.lookY = max(-1, min(1, (cy - p.y) / 260))
+        // Looking far down squeezes the eyes into lines (they turn away on the round body):
+        // Mochi glances down only a little.
+        hero.engine.lookX = 0.85 * tanh((p.x - hero.x) / 300)
+        hero.engine.lookY = max(-0.3, 0.6 * tanh((cy - p.y) / 300))
     }
 
     func poke(at p: CGPoint) -> Bool {
@@ -243,7 +248,8 @@ final class OnboardingStage: ObservableObject {
                     a.mode = .falling
                     a.ground = a.fallGround
                     a.vy = -230
-                    a.engine.triggerEmote(.surprised, duration: 1.0, silent: true)
+                    // short enough to be over before the landing (no switch of eyes on the ground)
+                    a.engine.triggerEmote(.surprised, duration: 0.5, silent: true)
                     a.engine.doRoll(duration: 720, turns: 1)
                     if isHero { SoundEngine.shared.play("gulp") }
                 }
@@ -484,13 +490,13 @@ private struct OnboardingGlass: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
             content
-                .glassEffect(.regular.tint(.white.opacity(focused ? 0.08 : 0.03)).interactive(), in: shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(focused ? 0.28 : 0.1)))
+                .glassEffect(.clear.interactive(), in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(focused ? 0.3 : 0.14)))
                 .animation(.easeOut(duration: 0.2), value: focused)
         } else {
             content
-                .background(shape.fill(.ultraThinMaterial))
-                .background(shape.fill(Color.white.opacity(focused ? 0.07 : 0.04)))
+                .background(shape.fill(.ultraThinMaterial).opacity(0.45))
+                .background(shape.fill(Color.white.opacity(focused ? 0.05 : 0.025)))
                 .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(focused ? 0.4 : 0.22), .white.opacity(0.05)],
                                                            startPoint: .top, endPoint: .bottom)))
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
