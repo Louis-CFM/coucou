@@ -2130,4 +2130,36 @@ program
     console.log();
   });
 
+// ── cloud (prototype) ─────────────────────────────────────────────────────────
+
+const cloud = program.command("cloud").description("Coucou Cloud prototype: Mochis on Claude Managed Agents");
+
+cloud
+  .command("try <id>")
+  .description("Run a repo Mochi once on Managed Agents with the Keychain API key; posts nothing")
+  .option("--pr <number>", "The pull request to review")
+  .option("--budget <usd>", "Spend ceiling for the session, in USD", "1")
+  .option("--json", "Output JSON")
+  .action(async (id: string, opts: { pr?: string; budget: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { tryOnCloud } = await import("./cloud.js");
+    try {
+      const r = await tryOnCloud(config, id, {
+        pr: opts.pr ? parseInt(opts.pr, 10) : undefined,
+        budgetCents: Math.round(parseFloat(opts.budget) * 100),
+        log: opts.json ? undefined : (l) => console.error(l),
+      });
+      if (opts.json) { console.log(JSON.stringify(r)); return; }
+      console.log(r.text || "(pas de message final)");
+      const cost = r.costUsd !== null ? `$${r.costUsd.toFixed(2)}` : "coût pas encore connu";
+      const time = r.activeSeconds !== null ? `${Math.round(r.activeSeconds / 60 * 10) / 10} min actives` : "";
+      console.error(`\n— ${cost} · ${r.turns} appels au modèle · ${time} · ${r.status}${r.stopReason ? ` (${r.stopReason})` : ""} · session ${r.sessionId}`);
+      const counts = r.tools.reduce<Record<string, number>>((a, t) => ({ ...a, [t]: (a[t] ?? 0) + 1 }), {});
+      if (r.tools.length) console.error(`— outils : ${Object.entries(counts).map(([t, n]) => `${t} ×${n}`).join(", ")}`);
+    } catch (e) {
+      console.error(`✗ ${(e as Error).message}`);
+      process.exitCode = 1;
+    }
+  });
+
 program.parse();

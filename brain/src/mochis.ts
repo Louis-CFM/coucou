@@ -646,7 +646,7 @@ export function repoRunner(config: BrainConfig, sh?: Sh): RepoRunner {
   });
 }
 
-function repoSystemPrompt(config: BrainConfig): string {
+export function repoSystemPrompt(config: BrainConfig): string {
   return french(config)
     ? "Tu es un Mochi de Coucou qui travaille dans une copie d'un dépôt. Ton travail sera relu avant d'être poussé ou posté. Réponds à la fin par le compte rendu demandé, en Markdown, dans la langue du dépôt (ce qui est publié sur GitHub est lu par ses gens) ; seules tes notes pour moi sont en français."
     : "You are a Coucou Mochi working in a copy of a repository. Your work will be reviewed before anything is pushed or posted. End with the report asked for, in Markdown, in the repository's language (what is posted on GitHub is read by its people); only your notes for me are in English.";
