@@ -258,7 +258,7 @@ function relatedMemory(config: BrainConfig, item: WorkItem): string {
 }
 
 /** Files left out of a PR's diff in the prompt: big, generated, read only when needed. */
-const DIFF_SKIP = [
+export const DIFF_SKIP = [
   "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "Cargo.lock", "Gemfile.lock", "poetry.lock",
   "Package.resolved", "*.xcstrings", "*.pbxproj", "*.snap", "*.min.js", "*.map", "*.svg",
 ];
