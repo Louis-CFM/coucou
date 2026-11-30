@@ -1,0 +1,155 @@
+/**
+ * The Mac's side of Coucou Cloud (`brain cloud …`): sign in with GitHub, hand over the Anthropic key,
+ * choose which Mochis run in the Cloud, see their runs, click to post.
+ *
+ * The Cloud's address and the GitHub App's client id live in .state/cloud/config.json; the Cloud
+ * token lives in the Keychain ("Coucou Cloud"), never on disk.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import type { BrainConfig } from "./config.js";
+import { githubRepo, realSh, type Sh } from "./agents.js";
+import { loadMochi, loadMochis, readApiKey, setCloud, type Mochi } from "./mochis.js";
+import { expandHome } from "./utils.js";
+
+export interface CloudConfig { url: string; clientId: string; login?: string }
+
+export interface TokenStore { read(): string | null; write(token: string): void }
+
+const KEYCHAIN_SERVICE = "Coucou Cloud";
+
+/** The Keychain on a Mac (the token never goes through argv: `security -i` reads it from stdin). */
+export const keychainStore: TokenStore = {
+  read() {
+    if (process.platform !== "darwin") return process.env.COUCOU_CLOUD_TOKEN ?? null;
+    const r = spawnSync("security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", "token", "-w"], { encoding: "utf8" });
+    return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+  },
+  write(token) {
+    if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("jeton Cloud illisible");
+    if (process.platform !== "darwin") { console.error(`export COUCOU_CLOUD_TOKEN=${token}`); return; }
+    const r = spawnSync("security", ["-i"], { input: `add-generic-password -U -s "${KEYCHAIN_SERVICE}" -a token -w ${token}\n`, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`Trousseau : ${(r.stderr || r.stdout).trim().slice(0, 200)}`);
+  },
+};
+
+function configPath(config: BrainConfig): string {
+  return path.join(expandHome(config.brainPath), ".state", "cloud", "config.json");
+}
+
+export function readCloudConfig(config: BrainConfig): CloudConfig | null {
+  try { return JSON.parse(fs.readFileSync(configPath(config), "utf8")) as CloudConfig; } catch { return null; }
+}
+
+function writeCloudConfig(config: BrainConfig, c: CloudConfig): void {
+  fs.mkdirSync(path.dirname(configPath(config)), { recursive: true });
+  fs.writeFileSync(configPath(config), JSON.stringify(c, null, 2), "utf8");
+}
+
+export interface ClientDeps { fetch?: typeof fetch; store?: TokenStore; sh?: Sh; sleep?: (ms: number) => Promise<void>; say?: (line: string) => void }
+
+async function cloudCall(config: BrainConfig, deps: ClientDeps, method: string, route: string, body?: unknown): Promise<any> {
+  const c = readCloudConfig(config);
+  const token = (deps.store ?? keychainStore).read();
+  if (!c || !token) throw new Error("pas connecté au Cloud : lance « brain cloud login »");
+  const res = await (deps.fetch ?? fetch)(`${c.url.replace(/\/+$/, "")}${route}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const j = await res.json().catch(() => ({})) as any;
+  if (!res.ok) throw new Error(`Cloud : ${j.error ?? res.status}`);
+  return j;
+}
+
+/**
+ * Sign in with the GitHub App's device flow: a code to type on github.com, then the Cloud swaps the
+ * GitHub token for its own. The GitHub token is not kept.
+ */
+export async function cloudLogin(config: BrainConfig, input: { url: string; clientId: string }, deps: ClientDeps = {}): Promise<{ login: string; installations: string[] }> {
+  const f = deps.fetch ?? fetch;
+  const say = deps.say ?? console.error;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise(r => setTimeout(r, ms)));
+  const form = (o: Record<string, string>) => ({ method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(o).toString() });
+
+  const code = await (await f("https://github.com/login/device/code", form({ client_id: input.clientId }))).json() as
+    { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number; error?: string };
+  if (!code.device_code) throw new Error(`GitHub : ${code.error ?? "pas de code"}`);
+  say(`Ouvre ${code.verification_uri} et tape le code : ${code.user_code}`);
+  if (process.platform === "darwin" && !deps.fetch) spawnSync("open", [code.verification_uri]);
+
+  let interval = Math.max(code.interval ?? 5, 1) * 1000;
+  const deadline = Date.now() + (code.expires_in ?? 900) * 1000;
+  let ghToken = "";
+  while (!ghToken && Date.now() < deadline) {
+    await sleep(interval);
+    const t = await (await f("https://github.com/login/oauth/access_token", form({
+      client_id: input.clientId, device_code: code.device_code, grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+    }))).json() as { access_token?: string; error?: string; interval?: number };
+    if (t.access_token) ghToken = t.access_token;
+    else if (t.error === "slow_down") interval = (t.interval ?? interval / 1000 + 5) * 1000;
+    else if (t.error && t.error !== "authorization_pending") throw new Error(`GitHub : ${t.error}`);
+  }
+  if (!ghToken) throw new Error("GitHub : le code a expiré, relance « brain cloud login »");
+
+  const url = input.url.replace(/\/+$/, "");
+  const res = await f(`${url}/v1/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ github_token: ghToken }) });
+  const j = await res.json() as { token?: string; login?: string; installations?: string[]; error?: string };
+  if (!res.ok || !j.token) throw new Error(`Cloud : ${j.error ?? res.status}`);
+  (deps.store ?? keychainStore).write(j.token);
+  writeCloudConfig(config, { url, clientId: input.clientId, login: j.login });
+  return { login: j.login ?? "?", installations: j.installations ?? [] };
+}
+
+/** Hand the Cloud the Anthropic key from the Keychain (`brain mochi key`): the Cloud checks it, then seals it. */
+export async function cloudKey(config: BrainConfig, deps: ClientDeps = {}, key = readApiKey()): Promise<void> {
+  if (!key) throw new Error("pas de clé API dans le Trousseau : lance « brain mochi key »");
+  await cloudCall(config, deps, "PUT", "/v1/anthropic-key", { key, language: config.language ?? "fr" });
+}
+
+/** What the Cloud can run today: repo Mochis that review new PRs. */
+export function cloudReady(m: Mochi): string | null {
+  if (m.kind !== "repo" || !m.repo) return "ce Mochi ne travaille pas dans un dépôt";
+  if (m.on !== "pr-opened") return "le Cloud ne lance pour l'instant que les Mochis qui relisent les nouvelles PR";
+  return null;
+}
+
+/** Send the Cloud the whole list of Cloud Mochis (it replaces what it had). */
+async function pushMochis(config: BrainConfig, deps: ClientDeps): Promise<number> {
+  const sh = deps.sh ?? realSh;
+  const list = loadMochis(config).filter(m => m.cloud && !cloudReady(m)).map(m => {
+    const repo = githubRepo(sh, m.repo!);
+    if (!repo) throw new Error(`pas de dépôt GitHub pour ${m.repo}`);
+    return { id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, budget_cents: 100, enabled: m.enabled };
+  });
+  return (await cloudCall(config, deps, "PUT", "/v1/mochis", { mochis: list })).mochis as number;
+}
+
+/** Move a Mochi to the Cloud (or back to the Mac). The Mac stops watching GitHub for it while it's there. */
+export async function cloudMove(config: BrainConfig, id: string, toCloud: boolean, deps: ClientDeps = {}): Promise<number> {
+  const m = loadMochi(config, id);
+  if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  if (toCloud) { const why = cloudReady(m); if (why) throw new Error(why); }
+  setCloud(config, id, toCloud);
+  try {
+    return await pushMochis(config, deps);
+  } catch (e) {
+    setCloud(config, id, !toCloud);   // the Cloud didn't take it: the Mac keeps watching
+    throw e;
+  }
+}
+
+export interface CloudRunRow {
+  id: string; mochi_id: string; repo: string; item_type: string; item_number: number | null; item_title: string | null;
+  status: string; started_at: string; cost_usd: number | null; turns: number | null; text: string | null;
+  proposal: string | null; proposal_state: string | null; proposal_url: string | null; error: string | null;
+}
+
+export async function cloudRuns(config: BrainConfig, deps: ClientDeps = {}, since?: string): Promise<CloudRunRow[]> {
+  return (await cloudCall(config, deps, "GET", `/v1/runs${since ? `?since=${encodeURIComponent(since)}` : ""}`)).runs as CloudRunRow[];
+}
+
+export async function cloudDecide(config: BrainConfig, runId: string, apply: boolean, deps: ClientDeps = {}): Promise<{ url?: string }> {
+  return cloudCall(config, deps, "POST", `/v1/runs/${encodeURIComponent(runId)}/${apply ? "apply" : "discard"}`);
+}

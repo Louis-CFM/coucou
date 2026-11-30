@@ -66,6 +66,8 @@ export interface Mochi {
   model: string;
   access: MochiAccess;
   enabled: boolean;
+  /** Runs in Coucou Cloud (`brain cloud sync`): the Mac no longer watches GitHub for it. */
+  cloud: boolean;
   instructions: string;
   file: string;
 }
@@ -229,6 +231,7 @@ function readMochi(file: string): Mochi | null {
       model: String(data.model ?? "sonnet"),
       access: data.access === "api" ? "api" : "subscription",
       enabled: data.enabled === true,
+      cloud: data.cloud === true,
       instructions: content.trim(),
       file,
     };
@@ -260,6 +263,19 @@ export function setEnabled(config: BrainConfig, id: string, on: boolean): boolea
   return true;
 }
 
+/** Hand a Mochi to Coucou Cloud, or take it back: only the `cloud` line changes. */
+export function setCloud(config: BrainConfig, id: string, on: boolean): boolean {
+  const m = loadMochi(config, id);
+  if (!m) return false;
+  const raw = fs.readFileSync(m.file, "utf8");
+  const head = raw.split(/^---\s*$/m)[1] ?? "";
+  const next = /^cloud:.*$/m.test(head)
+    ? (on ? raw.replace(/^cloud:.*$/m, "cloud: true") : raw.replace(/^cloud:.*\n/m, ""))
+    : on ? raw.replace(/^---\s*\n/, "---\ncloud: true\n") : raw;
+  fs.writeFileSync(m.file, next, "utf8");
+  return true;
+}
+
 export interface MochiInput {
   id?: string;
   name: string;
@@ -280,6 +296,7 @@ export interface MochiInput {
   model?: string;
   access?: MochiAccess;
   enabled?: boolean;
+  cloud?: boolean;
 }
 
 /** Create a Mochi (no id) or rewrite one (its id): settings in the frontmatter, instructions below. */
@@ -316,6 +333,7 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
     access: input.access ?? old?.access ?? "subscription",
     enabled: input.enabled ?? old?.enabled ?? false,
   };
+  if (input.cloud ?? old?.cloud) fm.cloud = true;
   if (kind === "mail") fm.mail = (input.mail ?? old?.mail ?? "vip").trim() || "vip";
   const presetId = input.preset ?? old?.preset;
   if (presetId) fm.preset = presetId;
@@ -769,7 +787,7 @@ export function runDue(config: BrainConfig, opts: {
     const runs = readRuns(config, m.id);
     if (isDue(m, runs, now)) {
       out.push(runMochi(config, m.id, { trigger: "schedule", now, llm: opts.llm, repoRun: opts.repoRun, sh: opts.sh }));
-    } else if (m.enabled && m.kind === "repo" && GITHUB_ON.has(m.on) && m.on !== "issue-label"
+    } else if (m.enabled && !m.cloud && m.kind === "repo" && GITHUB_ON.has(m.on) && m.on !== "issue-label"
       && runsToday(runs, now) < m.budget && !isRunning(config, m.id, now, REPO_LOCK_MINUTES)) {
       const r = runMochi(config, m.id, { trigger: "github", now, repoRun: opts.repoRun, sh: opts.sh });
       opts.onNote?.(m, r);
