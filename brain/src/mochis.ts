@@ -98,6 +98,8 @@ export interface MochiRun {
   error?: string;
   /** Tokens and price at API rates, from Claude Code (absent for runs without a model, or before 0.8.1) */
   usage?: RunUsage;
+  /** Done in Coucou Cloud: the Cloud's id for the run (its click goes through the Cloud) */
+  cloud?: string;
 }
 
 export interface MochiStatus extends Omit<Mochi, "instructions"> {
@@ -407,6 +409,16 @@ export function readRuns(config: BrainConfig, id: string): MochiRun[] {
   } catch {
     return [];
   }
+}
+
+/** A run that happened elsewhere (Coucou Cloud), written where the Mac's own runs are. */
+export function appendRun(config: BrainConfig, id: string, run: MochiRun): void {
+  logRun(config, id, run);
+}
+
+/** Where a Mochi's runs and results are kept. */
+export function mochiStateDir(config: BrainConfig, id: string): string {
+  return stateDir(config, id);
 }
 
 function logRun(config: BrainConfig, id: string, run: MochiRun): void {
