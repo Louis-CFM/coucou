@@ -173,6 +173,11 @@ struct HubSettingsPage: View {
                         .toggleStyle(.switch)
                         .labelsHidden()
                 }
+                HubDivider()
+                HubRow(title: String(localized: "hub.settings.onboarding"), detail: String(localized: "hub.settings.onboarding-detail")) {
+                    Button(String(localized: "hub.settings.onboarding-button")) { OnboardingCenter.shared.show() }
+                        .buttonStyle(HubButtonStyle())
+                }
             }
                 .settingsAnchor("flow.app", cornerRadius: 14)
 
