@@ -349,11 +349,9 @@ final class OnboardingStore: ObservableObject {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(650))
             SoundEngine.shared.play("close")
-            stage.flyHeroHome { [weak self] in
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(200))
-                    self?.onClose()
-                }
+            // everyone goes home to the island, then the window closes
+            stage.goHome { [weak self] in
+                self?.onClose()
             }
         }
     }

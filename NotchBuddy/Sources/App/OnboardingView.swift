@@ -34,7 +34,16 @@ final class OnboardingStage: ObservableObject {
         var bounced = false
         var onLand: (() -> Void)?
         var onArrive: (() -> Void)?
-        enum Mode { case resting, strolling, falling, flying, walking }
+        /// Flying home: where to, and how small once there.
+        var flyTo: CGPoint = .zero
+        var flyScale: CGFloat = 1
+        /// A jump on a set arc: from, to, when it started, how long, the size at each end.
+        var jumpFrom: CGPoint = .zero
+        var jumpTo: CGPoint = .zero
+        var jumpStart: Double = 0
+        var jumpTime: Double = 0.7
+        var jumpScale: (CGFloat, CGFloat) = (1, 1)
+        enum Mode { case resting, strolling, falling, flying, walking, jumping }
 
         init(engine: BotEngine, size: CGFloat, x: CGFloat, y: CGFloat) {
             self.engine = engine
@@ -51,9 +60,15 @@ final class OnboardingStage: ObservableObject {
     private var last = CACurrentMediaTime()
 
     // Where things are, in the window
-    static let notch = CGRect(x: OnboardingStore.width / 2 - 130, y: -14, width: 260, height: 48)
+    /// The notch: the camera's at first, as wide as the island once everyone goes home.
+    private var notchWidth: CGFloat = 260
+    private var notchTarget: CGFloat = 260
+    var notch: CGRect { CGRect(x: area.width / 2 - notchWidth / 2, y: -14, width: notchWidth, height: 48) }
     /// The line Mochi stands on inside the notch.
-    static var notchFloor: CGFloat { notch.maxY - 3 }
+    var notchFloor: CGFloat { notch.maxY - 3 }
+    /// The island the troupe goes home to: Mochi on the left, the four in a square on the right.
+    static let homeWidth: CGFloat = 400
+    static let homeMini: CGFloat = 20
     var heroFeet: CGFloat { area.height * 0.38 }
     /// Where the troupe lands: under the step's controls, centred.
     var floor: CGFloat { area.height - 112 }
@@ -73,9 +88,9 @@ final class OnboardingStage: ObservableObject {
     /// Screen 1 starts: Mochi asleep in the left part of the notch, small.
     func sleepInNotch() {
         hero.mode = .resting
-        hero.x = Self.notch.minX + 40
-        hero.y = Self.notchFloor
-        hero.ground = Self.notchFloor
+        hero.x = notch.minX + 40
+        hero.y = notchFloor
+        hero.ground = notchFloor
         hero.vy = 0
         hero.scale = Self.inNotch / Self.heroSize
         hero.engine.setState(.sleeping, force: true)
@@ -133,7 +148,7 @@ final class OnboardingStage: ObservableObject {
             e.miniWearsOutfit = true
             e.setOutfit(outfit, animated: false)
         }
-        let a = Figure(engine: e, size: Self.troupeSize, x: Self.notch.maxX - 34, y: Self.notchFloor)
+        let a = Figure(engine: e, size: Self.troupeSize, x: notch.maxX - 34, y: notchFloor)
         troupe.append(a)
         stroll(a, dir: -1, hops: 3, fallTo: floor, landX: slotX(slot, of: count, gap: gap))
         SoundEngine.shared.play("pop")
@@ -141,8 +156,8 @@ final class OnboardingStage: ObservableObject {
 
     private func stroll(_ a: Figure, dir: CGFloat, hops: Int, fallTo ground: CGFloat, landX: CGFloat) {
         a.mode = .strolling
-        a.y = Self.notchFloor
-        a.ground = Self.notchFloor
+        a.y = notchFloor
+        a.ground = notchFloor
         a.vy = 0
         a.scale = Self.inNotch / a.size
         a.dir = dir
@@ -218,11 +233,44 @@ final class OnboardingStage: ObservableObject {
         }
     }
 
-    /// Back up into the notch, getting small on the way.
-    func flyHeroHome(then arrived: @escaping () -> Void) {
+    /// Everyone goes home: the notch widens into the island, Mochi flies up to its place on the
+    /// left, and the four hop up one after the other into their square on the right.
+    func goHome(then done: @escaping @MainActor () -> Void) {
+        notchTarget = Self.homeWidth
+        let home = CGRect(x: area.width / 2 - Self.homeWidth / 2, y: -14, width: Self.homeWidth, height: 48)
+        let floorY = home.maxY - 3
         hero.mode = .flying
-        hero.onArrive = arrived
+        hero.flyTo = CGPoint(x: home.minX + 46, y: floorY)
+        hero.flyScale = Self.inNotch / Self.heroSize
         hero.engine.triggerEmote(.wink, silent: true)
+        hero.onArrive = nil
+        // the square: two columns, two rows, like the pills in the island
+        let spots = [CGPoint(x: home.maxX - 58, y: floorY - 14), CGPoint(x: home.maxX - 36, y: floorY - 14),
+                     CGPoint(x: home.maxX - 58, y: floorY), CGPoint(x: home.maxX - 36, y: floorY)]
+        let minis = troupe
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(420))
+            for (i, a) in minis.enumerated() where i < spots.count {
+                // a little hop to take off, then up into the island
+                a.engine.squash()
+                try? await Task.sleep(for: .milliseconds(110))
+                self.jump(a, to: spots[i], scale: Self.homeMini / a.size)
+                SoundEngine.shared.play("pop")
+                try? await Task.sleep(for: .milliseconds(240))
+            }
+            try? await Task.sleep(for: .milliseconds(900))
+            done()
+        }
+    }
+
+    private func jump(_ a: Figure, to p: CGPoint, scale: CGFloat) {
+        a.mode = .jumping
+        a.jumpFrom = CGPoint(x: a.x, y: a.y)
+        a.jumpTo = p
+        a.jumpStart = CACurrentMediaTime()
+        a.jumpTime = 0.72
+        a.jumpScale = (a.scale, scale)
+        a.walkTo = nil
     }
 
     /// The troupe's row, close together; and spread out on the screen where you dress them.
@@ -266,6 +314,7 @@ final class OnboardingStage: ObservableObject {
         let now = CACurrentMediaTime()
         let dt = CGFloat(min(0.05, max(0, now - last)))
         last = now
+        notchWidth += (notchTarget - notchWidth) * min(1, dt * 5)
         for a in [hero] + troupe {
             MochiFrameClock.advance(a.engine)
             move(a, dt: dt, now: now)
@@ -329,17 +378,37 @@ final class OnboardingStage: ObservableObject {
                 }
             }
         case .flying:
-            let tx = area.width / 2, ty = Self.notchFloor
+            let tx = a.flyTo.x, ty = a.flyTo.y
             a.x += (tx - a.x) * min(1, dt * 6)
             a.y += (ty - a.y) * min(1, dt * 6)
-            a.scale += (Self.inNotch / Self.heroSize - a.scale) * min(1, dt * 6)
-            if abs(a.y - ty) < 3 {
+            a.scale += (a.flyScale - a.scale) * min(1, dt * 6)
+            if abs(a.y - ty) < 2, abs(a.x - tx) < 2 {
+                a.x = tx
+                a.y = ty
                 a.mode = .resting
                 a.ground = ty
-                a.engine.setState(.sleeping, force: true)
+                a.engine.squash()
                 let arrive = a.onArrive
                 a.onArrive = nil
                 arrive?()
+            }
+        case .jumping:
+            // a set arc: it lands exactly on its spot, getting small on the way
+            let k = min(1, (now - a.jumpStart) / a.jumpTime)
+            let t = CGFloat(k), T = CGFloat(a.jumpTime)
+            let g = Self.gravity
+            let vy0 = (a.jumpTo.y - a.jumpFrom.y - 0.5 * g * T * T) / T
+            let time = t * T
+            a.x = a.jumpFrom.x + (a.jumpTo.x - a.jumpFrom.x) * t
+            a.y = a.jumpFrom.y + vy0 * time + 0.5 * g * time * time
+            a.scale = a.jumpScale.0 + (a.jumpScale.1 - a.jumpScale.0) * t
+            if k >= 1 {
+                a.x = a.jumpTo.x
+                a.y = a.jumpTo.y
+                a.ground = a.jumpTo.y
+                a.vy = 0
+                a.mode = .resting
+                a.engine.squash()
             }
         case .walking:
             guard let to = a.walkTo else { a.mode = .resting; return }
@@ -358,9 +427,9 @@ final class OnboardingStage: ObservableObject {
 
     func draw(_ context: inout GraphicsContext) {
         // the notch, where Mochi walks, falls from and goes back to
-        let notch = Path(roundedRect: Self.notch, cornerRadius: 20, style: .continuous)
-        context.fill(notch, with: .color(.black))
-        context.stroke(notch, with: .color(.white.opacity(0.06)), lineWidth: 1)
+        let notchPath = Path(roundedRect: notch, cornerRadius: 20, style: .continuous)
+        context.fill(notchPath, with: .color(.black))
+        context.stroke(notchPath, with: .color(.white.opacity(0.06)), lineWidth: 1)
 
         if let i = selected, troupe.indices.contains(i) {
             let a = troupe[i]
@@ -377,7 +446,7 @@ final class OnboardingStage: ObservableObject {
         let lift = a.mode == .walking ? abs(sin(a.hop)) * w * 0.07 : 0
         // a shadow on the line it is falling to or standing on, out of the notch only
         let shadowLine = a.mode == .falling ? a.ground : a.y
-        if a.mode != .strolling && a.mode != .flying && shadowLine > Self.notch.maxY + 20 {
+        if a.mode != .strolling && a.mode != .flying && a.mode != .jumping && shadowLine > notch.maxY + 20 {
             let height = max(0, shadowLine - a.y)
             let fade = max(0.05, 0.3 - Double(height / 900))
             let shrink = max(0.4, 1 - height / 600)
@@ -529,7 +598,7 @@ struct OnboardingView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
                     .frame(width: 300, height: 50)
-                    .onboardingGlass(cornerRadius: 16, focused: nameFocused)
+                    .onboardingField(cornerRadius: 12, focused: nameFocused)
                     .focused($nameFocused)
                     .onSubmit { store.confirmName() }
                     .onChange(of: store.name) { _, _ in
@@ -565,7 +634,7 @@ struct OnboardingView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .onboardingGlass(cornerRadius: 22)
+                .onboardingField(cornerRadius: 22)
                 // and its outfit
                 HStack(spacing: 10) {
                     Text(String(localized: "hub.mochis.look-outfit"))
@@ -584,7 +653,7 @@ struct OnboardingView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .onboardingGlass(cornerRadius: 14)
+                .onboardingField(cornerRadius: 12)
                 Button {
                     store.confirmEditors()
                 } label: {
@@ -614,34 +683,24 @@ struct OnboardingView: View {
     }
 }
 
-/// Where you type something in the onboarding: a pane of glass (Liquid Glass on macOS 26, a
-/// frosted material before), lit a little more while it has the focus.
-private struct OnboardingGlass: ViewModifier {
+/// Where you type or pick something in the onboarding: Coucou's own dark card (the Hub's
+/// fields), with the orange edge of the search field while it has the focus.
+private struct OnboardingField: ViewModifier {
     let cornerRadius: CGFloat
     let focused: Bool
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if #available(macOS 26.0, *) {
-            content
-                .glassEffect(.clear.interactive(), in: shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(focused ? 0.3 : 0.14)))
-                .animation(.easeOut(duration: 0.2), value: focused)
-        } else {
-            content
-                .background(shape.fill(.ultraThinMaterial).opacity(0.45))
-                .background(shape.fill(Color.white.opacity(focused ? 0.05 : 0.025)))
-                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(focused ? 0.4 : 0.22), .white.opacity(0.05)],
-                                                           startPoint: .top, endPoint: .bottom)))
-                .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
-                .animation(.easeOut(duration: 0.2), value: focused)
-        }
+        content
+            .background(shape.fill(HubTheme.card))
+            .overlay(shape.strokeBorder(focused ? HubTheme.accent.opacity(0.6) : Color.white.opacity(0.07)))
+            .animation(.easeOut(duration: 0.18), value: focused)
     }
 }
 
 extension View {
-    fileprivate func onboardingGlass(cornerRadius: CGFloat = 16, focused: Bool = false) -> some View {
-        modifier(OnboardingGlass(cornerRadius: cornerRadius, focused: focused))
+    fileprivate func onboardingField(cornerRadius: CGFloat = 12, focused: Bool = false) -> some View {
+        modifier(OnboardingField(cornerRadius: cornerRadius, focused: focused))
     }
 }
 
