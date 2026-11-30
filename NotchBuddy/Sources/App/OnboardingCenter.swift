@@ -144,12 +144,15 @@ final class OnboardingCenter: NSObject, NSWindowDelegate {
 @MainActor
 final class OnboardingStore: ObservableObject {
     nonisolated static let width: CGFloat = 880
-    nonisolated static let height: CGFloat = 600
+    nonisolated static let height: CGFloat = 660
 
     /// In the plan's order. The next steps join this list as they are built.
     enum Step: String, CaseIterable {
-        case wake, troupe
+        case wake, editors, troupe
     }
+
+    /// The editors whose Mochis you dress on screen 2.
+    nonisolated static let editorIds = ["integration_claude", "agent_cursor", "agent_antigravity", "agent_codex"]
 
     @Published private(set) var step: Step
     /// What Mochi says, typed in letter by letter.
@@ -157,6 +160,10 @@ final class OnboardingStore: ObservableObject {
     /// The current step's controls show (after Mochi has landed, after it spoke…).
     @Published var ready = false
     @Published var name: String
+    /// Screen 2: each editor Mochi's colour and outfit, and the one being dressed.
+    @Published var editorColors: [String]
+    @Published var editorOutfits: [Outfit]
+    @Published private(set) var selectedEditor = 0
     let stage = OnboardingStage()
     let resumed: Bool
     let replay: Bool
@@ -167,6 +174,15 @@ final class OnboardingStore: ObservableObject {
         self.resumed = resumed
         self.replay = replay
         name = UserDefaults.standard.string(forKey: OnboardingCenter.nameKey) ?? ""
+        if replay {
+            // seen again: they come as you dressed them
+            editorColors = Self.editorIds.map { PillCatalog.definition(for: $0)?.color ?? "#F5F6F8" }
+            editorOutfits = Self.editorIds.map { AppState.shared.pillOutfit(for: $0) }
+        } else {
+            // a first launch: white, bare, yours to dress
+            editorColors = Self.editorIds.map { _ in "#F5F6F8" }
+            editorOutfits = Self.editorIds.map { _ in .none }
+        }
     }
 
     /// The name Mochi uses: yours, or « toi ».
@@ -215,19 +231,41 @@ final class OnboardingStore: ObservableObject {
                     }
                 }
             }
+        case .editors:
+            stage.placeHero()
+            say(String(localized: "onboarding.editors.intro"))
+            Task { @MainActor in
+                // one after the other, from the right of the notch, spread out to be dressed
+                if stage.troupe.isEmpty {
+                    for i in Self.editorIds.indices {
+                        try? await Task.sleep(for: .milliseconds(i == 0 ? 600 : 620))
+                        guard step == .editors else { return }
+                        stage.join(color: editorColors[i], slot: i, of: Self.editorIds.count,
+                                   gap: OnboardingStage.editorsGap, outfit: editorOutfits[i])
+                    }
+                    try? await Task.sleep(for: .milliseconds(1900))
+                }
+                guard step == .editors else { return }
+                selectedEditor = 0
+                stage.select(0)
+                ready = true
+            }
         case .troupe:
             stage.placeHero()
             say(String(format: String(localized: "onboarding.troupe.ready %@"), callName))
             Task { @MainActor in
-                // the editor Mochis (their own colours until screen 2 dresses them)
-                // one after the other, from the right of the notch
-                let ids = ["integration_claude", "agent_cursor", "agent_antigravity", "agent_codex"]
-                for (i, id) in ids.enumerated() {
-                    try? await Task.sleep(for: .milliseconds(i == 0 ? 500 : 620))
-                    let color = PillCatalog.all.first { $0.id == id }?.color ?? "#F5F6F8"
-                    stage.join(color: color, slot: i, of: ids.count)
+                let count = Self.editorIds.count
+                let here = stage.troupe.count
+                // the ones dressed on screen 2 gather into a row…
+                if here > 0 { stage.gather(of: count) }
+                // …and the ones not there yet (screen 2 skipped) come as they are dressed
+                for i in here..<count {
+                    try? await Task.sleep(for: .milliseconds(i == here ? 500 : 620))
+                    let id = Self.editorIds[i]
+                    let color = PillCatalog.definition(for: id)?.color ?? "#F5F6F8"
+                    stage.join(color: color, slot: i, of: count, outfit: AppState.shared.pillOutfit(for: id))
                 }
-                try? await Task.sleep(for: .milliseconds(1900))
+                try? await Task.sleep(for: .milliseconds(here < count ? 1900 : 1100))
                 stage.cheer()
                 ready = true
             }
@@ -256,6 +294,48 @@ final class OnboardingStore: ObservableObject {
         }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1700))
+            go(.editors)
+        }
+    }
+
+    // MARK: Screen 2: the editor Mochis
+
+    func selectEditor(_ i: Int) {
+        guard ready, step == .editors, Self.editorIds.indices.contains(i) else { return }
+        selectedEditor = i
+        stage.select(i)
+        SoundEngine.shared.play("blip")
+    }
+
+    func pickEditorColor(_ hex: String) {
+        guard step == .editors else { return }
+        editorColors[selectedEditor] = hex
+        stage.dress(selectedEditor, color: hex)
+        SoundEngine.shared.play("pop")
+    }
+
+    func pickEditorOutfit(_ outfit: Outfit) {
+        guard step == .editors else { return }
+        editorOutfits[selectedEditor] = outfit
+        stage.dress(selectedEditor, outfit: outfit)
+        SoundEngine.shared.play(outfit == .none ? "blip" : "proud")
+    }
+
+    /// Their colours and outfits become the pills' (Settings › Active pills changes them later).
+    func confirmEditors() {
+        guard ready, step == .editors else { return }
+        let state = AppState.shared
+        for (i, id) in Self.editorIds.enumerated() {
+            state.setPillColor(id, editorColors[i])
+            state.setPillOutfit(id, editorOutfits[i])
+        }
+        ready = false
+        stage.select(nil)
+        stage.hero.engine.triggerEmote(.proud, duration: 1.6, silent: true)
+        SoundEngine.shared.play("proud")
+        say(String(localized: "onboarding.editors.done"))
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1500))
             go(.troupe)
         }
     }
