@@ -2162,4 +2162,72 @@ cloud
     }
   });
 
+cloud
+  .command("login")
+  .description("Sign in to Coucou Cloud with GitHub (the Coucou Cloud app's device flow)")
+  .requiredOption("--url <url>", "The Cloud's address, e.g. https://coucou-cloud.<you>.workers.dev")
+  .requiredOption("--client-id <id>", "The Coucou Cloud GitHub App's client id")
+  .action(async (opts: { url: string; clientId: string }) => {
+    const { cloudLogin } = await import("./cloud-client.js");
+    try {
+      const r = await cloudLogin(loadConfig(), { url: opts.url, clientId: opts.clientId });
+      console.log(`✓ Connecté au Cloud en tant que ${r.login}`);
+      console.log(r.installations.length ? `  App GitHub installée pour : ${r.installations.join(", ")}` : "  L'app GitHub Coucou Cloud n'est installée nulle part encore : installe-la sur tes dépôts.");
+    } catch (e) { console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; }
+  });
+
+cloud
+  .command("key")
+  .description("Hand the Cloud the Anthropic API key from the Keychain (brain mochi key); the Cloud checks it, then seals it")
+  .action(async () => {
+    const { cloudKey } = await import("./cloud-client.js");
+    try { await cloudKey(loadConfig()); console.log("✓ Clé envoyée au Cloud, vérifiée et chiffrée"); }
+    catch (e) { console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; }
+  });
+
+for (const [name, toCloud, what] of [["add", true, "Move a Mochi to the Cloud: the Mac stops watching GitHub for it"], ["remove", false, "Bring a Mochi back to the Mac"]] as const) {
+  cloud
+    .command(`${name} <id>`)
+    .description(what)
+    .action(async (id: string) => {
+      const { cloudMove } = await import("./cloud-client.js");
+      try {
+        const n = await cloudMove(loadConfig(), id, toCloud);
+        console.log(toCloud ? `✓ ${id} tourne dans le Cloud (${n} Mochi${n > 1 ? "s" : ""} au total)` : `✓ ${id} revient sur le Mac`);
+      } catch (e) { console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; }
+    });
+}
+
+cloud
+  .command("runs")
+  .description("The Cloud's last runs and what waits for a click")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const { cloudRuns } = await import("./cloud-client.js");
+    try {
+      const runs = await cloudRuns(loadConfig());
+      if (opts.json) { console.log(JSON.stringify(runs)); return; }
+      if (!runs.length) { console.log("Aucun run dans le Cloud pour l'instant."); return; }
+      for (const r of runs) {
+        const what = r.item_number ? `${r.repo}#${r.item_number}` : r.repo;
+        const cost = r.cost_usd !== null ? `$${r.cost_usd.toFixed(2)}` : "—";
+        const state = r.proposal_state ?? r.error ?? "";
+        console.log(`${r.started_at.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.mochi_id}  ${what}  ${cost}  ${state}  ${r.id}`);
+      }
+    } catch (e) { console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; }
+  });
+
+for (const [name, apply] of [["post", true], ["discard", false]] as const) {
+  cloud
+    .command(`${name} <runId>`)
+    .description(apply ? "Post what a Cloud run proposes (the review), on GitHub" : "Drop what a Cloud run proposes")
+    .action(async (runId: string) => {
+      const { cloudDecide } = await import("./cloud-client.js");
+      try {
+        const r = await cloudDecide(loadConfig(), runId, apply);
+        console.log(apply ? `✓ Posté : ${r.url}` : "✓ Abandonné");
+      } catch (e) { console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; }
+    });
+}
+
 program.parse();

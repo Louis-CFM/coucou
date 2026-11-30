@@ -105,6 +105,35 @@ brain correct "texte de la correction"
 brain reset
 ```
 
+## Coucou Cloud
+
+Les Mochis qui relisent les nouvelles PR peuvent tourner dans Coucou Cloud
+(`cloud/` à la racine du dépôt), Mac éteint, sur Claude Managed Agents, avec ta
+propre clé API Anthropic.
+
+```bash
+# Essayer un Mochi une fois sur Managed Agents, sans le Cloud et sans rien poster
+brain cloud try pr-reviewer --pr 1148
+
+# Se connecter au Cloud avec GitHub (code à taper sur github.com)
+brain cloud login --url https://coucou-cloud.<toi>.workers.dev --client-id <client id de l'app GitHub>
+
+# Envoyer au Cloud la clé API rangée par « brain mochi key » (vérifiée, puis chiffrée)
+brain cloud key
+
+# Faire tourner un Mochi dans le Cloud : le Mac arrête de surveiller GitHub pour lui
+brain cloud add pr-reviewer
+brain cloud remove pr-reviewer
+
+# Les runs du Cloud, et ce qui attend un clic
+brain cloud runs
+brain cloud post <runId>
+brain cloud discard <runId>
+```
+
+Le jeton du Cloud est rangé dans le Trousseau (« Coucou Cloud »). Sur le disque,
+il n'y a que l'adresse du Cloud et le client id, dans `.state/cloud/config.json`.
+
 ## Configuration
 
 `brain.config.json` (commité, valeurs par défaut publiques) :
