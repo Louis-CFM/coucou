@@ -249,7 +249,35 @@ function relatedMemory(config: BrainConfig, item: WorkItem): string {
   }
 }
 
-export function repoPrompt(config: BrainConfig, input: Pick<RepoRunInput, "instructions" | "item">): string {
+/** Files left out of a PR's diff in the prompt: big, generated, read only when needed. */
+const DIFF_SKIP = [
+  "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "Cargo.lock", "Gemfile.lock", "poetry.lock",
+  "Package.resolved", "*.xcstrings", "*.pbxproj", "*.snap", "*.min.js", "*.map", "*.svg",
+];
+const DIFF_MAX = 60_000;
+
+/**
+ * A PR's diff against its base, for the prompt: the list of the files it touches, then the diff
+ * without the generated files, cut at about 15k tokens. Given at the start, it spares the Mochi the
+ * turns it spent fetching the diff and the files piece by piece. Empty when git can't tell.
+ */
+export function prDiff(sh: Sh, wt: string, base: string): string {
+  const mb = sh("git", ["merge-base", `origin/${base}`, "HEAD"], { cwd: wt }).stdout.trim();
+  if (!/^[0-9a-f]{7,64}$/.test(mb)) return "";
+  const stat = sh("git", ["diff", "--stat=120", mb, "HEAD"], { cwd: wt }).stdout.replace(/\s+$/, "");
+  const diff = sh("git", ["diff", "--no-color", "-U3", mb, "HEAD", "--", ".", ...DIFF_SKIP.map(f => `:(exclude,glob)**/${f}`)], { cwd: wt }).stdout;
+  if (!stat && !diff.trim()) return "";
+  const cutDiff = diff.length > DIFF_MAX
+    ? `${diff.slice(0, DIFF_MAX)}\n… (diff coupé : lis la suite avec git diff ${mb.slice(0, 10)} HEAD -- <fichier>)`
+    : diff;
+  return [
+    `Calculé contre ${base} (merge-base ${mb.slice(0, 10)}). Pars de lui : ne le recalcule pas avec git, et n'ouvre un fichier que pour le contexte qu'il te faut, sans parcourir tout le dépôt. Les fichiers générés (lockfiles, traductions, projet Xcode) ne sont pas dans le diff : la liste dit s'ils ont changé.`,
+    "```\n" + stat + "\n```",
+    "```diff\n" + cutDiff.replace(/```/g, "ˋˋˋ") + "\n```",
+  ].join("\n\n");
+}
+
+export function repoPrompt(config: BrainConfig, input: Pick<RepoRunInput, "instructions" | "item"> & { diff?: string }): string {
   const it = input.item;
   const what = it.type === "issue" ? `## Issue #${it.number} : ${it.title}\n${it.url ?? ""}\n\n${cut(it.body ?? "", 8000)}`
     : it.type === "pr" ? `## Pull request #${it.number} : ${it.title}\n${it.url ?? ""}\n\n${cut(it.body ?? "", 6000)}`
@@ -261,6 +289,7 @@ export function repoPrompt(config: BrainConfig, input: Pick<RepoRunInput, "instr
     input.instructions,
     "# Le travail",
     what,
+    ...(input.diff ? ["# Le diff de la PR", input.diff] : []),
     "# Ce que ma mémoire sait qui s'y rapporte",
     relatedMemory(config, it),
     "# Règles",
@@ -347,7 +376,8 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
         return { text: r.stdout.trim(), session: undefined };
       }
     };
-    let { text: summary, session } = ask(repoPrompt(input.config, input));
+    const diff = item.type === "pr" ? prDiff(sh, wt, base) : "";
+    let { text: summary, session } = ask(repoPrompt(input.config, { ...input, diff }));
     // Its last message is what gets posted. When that isn't the report (a line about a command that
     // finished in the background, say), it is asked for the whole report once more; then it gives up.
     if (!looksLikeReport(summary) && session) summary = ask(REPORT_AGAIN, session).text;

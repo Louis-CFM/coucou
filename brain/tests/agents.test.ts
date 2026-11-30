@@ -9,7 +9,7 @@ import {
   presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, usageSummary, type RepoRunner,
 } from "../src/mochis.js";
 import {
-  applyProposal, checkRepo, githubRepo, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
+  applyProposal, checkRepo, githubRepo, prDiff, realSh, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
 } from "../src/agents.js";
 import { PRESETS } from "../src/presets.js";
 
@@ -259,6 +259,34 @@ describe("repo Mochis", () => {
     const { sh, calls } = fakeSh({ "gh pr create": "https://github.com/me/app/pull/8\n" });
     applyProposal(repo, { type: "pr", branch: "mochi/night-shift/x", base: "main", title: "brain: version", body: pr }, sh);
     expect(calls.find(c => c.cmd === "gh")!.input).not.toContain("Notes pour moi");
+  });
+
+  it("a PR's diff goes in the prompt, without lockfiles, so the reviewer starts from it", () => {
+    const g = (cwd: string, ...args: string[]) => realSh("git", args, { cwd });
+    const origin = fs.mkdtempSync(path.join(os.tmpdir(), "origin"));
+    g(origin, "init", "-q", "-b", "main");
+    g(origin, "config", "user.email", "t@t"); g(origin, "config", "user.name", "t");
+    fs.writeFileSync(path.join(origin, "app.ts"), "export const a = 1;\n");
+    g(origin, "add", "-A"); g(origin, "commit", "-qm", "base");
+    const clone = fs.mkdtempSync(path.join(os.tmpdir(), "clone"));
+    g(clone, "clone", "-q", origin, ".");
+    g(clone, "config", "user.email", "t@t"); g(clone, "config", "user.name", "t");
+    g(clone, "checkout", "-qb", "feature");
+    fs.writeFileSync(path.join(clone, "app.ts"), "export const a = 2;\n");
+    fs.writeFileSync(path.join(clone, "package-lock.json"), JSON.stringify({ big: "x".repeat(5000) }));
+    g(clone, "add", "-A"); g(clone, "commit", "-qm", "pr");
+
+    const d = prDiff(realSh, clone, "main");
+    expect(d).toContain("-export const a = 1;");
+    expect(d).toContain("+export const a = 2;");
+    expect(d).toContain("package-lock.json"); // in the list of files…
+    expect(d).not.toContain("x".repeat(100)); // …but not in the diff
+    expect(prDiff(realSh, origin, "nope")).toBe("");
+
+    const item = { type: "pr" as const, key: "pr#3@a", number: 3, title: "Bump", body: "" };
+    const prompt = repoPrompt(config, { instructions: "Review", item, diff: d });
+    expect(prompt).toMatch(/# Le diff de la PR[\s\S]*\+export const a = 2;/);
+    expect(repoPrompt(config, { instructions: "Review", item })).not.toContain("# Le diff de la PR");
   });
 
   it("a run keeps what it cost, summed over its questions to Claude Code", () => {
