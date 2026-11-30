@@ -275,9 +275,19 @@ struct HubHeroTheme {
             return .init(color: Color(hex: "#F472B6"), cast: [m("#F472B6", 60, 0.25, outfit: .sunglasses), m("#F5F6F8", 48, 0.7, outfit: .bow), m("#22D3EE", 42, 1, outfit: .partyHat)])
         case .settings:
             return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 56, 0.3), m("#8E939C", 46, 0.95, state: .sleeping, roams: false)])
-        case .room:
-            return .init(color: Color(hex: "#A78BFA"), cast: [m("#F5F6F8", 58, 0.2, state: .sleeping, roams: false),
-                                                               m("#A78BFA", 46, 0.6), m("#34D399", 40, 0.95)])
+        case .app:
+            return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 56, 0.3, outfit: .roundGlasses), m("#FB923C", 44, 0.85)])
+        case .privacy:
+            return .init(color: Color(hex: "#34D399"), cast: [m("#34D399", 56, 0.25, outfit: .sunglasses), m("#F5F6F8", 44, 0.8, state: .sleeping, roams: false)])
+        case .devices:
+            return .init(color: Color(hex: "#60A5FA"), cast: [m("#60A5FA", 54, 0.2), m("#F5F6F8", 46, 0.65, outfit: .beanie), m("#34D399", 38, 1)])
+        case .notetakerSettings:
+            return .init(color: Color(hex: "#3B9EFF"), cast: [m("#3B9EFF", 56, 0.2, outfit: .roundGlasses), m("#F5F6F8", 46, 0.8)])
+        case .agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
+             .agentMuse, .agentOpenCode, .agentAmp, .agentHermes:
+            // the agent's own Mochi, at work, with a white one watching
+            let c = page.agentColor ?? "#3B9EFF"
+            return .init(color: Color(hex: c), cast: [m(c, 58, 0.2, state: .working, roams: false), m("#F5F6F8", 44, 0.8)])
         case .general:
             return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 60, 0.4, outfit: .scarf), m("#FB923C", 46, 0.85)])
         case .pills:
