@@ -62,10 +62,15 @@ async function ensureIds(env: Env, api: Api, user: UserRow, model: string): Prom
 /** The PR Mochis that should look at this pull request. */
 export async function mochisForPullRequest(env: Env, ev: PullRequestEvent): Promise<{ user: UserRow; mochi: MochiRow }[]> {
   if (!["opened", "reopened", "synchronize", "ready_for_review"].includes(ev.action) || ev.pull_request.draft) return [];
+  // Only the Mochis of whoever installed the app where the event comes from: anyone else naming
+  // this repository gets nothing (no session, no token, no code).
+  if (!ev.installation) return [];
   const rows = await env.DB.prepare(
-    `SELECT m.*, u.github_id, u.login, u.anthropic_key, u.language FROM mochis m JOIN users u ON u.id = m.user_id
-     WHERE m.repo = ? AND m.trigger = 'pr-opened' AND m.enabled = 1 AND u.anthropic_key IS NOT NULL`,
-  ).bind(ev.repository.full_name).all<MochiRow & UserRow>();
+    `SELECT m.*, u.github_id, u.login, u.anthropic_key, u.language FROM mochis m
+     JOIN users u ON u.id = m.user_id
+     JOIN installations i ON i.user_id = m.user_id AND i.id = ?
+     WHERE lower(m.repo) = lower(?) AND m.trigger = 'pr-opened' AND m.enabled = 1 AND u.anthropic_key IS NOT NULL`,
+  ).bind(ev.installation.id, ev.repository.full_name).all<MochiRow & UserRow>();
   return (rows.results ?? []).map(r => ({
     user: { id: r.user_id, github_id: r.github_id, login: r.login, anthropic_key: r.anthropic_key, language: r.language },
     mochi: { user_id: r.user_id, id: r.id, name: r.name, repo: r.repo, trigger: r.trigger, instructions: r.instructions, model: r.model, budget_cents: r.budget_cents, enabled: r.enabled },
@@ -84,7 +89,14 @@ export async function startPullRequestRun(env: Env, user: UserRow, mochi: MochiR
 
   try {
     if (!ev.installation) throw new Error("the Coucou Cloud app isn't installed on this repository");
-    const gh = await installationToken(env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY, ev.installation.id);
+    // Two narrow tokens: one for the Worker to read the PR, one for the sandbox to clone this one
+    // repository (private only), read-only. Neither can post or push.
+    const repoName = mochi.repo.split("/")[1]!;
+    const gh = await installationToken(env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY, ev.installation.id,
+      { repositories: [repoName], permissions: { pull_requests: "read", contents: "read" } });
+    const cloneToken = ev.repository.private
+      ? await installationToken(env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY, ev.installation.id, { repositories: [repoName], permissions: { contents: "read" } })
+      : undefined;
     const { files, diff } = await prChanges(gh, mochi.repo, pr.number);
     const prompt = buildRepoPrompt({
       instructions: mochi.instructions,
@@ -98,7 +110,7 @@ export async function startPullRequestRun(env: Env, user: UserRow, mochi: MochiR
     const { agentId, environmentId } = await ensureIds(env, api, user, mochi.model);
     const session = await api("POST", "/v1/sessions", sessionParams({
       agentId, environmentId, title: `${mochi.name} · ${mochi.repo}#${pr.number}`, repo: mochi.repo, sha: pr.head.sha,
-      token: ev.repository.private ? gh : undefined, prompt, budgetCents: mochi.budget_cents,
+      token: cloneToken, prompt, budgetCents: mochi.budget_cents,
       metadata: { mochi: mochi.id, run: runId },
     }));
     await env.DB.prepare("UPDATE runs SET session_id = ?, status = 'running' WHERE id = ?").bind(session.id, runId).run();

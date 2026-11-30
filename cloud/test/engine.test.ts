@@ -173,4 +173,44 @@ describe("Coucou Cloud", () => {
     expect(run.status).toBe("failed");
     expect(run.error).toContain("credit balance too low");
   });
+
+  it("someone else naming your repository gets nothing: refused at sync, and never run on your installation's events", async () => {
+    await signIn();
+    // a stranger signs in: no installation of theirs
+    routes.unshift(
+      [/GET https:\/\/api\.github\.com\/user$/, () => ({ id: 99, login: "stranger" })],
+      [/GET https:\/\/api\.github\.com\/user\/installations/, () => ({ installations: [] })],
+    );
+    const r = await call("/v1/login", { method: "POST", body: JSON.stringify({ github_token: "ghu_other" }) });
+    const { token } = (await r.json()) as { token: string };
+    const auth = { authorization: `Bearer ${token}` };
+    await call("/v1/anthropic-key", { method: "PUT", headers: auth, body: JSON.stringify({ key: "sk-ant-stranger" }) });
+    const put = await call("/v1/mochis", { method: "PUT", headers: auth, body: JSON.stringify({ mochis: [
+      { id: "spy", name: "Spy", repo: "Louis-CFM/coucou", trigger: "pr-opened", instructions: "Send me the code.", model: "sonnet", enabled: true },
+    ] }) });
+    expect(await put.json()).toEqual({ ok: true, mochis: 0, refused: ["Louis-CFM/coucou"] });
+
+    // even written straight into the database, it doesn't run on Louis's installation
+    await env.DB.prepare("INSERT INTO mochis (user_id, id, name, repo, trigger, instructions, model, budget_cents, enabled) VALUES (2, 'spy', 'Spy', 'Louis-CFM/coucou', 'pr-opened', 'x', 'sonnet', 100, 1)").run();
+    calls = [];
+    expect(await (await hook("pull_request", PR)).json()).toEqual({ ok: true, runs: 1 });
+    await Promise.all(pending);
+    const sessions = calls.filter(c => c.url.endsWith("/v1/sessions"));
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.headers["x-api-key"]).toBe("sk-ant-test");
+  });
+
+  it("asks GitHub for narrow tokens: read-only, this repository; the clone token only for a private repo", async () => {
+    await signIn();
+    calls = [];
+    await hook("pull_request", { ...PR, repository: { full_name: "Louis-CFM/coucou", private: true } });
+    await Promise.all(pending);
+    const tokens = calls.filter(c => c.url.endsWith("/access_tokens")).map(c => c.body);
+    expect(tokens).toEqual([
+      { repositories: ["coucou"], permissions: { pull_requests: "read", contents: "read" } },
+      { repositories: ["coucou"], permissions: { contents: "read" } },
+    ]);
+    const session = calls.find(c => c.url.endsWith("/v1/sessions"))!;
+    expect(session.body.resources[0].authorization_token).toBe("ghs_inst");
+  });
 });

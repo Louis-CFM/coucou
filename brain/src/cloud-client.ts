@@ -124,7 +124,10 @@ async function pushMochis(config: BrainConfig, deps: ClientDeps): Promise<number
     if (!repo) throw new Error(`pas de dépôt GitHub pour ${m.repo}`);
     return { id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, budget_cents: 100, enabled: m.enabled };
   });
-  return (await cloudCall(config, deps, "PUT", "/v1/mochis", { mochis: list })).mochis as number;
+  const r = await cloudCall(config, deps, "PUT", "/v1/mochis", { mochis: list });
+  const refused: string[] = r.refused ?? [];
+  if (refused.length) throw new Error(`l'app GitHub Coucou Cloud n'est pas installée pour ${[...new Set(refused)].join(", ")} : installe-la, puis relance « brain cloud login »`);
+  return r.mochis as number;
 }
 
 /** Move a Mochi to the Cloud (or back to the Mac). The Mac stops watching GitHub for it while it's there. */
