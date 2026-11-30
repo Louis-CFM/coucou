@@ -1309,6 +1309,14 @@ final class HookServer: @unchecked Sendable {
     /// card moved on to another request is ignored, so it can never answer the wrong one.
     @MainActor
     func sendApprovalDecision(_ decision: String, for id: UUID? = nil) {
+        #if !APPSTORE
+        // The onboarding's « try it » card: nothing waits behind it, the onboarding hears the click.
+        if AppState.shared.pendingApproval?.sessionId == OnboardingCenter.pretendSession, approvals.isEmpty {
+            OnboardingCenter.shared.clearPretendApproval()
+            OnboardingCenter.shared.pretendApprovalAnswered(decision)
+            return
+        }
+        #endif
         // Only intercept a demo card — a real card has a queued request behind it.
         if DemoEngine.shared.isActive,
            AppState.shared.pendingApproval?.sessionId == "demo_session",

@@ -25,6 +25,39 @@ final class OnboardingCenter: NSObject, NSWindowDelegate {
 
     private var window: NSWindow?
     private var store: OnboardingStore?
+
+    // MARK: The « try it » card (screen 4)
+
+    /// The card the onboarding drops from the real notch: nothing waits behind it.
+    nonisolated static let pretendSession = "onboarding_session"
+
+    /// Shows it in the island, like a real request. False if a real one is on screen.
+    @discardableResult
+    func showPretendApproval() -> Bool {
+        let s = AppState.shared
+        guard !HookServer.shared.hasRealPendingApproval, s.pendingApproval == nil else { return false }
+        SoundEngine.shared.play("approval")
+        s.pendingApproval = ApprovalInfo(sessionId: Self.pretendSession, tool: "Bash", command: "echo \"Coucou!\"",
+                                         inputKey: #"{"command":"echo \"Coucou!\""}"#, pillId: s.mainPillId,
+                                         projectName: "Coucou")
+        s.isPinned = true
+        NotificationCenter.default.post(name: .hookExpand, object: IslandView.approval)
+        return true
+    }
+
+    func clearPretendApproval() {
+        let s = AppState.shared
+        guard s.pendingApproval?.sessionId == Self.pretendSession else { return }
+        s.pendingApproval = nil
+        s.isPinned = false
+        s.view = s.tasks.isEmpty ? .empty : .overview
+        NotificationCenter.default.post(name: .islandCollapse, object: nil)
+    }
+
+    /// A click on the card in the notch.
+    func pretendApprovalAnswered(_ decision: String) {
+        store?.pretendAnswered(decision)
+    }
     /// Decided at launch, before anything writes its settings.
     private(set) var showAtLaunch = false
     private var resuming = false
@@ -119,6 +152,7 @@ final class OnboardingCenter: NSObject, NSWindowDelegate {
     }
 
     private func close(finished: Bool) {
+        clearPretendApproval()
         if finished {
             UserDefaults.standard.set(true, forKey: Self.doneKey)
             UserDefaults.standard.removeObject(forKey: Self.stepKey)
@@ -135,6 +169,7 @@ final class OnboardingCenter: NSObject, NSWindowDelegate {
     /// The red button: not finished. A first onboarding is offered once more at the next launch.
     func windowWillClose(_ notification: Notification) {
         guard (notification.object as? NSWindow) === window else { return }
+        clearPretendApproval()
         window = nil
         store = nil
     }
@@ -148,8 +183,11 @@ final class OnboardingStore: ObservableObject {
 
     /// In the plan's order. The next steps join this list as they are built.
     enum Step: String, CaseIterable {
-        case wake, editors, troupe
+        case wake, editors, agents, hooks, troupe
     }
+
+    /// Screen 4's moments: what to plug in, the « try it » card, done.
+    enum HookPhase { case choose, trying, done }
 
     /// The editors whose Mochis you dress on screen 2.
     nonisolated static let editorIds = ["integration_claude", "agent_cursor", "agent_antigravity", "agent_codex"]
@@ -164,6 +202,13 @@ final class OnboardingStore: ObservableObject {
     @Published var editorColors: [String]
     @Published var editorOutfits: [Outfit]
     @Published private(set) var selectedEditor = 0
+    /// Screen 3: the agents on this Mac, how many have appeared, the ones to watch.
+    @Published private(set) var agents: [OnboardingAgent] = []
+    @Published private(set) var revealed = 0
+    @Published var chosenAgents: Set<String> = []
+    /// Screen 4.
+    @Published private(set) var hookPhase: HookPhase = .choose
+    @Published private(set) var hookError: String?
     let stage = OnboardingStage()
     let resumed: Bool
     let replay: Bool
@@ -194,6 +239,7 @@ final class OnboardingStore: ObservableObject {
     var steps: [Step] { Step.allCases }
 
     func go(_ next: Step) {
+        if step == .hooks && next != .hooks { OnboardingCenter.shared.clearPretendApproval() }
         ready = false
         step = next
         UserDefaults.standard.set(next.rawValue, forKey: OnboardingCenter.stepKey)
@@ -249,6 +295,54 @@ final class OnboardingStore: ObservableObject {
                 selectedEditor = 0
                 stage.select(0)
                 ready = true
+            }
+        case .agents:
+            stage.placeHero()
+            stage.hero.engine.setState(.searching, force: true)
+            say(String(localized: "onboarding.agents.looking"))
+            let list = OnboardingAgents.detect()
+            agents = list
+            revealed = 0
+            chosenAgents = Set(list.filter(\.found).map(\.id))
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1400))
+                // the ones found appear one by one, and Mochi is surprised by each
+                for agent in list where agent.found {
+                    guard step == .agents else { return }
+                    revealed += 1
+                    stage.hero.engine.triggerEmote(.surprised, duration: 0.45, silent: true)
+                    SoundEngine.shared.play("pop")
+                    try? await Task.sleep(for: .milliseconds(420))
+                }
+                guard step == .agents else { return }
+                revealed = list.count
+                stage.hero.engine.setState(.idle, force: true)
+                if list.contains(where: \.found) {
+                    stage.hero.engine.triggerEmote(.happy, duration: 1.4, silent: true)
+                    say(String(localized: "onboarding.agents.found"))
+                } else {
+                    stage.hero.engine.setState(.dizzy, force: true)
+                    stage.hero.engine.doRoll(duration: 1, turns: 0)
+                    say(String(localized: "onboarding.agents.none"))
+                    try? await Task.sleep(for: .milliseconds(1200))
+                    stage.hero.engine.setState(.idle, force: true)
+                }
+                ready = true
+            }
+        case .hooks:
+            stage.placeHero()
+            hookError = nil
+            if agentsToPlug.isEmpty {
+                // already plugged in: straight to the « try it »
+                crownAndTry(String(localized: "onboarding.hooks.already"))
+            } else {
+                hookPhase = .choose
+                say(String(localized: "onboarding.hooks.intro"))
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(700))
+                    guard step == .hooks else { return }
+                    ready = true
+                }
             }
         case .troupe:
             stage.placeHero()
@@ -321,6 +415,112 @@ final class OnboardingStore: ObservableObject {
         SoundEngine.shared.play(outfit == .none ? "blip" : "proud")
     }
 
+    // MARK: Screen 3: the agents
+
+    func toggleAgent(_ id: String) {
+        guard ready, step == .agents, agents.first(where: { $0.id == id })?.found == true else { return }
+        if chosenAgents.contains(id) {
+            chosenAgents.remove(id)
+            stage.hero.engine.triggerEmote(.surprised, duration: 0.6, silent: true)
+            SoundEngine.shared.play("blip")
+        } else {
+            chosenAgents.insert(id)
+            stage.hero.engine.triggerEmote(.happy, duration: 1.0, silent: true)
+            SoundEngine.shared.play("pop")
+        }
+    }
+
+    func confirmAgents() {
+        guard ready, step == .agents else { return }
+        // nothing to plug in and nothing plugged in: no « try it » to show
+        let watched = agents.filter { chosenAgents.contains($0.id) }
+        go(watched.isEmpty ? .troupe : .hooks)
+    }
+
+    // MARK: Screen 4: plug them in, then try it
+
+    /// The chosen agents Coucou is not plugged into yet.
+    var agentsToPlug: [OnboardingAgent] {
+        agents.filter { chosenAgents.contains($0.id) && !$0.hooked }
+    }
+
+    /// Everything that will be written, file by file, for « See exactly ».
+    func hookPreview() -> String {
+        agentsToPlug.map { agent in
+            let text = (try? OnboardingAgents.preview(agent.id)) ?? ""
+            return "── \(agent.name) · \(agent.file)\n\n" + text
+        }.joined(separator: "\n\n")
+    }
+
+    /// « Plug in »: the click that writes.
+    func plugIn() {
+        guard ready, step == .hooks, hookPhase == .choose else { return }
+        var failed: [String] = []
+        for agent in agentsToPlug {
+            do {
+                try OnboardingAgents.plug(agent.id)
+                if let i = agents.firstIndex(where: { $0.id == agent.id }) { agents[i].hooked = true }
+            } catch {
+                failed.append(agent.file)
+            }
+        }
+        if !failed.isEmpty {
+            hookError = String(format: String(localized: "onboarding.hooks.error %@"), failed.joined(separator: ", "))
+        }
+        if agents.contains(where: { chosenAgents.contains($0.id) && $0.hooked }) {
+            crownAndTry(String(localized: "onboarding.hooks.try"))
+        } else {
+            stage.hero.engine.triggerEmote(.annoyed, duration: 1.2, silent: true)
+            SoundEngine.shared.play("error")
+        }
+    }
+
+    func plugLater() {
+        guard step == .hooks else { return }
+        go(.troupe)
+    }
+
+    /// Plugged in: Mochi puts its crown on, and a request comes down from the real notch.
+    private func crownAndTry(_ line: String) {
+        ready = false
+        hookPhase = .trying
+        stage.hero.engine.setOutfit(.crown, animated: true)
+        stage.hero.engine.triggerEmote(.proud, duration: 1.4, silent: true)
+        SoundEngine.shared.play("proud")
+        say(line)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1300))
+            guard step == .hooks else { return }
+            if !OnboardingCenter.shared.showPretendApproval() {
+                // a real request is on screen: no pretend one on top of it
+                hookPhase = .done
+                say(String(localized: "onboarding.hooks.done"))
+            }
+            ready = true
+        }
+    }
+
+    /// The card in the notch was answered.
+    func pretendAnswered(_ decision: String) {
+        guard step == .hooks, hookPhase == .trying else { return }
+        hookPhase = .done
+        if decision == "deny" {
+            stage.hero.engine.triggerEmote(.wink, duration: 1.4, silent: true)
+            SoundEngine.shared.play("wink")
+            say(String(localized: "onboarding.hooks.denied"))
+        } else {
+            stage.hero.engine.squash()
+            stage.hero.engine.triggerEmote(.proud, duration: 1.8, silent: true)
+            SoundEngine.shared.play("approve")
+            say(String(localized: "onboarding.hooks.done"))
+        }
+    }
+
+    func leaveHooks() {
+        guard step == .hooks else { return }
+        go(.troupe)
+    }
+
     /// Their colours and outfits become the pills' (Settings › Active pills changes them later).
     func confirmEditors() {
         guard ready, step == .editors else { return }
@@ -336,7 +536,7 @@ final class OnboardingStore: ObservableObject {
         say(String(localized: "onboarding.editors.done"))
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1500))
-            go(.troupe)
+            go(.agents)
         }
     }
 

@@ -1,0 +1,94 @@
+#if !APPSTORE
+import Foundation
+
+// The onboarding's screens 3 and 4: which agents live on this Mac, and how Coucou plugs into
+// each of them. Every write goes through the same preview and check as Settings › Agents: the
+// file is read, the change is computed, and it is written only if the file did not change since.
+
+struct OnboardingAgent: Identifiable, Equatable {
+    /// "claude", "codex"…
+    let id: String
+    let name: String
+    /// The colour of its chip (its pill's).
+    let color: String
+    /// The file Coucou writes, as shown to you.
+    let file: String
+    /// Somewhere on this Mac (its folder, its app or its command).
+    var found: Bool
+    /// Coucou is already plugged in.
+    var hooked: Bool
+}
+
+@MainActor
+enum OnboardingAgents {
+    /// In the order they are shown.
+    static func detect() -> [OnboardingAgent] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.path
+        func exists(_ path: String) -> Bool { fm.fileExists(atPath: path.hasPrefix("/") ? path : home + "/" + path) }
+        /// A command in one of the places installers put them (a Mac app does not see the shell's PATH).
+        func command(_ name: String) -> Bool {
+            ["/opt/homebrew/bin/", "/usr/local/bin/", home + "/.local/bin/", home + "/.npm-global/bin/", home + "/.bun/bin/"]
+                .contains { fm.isExecutableFile(atPath: $0 + name) }
+        }
+        let list: [OnboardingAgent] = [
+            .init(id: "claude", name: "Claude Code", color: "#D97757", file: "~/.claude/settings.json",
+                  found: exists(".claude") || command("claude"), hooked: HookServer.claudeHooksInstalled()),
+            .init(id: "codex", name: "Codex", color: "#2DD4BF", file: "~/.codex/hooks.json",
+                  found: exists(".codex") || command("codex"), hooked: HookServer.codexHooksInstalled()),
+            .init(id: "gemini", name: "Gemini CLI", color: "#8AB4F8", file: "~/.gemini/settings.json",
+                  found: exists(".gemini/settings.json") || command("gemini"), hooked: HookServer.geminiHooksInstalled()),
+            .init(id: "antigravity", name: "Antigravity", color: "#E879F9", file: "~/.gemini/config/hooks.json",
+                  found: exists("/Applications/Antigravity.app") || exists(".gemini/antigravity"), hooked: HookServer.agyHooksInstalled()),
+            .init(id: "copilot", name: "Copilot CLI", color: "#818CF8", file: "~/.copilot/hooks/coucou.json",
+                  found: exists(".copilot") || command("copilot"), hooked: HookServer.copilotHooksInstalled()),
+            .init(id: "muse", name: "Muse Code", color: "#38BDF8", file: "~/.config/muse/settings.json",
+                  found: exists(".config/muse") || command("muse"), hooked: HookServer.museHooksInstalled()),
+            .init(id: "opencode", name: "OpenCode", color: "#4ADE80", file: "~/.config/opencode/plugins/coucou.js",
+                  found: exists(".config/opencode") || command("opencode"), hooked: HookServer.openCodePluginInstalled()),
+            .init(id: "amp", name: "Amp", color: "#F59E0B", file: "~/.config/amp/plugins/coucou.ts",
+                  found: exists(".config/amp") || command("amp"), hooked: HookServer.ampPluginInstalled()),
+            .init(id: "hermes", name: "Hermes", color: "#C084FC", file: "~/.hermes/plugins/coucou/__init__.py",
+                  found: exists(".hermes") || command("hermes"), hooked: HookServer.hermesPluginInstalled()),
+        ]
+        // found first, in this order; the others after
+        return list.filter(\.found) + list.filter { !$0.found }
+    }
+
+    /// What will be written for an agent: the whole new file, as Settings shows it.
+    static func preview(_ id: String) throws -> String {
+        let h = HookServer.shared
+        switch id {
+        case "claude":      return try h.previewClaudeHooks()
+        case "codex":       return try h.previewCodexHooks(install: true)
+        case "gemini":      return try h.previewGeminiHooks(install: true)
+        case "antigravity": return try h.previewAgyHooks(install: true)
+        case "copilot":     return try h.previewCopilotHooks(install: true)
+        case "muse":        return try h.previewMuseHooks(install: true)
+        case "opencode":    return try h.previewOpenCodePlugin(install: true)
+        case "amp":         return try h.previewAmpPlugin(install: true)
+        case "hermes":      return try h.previewHermesPlugin(install: true)
+        default:            return ""
+        }
+    }
+
+    /// Writes it: computed again just now, then written only if the file has not moved since
+    /// (Claude Code's settings.json gets its dated backup first, as always).
+    static func plug(_ id: String) throws {
+        let h = HookServer.shared
+        _ = try preview(id)
+        switch id {
+        case "claude":      try h.writeClaudeHooks()
+        case "codex":       try h.writeCodexHooks()
+        case "gemini":      try h.writeGeminiHooks()
+        case "antigravity": try h.writeAgyHooks()
+        case "copilot":     try h.writeCopilotHooks()
+        case "muse":        try h.writeMuseHooks()
+        case "opencode":    try h.writeOpenCodePlugin()
+        case "amp":         try h.writeAmpPlugin()
+        case "hermes":      try h.writeHermesPlugin()
+        default:            break
+        }
+    }
+}
+#endif
