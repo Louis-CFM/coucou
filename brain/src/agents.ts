@@ -55,7 +55,11 @@ export type Proposal =
   | { type: "review"; pr: number; body: string }
   | { type: "issue-comment"; issue: number; body: string };
 
-export interface ProposalState { state: "waiting" | "applied" | "discarded" | "failed"; url?: string; error?: string; at?: string }
+export interface ProposalState {
+  state: "waiting" | "applied" | "discarded" | "failed"; url?: string; error?: string; at?: string;
+  /** Done by an autonomous Mochi on its own, not by a click */
+  auto?: boolean;
+}
 
 function stateDir(config: BrainConfig, id: string): string {
   return path.join(expandHome(config.brainPath), ".state", "mochis", id);

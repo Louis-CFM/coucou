@@ -158,6 +158,47 @@ describe("Coucou Cloud", () => {
     expect((await call(`/v1/runs/${runs[0].id}/apply`, { method: "POST", headers: auth })).status).toBe(409);
   });
 
+  it("an autonomous Mochi posts its review on its own when the run is collected", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    await call("/v1/mochis", { method: "PUT", headers: auth, body: JSON.stringify({ mochis: [
+      { id: "pr-reviewer", name: "PR Reviewer", repo: "Louis-CFM/coucou", trigger: "pr-opened", instructions: "Relis la PR.", model: "sonnet", budget_cents: 100, enabled: true, autonomous: true },
+    ] }) });
+    await hook("pull_request", PR); await Promise.all(pending);
+    calls = [];
+    expect(await collectRuns(env)).toBe(1);
+    expect(calls.find(c => c.url.endsWith("/pulls/1148/reviews"))!.body).toEqual({ body: "## Summary\nGood.", event: "COMMENT" });
+    const { runs } = (await (await call("/v1/runs", { headers: auth })).json()) as { runs: any[] };
+    expect(runs[0]).toMatchObject({ proposal_state: "applied", auto: 1, proposal_url: "https://github.com/Louis-CFM/coucou/pull/1148#pullrequestreview-1" });
+  });
+
+  it("an autonomous post GitHub refuses waits for the click instead", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    await call("/v1/mochis", { method: "PUT", headers: auth, body: JSON.stringify({ mochis: [
+      { id: "pr-reviewer", name: "PR Reviewer", repo: "Louis-CFM/coucou", trigger: "pr-opened", instructions: "Relis la PR.", model: "sonnet", budget_cents: 100, enabled: true, autonomous: true },
+    ] }) });
+    await hook("pull_request", PR); await Promise.all(pending);
+    const ok = routes.pop()!;
+    routes.push([/POST https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/pulls\/1148\/reviews/, () => { throw new Error("HTTP 403"); }]);
+    await collectRuns(env);
+    let { runs } = (await (await call("/v1/runs", { headers: auth })).json()) as { runs: any[] };
+    expect(runs[0]).toMatchObject({ proposal_state: "failed", auto: 1 });
+    routes.pop(); routes.push(ok);
+    expect((await call(`/v1/runs/${runs[0].id}/apply`, { method: "POST", headers: auth })).status).toBe(200);
+    ({ runs } = (await (await call("/v1/runs", { headers: auth })).json()) as { runs: any[] });
+    expect(runs[0].proposal_state).toBe("applied");
+  });
+
+  it("adds the new columns to a database made before them", async () => {
+    const { ensureSchema } = await import("../src/engine.js");
+    const old = memoryD1("CREATE TABLE mochis (user_id INTEGER, id TEXT, enabled INTEGER); CREATE TABLE runs (id TEXT PRIMARY KEY, proposal_state TEXT);");
+    await ensureSchema({ ...env, DB: old });
+    const cols = async (t: string) => ((await old.prepare(`PRAGMA table_info(${t})`).all<{ name: string }>()).results ?? []).map(c => c.name);
+    expect(await cols("mochis")).toContain("autonomous");
+    expect(await cols("runs")).toContain("auto");
+  });
+
   it("does nothing for drafts, closed PRs, or a repo with no Cloud Mochi", async () => {
     await signIn();
     calls = [];

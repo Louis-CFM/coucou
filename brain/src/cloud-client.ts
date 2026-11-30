@@ -142,12 +142,18 @@ async function pushMochis(config: BrainConfig, deps: ClientDeps): Promise<number
   const list = loadMochis(config).filter(m => m.cloud && !cloudReady(m)).map(m => {
     const repo = githubRepo(sh, m.repo!);
     if (!repo) throw new Error(`pas de dépôt GitHub pour ${m.repo}`);
-    return { id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, budget_cents: 100, enabled: m.enabled };
+    return { id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, budget_cents: 100, enabled: m.enabled, autonomous: m.level === "autonome" };
   });
   const r = await cloudCall(config, deps, "PUT", "/v1/mochis", { mochis: list });
   const refused: string[] = r.refused ?? [];
   if (refused.length) throw new Error(`l'app GitHub Coucou Cloud n'est pas installée pour ${[...new Set(refused)].join(", ")} : installe-la, puis relance « brain cloud login »`);
   return r.mochis as number;
+}
+
+/** A Cloud Mochi was changed on the Mac (its level, its instructions…): the Cloud gets the new list. Nothing when signed out. */
+export async function syncCloudMochis(config: BrainConfig, deps: ClientDeps = {}): Promise<number | null> {
+  if (!readCloudConfig(config)?.url || !(deps.store ?? keychainStore).read()) return null;
+  return pushMochis(config, deps);
 }
 
 /** Move a Mochi to the Cloud (or back to the Mac). The Mac stops watching GitHub for it while it's there. */
@@ -169,6 +175,8 @@ export interface CloudRunRow {
   status: string; started_at: string; finished_at?: string | null; cost_usd: number | null; turns: number | null;
   active_seconds?: number | null; text: string | null;
   proposal: string | null; proposal_state: string | null; proposal_url: string | null; error: string | null;
+  /** 1: an autonomous Mochi posted (or tried to) on its own */
+  auto?: number | null;
 }
 
 export async function cloudRuns(config: BrainConfig, deps: ClientDeps = {}, since?: string): Promise<CloudRunRow[]> {
@@ -212,7 +220,7 @@ export async function pullCloudRuns(config: BrainConfig, deps: ClientDeps = {}):
       const remote = r.proposal_state;
       const local = readProposalStates(config, known.mochi)[known.t]?.state;
       if (remote && remote !== "waiting" && remote !== local) {
-        setProposalState(config, known.mochi, known.t, { state: remote as ProposalState["state"], ...(r.proposal_url ? { url: r.proposal_url } : {}) });
+        setProposalState(config, known.mochi, known.t, { state: remote as ProposalState["state"], ...(r.proposal_url ? { url: r.proposal_url } : {}), ...(r.auto ? { auto: true } : {}) });
         updated++;
       }
       continue;
@@ -223,7 +231,11 @@ export async function pullCloudRuns(config: BrainConfig, deps: ClientDeps = {}):
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${stampOf(finished)}_cloud.md`);
     if (r.text) fs.writeFileSync(file, r.text + "\n", "utf8");
-    const proposal = r.proposal && r.proposal_state === "waiting" ? JSON.parse(r.proposal) : undefined;
+    // what waits for the click, or what an autonomous Mochi did (or tried) on its own
+    const proposal = r.proposal && (r.proposal_state === "waiting" || r.auto) ? JSON.parse(r.proposal) : undefined;
+    const auto: MochiRun["auto"] = r.auto && (r.proposal_state === "applied" || r.proposal_state === "failed")
+      ? { state: r.proposal_state, ...(r.proposal_url ? { url: r.proposal_url } : {}), ...(r.proposal_state === "failed" && r.error ? { error: r.error } : {}) }
+      : undefined;
     const run: MochiRun = {
       t, trigger: "github", status: r.status === "done" ? "ok" : "error",
       ms: Math.round((r.active_seconds ?? 0) * 1000),
@@ -233,10 +245,11 @@ export async function pullCloudRuns(config: BrainConfig, deps: ClientDeps = {}):
       ...(r.error ? { error: r.error } : {}),
       ...(r.cost_usd !== null ? { usage: { costUsd: r.cost_usd, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, turns: r.turns ?? 0 } } : {}),
       cloud: r.id,
+      ...(auto ? { auto } : {}),
     };
     appendRun(config, r.mochi_id, run);
     if (r.proposal && r.proposal_state && r.proposal_state !== "waiting") {
-      setProposalState(config, r.mochi_id, t, { state: r.proposal_state as ProposalState["state"], ...(r.proposal_url ? { url: r.proposal_url } : {}) });
+      setProposalState(config, r.mochi_id, t, { state: r.proposal_state as ProposalState["state"], ...(r.proposal_url ? { url: r.proposal_url } : {}), ...(r.auto ? { auto: true } : {}) });
     }
     pulled.runs[r.id] = { mochi: r.mochi_id, t };
     added++;
@@ -274,9 +287,9 @@ export interface CloudStatus {
   installations: string[];
   keyInCloud: boolean;
   error?: string;
-  mochis: { id: string; name: string; color: string; outfit: string; repo: string | null; on: string; enabled: boolean; cloud: boolean; ready: boolean; reason?: string }[];
+  mochis: { id: string; name: string; color: string; outfit: string; repo: string | null; on: string; enabled: boolean; cloud: boolean; ready: boolean; level: string; reason?: string }[];
   month: { runs: number; costUsd: number; waiting: number };
-  recent: { mochi: string; name: string; color: string; outfit: string; t: string; number: number | null; title: string; costUsd: number | null; status: string; state: string | null; file: string | null }[];
+  recent: { mochi: string; name: string; color: string; outfit: string; t: string; number: number | null; title: string; costUsd: number | null; status: string; state: string | null; file: string | null; auto: boolean; url: string | null }[];
 }
 
 /** Everything the Cloud page needs, in one call (`brain cloud status --json`). Never throws. */
@@ -302,7 +315,7 @@ export async function cloudStatus(config: BrainConfig, deps: ClientDeps = {}, no
     const why = cloudReady(m);
     out.mochis.push({
       id: m.id, name: m.name, color: m.color, outfit: m.outfit, repo: m.repo ? path.basename(m.repo) : null, on: m.on,
-      enabled: m.enabled, cloud: m.cloud, ready: !why, ...(why ? { reason: why } : {}),
+      enabled: m.enabled, cloud: m.cloud, ready: !why, level: m.level, ...(why ? { reason: why } : {}),
     });
     const states = readProposalStates(config, m.id);
     for (const r of readRuns(config, m.id).filter(r => r.cloud)) {
@@ -313,7 +326,8 @@ export async function cloudStatus(config: BrainConfig, deps: ClientDeps = {}, no
       }
       if (state === "waiting") out.month.waiting++;
       all.push({ mochi: m.id, name: m.name, color: m.color, outfit: m.outfit, t: r.t, number: r.item?.number ?? null, title: r.item?.title ?? "",
-        costUsd: r.usage?.costUsd ?? null, status: r.status, state, file: r.file ?? null });
+        costUsd: r.usage?.costUsd ?? null, status: r.status, state, file: r.file ?? null,
+        auto: !!(r.auto || states[r.t]?.auto), url: states[r.t]?.url ?? r.auto?.url ?? null });
     }
   }
   out.month.costUsd = Math.round(out.month.costUsd * 100) / 100;

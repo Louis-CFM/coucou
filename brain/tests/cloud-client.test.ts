@@ -148,6 +148,20 @@ describe("brain cloud", () => {
     expect(await decideCloudRun(config, m.id, "2026-01-01T00:00:00.000Z", true, deps())).toBeNull();
   });
 
+  it("what an autonomous Mochi posted in the Cloud reaches the Mac as done on its own", async () => {
+    await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
+    const m = addPreset(config, "pr-reviewer", { repo });
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/runs/, () => ({ json: { runs: [{
+      id: "r5", mochi_id: m.id, repo: "Louis-CFM/coucou", item_type: "pr", item_number: 9, item_title: "t", status: "done",
+      started_at: "2026-11-30T04:00:00.000Z", finished_at: "2026-11-30T04:01:00.000Z", cost_usd: 0.1, turns: 3, text: "## Summary\nok",
+      proposal: JSON.stringify({ type: "review", pr: 9, body: "## Summary\nok" }), proposal_state: "applied",
+      proposal_url: "https://github.com/Louis-CFM/coucou/pull/9#review", error: null, auto: 1,
+    }] } })]);
+    await pullCloudRuns(config, deps());
+    expect(readRuns(config, m.id).at(-1)).toMatchObject({ cloud: "r5", proposal: { type: "review", pr: 9 }, auto: { state: "applied", url: "https://github.com/Louis-CFM/coucou/pull/9#review" } });
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(0);
+  });
+
   it("a click made elsewhere (brain cloud discard) reaches the Mac at the next pull", async () => {
     await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
     const m = addPreset(config, "pr-reviewer", { repo });

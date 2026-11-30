@@ -21,6 +21,7 @@ struct BrainCloudStatus: Decodable {
         let cloud: Bool
         /// It can run in the Cloud today (for now: the PR Reviewer)
         let ready: Bool
+        var level: String? = nil
         let reason: String?
     }
 
@@ -43,6 +44,9 @@ struct BrainCloudStatus: Decodable {
         /// waiting, applied, discarded, failed — nil when it proposes nothing
         let state: String?
         let file: String?
+        /// Posted on its own by an autonomous Mochi
+        var auto: Bool? = nil
+        var url: String? = nil
         var id: String { mochi + t }
     }
 
@@ -115,12 +119,6 @@ struct HubMochisCloudPage: View {
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-cloud"),
                         subtitle: String(localized: "hub.cloud.subtitle")) {
-            if status?.signedIn == true {
-                HubIconButton(symbol: "arrow.clockwise", help: String(localized: "hub.cloud.refresh")) {
-                    Task { await load(pull: true) }
-                }
-            }
-        } content: {
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
             } else if let st = status {
@@ -145,8 +143,11 @@ struct HubMochisCloudPage: View {
         }
         .task {
             await load()
-            // the runs the Cloud finished since the last look
-            if status?.signedIn == true { await load(pull: true) }
+            // the runs the Cloud finished since the last look, then again every minute while the page is open
+            while !Task.isCancelled {
+                if status?.signedIn == true { await load(pull: true) }
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
     }
 
@@ -450,49 +451,73 @@ struct HubMochisCloudPage: View {
                         .buttonStyle(HubButtonStyle())
                 }
             } else {
-                HubCard(padding: 6) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(repoMochis.enumerated()), id: \.element.id) { i, m in
-                            if i > 0 { HubDivider() }
-                            mochiRow(m, canMove: !st.installations.isEmpty && st.keyInCloud)
-                        }
+                // small tiles: ten Mochis still fit on a screen; the long rows are for the runs
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 12)], alignment: .leading, spacing: 12) {
+                    ForEach(repoMochis) { m in
+                        mochiTile(m, canMove: !st.installations.isEmpty && st.keyInCloud)
                     }
                 }
             }
         }
     }
 
-    private func mochiRow(_ m: BrainCloudStatus.Mochi, canMove: Bool) -> some View {
-        HStack(spacing: 12) {
-            HubLiveMochi(color: m.color, size: 26, state: .idle, outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
-                .frame(width: 36, height: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
-                    Text(verbatim: m.name).font(.system(size: 13.5, weight: .semibold))
-                    if m.cloud { CloudBadge() }
+    private func mochiTile(_ m: BrainCloudStatus.Mochi, canMove: Bool) -> some View {
+        let tint = Color(hex: m.color)
+        let available = m.ready || m.cloud
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                HubLiveMochi(color: m.color, size: 34, state: m.cloud ? .working : .idle,
+                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                    .frame(width: 44, height: 40)
+                    .opacity(available ? 1 : 0.45)
+                Spacer(minLength: 4)
+                if !available {
+                    MochiTag(text: String(localized: "hub.cloud.soon"), color: HubTheme.muted)
+                        .help(String(localized: "hub.cloud.soon-detail"))
+                } else if moving.contains(m.id) {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Toggle("", isOn: Binding(get: { m.cloud }, set: { move(m, toCloud: $0) }))
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .labelsHidden()
+                        .disabled(!canMove && !m.cloud)
+                        .help(canMove || m.cloud ? String(localized: "hub.cloud.in-cloud") : String(localized: "hub.cloud.finish-setup"))
                 }
-                Text(verbatim: (m.repo ?? "") + " · " + (m.cloud ? String(localized: "hub.cloud.in-cloud") : String(localized: "hub.cloud.on-mac")))
-                    .font(.system(size: 12))
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: m.name)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundColor(available ? HubTheme.text : HubTheme.muted)
+                    .lineLimit(1)
+                Text(verbatim: m.repo ?? "")
+                    .font(.system(size: 11.5))
                     .foregroundColor(HubTheme.secondary)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
-            if !m.ready && !m.cloud {
-                MochiTag(text: String(localized: "hub.cloud.soon"), color: HubTheme.muted)
-                    .help(String(localized: "hub.cloud.soon-detail"))
-            } else if moving.contains(m.id) {
-                ProgressView().controlSize(.mini)
-            } else {
-                Toggle("", isOn: Binding(get: { m.cloud }, set: { move(m, toCloud: $0) }))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .labelsHidden()
-                    .disabled(!canMove && !m.cloud)
-                    .help(canMove || m.cloud ? String(localized: "hub.cloud.in-cloud") : String(localized: "hub.cloud.finish-setup"))
+            HStack(spacing: 6) {
+                if m.cloud {
+                    CloudBadge()
+                } else {
+                    Text(String(localized: "hub.cloud.on-mac"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(HubTheme.muted)
+                }
+                if m.level == "autonome" {
+                    MochiTag(text: String(localized: "hub.mochis.level-auto"), color: Color(hex: "#C084FC"))
+                }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(m.cloud ? tint.opacity(0.10) : Color.white.opacity(0.03))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(m.cloud ? tint.opacity(0.45) : Color.white.opacity(0.08), lineWidth: 1)
+        )
     }
 
     private func move(_ m: BrainCloudStatus.Mochi, toCloud: Bool) {
@@ -546,6 +571,12 @@ struct HubMochisCloudPage: View {
             }
             Spacer(minLength: 8)
             stateTag(r)
+            if r.state == "applied", let u = r.url.flatMap(URL.init(string:)) {
+                Button(String(localized: "hub.mochis.auto-open")) { NSWorkspace.shared.open(u) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(CloudBadge.tint)
+            }
             if let file = r.file {
                 Button(String(localized: "mochi.card.read")) { MochiResultsFocus.show(file) }
                     .buttonStyle(.plain)
@@ -571,6 +602,8 @@ struct HubMochisCloudPage: View {
             MochiTag(text: String(localized: "hub.cloud.state-error"), color: red)
         } else {
             switch r.state ?? "" {
+            case "applied" where r.auto == true:
+                MochiTag(text: String(localized: "hub.cloud.state-auto"), color: Color(hex: "#C084FC"))
             case "waiting":   MochiTag(text: String(localized: "hub.cloud.state-waiting"), color: Color(hex: "#F5A524"))
             case "applied":   MochiTag(text: String(localized: "hub.cloud.state-applied"), color: green)
             case "discarded": MochiTag(text: String(localized: "hub.cloud.state-discarded"), color: HubTheme.muted)
