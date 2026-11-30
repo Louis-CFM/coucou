@@ -105,6 +105,10 @@ describe("brain cloud", () => {
     answers.unshift([/PUT https:\/\/cloud\.test\/v1\/mochis/, () => ({ status: 401, json: { error: "sign in from Coucou first" } })]);
     await expect(cloudMove(config, pr.id, true, deps())).rejects.toThrow(/sign in/);
     expect(loadMochi(config, pr.id)!.cloud).toBe(false);
+    // the app isn't installed for the repo's owner: the Cloud refuses it, the Mac keeps watching
+    answers.unshift([/PUT https:\/\/cloud\.test\/v1\/mochis/, () => ({ json: { ok: true, mochis: 0, refused: ["Louis-CFM/coucou"] } })]);
+    await expect(cloudMove(config, pr.id, true, deps())).rejects.toThrow(/pas installée pour Louis-CFM\/coucou/);
+    expect(loadMochi(config, pr.id)!.cloud).toBe(false);
   });
 
   it("lists the runs and posts one on the click", async () => {

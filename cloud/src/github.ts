@@ -20,10 +20,14 @@ export async function github(token: string, method: string, route: string, body?
   return res;
 }
 
-/** A token for one installation (1 hour), to read its repositories and post reviews. */
-export async function installationToken(appId: string, privateKey: string, installationId: number): Promise<string> {
+/**
+ * A token for one installation (1 hour). Without a scope it has the app's permissions (posting a
+ * review); with one, only the repositories and permissions asked for.
+ */
+export async function installationToken(appId: string, privateKey: string, installationId: number,
+  scope?: { repositories: string[]; permissions: Record<string, "read" | "write"> }): Promise<string> {
   const jwt = await appJwt(appId, privateKey);
-  const r = await github(jwt, "POST", `/app/installations/${installationId}/access_tokens`);
+  const r = await github(jwt, "POST", `/app/installations/${installationId}/access_tokens`, scope);
   return ((await r.json()) as { token: string }).token;
 }
 

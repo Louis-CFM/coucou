@@ -94,14 +94,18 @@ async function api(env: Env, req: Request, url: URL): Promise<Response> {
   if (req.method === "PUT" && url.pathname === "/v1/mochis") {
     const { mochis } = (await req.json()) as { mochis?: { id: string; name: string; repo: string; trigger: string; instructions: string; model: string; budget_cents?: number; enabled: boolean }[] };
     if (!Array.isArray(mochis)) return json({ error: "mochis missing" }, 400);
-    const ok = mochis.filter(m => /^[\w.-]+\/[\w.-]+$/.test(m.repo) && m.id && m.instructions);
+    // Only repositories whose owner has the app installed by this user.
+    const owners = new Set(((await env.DB.prepare("SELECT account FROM installations WHERE user_id = ?").bind(user.id).all<{ account: string }>()).results ?? [])
+      .map(r => r.account.toLowerCase()));
+    const ok = mochis.filter(m => /^[\w.-]+\/[\w.-]+$/.test(m.repo) && m.id && m.instructions && owners.has(m.repo.split("/")[0]!.toLowerCase()));
+    const refused = mochis.filter(m => !ok.includes(m)).map(m => m.repo);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM mochis WHERE user_id = ?").bind(user.id),
       ...ok.map(m => env.DB.prepare(
         "INSERT INTO mochis (user_id, id, name, repo, trigger, instructions, model, budget_cents, enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       ).bind(user.id, m.id, m.name, m.repo, m.trigger, m.instructions, m.model, Math.min(Math.max(m.budget_cents ?? 100, 10), 500), m.enabled ? 1 : 0)),
     ]);
-    return json({ ok: true, mochis: ok.length });
+    return json({ ok: true, mochis: ok.length, refused });
   }
 
   if (req.method === "GET" && url.pathname === "/v1/runs") {
