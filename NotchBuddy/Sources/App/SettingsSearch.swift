@@ -94,7 +94,7 @@ final class SettingsSearch: ObservableObject {
             e("flow.permission", .settings, "hub.settings.permission", ["flow.accessibility-open"]),
             e("flow.recognition", .settings, "hub.settings.recognition", ["Dictation language"]),
             e("flow.summary", .settings, "hub.page.notes", ["notes.engine"]),
-            e("flow.app", .settings, "hub.settings.app", ["hub.settings.dock", "hub.settings.open-at-launch"]),
+            e("flow.app", .settings, "hub.settings.app", ["hub.settings.dock", "hub.settings.open-at-launch", "hub.settings.onboarding"]),
             e("flow.privacy", .settings, "hub.settings.privacy", ["hub.settings.keep"]),
             // Notch → General
             e("general.demo", .general, "demo.groupbox.title"),
