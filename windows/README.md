@@ -42,11 +42,15 @@ You can also [build it yourself](#build-it-yourself).
 
 ## Using it
 
+<img src="screenshots/resting-notch.png" width="292" alt="The resting island with seasonal Mochi and the live charging battery indicator">
 <img src="screenshots/compact.png" width="292" alt="The compact island, with the integration pills as mini Mochis">
 <img src="screenshots/overview.png" width="640" alt="The overview: the focused integration on the left, the other pills on the right">
 <img src="screenshots/approval.png" width="640" alt="A Claude Code permission request, with Deny and Allow">
 <img src="screenshots/chat.png" width="640" alt="Chatting with Claude from the island">
 <img src="screenshots/drop.png" width="640" alt="Mochi turned into a box, waiting for a file">
+<img src="screenshots/fileshelf.png" width="640" alt="File Shelf (Desk) with sidebar shelves, sorting controls, and parked files">
+<img src="screenshots/coudrop.png" width="640" alt="Coudrop bidirectional file transfer tab with paired phone status and recent transfers">
+<img src="screenshots/incoming-call.png" width="420" alt="Dynamic Island incoming call live activity with Decline and Accept buttons">
 
 | What you do | What happens |
 |---|---|
@@ -159,6 +163,17 @@ Anthropic with your key; an ElevenLabs voice for the answers sends them to
 ElevenLabs with yours.
 
 ## Workspace, Companion & Dynamic Island features
+
+<table>
+<tr>
+<td width="50%"><img src="screenshots/coudrop.png" alt="Coudrop: drag-and-drop or browse files to send, paired phone indicator, Downloads shortcut, and recent transfers"></td>
+<td width="50%"><img src="screenshots/fileshelf.png" alt="File Shelf (Desk): park files across custom shelves with sorting, selection, and quick actions"></td>
+</tr>
+<tr>
+<td width="50%"><img src="screenshots/incoming-call.png" alt="Dynamic Island incoming call live activity with caller avatar, Decline, and Accept"></td>
+<td width="50%" align="center"><img src="screenshots/resting-notch.png" width="292" alt="Resting island with seasonal Mochi and Win32 hardware battery indicator"></td>
+</tr>
+</table>
 
 Beyond agent approvals and Flow voice tools, Coucou for Windows includes a suite of local productivity and Dynamic Island capabilities:
 
@@ -426,7 +441,7 @@ API key), and change the port of Coucou's webhook (47823).
   `whatsapp:` links (on Linux, the default `x-scheme-handler/whatsapp`), it
   opens WhatsApp Web in the browser, at the same chat.
 - You type the path to your own GOWA binary instead of picking it.
-- **Incoming & Active WhatsApp Desktop Calls**: Coucou monitors WhatsApp Desktop call windows on Windows using Win32 and Windows UI Automation (UIA) and presents a high-priority Dynamic Island call live activity (`islandcn`) with caller name, call type, live duration timer, and direct **Accept** / **Decline** buttons.
+- **Incoming & Active WhatsApp Desktop Calls**: Coucou monitors WhatsApp Desktop call windows on Windows using Win32 and Windows UI Automation (UIA) and presents a high-priority Dynamic Island call live activity (`islandcn`) with caller name, call type, live duration timer, and direct **Accept** / **Decline** buttons (`screenshots/incoming-call.png` above).
 
 ## New versions
 

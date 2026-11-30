@@ -313,6 +313,17 @@ Desktop call controls**, **Coudrop** Phone ↔ PC file transfers, and a redesign
 Preferences Hub. See [`windows/README.md`](windows/README.md) for all Windows
 features and differences.
 
+<table>
+<tr>
+<td width="50%"><img src="windows/screenshots/coudrop.png" alt="Coudrop wireless Phone and PC file transfer view in the island"></td>
+<td width="50%"><img src="windows/screenshots/fileshelf.png" alt="File Shelf (Desk) multi-shelf file dock in the island"></td>
+</tr>
+<tr>
+<td width="50%"><img src="windows/screenshots/incoming-call.png" alt="Incoming call live activity in the Dynamic Island with Decline and Accept actions"></td>
+<td width="50%" align="center"><img src="windows/screenshots/resting-notch.png" width="292" alt="Resting island with seasonal Mochi and live charging hardware battery pill"></td>
+</tr>
+</table>
+
 **New versions.** Once you agree (the island asks once, or Settings → General → Updates), Coucou for Windows and Linux tells you when a new version is out; on Windows, **Update now** downloads the installer you used, checks its SHA-256 against the one GitHub publishes and installs it in one click. See [`windows/README.md`](windows/README.md#new-versions).
 
 ### Linux
