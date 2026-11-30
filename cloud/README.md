@@ -98,6 +98,28 @@ clipboard part).
    The next pull request is reviewed in the Cloud. `brain cloud runs` lists it
    a minute or two later.
 
+## Billing (Stripe)
+
+Without `STRIPE_SECRET_KEY`, billing is off and every signed-in user may run in the Cloud (development).
+With it, a user's Mochis run in the Cloud only with an active subscription, or when their GitHub login
+is in `COMP_LOGINS` (`wrangler.toml`).
+
+The offers live in `src/billing.ts` (`PLANS`); the app shows what `GET /v1/plans` says. Today only
+**Cloud · your key** (9 €/month, the AI on the user's own Anthropic key) can be bought; Solo, Pro and Max
+are listed as coming. Stripe direct, under the VAT franchise: no VAT, and every invoice carries
+`INVOICE_FOOTER` (« TVA non applicable, article 293 B du CGI »). `STRIPE_TAX = "1"` turns Stripe Tax on.
+
+Once per mode, test first (`sk_test_…`), then live (`sk_live_…`), from `cloud/`:
+
+1. The secret key, typed, never in a file: `npx wrangler secret put STRIPE_SECRET_KEY`
+2. The same key for the setup script, without echo: `read -rs STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY`
+3. The price, the customer portal and the webhook; its signing secret goes straight to the Worker:
+   `node scripts/stripe-setup.mjs https://coucou-cloud.<you>.workers.dev | npx wrangler secret put STRIPE_WEBHOOK_SECRET`
+4. `unset STRIPE_SECRET_KEY`, then `npx wrangler deploy`
+
+In the Stripe Dashboard, once: the business name, address and SIRET under Settings › Business (they go on
+every invoice), and Settings › Customer emails › « Successful payments » so receipts are sent.
+
 ## API (for the Mac)
 
 | Route | Body | Answer |

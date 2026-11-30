@@ -116,7 +116,7 @@ describe("Coucou Cloud", () => {
     expect(u.anthropic_key).not.toContain("sk-ant");
     expect(await env.DB.prepare("SELECT * FROM installations").first()).toEqual({ id: 77, user_id: 1, account: "Louis-CFM" });
     const me = await call("/v1/me", { headers: { authorization: `Bearer ${token}` } });
-    expect(await me.json()).toEqual({ login: "Louis-CFM", has_key: true, installations: ["Louis-CFM"], mochis: 1 });
+    expect(await me.json()).toMatchObject({ login: "Louis-CFM", has_key: true, installations: ["Louis-CFM"], mochis: 1, plan: "free", entitled: true, billing: false });
   });
 
   it("a PR starts a session on the user's key, on the PR's commit, with the diff; collected, the review waits for a click", async () => {
@@ -192,11 +192,12 @@ describe("Coucou Cloud", () => {
 
   it("adds the new columns to a database made before them", async () => {
     const { ensureSchema } = await import("../src/engine.js");
-    const old = memoryD1("CREATE TABLE mochis (user_id INTEGER, id TEXT, enabled INTEGER); CREATE TABLE runs (id TEXT PRIMARY KEY, proposal_state TEXT);");
+    const old = memoryD1("CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT); CREATE TABLE mochis (user_id INTEGER, id TEXT, enabled INTEGER); CREATE TABLE runs (id TEXT PRIMARY KEY, proposal_state TEXT);");
     await ensureSchema({ ...env, DB: old });
     const cols = async (t: string) => ((await old.prepare(`PRAGMA table_info(${t})`).all<{ name: string }>()).results ?? []).map(c => c.name);
     expect(await cols("mochis")).toContain("autonomous");
     expect(await cols("runs")).toContain("auto");
+    expect(await cols("users")).toEqual(expect.arrayContaining(["stripe_customer_id", "plan", "plan_status", "plan_renews_at", "plan_cancels"]));
   });
 
   it("does nothing for drafts, closed PRs, or a repo with no Cloud Mochi", async () => {
@@ -255,5 +256,92 @@ describe("Coucou Cloud", () => {
     ]);
     const session = calls.find(c => c.url.endsWith("/v1/sessions"))!;
     expect(session.body.resources[0].authorization_token).toBe("ghs_inst");
+  });
+});
+
+describe("billing", () => {
+  const WH = "whsec_test";
+  async function stripeHook(event: unknown, secret = WH) {
+    const body = JSON.stringify(event);
+    const t = Math.floor(Date.now() / 1000);
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`)))].map(b => b.toString(16).padStart(2, "0")).join("");
+    return worker.fetch(new Request("https://cloud.test/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": `t=${t},v1=${sig}` } }), env, ctx());
+  }
+  const sub = (status: string, extra: object = {}) => ({ id: "sub_1", customer: "cus_1", status, cancel_at_period_end: false, metadata: { plan: "byok" },
+    items: { data: [{ current_period_end: 1_801_000_000, price: { lookup_key: "coucou_cloud_byok_monthly" } }] }, ...extra });
+
+  beforeEach(() => {
+    env = { ...env, STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: WH, INVOICE_FOOTER: "TVA non applicable, article 293 B du CGI" };
+    routes.push(
+      [/POST https:\/\/api\.stripe\.com\/v1\/customers$/, () => ({ id: "cus_1" })],
+      [/GET https:\/\/api\.stripe\.com\/v1\/prices\?/, () => ({ data: [{ id: "price_byok" }] })],
+      [/POST https:\/\/api\.stripe\.com\/v1\/checkout\/sessions$/, () => ({ url: "https://checkout.stripe.com/c/pay/cs_1" })],
+      [/GET https:\/\/api\.stripe\.com\/v1\/billing_portal\/configurations/, () => ({ data: [{ id: "bpc_1", active: true, metadata: { coucou: "cloud" } }] })],
+      [/POST https:\/\/api\.stripe\.com\/v1\/billing_portal\/sessions$/, () => ({ url: "https://billing.stripe.com/p/session_1" })],
+      [/GET https:\/\/api\.stripe\.com\/v1\/subscriptions\/sub_1$/, () => sub("active")],
+    );
+  });
+
+  it("lists the offers to anyone, the credit ones not yet open", async () => {
+    const { plans } = (await (await call("/v1/plans")).json()) as { plans: any[] };
+    expect(plans.map(p => `${p.id}:${p.available}`)).toEqual(["free:true", "byok:true", "solo:false", "pro:false", "max:false"]);
+    expect(plans.find(p => p.id === "byok")).toMatchObject({ monthly: 900, currency: "eur", credits: null });
+    expect(plans[1].lookup).toBeUndefined();
+  });
+
+  it("no subscription, no Cloud; Checkout, Stripe's word, then the Cloud; cancelled, back to the Mac", async () => {
+    const r = await call("/v1/login", { method: "POST", body: JSON.stringify({ github_token: "ghu_user" }) });
+    const { token } = (await r.json()) as { token: string };
+    const auth = { authorization: `Bearer ${token}` };
+    await call("/v1/anthropic-key", { method: "PUT", headers: auth, body: JSON.stringify({ key: "sk-ant-test" }) });
+    const mochis = JSON.stringify({ mochis: [{ id: "pr-reviewer", name: "PR Reviewer", repo: "Louis-CFM/coucou", trigger: "pr-opened", instructions: "x", model: "sonnet", enabled: true }] });
+    expect((await call("/v1/mochis", { method: "PUT", headers: auth, body: mochis })).status).toBe(402);
+    expect(await (await call("/v1/me", { headers: auth })).json()).toMatchObject({ plan: "free", entitled: false, billing: true });
+
+    const co = await call("/v1/billing/checkout", { method: "POST", headers: auth, body: JSON.stringify({ plan: "byok" }) });
+    expect(await co.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_1" });
+    const customer = calls.find(c => c.url.endsWith("/v1/customers"))!;
+    expect(String(customer.body)).toContain(encodeURIComponent("invoice_settings[footer]"));
+    const session = new URLSearchParams(String(calls.find(c => c.url.endsWith("/checkout/sessions"))!.body));
+    expect(session.get("mode")).toBe("subscription");
+    expect(session.get("customer")).toBe("cus_1");
+    expect(session.get("line_items[0][price]")).toBe("price_byok");
+    expect(session.get("client_reference_id")).toBe("1");
+    expect(session.get("automatic_tax[enabled]")).toBe("false");
+    expect(session.get("success_url")).toBe("https://cloud.test/billing/done");
+    // the credit offers wait
+    expect((await call("/v1/billing/checkout", { method: "POST", headers: auth, body: JSON.stringify({ plan: "max" }) })).status).toBe(400);
+
+    // a forged event changes nothing
+    expect((await stripeHook({ type: "customer.subscription.created", data: { object: sub("active") } }, "whsec_other")).status).toBe(400);
+    expect(await (await call("/v1/me", { headers: auth })).json()).toMatchObject({ entitled: false });
+
+    expect(await (await stripeHook({ type: "checkout.session.completed", data: { object: { mode: "subscription", subscription: "sub_1", customer: "cus_1", client_reference_id: "1" } } })).json()).toEqual({ ok: true, did: "subscribed" });
+    expect(await (await call("/v1/me", { headers: auth })).json()).toMatchObject({ plan: "byok", status: "active", entitled: true, renews_at: new Date(1_801_000_000_000).toISOString(), cancels: false });
+    expect((await call("/v1/mochis", { method: "PUT", headers: auth, body: mochis })).status).toBe(200);
+    expect(await (await hook("pull_request", PR)).json()).toEqual({ ok: true, runs: 1 });
+    await Promise.all(pending);
+
+    expect(await (await call("/v1/billing/portal", { method: "POST", headers: auth })).json()).toEqual({ url: "https://billing.stripe.com/p/session_1" });
+    expect(new URLSearchParams(String(calls.find(c => c.url.endsWith("/billing_portal/sessions"))!.body)).get("configuration")).toBe("bpc_1");
+
+    await stripeHook({ type: "customer.subscription.deleted", data: { object: sub("canceled") } });
+    expect(await (await call("/v1/me", { headers: auth })).json()).toMatchObject({ plan: "free", entitled: false });
+    expect(await (await hook("pull_request", { ...PR, pull_request: { ...PR.pull_request, head: { sha: "fff" } } })).json()).toEqual({ ok: true, runs: 0 });
+    // bringing them back is always allowed
+    expect((await call("/v1/mochis", { method: "PUT", headers: auth, body: JSON.stringify({ mochis: [] }) })).status).toBe(200);
+  });
+
+  it("the logins the Cloud is offered to need no subscription", async () => {
+    env = { ...env, COMP_LOGINS: "someone, louis-cfm" };
+    const token = await signIn();
+    expect(await (await call("/v1/me", { headers: { authorization: `Bearer ${token}` } })).json()).toMatchObject({ plan: "comp", entitled: true });
+  });
+
+  it("the page Stripe sends the browser back to", async () => {
+    const r = await call("/billing/done");
+    expect(r.headers.get("content-type")).toContain("text/html");
+    expect(await r.text()).toContain("Coucou");
   });
 });

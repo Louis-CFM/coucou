@@ -277,6 +277,25 @@ export async function decideCloudRun(config: BrainConfig, id: string, t: string,
 
 // ── What the app shows ────────────────────────────────────────────────────────
 
+export interface CloudPlan {
+  id: string; monthly: number; yearly?: number; credits: number | null; mochis: number; available: boolean; currency: string;
+}
+export interface CloudPlanState {
+  /** free, byok, comp (offered), solo, pro, max */
+  plan: string; status: string | null; renews_at: string | null; cancels: boolean;
+  /** Its Mochis may run in the Cloud */
+  entitled: boolean;
+  /** Billing is set up on this Cloud */
+  billing: boolean;
+}
+
+/** Stripe, through the Cloud: the Checkout page for an offer, or the customer portal. The app opens it in the browser. */
+export async function cloudBilling(config: BrainConfig, what: "checkout" | "portal", plan = "byok", deps: ClientDeps = {}): Promise<string> {
+  const r = await cloudCall(config, deps, "POST", `/v1/billing/${what}`, what === "checkout" ? { plan } : {});
+  if (!r.url) throw new Error("Cloud : no page");
+  return r.url as string;
+}
+
 export interface CloudStatus {
   signedIn: boolean;
   login: string | null;
@@ -289,6 +308,10 @@ export interface CloudStatus {
   error?: string;
   mochis: { id: string; name: string; color: string; outfit: string; repo: string | null; on: string; enabled: boolean; cloud: boolean; ready: boolean; level: string; reason?: string }[];
   month: { runs: number; costUsd: number; waiting: number };
+  /** The user's offer, from the Cloud; null when signed out or unreachable */
+  plan: CloudPlanState | null;
+  /** The offers, from the Cloud (public): the app shows these, not prices of its own */
+  plans: CloudPlan[];
   recent: { mochi: string; name: string; color: string; outfit: string; t: string; number: number | null; title: string; costUsd: number | null; status: string; state: string | null; file: string | null; auto: boolean; url: string | null }[];
 }
 
@@ -298,8 +321,15 @@ export async function cloudStatus(config: BrainConfig, deps: ClientDeps = {}, no
   const signedIn = !!c && !!(deps.store ?? keychainStore).read();
   const out: CloudStatus = {
     signedIn, login: c?.login ?? null, url: c?.url ?? config.cloudUrl ?? null, installUrl: config.cloudInstallUrl ?? null,
-    reachable: false, installations: [], keyInCloud: false, mochis: [], month: { runs: 0, costUsd: 0, waiting: 0 }, recent: [],
+    reachable: false, installations: [], keyInCloud: false, mochis: [], month: { runs: 0, costUsd: 0, waiting: 0 }, plan: null, plans: [], recent: [],
   };
+  // the offers are public: shown even before signing in
+  if (out.url) {
+    try {
+      const r = await (deps.fetch ?? fetch)(`${out.url.replace(/\/+$/, "")}/v1/plans`, { method: "GET" });
+      if (r.ok) out.plans = ((await r.json()) as { plans?: CloudPlan[] }).plans ?? [];
+    } catch { /* offline: the page says so */ }
+  }
   if (signedIn) {
     try {
       const me = await cloudCall(config, deps, "GET", "/v1/me");
@@ -307,6 +337,7 @@ export async function cloudStatus(config: BrainConfig, deps: ClientDeps = {}, no
       out.installations = me.installations ?? [];
       out.keyInCloud = !!me.has_key;
       out.login = me.login ?? out.login;
+      if (me.plan) out.plan = { plan: me.plan, status: me.status ?? null, renews_at: me.renews_at ?? null, cancels: !!me.cancels, entitled: me.entitled !== false, billing: !!me.billing };
     } catch (e) { out.error = (e as Error).message; }
   }
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();

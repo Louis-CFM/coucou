@@ -1,8 +1,9 @@
 /**
  * The engine: a PR arrives → the user's PR Mochi starts a Managed Agents session on the user's own
- * Anthropic key → every minute the finished sessions are collected → the review waits for a click.
- * Nothing is posted without that click.
+ * Anthropic key → every minute the finished sessions are collected → the review waits for a click,
+ * or an autonomous Mochi posts it (a comment, never an approval).
  */
+import { entitled } from "./billing.js";
 import {
   agentParams, allEvents, diffSection, environmentParams, isDone, looksLikeReport, managedAgentsApi, sessionParams,
   summarize, whereSection, withoutNotes, type Api,
@@ -18,9 +19,18 @@ export interface Env {
   GITHUB_WEBHOOK_SECRET: string;
   KEY_ENCRYPTION_KEY: string;
   ANTHROPIC_BASE_URL?: string;
+  /** Stripe (billing.ts). Without it, billing is off and every signed-in user may run (development). */
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** "1": Stripe Tax computes VAT (the day Coucou leaves the franchise) */
+  STRIPE_TAX?: string;
+  /** The line on every invoice, e.g. "TVA non applicable, article 293 B du CGI" */
+  INVOICE_FOOTER?: string;
+  /** GitHub logins the Cloud is offered to, comma-separated */
+  COMP_LOGINS?: string;
 }
 
-export interface UserRow { id: number; github_id: number; login: string; anthropic_key: string | null; language: string }
+export interface UserRow { id: number; github_id: number; login: string; anthropic_key: string | null; language: string; plan_status?: string | null }
 export interface MochiRow { user_id: number; id: string; name: string; repo: string; trigger: string; instructions: string; model: string; budget_cents: number; enabled: number; autonomous?: number }
 export interface RunRow {
   id: string; user_id: number; mochi_id: string; repo: string; item_type: string; item_number: number | null; item_title: string | null;
@@ -38,6 +48,9 @@ export async function ensureSchema(env: Env): Promise<void> {
     ((await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>()).results ?? []).some(c => c.name === col);
   if (!(await has("mochis", "autonomous"))) await env.DB.prepare("ALTER TABLE mochis ADD COLUMN autonomous INTEGER NOT NULL DEFAULT 0").run();
   if (!(await has("runs", "auto"))) await env.DB.prepare("ALTER TABLE runs ADD COLUMN auto INTEGER").run();
+  for (const [col, type] of [["stripe_customer_id", "TEXT"], ["plan", "TEXT"], ["plan_status", "TEXT"], ["plan_renews_at", "TEXT"], ["plan_cancels", "INTEGER"]]) {
+    if (!(await has("users", col!))) await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} ${type}`).run();
+  }
   schemaChecked.add(env.DB);
 }
 
@@ -78,12 +91,13 @@ export async function mochisForPullRequest(env: Env, ev: PullRequestEvent): Prom
   // this repository gets nothing (no session, no token, no code).
   if (!ev.installation) return [];
   const rows = await env.DB.prepare(
-    `SELECT m.*, u.github_id, u.login, u.anthropic_key, u.language FROM mochis m
+    `SELECT m.*, u.github_id, u.login, u.anthropic_key, u.language, u.plan_status FROM mochis m
      JOIN users u ON u.id = m.user_id
      JOIN installations i ON i.user_id = m.user_id AND i.id = ?
      WHERE lower(m.repo) = lower(?) AND m.trigger = 'pr-opened' AND m.enabled = 1 AND u.anthropic_key IS NOT NULL`,
-  ).bind(ev.installation.id, ev.repository.full_name).all<MochiRow & UserRow>();
-  return (rows.results ?? []).map(r => ({
+  ).bind(ev.installation.id, ev.repository.full_name).all<MochiRow & UserRow & { plan_status: string | null }>();
+  // only those whose offer includes the Cloud
+  return (rows.results ?? []).filter(r => entitled(env, r)).map(r => ({
     user: { id: r.user_id, github_id: r.github_id, login: r.login, anthropic_key: r.anthropic_key, language: r.language },
     mochi: { user_id: r.user_id, id: r.id, name: r.name, repo: r.repo, trigger: r.trigger, instructions: r.instructions, model: r.model, budget_cents: r.budget_cents, enabled: r.enabled, autonomous: r.autonomous },
   }));

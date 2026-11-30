@@ -10,6 +10,11 @@
  *   GET  /v1/runs?since=ISO         the runs and their proposals
  *   POST /v1/runs/:id/apply         post the review (the click)
  *   POST /v1/runs/:id/discard       drop it
+ *   GET  /v1/plans                  the offers (public)
+ *   POST /v1/billing/checkout       Stripe Checkout for an offer → { url }
+ *   POST /v1/billing/portal         Stripe's customer portal → { url }
+ *   POST /stripe/webhook            Stripe events (signed): the subscription's state
+ *   GET  /billing/done|cancel       where Stripe sends the browser back
  *
  * What it keeps: the user's GitHub id and login, the hash of their Coucou token, their Anthropic key
  * sealed with a Worker secret, their Cloud Mochis, and each run's result. Never their code: the
@@ -18,14 +23,15 @@
 import { newToken, seal, sha256, verifyGitHubSignature } from "./crypto.js";
 import { applyRun, collectRuns, ensureSchema, mochisForPullRequest, startPullRequestRun, type Env, type PullRequestEvent, type UserRow } from "./engine.js";
 import { githubUser, userInstallations } from "./github.js";
+import { billingPage, checkoutUrl, entitled, planOf, PLANS, portalUrl, stripeEvent, verifyStripeSignature, type BillingRow } from "./billing.js";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 const now = () => new Date().toISOString();
 
-async function authed(env: Env, req: Request): Promise<UserRow | null> {
+async function authed(env: Env, req: Request): Promise<(UserRow & BillingRow) | null> {
   const token = /^Bearer\s+([0-9a-f]{64})$/.exec(req.headers.get("authorization") ?? "")?.[1];
   if (!token) return null;
-  return env.DB.prepare("SELECT * FROM users WHERE token_hash = ?").bind(await sha256(token)).first<UserRow>();
+  return env.DB.prepare("SELECT * FROM users WHERE token_hash = ?").bind(await sha256(token)).first<UserRow & BillingRow>();
 }
 
 async function webhook(env: Env, req: Request, ctx: ExecutionContext): Promise<Response> {
@@ -83,7 +89,17 @@ async function api(env: Env, req: Request, url: URL): Promise<Response> {
   if (req.method === "GET" && url.pathname === "/v1/me") {
     const inst = await env.DB.prepare("SELECT account FROM installations WHERE user_id = ?").bind(user.id).all<{ account: string }>();
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM mochis WHERE user_id = ?").bind(user.id).first<{ n: number }>();
-    return json({ login: user.login, has_key: !!user.anthropic_key, installations: (inst.results ?? []).map(i => i.account), mochis: n?.n ?? 0 });
+    return json({ login: user.login, has_key: !!user.anthropic_key, installations: (inst.results ?? []).map(i => i.account), mochis: n?.n ?? 0, ...planOf(env, user) });
+  }
+
+  if (req.method === "POST" && (url.pathname === "/v1/billing/checkout" || url.pathname === "/v1/billing/portal")) {
+    if (!env.STRIPE_SECRET_KEY) return json({ error: "billing isn't set up on this Cloud" }, 501);
+    const { plan } = (await req.json().catch(() => ({}))) as { plan?: string };
+    try {
+      return json({ url: url.pathname.endsWith("checkout") ? await checkoutUrl(env, user, url.origin, plan ?? "byok") : await portalUrl(env, user, url.origin) });
+    } catch (e) {
+      return json({ error: (e as Error).message }, 400);
+    }
   }
 
   if (req.method === "PUT" && url.pathname === "/v1/anthropic-key") {
@@ -101,6 +117,8 @@ async function api(env: Env, req: Request, url: URL): Promise<Response> {
   if (req.method === "PUT" && url.pathname === "/v1/mochis") {
     const { mochis } = (await req.json()) as { mochis?: { id: string; name: string; repo: string; trigger: string; instructions: string; model: string; budget_cents?: number; enabled: boolean; autonomous?: boolean }[] };
     if (!Array.isArray(mochis)) return json({ error: "mochis missing" }, 400);
+    // bringing them all back to the Mac is always allowed; sending some needs an offer with the Cloud
+    if (mochis.length && !entitled(env, user)) return json({ error: "subscription", plan: planOf(env, user) }, 402);
     // Only repositories whose owner has the app installed by this user.
     const owners = new Set(((await env.DB.prepare("SELECT account FROM installations WHERE user_id = ?").bind(user.id).all<{ account: string }>()).results ?? [])
       .map(r => r.account.toLowerCase()));
@@ -148,6 +166,13 @@ export default {
       await ensureSchema(env);
       if (req.method === "GET" && url.pathname === "/") return new Response("Coucou Cloud");
       if (req.method === "POST" && url.pathname === "/github/webhook") return await webhook(env, req, ctx);
+      if (req.method === "POST" && url.pathname === "/stripe/webhook") {
+        const body = await req.text();
+        if (!(await verifyStripeSignature(env.STRIPE_WEBHOOK_SECRET ?? "", body, req.headers.get("stripe-signature")))) return json({ error: "bad signature" }, 400);
+        return json({ ok: true, did: await stripeEvent(env, JSON.parse(body)) });
+      }
+      if (req.method === "GET" && (url.pathname === "/billing/done" || url.pathname === "/billing/cancel")) return billingPage(url.pathname.endsWith("done"));
+      if (req.method === "GET" && url.pathname === "/v1/plans") return json({ plans: PLANS.map(({ lookup: _l, ...p }) => ({ ...p, currency: "eur" })) });
       if (url.pathname.startsWith("/v1/")) return await api(env, req, url);
       return json({ error: "not found" }, 404);
     } catch (e) {
