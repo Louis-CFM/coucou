@@ -47,10 +47,12 @@ not here. It keeps no logs (`observability` off).
    - Events: Pull request.
    - Enable Device Flow, so the Mac can sign in.
    - Create it, note the **App ID** and the **Client ID**.
-   - Generate a private key (a `.pem` download).
-2. Convert the key to PKCS#8, which WebCrypto reads:
+   - Make a private key: the app's **Credentials** tab → **Key pairs** → **New key**
+     (a `.pem` download).
+2. The key goes to Cloudflare in PKCS#8, which WebCrypto reads, without an
+   intermediate file. Run this once the Worker exists (step 4 creates it):
    ```
-   openssl pkcs8 -topk8 -nocrypt -in coucou-cloud.private-key.pem -out coucou-cloud.pkcs8.pem
+   f=$(ls -t ~/Downloads/*.pem | head -1); [ -n "$f" ] && openssl pkcs8 -topk8 -nocrypt -in "$f" | npx wrangler secret put GITHUB_APP_PRIVATE_KEY && rm "$f"
    ```
 3. In this folder:
    ```
@@ -58,10 +60,16 @@ not here. It keeps no logs (`observability` off).
    npx wrangler login
    npx wrangler d1 create coucou-cloud        # paste the database_id into wrangler.toml
    npm run db:init
-   npx wrangler secret put GITHUB_WEBHOOK_SECRET
-   npx wrangler secret put GITHUB_APP_PRIVATE_KEY < coucou-cloud.pkcs8.pem
    openssl rand -base64 32 | npx wrangler secret put KEY_ENCRYPTION_KEY
    ```
+   The webhook secret: make it once, send it to Cloudflare and keep it in the
+   clipboard for the app's form, without printing it.
+   ```
+   S=$(openssl rand -hex 32); printf %s "$S" | pbcopy; printf %s "$S" | npx wrangler secret put GITHUB_WEBHOOK_SECRET; unset S
+   ```
+   Run it only once: a second run makes a new secret, and GitHub's no longer
+   matches. To check, the app's **Advanced** tab lists the deliveries with a
+   green tick when the Worker took them (a 401 means the secrets differ).
    Put the App ID in `GITHUB_APP_ID` in `wrangler.toml`.
 4. Deploy: `npx wrangler deploy`. `curl https://coucou-cloud.<you>.workers.dev/` answers "Coucou Cloud".
 5. Install the app on the repositories the Mochis should watch.
