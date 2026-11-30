@@ -9,7 +9,7 @@
 // writes to stdout, so it goes straight into the Worker's secrets; everything else goes to stderr.
 const key = process.env.STRIPE_SECRET_KEY;
 const worker = (process.argv[2] ?? "").replace(/\/+$/, "");
-if (!key?.startsWith("sk_")) { console.error("STRIPE_SECRET_KEY missing (sk_test_… or sk_live_…)"); process.exit(1); }
+if (!/^(sk|rk)_(test|live)_/.test(key ?? "")) { console.error("STRIPE_SECRET_KEY missing (a secret key sk_… or a restricted key rk_…)"); process.exit(1); }
 if (!/^https:\/\//.test(worker)) { console.error("usage: node scripts/stripe-setup.mjs https://coucou-cloud.<you>.workers.dev"); process.exit(1); }
 const log = (...a) => console.error(...a);
 
@@ -34,7 +34,7 @@ async function stripe(method, path, params = {}) {
   return data;
 }
 
-const mode = key.startsWith("sk_live_") ? "LIVE" : "test";
+const mode = /^(sk|rk)_live_/.test(key) ? "LIVE" : "test";
 log(`Stripe (${mode}) → ${worker}`);
 
 // 1. The offer that can be bought today: the Cloud with your own Anthropic key, 9 €/month.

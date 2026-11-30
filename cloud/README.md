@@ -109,7 +109,9 @@ The offers live in `src/billing.ts` (`PLANS`); the app shows what `GET /v1/plans
 are listed as coming. Stripe direct, under the VAT franchise: no VAT, and every invoice carries
 `INVOICE_FOOTER` (« TVA non applicable, article 293 B du CGI »). `STRIPE_TAX = "1"` turns Stripe Tax on.
 
-Once per mode, test first (`sk_test_…`), then live (`sk_live_…`), from `cloud/`:
+Once per mode, test first, then live, from `cloud/`. Best with a restricted key (`rk_…`, Developers › API keys ›
+Create restricted key) allowed only: Customers, Checkout Sessions, Customer portal, Subscriptions (read),
+Products, Prices, Webhook Endpoints (write for the rest).
 
 1. The secret key, typed, never in a file: `npx wrangler secret put STRIPE_SECRET_KEY`
 2. The same key for the setup script, without echo: `read -rs STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY`
