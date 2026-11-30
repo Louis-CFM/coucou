@@ -220,12 +220,14 @@ final class OnboardingStore: ObservableObject {
             say(String(format: String(localized: "onboarding.troupe.ready %@"), callName))
             Task { @MainActor in
                 // the editor Mochis (their own colours until screen 2 dresses them)
-                for (i, id) in ["integration_claude", "agent_cursor", "agent_antigravity", "agent_codex"].enumerated() {
-                    try? await Task.sleep(for: .milliseconds(i == 0 ? 500 : 280))
+                // one after the other, from the right of the notch
+                let ids = ["integration_claude", "agent_cursor", "agent_antigravity", "agent_codex"]
+                for (i, id) in ids.enumerated() {
+                    try? await Task.sleep(for: .milliseconds(i == 0 ? 500 : 620))
                     let color = PillCatalog.all.first { $0.id == id }?.color ?? "#F5F6F8"
-                    stage.join(color: color)
+                    stage.join(color: color, slot: i, of: ids.count)
                 }
-                try? await Task.sleep(for: .milliseconds(900))
+                try? await Task.sleep(for: .milliseconds(1900))
                 stage.cheer()
                 ready = true
             }
