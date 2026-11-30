@@ -70,7 +70,7 @@ describe("Coucou Cloud prototype", () => {
       if (route.startsWith("/v1/sessions/sesn_1/events")) return { data: [{ type: "agent.message", content: [{ type: "text", text: "## Summary\nOk." }] }], next_page: null };
       return {};
     };
-    const r = await tryOnCloud(config, m.id, { pr: 1148, api, sh });
+    const r = await tryOnCloud(config, m.id, { pr: 1148, api, sh, pollMs: 1 });
     expect(r).toMatchObject({ sessionId: "sesn_1", text: "## Summary\nOk.", costUsd: 0.42 });
 
     const create = calls.find(c => c.route === "/v1/sessions")!.body;
@@ -88,7 +88,7 @@ describe("Coucou Cloud prototype", () => {
 
     // the agent and the environment are made once, then reused
     calls.length = 0; polls = 0;
-    await tryOnCloud(config, m.id, { pr: 1148, api, sh });
+    await tryOnCloud(config, m.id, { pr: 1148, api, sh, pollMs: 1 });
     expect(calls.some(c => c.route === "/v1/agents" || c.route === "/v1/environments")).toBe(false);
   }, 30_000);
 });

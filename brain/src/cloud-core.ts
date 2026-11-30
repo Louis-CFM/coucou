@@ -1,0 +1,194 @@
+/**
+ * What Coucou Cloud needs to run a repo Mochi on Claude Managed Agents, with nothing tied to the Mac:
+ * no Node API, only fetch and strings. Used by `brain cloud try` (the Mac) and by the Cloud Worker.
+ */
+
+export const BETA = "managed-agents-2026-04-01";
+export const MOUNT = "/workspace/repo";
+const DIFF_MAX = 60_000;
+
+/** Files left out of a PR's diff in the prompt: big, generated, read only when needed. */
+export const DIFF_SKIP = [
+  "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "Cargo.lock", "Gemfile.lock", "poetry.lock",
+  "Package.resolved", "*.xcstrings", "*.pbxproj", "*.snap", "*.min.js", "*.map", "*.svg",
+];
+
+/** The Mochi's model names, as Managed Agents knows them. */
+export const CLOUD_MODELS: Record<string, string> = {
+  haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5", opus: "claude-opus-5-5",
+};
+
+export type Api = (method: "GET" | "POST" | "DELETE", route: string, body?: unknown) => Promise<any>;
+
+/** A tiny client for the Managed Agents endpoints: no SDK, just fetch. */
+export function managedAgentsApi(key: string, base = "https://api.anthropic.com", f: typeof fetch = fetch): Api {
+  return async (method, route, body) => {
+    const res = await f(`${base}${route}`, {
+      method,
+      headers: {
+        "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": BETA,
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    if (!res.ok) throw new ManagedAgentsError(res.status, `Managed Agents ${method} ${route} : ${res.status} ${text.slice(0, 400)}`);
+    return text ? JSON.parse(text) : null;
+  };
+}
+
+export class ManagedAgentsError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+// ── The diff ──────────────────────────────────────────────────────────────────
+
+function baseName(file: string): string {
+  const i = file.lastIndexOf("/");
+  return i >= 0 ? file.slice(i + 1) : file;
+}
+
+export function skippedFile(file: string): boolean {
+  const name = baseName(file);
+  return DIFF_SKIP.some(p => (p.startsWith("*.") ? name.endsWith(p.slice(1)) : name === p));
+}
+
+/** A unified diff without the files the Mochi doesn't need to read (lockfiles, generated files…). */
+export function filterDiff(diff: string): string {
+  return diff.split(/(?=^diff --git )/m).filter(b => {
+    const m = /^diff --git a\/(\S+) b\/(\S+)/.exec(b);
+    return !m || !skippedFile(m[2]!);
+  }).join("");
+}
+
+/** The diff section of the prompt, from GitHub's patch (no local copy needed). */
+export function diffSection(files: string[], diff: string, base: string): string {
+  const kept = filterDiff(diff);
+  const cut = kept.length > DIFF_MAX ? `${kept.slice(0, DIFF_MAX)}\n… (diff coupé : lis la suite avec git diff dans le dépôt)` : kept;
+  return [
+    `Calculé contre ${base}. Pars de lui : ne le recalcule pas, et n'ouvre un fichier que pour le contexte qu'il te faut, sans parcourir tout le dépôt. Les fichiers générés (lockfiles, traductions, projet Xcode) ne sont pas dans le diff : la liste dit s'ils ont changé.`,
+    "Fichiers modifiés :\n" + files.map(f => `- ${f}`).join("\n"),
+    "```diff\n" + cut.replace(/```/g, "ˋˋˋ") + "\n```",
+  ].join("\n\n");
+}
+
+/** Where the Mochi stands in the sandbox, told at the end of its prompt. */
+export function whereSection(sha?: string, pr?: number): string {
+  return [
+    "# Où tu es",
+    `- Le dépôt est dans ${MOUNT}.` + (sha && pr
+      ? ` Il devrait être sur le commit ${sha.slice(0, 12)} de la PR. Vérifie avec git rev-parse HEAD ; sinon : git fetch origin pull/${pr}/head && git checkout FETCH_HEAD.`
+      : ""),
+    "- Tu tournes dans un environnement neuf : les outils ne sont pas tous installés. Ce qui manque pour lancer les tests, dis-le en une ligne plutôt que de l'installer longuement.",
+  ].join("\n");
+}
+
+// ── What is created ───────────────────────────────────────────────────────────
+
+/** A Mochi as an agent: tools always allowed (it works alone), no web search or fetch. */
+export function agentParams(name: string, model: string, system: string) {
+  return {
+    name, model: CLOUD_MODELS[model] ?? model, system,
+    tools: [{
+      type: "agent_toolset_20260401",
+      default_config: { permission_policy: { type: "always_allow" } },
+      configs: [{ name: "web_search", enabled: false }, { name: "web_fetch", enabled: false }],
+    }],
+    metadata: { app: "coucou" },
+  };
+}
+
+/** The sandbox: package registries and GitHub, nothing else. */
+export function environmentParams() {
+  return {
+    name: "coucou-mochis",
+    config: { type: "cloud", networking: { type: "limited", allow_package_managers: true, allowed_hosts: ["github.com", "codeload.github.com"] } },
+    metadata: { app: "coucou" },
+  };
+}
+
+export function sessionParams(input: {
+  agentId: string; environmentId: string; title: string; repo: string; sha?: string; token?: string;
+  prompt: string; budgetCents: number; metadata?: Record<string, string>;
+}) {
+  return {
+    agent: input.agentId,
+    environment_id: input.environmentId,
+    title: input.title,
+    budget: { type: "limit", max_list_cost: { amount: String(input.budgetCents), currency: "USD" } },
+    resources: [{
+      type: "github_repository", url: `https://github.com/${input.repo}`, mount_path: MOUNT,
+      ...(input.sha ? { checkout: { type: "commit", sha: input.sha } } : {}),
+      ...(input.token ? { authorization_token: input.token } : {}),
+    }],
+    initial_events: [{ type: "user.message", content: [{ type: "text", text: input.prompt }] }],
+    metadata: { app: "coucou", ...(input.metadata ?? {}) },
+  };
+}
+
+// ── What comes back ───────────────────────────────────────────────────────────
+
+export interface SessionResult {
+  status: string;
+  stopReason: string | null;
+  text: string;
+  costUsd: number | null;
+  activeSeconds: number | null;
+  durationSeconds: number | null;
+  turns: number;
+  tools: string[];
+}
+
+/** A session is done when it no longer runs: idle (finished, budget reached…) or terminated. */
+export function isDone(status: string): boolean {
+  return status === "idle" || status === "terminated";
+}
+
+/** Every event of a session, oldest first. */
+export async function allEvents(api: Api, sessionId: string): Promise<any[]> {
+  const out: any[] = [];
+  let page: string | null = null;
+  for (let i = 0; i < 50; i++) {
+    const q = new URLSearchParams({ limit: "100", order: "asc", ...(page ? { page } : {}) });
+    const r = await api("GET", `/v1/sessions/${sessionId}/events?${q}`);
+    out.push(...(r?.data ?? []));
+    page = r?.next_page ?? null;
+    if (!page) break;
+  }
+  return out;
+}
+
+/** What a finished session says: its last message, its cost, how many model calls and which tools. */
+export function summarize(session: any, events: any[]): SessionResult {
+  const last = events.filter(e => e.type === "agent.message").at(-1);
+  const text = (last?.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
+  const idle = [...events].reverse().find(e => e.type === "session.status_idle");
+  const cost = session?.usage?.list_cost?.amount;
+  return {
+    status: String(session?.status ?? "?"),
+    stopReason: idle?.stop_reason?.type ?? null,
+    text,
+    costUsd: cost !== undefined && cost !== null ? Number(cost) / 100 : null,
+    activeSeconds: session?.usage?.active_seconds ?? session?.stats?.active_seconds ?? null,
+    durationSeconds: session?.stats?.duration_seconds ?? null,
+    turns: events.filter(e => e.type === "span.model_request_end").length,
+    tools: events.filter(e => e.type === "agent.tool_use").map(e => String(e.name)),
+  };
+}
+
+/** A report a Mochi can propose: its sections (## …), or at least a real text, not a line about a command. */
+export function looksLikeReport(text: string): boolean {
+  return /^#{1,3}\s+\S/m.test(text) || text.trim().length >= 400;
+}
+
+/** Everything but the notes for the user ("## Notes pour moi" / "## Notes for me" to the next section): what may be posted. */
+export function withoutNotes(text: string): string {
+  return text
+    // the notes run to the next title, the "Closes #…" line, the footer, or the end
+    .replace(/^#{1,3}\s*Notes (pour moi|for me)\s*$[\s\S]*?(?=^#{1,3}\s|^Closes #\d|^---\s*\nPrepared by|(?![\s\S]))/gim, "")
+    // a rule left with nothing after it before "Closes", or at the end
+    .replace(/\n\s*---\s*\n\s*(?=Closes #\d)/g, "\n\n")
+    .replace(/(\n\s*---\s*)+$/, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
