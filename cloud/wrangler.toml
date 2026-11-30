@@ -7,12 +7,12 @@ workers_dev = true
 
 [vars]
 # The GitHub App "Coucou Cloud" (Settings → Developer settings → GitHub Apps).
-GITHUB_APP_ID = ""
+GITHUB_APP_ID = "5985283"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "coucou-cloud"
-database_id = ""
+database_id = "8b93e57d-5bfb-4879-a09b-49e9483c720b"
 
 # Every minute: collect the runs that finished.
 [triggers]
