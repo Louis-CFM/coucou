@@ -490,6 +490,8 @@ struct OnboardingView: View {
     @ObservedObject var store: OnboardingStore
     @StateObject private var light = HubHeroLight()
     @FocusState private var nameFocused: Bool
+    @State private var showingPreview = false
+    @State private var previewText = ""
 
     var body: some View {
         ZStack {
@@ -539,8 +541,33 @@ struct OnboardingView: View {
         switch store.step {
         case .wake:    return Color(hex: "#A78BFA")
         case .editors: return Color(hex: "#38BDF8")
+        case .agents:  return Color(hex: "#3B9EFF")
+        case .hooks:   return Color(hex: "#F7B32B")
         case .troupe:  return Color(hex: "#34D399")
         }
+    }
+
+    /// An agent found on the Mac: its colour, its name, and whether Mochi watches it.
+    private func agentChip(_ agent: OnboardingAgent) -> some View {
+        let on = store.chosenAgents.contains(agent.id)
+        return Button { store.toggleAgent(agent.id) } label: {
+            HStack(spacing: 9) {
+                Circle().fill(Color(hex: agent.color)).frame(width: 9, height: 9)
+                Text(verbatim: agent.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(on ? HubTheme.text : HubTheme.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(on ? HubTheme.accent : HubTheme.muted)
+            }
+            .padding(.horizontal, 12)
+            .frame(width: 178, height: 38)
+            .onboardingField(cornerRadius: 10, focused: on)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// The editors' names under their Mochis: a click picks the one you dress.
@@ -662,6 +689,106 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(HubButtonStyle(primary: true))
                 .keyboardShortcut(.defaultAction)
+            }
+        case .agents:
+            VStack(spacing: 14) {
+                let found = store.agents.filter(\.found)
+                let missing = store.agents.filter { !$0.found }
+                // the ones found, as they appear: a chip each, ticked to be watched
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(178), spacing: 10), count: min(4, max(1, found.count))),
+                          spacing: 10) {
+                    ForEach(Array(found.prefix(store.revealed).enumerated()), id: \.element.id) { _, agent in
+                        agentChip(agent)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
+                .animation(.spring(response: 0.4, dampingFraction: 0.75), value: store.revealed)
+                if !missing.isEmpty {
+                    Text(String(localized: "onboarding.agents.missing") + " · " + missing.map(\.name).joined(separator: ", "))
+                        .font(.system(size: 11.5))
+                        .foregroundColor(HubTheme.muted)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 620)
+                }
+                Button {
+                    store.confirmAgents()
+                } label: {
+                    Text(String(localized: "onboarding.next"))
+                        .frame(minWidth: 120)
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+                .keyboardShortcut(.defaultAction)
+            }
+        case .hooks:
+            VStack(spacing: 12) {
+                switch store.hookPhase {
+                case .choose:
+                    // file by file, what Coucou writes
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(store.agentsToPlug) { agent in
+                            HStack(spacing: 10) {
+                                Circle().fill(Color(hex: agent.color)).frame(width: 8, height: 8)
+                                Text(verbatim: agent.name)
+                                    .font(.system(size: 13, weight: .semibold))
+                                Spacer(minLength: 16)
+                                Text(verbatim: agent.file)
+                                    .font(.system(size: 11.5, design: .monospaced))
+                                    .foregroundColor(HubTheme.secondary)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .frame(width: 480)
+                    .onboardingField(cornerRadius: 12)
+                    Button(String(localized: "onboarding.hooks.see")) {
+                        previewText = store.hookPreview()
+                        showingPreview = true
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(HubTheme.accent)
+                    .popover(isPresented: $showingPreview, arrowEdge: .bottom) {
+                        ScrollView {
+                            Text(verbatim: previewText)
+                                .font(.system(size: 11, design: .monospaced))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                        }
+                        .frame(width: 560, height: 360)
+                    }
+                    HStack(spacing: 10) {
+                        Button {
+                            store.plugLater()
+                        } label: {
+                            Text(String(localized: "onboarding.hooks.later")).frame(minWidth: 100)
+                        }
+                        .buttonStyle(HubButtonStyle())
+                        Button {
+                            store.plugIn()
+                        } label: {
+                            Text(String(localized: "onboarding.hooks.plug")).frame(minWidth: 120)
+                        }
+                        .buttonStyle(HubButtonStyle(primary: true))
+                        .keyboardShortcut(.defaultAction)
+                    }
+                case .trying, .done:
+                    if let error = store.hookError {
+                        Text(verbatim: error)
+                            .font(.system(size: 12))
+                            .foregroundColor(HubTheme.accent)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 520)
+                    }
+                    Button {
+                        store.leaveHooks()
+                    } label: {
+                        Text(String(localized: "onboarding.next")).frame(minWidth: 120)
+                    }
+                    .buttonStyle(HubButtonStyle(primary: store.hookPhase == .done))
+                    .keyboardShortcut(.defaultAction)
+                }
             }
         case .troupe:
             VStack(spacing: 14) {
