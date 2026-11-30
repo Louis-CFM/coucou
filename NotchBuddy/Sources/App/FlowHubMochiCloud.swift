@@ -61,6 +61,13 @@ struct BrainCloudStatus: Decodable {
     let mochis: [Mochi]
     let month: Month
     let recent: [Run]
+    /// The user's offer (nil: signed out, or a Cloud without billing)
+    var plan: BrainCloudPlanState? = nil
+    /// The offers, as the Cloud lists them
+    var plans: [BrainCloudPlan]? = nil
+
+    /// Its Mochis may run in the Cloud (a Cloud without billing says nothing: yes)
+    var entitled: Bool { plan?.entitled ?? true }
 }
 
 /// The code to type on github.com (`brain cloud login-start --json`)
@@ -111,6 +118,10 @@ struct HubMochisCloudPage: View {
     @State private var sendingKey = false
     @State private var editingKey = false
     @State private var moving: Set<String> = []
+    /// Stripe Checkout or the portal is being opened; then the page waits for Stripe's word
+    @State private var subscribing = false
+    @State private var waitingStripe = false
+    @State private var showPlans = false
     @State private var posting: Set<String> = []
 
     private let green = Color(hex: "#34D399")
@@ -128,7 +139,7 @@ struct HubMochisCloudPage: View {
                         .foregroundColor(red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if !st.signedIn || (st.reachable && (!st.keyInCloud || st.installations.isEmpty)) {
+                if !st.signedIn || (st.reachable && (!st.entitled || !st.keyInCloud || st.installations.isEmpty)) {
                     setupCard(st)
                 }
                 if st.signedIn {
@@ -136,6 +147,18 @@ struct HubMochisCloudPage: View {
                     metrics(st)
                     mochisSection(st)
                     recentSection(st)
+                }
+                if let plans = st.plans, !plans.isEmpty, !st.signedIn || !st.entitled || showPlans {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HubLabel(String(localized: "hub.plans.title"))
+                        Text(String(localized: "hub.plans.subtitle"))
+                            .font(.system(size: 12.5))
+                            .foregroundColor(HubTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        CloudPlansView(plans: plans, current: st.plan?.plan ?? "free", busy: subscribing || waitingStripe,
+                                       onSubscribe: st.signedIn ? { subscribe($0) } : nil,
+                                       onManage: { manageBilling() })
+                    }
                 }
             } else {
                 HubEmptyState(text: String(localized: "hub.cloud.error"), state: .sleeping, color: "#60A5FA")
@@ -177,13 +200,19 @@ struct HubMochisCloudPage: View {
                 githubControls
             }
             HubDivider()
-            step(2, done: st.keyInCloud, active: st.signedIn,
+            step(2, done: st.entitled, active: st.signedIn,
+                 title: String(localized: "hub.plans.step"),
+                 detail: st.entitled ? CloudPlanText.name(st.plan?.plan ?? "byok") : String(localized: "hub.plans.step-detail")) {
+                planControls(st)
+            }
+            HubDivider()
+            step(3, done: st.keyInCloud, active: st.signedIn,
                  title: String(localized: "hub.cloud.step-key"),
                  detail: st.keyInCloud ? String(localized: "hub.cloud.key-ok") : String(localized: "hub.cloud.step-key-detail")) {
                 keyControls
             }
             HubDivider()
-            step(3, done: !st.installations.isEmpty, active: st.signedIn,
+            step(4, done: !st.installations.isEmpty, active: st.signedIn,
                  title: String(localized: "hub.cloud.step-install"),
                  detail: st.installations.isEmpty ? String(localized: "hub.cloud.step-install-detail")
                                                   : String(format: String(localized: "hub.cloud.installed-on %@"), st.installations.joined(separator: ", "))) {
@@ -353,6 +382,82 @@ struct HubMochisCloudPage: View {
         }
     }
 
+    // MARK: The offer (Stripe, in the browser)
+
+    @ViewBuilder
+    private func planControls(_ st: BrainCloudStatus) -> some View {
+        if waitingStripe {
+            HStack(spacing: 7) {
+                ProgressView().controlSize(.mini)
+                Text(String(localized: "hub.plans.waiting-stripe"))
+                    .font(.system(size: 12))
+                    .foregroundColor(HubTheme.secondary)
+                Button(String(localized: "hub.plans.check")) { Task { await load() } }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(CloudBadge.tint)
+            }
+        } else {
+            let byok = st.plans?.first { $0.id == "byok" }
+            HStack(spacing: 10) {
+                Button {
+                    subscribe("byok")
+                } label: {
+                    HStack(spacing: 6) {
+                        if subscribing { ProgressView().controlSize(.mini) }
+                        Text(byok.map { String(format: String(localized: "hub.plans.subscribe-price %@"), CloudPlanText.money($0.monthly, $0.currency)) }
+                             ?? String(localized: "hub.plans.subscribe"))
+                    }
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+                .disabled(subscribing)
+            }
+        }
+    }
+
+    private func planLine(_ p: BrainCloudPlanState) -> String {
+        let name = CloudPlanText.name(p.plan)
+        if p.status == "past_due" { return String(format: String(localized: "hub.plans.past-due %@"), name) }
+        if let d = CloudPlanText.renews(p.renews_at), p.plan != "free" {
+            return String(format: p.cancels ? String(localized: "hub.plans.ends %@ %@") : String(localized: "hub.plans.renews %@ %@"), name, d)
+        }
+        return name
+    }
+
+    /// Stripe Checkout in the browser; the page then waits for Stripe's word (the webhook), a few seconds.
+    private func subscribe(_ plan: String) {
+        subscribing = true
+        notice = nil
+        Task {
+            struct Reply: Decodable { let url: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["cloud", "subscribe", "--plan", plan, "--json"], as: Reply.self)
+            subscribing = false
+            guard let u = r?.url.flatMap(URL.init(string:)) else {
+                notice = r?.error ?? String(localized: "hub.cloud.error")
+                return
+            }
+            NSWorkspace.shared.open(u)
+            waitingStripe = true
+            for _ in 0..<200 {
+                try? await Task.sleep(for: .seconds(3))
+                await load()
+                if status?.entitled == true { break }
+            }
+            waitingStripe = false
+            if status?.entitled == true { showPlans = false }
+        }
+    }
+
+    private func manageBilling() {
+        notice = nil
+        Task {
+            struct Reply: Decodable { let url: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["cloud", "billing", "--json"], as: Reply.self)
+            if let u = r?.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
+            else { notice = r?.error ?? String(localized: "hub.cloud.error") }
+        }
+    }
+
     // MARK: Where it stands
 
     @ViewBuilder
@@ -389,6 +494,27 @@ struct HubMochisCloudPage: View {
                 }
             }
             HubDivider()
+            if let plan = st.plan, plan.billing || plan.plan == "comp" {
+                HStack(spacing: 8) {
+                    Image(systemName: "creditcard")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(plan.entitled ? green : HubTheme.muted)
+                    Text(verbatim: planLine(plan))
+                        .font(.system(size: 12.5))
+                        .foregroundColor(plan.status == "past_due" ? Color(hex: "#F5A524") : HubTheme.body)
+                    Spacer()
+                    Button(showPlans ? String(localized: "hub.plans.hide") : String(localized: "hub.plans.see")) { withAnimation { showPlans.toggle() } }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(HubTheme.secondary)
+                    if plan.plan != "comp" && plan.plan != "free" {
+                        Button(String(localized: "hub.plans.manage")) { manageBilling() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(CloudBadge.tint)
+                    }
+                }
+            }
             HStack(spacing: 8) {
                 Image(systemName: st.keyInCloud ? "key.fill" : "key")
                     .font(.system(size: 11, weight: .semibold))
@@ -454,7 +580,7 @@ struct HubMochisCloudPage: View {
                 // small tiles: ten Mochis still fit on a screen; the long rows are for the runs
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 12)], alignment: .leading, spacing: 12) {
                     ForEach(repoMochis) { m in
-                        mochiTile(m, canMove: !st.installations.isEmpty && st.keyInCloud)
+                        mochiTile(m, canMove: !st.installations.isEmpty && st.keyInCloud && st.entitled)
                     }
                 }
             }

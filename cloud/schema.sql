@@ -8,7 +8,13 @@ CREATE TABLE IF NOT EXISTS users (
   token_hash TEXT UNIQUE,
   anthropic_key TEXT,
   language TEXT NOT NULL DEFAULT 'fr',
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  -- Stripe (billing.ts): the customer, the offer, its state and when it renews
+  stripe_customer_id TEXT,
+  plan TEXT,
+  plan_status TEXT,
+  plan_renews_at TEXT,
+  plan_cancels INTEGER
 );
 
 -- Where the GitHub App is installed, and by whom.

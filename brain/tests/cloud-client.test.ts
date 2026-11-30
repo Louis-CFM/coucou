@@ -5,7 +5,7 @@ import path from "node:path";
 import type { BrainConfig } from "../src/config.js";
 import { addPreset, loadMochi, mochiStatuses, readRuns, runDue, setEnabled } from "../src/mochis.js";
 import type { Sh } from "../src/agents.js";
-import { cloudDecide, cloudKey, cloudLogin, cloudLoginFinish, cloudLoginStart, cloudMove, cloudRuns, cloudStatus, decideCloudRun, pullCloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
+import { cloudBilling, cloudDecide, cloudKey, cloudLogin, cloudLoginFinish, cloudLoginStart, cloudMove, cloudRuns, cloudStatus, decideCloudRun, pullCloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
 
 let dir: string;
 let repo: string;
@@ -192,7 +192,10 @@ describe("brain cloud", () => {
     expect(code).toEqual({ deviceCode: "dc", userCode: "ABCD-1234", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 900 });
     expect(await cloudLoginFinish(config, code, {}, deps())).toEqual({ login: "Louis-CFM", installations: ["Louis-CFM"] });
 
-    answers.unshift([/GET https:\/\/cloud\.test\/v1\/me/, () => ({ json: { login: "Louis-CFM", has_key: true, installations: ["Louis-CFM"], mochis: 1 } })]);
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/me/, () => ({ json: { login: "Louis-CFM", has_key: true, installations: ["Louis-CFM"], mochis: 1,
+      plan: "byok", status: "active", renews_at: "2026-12-30T00:00:00.000Z", cancels: false, entitled: true, billing: true } })]);
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/plans/, () => ({ json: { plans: [{ id: "free", monthly: 0, credits: null, mochis: 0, available: true, currency: "eur" }, { id: "byok", monthly: 900, credits: null, mochis: 9, available: true, currency: "eur" }] } })]);
+    answers.unshift([/POST https:\/\/cloud\.test\/v1\/billing\/checkout/, (b: any) => ({ json: { url: `https://checkout.stripe.com/c/${b.plan}` } })]);
     answers.unshift([/GET https:\/\/cloud\.test\/v1\/runs/, () => ({ json: { runs: [{
       id: "r9", mochi_id: m.id, repo: "Louis-CFM/coucou", item_type: "pr", item_number: 12, item_title: "Fix", status: "done",
       started_at: new Date().toISOString(), finished_at: new Date().toISOString(), cost_usd: 0.12, turns: 4, text: "## Summary\nok",
@@ -201,5 +204,8 @@ describe("brain cloud", () => {
     st = await cloudStatus(config, deps());
     expect(st).toMatchObject({ signedIn: true, reachable: true, keyInCloud: true, installations: ["Louis-CFM"], month: { runs: 1, costUsd: 0.12, waiting: 1 } });
     expect(st.recent[0]).toMatchObject({ mochi: m.id, number: 12, title: "Fix", costUsd: 0.12, state: "waiting" });
+    expect(st.plan).toEqual({ plan: "byok", status: "active", renews_at: "2026-12-30T00:00:00.000Z", cancels: false, entitled: true, billing: true });
+    expect(st.plans.map(p => p.id)).toEqual(["free", "byok"]);
+    expect(await cloudBilling(config, "checkout", "byok", deps())).toBe("https://checkout.stripe.com/c/byok");
   });
 });

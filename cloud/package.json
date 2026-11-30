@@ -6,6 +6,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:init": "wrangler d1 execute coucou-cloud --remote --file schema.sql",
+    "stripe:setup": "node scripts/stripe-setup.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

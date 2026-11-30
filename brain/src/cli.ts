@@ -2268,6 +2268,23 @@ for (const [name, toCloud, what] of [["add", true, "Move a Mochi to the Cloud: t
     });
 }
 
+for (const [name, what, desc] of [["subscribe", "checkout", "Open Stripe Checkout for an offer (default: the Cloud with your key)"], ["billing", "portal", "Open Stripe's customer portal: card, invoices, cancel"]] as const) {
+  cloud
+    .command(name)
+    .description(desc)
+    .option("--plan <id>", "The offer (byok)", "byok")
+    .option("--json", "Output JSON (Coucou app): { url }, the app opens it")
+    .action(async (opts: { plan: string; json?: boolean }) => {
+      const { cloudBilling } = await import("./cloud-client.js");
+      try {
+        const url = await cloudBilling(loadConfig(), what, opts.plan);
+        if (opts.json) { console.log(JSON.stringify({ url })); return; }
+        console.log(url);
+        if (process.platform === "darwin") (await import("node:child_process")).spawnSync("open", [url]);
+      } catch (e) { fail(opts, e); }
+    });
+}
+
 cloud
   .command("pull")
   .description("Bring the Cloud's finished runs to the Mac now (brain mochi due does it every 15 minutes)")
