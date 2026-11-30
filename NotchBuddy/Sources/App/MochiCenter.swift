@@ -29,6 +29,8 @@ final class MochiCenter: ObservableObject {
         /// A repo Mochi's work, waiting for the click: its run (brain's key for it) and what it proposes
         var runT: String? = nil
         var proposal: BrainMochiProposal? = nil
+        /// Done in Coucou Cloud: the card says so
+        var cloud = false
     }
 
     /// The click on a proposal is being done (push, PR, post): the card shows it.
@@ -79,7 +81,7 @@ final class MochiCenter: ObservableObject {
     func check(announce: Bool) {
         var seen = UserDefaults.standard.dictionary(forKey: Self.lastSeenKey) as? [String: String] ?? [:]
         let dirs = (try? FileManager.default.contentsOfDirectory(at: Self.runsDir, includingPropertiesForKeys: nil)) ?? []
-        var fresh: (id: String, t: String, file: String, proposal: BrainMochiProposal?)?
+        var fresh: (id: String, t: String, file: String, proposal: BrainMochiProposal?, cloud: Bool)?
         for dir in dirs {
             let id = dir.lastPathComponent
             guard let text = try? String(contentsOf: dir.appendingPathComponent("runs.jsonl"), encoding: .utf8),
@@ -89,7 +91,7 @@ final class MochiCenter: ObservableObject {
             seen[id] = run.t
             // what a Mochi did on its own: its schedule, something on GitHub, a site that fell or came back
             if run.status == "ok", ["schedule", "github", "watch"].contains(run.trigger), let file = run.file, run.t > (fresh?.t ?? "") {
-                fresh = (id, run.t, file, run.proposal)
+                fresh = (id, run.t, file, run.proposal, run.cloud != nil)
             }
         }
         UserDefaults.standard.set(seen, forKey: Self.lastSeenKey)
@@ -97,7 +99,7 @@ final class MochiCenter: ObservableObject {
         let fm = Self.frontmatter(of: fresh.id)
         finished = Finished(id: fresh.id, name: fm["name"] ?? fresh.id, preview: Self.preview(of: fresh.file), file: fresh.file,
                             color: fm["color"].flatMap { $0.range(of: #"^#[0-9a-fA-F]{6}$"#, options: .regularExpression) != nil ? $0 : nil } ?? "#22D3EE",
-                            outfit: fm["outfit"] ?? "none", runT: fresh.t, proposal: fresh.proposal)
+                            outfit: fm["outfit"] ?? "none", runT: fresh.t, proposal: fresh.proposal, cloud: fresh.cloud)
         applyError = nil
         tryShow(attempts: 20)
     }
@@ -328,10 +330,18 @@ struct MochiResultCardView: View {
             CardBackground(wash: .custom(Color(hex: center.finished?.color ?? "#6366F1").opacity(0.5)))
             VStack(alignment: .leading, spacing: 6) {
                 if let f = center.finished {
-                    Text(Self.title(f))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color(hex: "#F1F2F4"))
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        if f.cloud {
+                            Image(systemName: "cloud.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(CloudBadge.tint)
+                                .help(String(localized: "hub.cloud.badge-help"))
+                        }
+                        Text(Self.title(f))
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color(hex: "#F1F2F4"))
+                            .lineLimit(1)
+                    }
                     Text(verbatim: center.applyError.map { String(format: String(localized: "mochi.proposal.failed %@"), $0) } ?? f.preview)
                         .font(.system(size: 11))
                         .foregroundColor(center.applyError == nil ? Color(hex: "#8E939C") : Color(hex: "#FF6B6B"))

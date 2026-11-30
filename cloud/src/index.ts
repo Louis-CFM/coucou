@@ -4,6 +4,7 @@
  *
  *   POST /github/webhook            GitHub App deliveries (signed)
  *   POST /v1/login                  a GitHub user token from the Mac → a Coucou token
+ *   GET  /v1/me                     who you are: login, key set or not, installations, Cloud Mochis
  *   PUT  /v1/anthropic-key          the user's Anthropic key, checked then sealed
  *   PUT  /v1/mochis                 the Mochis the user turned on in the Cloud
  *   GET  /v1/runs?since=ISO         the runs and their proposals
@@ -78,6 +79,12 @@ async function api(env: Env, req: Request, url: URL): Promise<Response> {
 
   const user = await authed(env, req);
   if (!user) return json({ error: "sign in from Coucou first" }, 401);
+
+  if (req.method === "GET" && url.pathname === "/v1/me") {
+    const inst = await env.DB.prepare("SELECT account FROM installations WHERE user_id = ?").bind(user.id).all<{ account: string }>();
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM mochis WHERE user_id = ?").bind(user.id).first<{ n: number }>();
+    return json({ login: user.login, has_key: !!user.anthropic_key, installations: (inst.results ?? []).map(i => i.account), mochis: n?.n ?? 0 });
+  }
 
   if (req.method === "PUT" && url.pathname === "/v1/anthropic-key") {
     const { key, language } = (await req.json()) as { key?: string; language?: string };

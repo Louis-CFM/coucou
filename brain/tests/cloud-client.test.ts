@@ -5,7 +5,7 @@ import path from "node:path";
 import type { BrainConfig } from "../src/config.js";
 import { addPreset, loadMochi, mochiStatuses, readRuns, runDue, setEnabled } from "../src/mochis.js";
 import type { Sh } from "../src/agents.js";
-import { cloudDecide, cloudKey, cloudLogin, cloudMove, cloudRuns, decideCloudRun, pullCloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
+import { cloudDecide, cloudKey, cloudLogin, cloudLoginFinish, cloudLoginStart, cloudMove, cloudRuns, cloudStatus, decideCloudRun, pullCloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
 
 let dir: string;
 let repo: string;
@@ -161,5 +161,31 @@ describe("brain cloud", () => {
     state = "discarded";
     expect(await pullCloudRuns(config, deps())).toEqual({ added: 0, updated: 1 });
     expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(0);
+  });
+
+  it("the app's way: the code first, then the wait; the status the Cloud page reads", async () => {
+    config.cloudUrl = "https://cloud.test";
+    config.cloudClientId = "Iv1.abc";
+    // not signed in: nothing to ask the Cloud, the Mochis still listed
+    const m = addPreset(config, "pr-reviewer", { repo });
+    const night = addPreset(config, "night-shift", { repo });
+    let st = await cloudStatus(config, deps());
+    expect(st).toMatchObject({ signedIn: false, reachable: false, url: "https://cloud.test", keyInCloud: false });
+    expect(st.mochis.find(x => x.id === m.id)).toMatchObject({ ready: true, cloud: false });
+    expect(st.mochis.find(x => x.id === night.id)).toMatchObject({ ready: false, reason: expect.stringContaining("PR") });
+
+    const code = await cloudLoginStart(config, {}, deps());
+    expect(code).toEqual({ deviceCode: "dc", userCode: "ABCD-1234", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 900 });
+    expect(await cloudLoginFinish(config, code, {}, deps())).toEqual({ login: "Louis-CFM", installations: ["Louis-CFM"] });
+
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/me/, () => ({ json: { login: "Louis-CFM", has_key: true, installations: ["Louis-CFM"], mochis: 1 } })]);
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/runs/, () => ({ json: { runs: [{
+      id: "r9", mochi_id: m.id, repo: "Louis-CFM/coucou", item_type: "pr", item_number: 12, item_title: "Fix", status: "done",
+      started_at: new Date().toISOString(), finished_at: new Date().toISOString(), cost_usd: 0.12, turns: 4, text: "## Summary\nok",
+      proposal: JSON.stringify({ type: "review", pr: 12, body: "## Summary\nok" }), proposal_state: "waiting", proposal_url: null, error: null }] } })]);
+    await pullCloudRuns(config, deps());
+    st = await cloudStatus(config, deps());
+    expect(st).toMatchObject({ signedIn: true, reachable: true, keyInCloud: true, installations: ["Louis-CFM"], month: { runs: 1, costUsd: 0.12, waiting: 1 } });
+    expect(st.recent[0]).toMatchObject({ mochi: m.id, number: 12, title: "Fix", costUsd: 0.12, state: "waiting" });
   });
 });

@@ -159,6 +159,7 @@ final class SettingsSearch: ObservableObject {
             // Mochis
             e("mochis.team", .mochisTeam, "hub.page.mochis-team", ["hub.mochis.run-now", "hub.mochis.turn-on"]),
             e("mochis.results", .mochisResults, "hub.page.mochis-results", ["hub.mochis.result"]),
+            e("mochis.cloud", .mochisCloud, "hub.page.mochis-cloud", ["hub.cloud.sign-in", "hub.cloud.step-key", "hub.cloud.in-cloud"]),
             e("memory.usage", .memoryUsage, "hub.page.memory-usage", ["hub.memory.usage.useful", "hub.memory.usage.never", "hub.memory.usage.archived"]),
             e("memory.settings", .memorySettings, "hub.page.memory-settings",
               ["hub.memory.settings.sources", "hub.memory.settings.depth", "hub.memory.settings.privacy",

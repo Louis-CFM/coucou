@@ -115,6 +115,8 @@ describe("Coucou Cloud", () => {
     expect(u.anthropic_key).toMatch(/^v1\./);
     expect(u.anthropic_key).not.toContain("sk-ant");
     expect(await env.DB.prepare("SELECT * FROM installations").first()).toEqual({ id: 77, user_id: 1, account: "Louis-CFM" });
+    const me = await call("/v1/me", { headers: { authorization: `Bearer ${token}` } });
+    expect(await me.json()).toEqual({ login: "Louis-CFM", has_key: true, installations: ["Louis-CFM"], mochis: 1 });
   });
 
   it("a PR starts a session on the user's key, on the PR's commit, with the diff; collected, the review waits for a click", async () => {
