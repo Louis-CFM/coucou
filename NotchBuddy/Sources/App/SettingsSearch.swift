@@ -2,7 +2,7 @@ import SwiftUI
 
 #if !APPSTORE
 
-// Search in the Coucou window: every setting of Flow, the notch and Mail, by its words in
+// Search in the Coucou window: every setting of Coucou (Flow, the notch, the agents, Mail…), by its words in
 // the app's language. A result opens its page, scrolls to its box and makes it glow.
 //
 // The index lists each box (a GroupBox of Settings, a card of a Flow or Mail page) with the
@@ -93,9 +93,9 @@ final class SettingsSearch: ObservableObject {
             e("flow.ai", .settings, "flow.ai.title", ["flow.prompt-mode", "flow.translate"]),
             e("flow.permission", .settings, "hub.settings.permission", ["flow.accessibility-open"]),
             e("flow.recognition", .settings, "hub.settings.recognition", ["Dictation language"]),
-            e("flow.summary", .settings, "hub.page.notes", ["notes.engine"]),
-            e("flow.app", .settings, "hub.settings.app", ["hub.settings.dock", "hub.settings.open-at-launch", "hub.settings.onboarding"]),
-            e("flow.privacy", .settings, "hub.settings.privacy", ["hub.settings.keep"]),
+            e("flow.summary", .notetakerSettings, "hub.page.notes", ["notes.engine"]),
+            e("flow.app", .app, "hub.settings.app", ["hub.settings.dock", "hub.settings.open-at-launch", "hub.settings.onboarding"]),
+            e("flow.privacy", .privacy, "hub.settings.privacy", ["hub.settings.keep"]),
             // Notch → General
             e("general.demo", .general, "demo.groupbox.title"),
             e("general.sound", .general, "Sound", ["Enable sounds", "Volume", "Open sounds folder", "Reload sounds"]),
@@ -105,32 +105,28 @@ final class SettingsSearch: ObservableObject {
                                                      "island.position.bottom-left", "island.position.bottom-right"]),
             e("general.vitals", .general, "vitals.title", ["vitals.toggle"]),
             e("general.hotkey", .general, "Hotkey", ["Show island with shortcut", "Shortcut"]),
-            e("general.startup", .general, "Startup", ["Launch at Mac startup"]),
-            e("general.update", .general, "update.settings.title"),
-            e("general.recap", .general, "Weekly recap",
+            e("general.startup", .app, "Startup", ["Launch at Mac startup"]),
+            e("general.update", .app, "update.settings.title"),
+            e("general.recap", .app, "Weekly recap",
               ["Keep a history of my coding sessions", "Hide project names in shared images", "Clear history"]),
-            e("general.language", .general, "Language", ["Restart Coucou"]),
-            e("general.iphone", .general, "iPhone", ["iphone.sync.toggle", "iphone.live-activity.toggle", "iphone.instruction.toggle"]),
-            e("general.android", .general, "Android phone", ["android.link.toggle", "android.link.details", "android.link.answers", "android.link.usage"]),
-            e("general.botan", .general, "Botan", ["botan.link.toggle"]),
-            // Notch → Mochi's room
-            e("room.settings", .room, "room.settings",
-              ["room.title", "room.enabled", "room.setting.door", "room.setting.weather", "room.setting.day-night"]),
-            e("room.tools", .room, "room.tools", ["Stripe", "GitHub", "Vercel", "n8n", "Cal.com"]),
+            e("general.language", .app, "Language", ["Restart Coucou"]),
+            e("general.iphone", .devices, "iPhone", ["iphone.sync.toggle", "iphone.live-activity.toggle", "iphone.instruction.toggle"]),
+            e("general.android", .devices, "Android phone", ["android.link.toggle", "android.link.details", "android.link.answers", "android.link.usage"]),
+            e("general.botan", .devices, "Botan", ["botan.link.toggle"]),
             // Notch → Active pills, Agents, Chat, Integrations
             e("pills.main", .pills, "settings.main-pill", ["Active pills"]),
-            e("agents.claude", .agents, "hooks.claude-code.title",
+            e("agents.claude", .agentClaude, "hooks.claude-code.title",
               ["Answer questions and permissions from terminal sessions in the notch"]),
-            e("agents.claude-desktop", .agents, "claude-desktop.chat.title"),
-            e("agents.gemini", .agents, "hooks.gemini.title"),
-            e("agents.antigravity", .agents, "hooks.antigravity.title"),
-            e("agents.codex", .agents, "hooks.codex.title"),
-            e("agents.copilot", .agents, "hooks.copilot.title"),
-            e("agents.muse", .agents, "hooks.muse.title"),
-            e("agents.opencode", .agents, "plugin.opencode.title"),
-            e("agents.amp", .agents, "plugin.amp.title"),
-            e("agents.hermes", .agents, "plugin.hermes.title", ["plugin.hermes.approvals"]),
-            e("agents.plan", .agents, "plan.title", ["plan.show-in-notch", "Show Codex plan in the notch"]),
+            e("agents.claude-desktop", .agentClaude, "claude-desktop.chat.title"),
+            e("agents.gemini", .agentGemini, "hooks.gemini.title"),
+            e("agents.antigravity", .agentAntigravity, "hooks.antigravity.title"),
+            e("agents.codex", .agentCodex, "hooks.codex.title"),
+            e("agents.copilot", .agentCopilot, "hooks.copilot.title"),
+            e("agents.muse", .agentMuse, "hooks.muse.title"),
+            e("agents.opencode", .agentOpenCode, "plugin.opencode.title"),
+            e("agents.amp", .agentAmp, "plugin.amp.title"),
+            e("agents.hermes", .agentHermes, "plugin.hermes.title", ["plugin.hermes.approvals"]),
+            e("agents.plan", .agentClaude, "plan.title", ["plan.show-in-notch", "Show Codex plan in the notch"]),
             e("chat.subscriptions", .chat, "chat.subscriptions.title", ["chat.subscriptions.use"]),
             e("chat.anthropic", .chat, "chat.anthropic-api.title", ["chat.model", "Anthropic", "Claude"]),
             e("chat.others", .chat, "chat.other-providers.title", ["Google AI", "OpenAI", "DeepSeek", "Gemini"]),
