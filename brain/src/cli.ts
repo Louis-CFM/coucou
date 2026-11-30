@@ -1624,6 +1624,14 @@ mochi
     const { runDue, runWatches } = await import("./mochis.js");
     const stamp = () => new Date().toISOString();
     for (const r of await runWatches(config)) console.log(`${stamp()} watch ${r.file ?? ""}`);
+    // what the Cloud did while the Mac was away, once signed in
+    const { pullCloudRuns, readCloudConfig } = await import("./cloud-client.js");
+    if (readCloudConfig(config)) {
+      try {
+        const p = await pullCloudRuns(config);
+        if (p.added || p.updated) console.log(`${stamp()} cloud · ${p.added} run(s), ${p.updated} update(s)`);
+      } catch (e) { console.log(`${stamp()} cloud · ${(e as Error).message}`); }
+    }
     // the GitHub Mochis say what they did even when they had nothing to do; the others only when they ran
     const noted = new Set<string>();
     const ran = runDue(config, {
@@ -1677,8 +1685,9 @@ mochi
   .action(async (id: string, t: string, opts: { json?: boolean }) => {
     const config = loadConfig();
     const { applyMochiProposal } = await import("./mochis.js");
+    const { decideCloudRun } = await import("./cloud-client.js");
     try {
-      const st = applyMochiProposal(config, id, t);
+      const st = (await decideCloudRun(config, id, t, true)) ?? applyMochiProposal(config, id, t);
       if (opts.json) { console.log(JSON.stringify(st)); return; }
       console.log(st.state === "applied" ? `✓ ${st.url ?? "fait"}` : `✗ ${st.error ?? st.state}`);
     } catch (e) {
@@ -1694,8 +1703,9 @@ mochi
   .action(async (id: string, t: string, opts: { json?: boolean }) => {
     const config = loadConfig();
     const { discardMochiProposal } = await import("./mochis.js");
+    const { decideCloudRun } = await import("./cloud-client.js");
     try {
-      const st = discardMochiProposal(config, id, t);
+      const st = (await decideCloudRun(config, id, t, false)) ?? discardMochiProposal(config, id, t);
       if (opts.json) { console.log(JSON.stringify(st)); return; }
       console.log("✓ abandonné");
     } catch (e) {
@@ -2197,6 +2207,17 @@ for (const [name, toCloud, what] of [["add", true, "Move a Mochi to the Cloud: t
       } catch (e) { console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; }
     });
 }
+
+cloud
+  .command("pull")
+  .description("Bring the Cloud's finished runs to the Mac now (brain mochi due does it every 15 minutes)")
+  .action(async () => {
+    const { pullCloudRuns } = await import("./cloud-client.js");
+    try {
+      const p = await pullCloudRuns(loadConfig());
+      console.log(`✓ ${p.added} run(s) du Cloud ajouté(s), ${p.updated} mis à jour`);
+    } catch (e) { console.error(`✗ ${(e as Error).message}`); process.exitCode = 1; }
+  });
 
 cloud
   .command("runs")

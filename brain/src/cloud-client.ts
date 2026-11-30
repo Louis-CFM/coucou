@@ -10,7 +10,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { BrainConfig } from "./config.js";
 import { githubRepo, realSh, type Sh } from "./agents.js";
-import { loadMochi, loadMochis, readApiKey, setCloud, type Mochi } from "./mochis.js";
+import { appendRun, loadMochi, loadMochis, mochiStateDir, readApiKey, readRuns, setCloud, type Mochi, type MochiRun } from "./mochis.js";
+import { readProposalStates, setProposalState, type ProposalState } from "./agents.js";
 import { expandHome } from "./utils.js";
 
 export interface CloudConfig { url: string; clientId: string; login?: string }
@@ -142,7 +143,8 @@ export async function cloudMove(config: BrainConfig, id: string, toCloud: boolea
 
 export interface CloudRunRow {
   id: string; mochi_id: string; repo: string; item_type: string; item_number: number | null; item_title: string | null;
-  status: string; started_at: string; cost_usd: number | null; turns: number | null; text: string | null;
+  status: string; started_at: string; finished_at?: string | null; cost_usd: number | null; turns: number | null;
+  active_seconds?: number | null; text: string | null;
   proposal: string | null; proposal_state: string | null; proposal_url: string | null; error: string | null;
 }
 
@@ -152,4 +154,87 @@ export async function cloudRuns(config: BrainConfig, deps: ClientDeps = {}, sinc
 
 export async function cloudDecide(config: BrainConfig, runId: string, apply: boolean, deps: ClientDeps = {}): Promise<{ url?: string }> {
   return cloudCall(config, deps, "POST", `/v1/runs/${encodeURIComponent(runId)}/${apply ? "apply" : "discard"}`);
+}
+
+// ── The Cloud's runs, on the Mac ──────────────────────────────────────────────
+
+interface Pulled { runs: Record<string, { mochi: string; t: string }> }
+
+function pulledPath(config: BrainConfig): string {
+  return path.join(expandHome(config.brainPath), ".state", "cloud", "pulled.json");
+}
+function readPulled(config: BrainConfig): Pulled {
+  try { return JSON.parse(fs.readFileSync(pulledPath(config), "utf8")) as Pulled; } catch { return { runs: {} }; }
+}
+
+const stampOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}_` +
+  `${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
+
+/**
+ * Bring the Cloud's finished runs to the Mac, written like the Mac's own runs (runs.jsonl and a
+ * Markdown result): the notch announces them, Results lists them, Read opens them, and the click
+ * goes back through the Cloud. A click made elsewhere (`brain cloud post`) updates the state here.
+ * Run by `brain mochi due` (launchd, every 15 minutes) once signed in.
+ */
+export async function pullCloudRuns(config: BrainConfig, deps: ClientDeps = {}): Promise<{ added: number; updated: number }> {
+  const runs = await cloudRuns(config, deps);
+  const pulled = readPulled(config);
+  let added = 0, updated = 0;
+  for (const r of [...runs].reverse()) {
+    if (r.status !== "done" && r.status !== "failed") continue;
+    const known = pulled.runs[r.id];
+    if (known) {
+      // the click may have been made elsewhere
+      const remote = r.proposal_state;
+      const local = readProposalStates(config, known.mochi)[known.t]?.state;
+      if (remote && remote !== "waiting" && remote !== local) {
+        setProposalState(config, known.mochi, known.t, { state: remote as ProposalState["state"], ...(r.proposal_url ? { url: r.proposal_url } : {}) });
+        updated++;
+      }
+      continue;
+    }
+    const finished = new Date(r.finished_at ?? r.started_at);
+    const t = finished.toISOString();
+    const dir = mochiStateDir(config, r.mochi_id);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${stampOf(finished)}_cloud.md`);
+    if (r.text) fs.writeFileSync(file, r.text + "\n", "utf8");
+    const proposal = r.proposal && r.proposal_state === "waiting" ? JSON.parse(r.proposal) : undefined;
+    const run: MochiRun = {
+      t, trigger: "github", status: r.status === "done" ? "ok" : "error",
+      ms: Math.round((r.active_seconds ?? 0) * 1000),
+      ...(r.item_number ? { item: { type: r.item_type as "pr", number: r.item_number, title: r.item_title ?? "", url: `https://github.com/${r.repo}/pull/${r.item_number}` } } : {}),
+      ...(proposal ? { proposal } : {}),
+      ...(r.text ? { file } : {}),
+      ...(r.error ? { error: r.error } : {}),
+      ...(r.cost_usd !== null ? { usage: { costUsd: r.cost_usd, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, turns: r.turns ?? 0 } } : {}),
+      cloud: r.id,
+    };
+    appendRun(config, r.mochi_id, run);
+    if (r.proposal && r.proposal_state && r.proposal_state !== "waiting") {
+      setProposalState(config, r.mochi_id, t, { state: r.proposal_state as ProposalState["state"], ...(r.proposal_url ? { url: r.proposal_url } : {}) });
+    }
+    pulled.runs[r.id] = { mochi: r.mochi_id, t };
+    added++;
+  }
+  fs.mkdirSync(path.dirname(pulledPath(config)), { recursive: true });
+  fs.writeFileSync(pulledPath(config), JSON.stringify(pulled), "utf8");
+  return { added, updated };
+}
+
+/** The click on a run that came from the Cloud: done by the Cloud, as the Coucou Cloud app. */
+export async function decideCloudRun(config: BrainConfig, id: string, t: string, apply: boolean, deps: ClientDeps = {}): Promise<ProposalState | null> {
+  const run = readRuns(config, id).find(r => r.t === t && r.cloud);
+  if (!run?.cloud) return null;
+  try {
+    const r = await cloudDecide(config, run.cloud, apply, deps);
+    const st: ProposalState = apply ? { state: "applied", ...(r.url ? { url: r.url } : {}) } : { state: "discarded" };
+    setProposalState(config, id, t, st);
+    return st;
+  } catch (e) {
+    const st: ProposalState = { state: "failed", error: (e as Error).message.slice(0, 300) };
+    if (apply) setProposalState(config, id, t, st);
+    return st;
+  }
 }

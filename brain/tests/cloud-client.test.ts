@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { BrainConfig } from "../src/config.js";
-import { addPreset, loadMochi, runDue, setEnabled } from "../src/mochis.js";
+import { addPreset, loadMochi, mochiStatuses, readRuns, runDue, setEnabled } from "../src/mochis.js";
 import type { Sh } from "../src/agents.js";
-import { cloudDecide, cloudKey, cloudLogin, cloudMove, cloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
+import { cloudDecide, cloudKey, cloudLogin, cloudMove, cloudRuns, decideCloudRun, pullCloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
 
 let dir: string;
 let repo: string;
@@ -111,5 +111,51 @@ describe("brain cloud", () => {
     await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
     expect((await cloudRuns(config, deps()))[0]).toMatchObject({ id: "r1", proposal_state: "waiting" });
     expect(await cloudDecide(config, "r1", true, deps())).toEqual({ url: "https://github.com/x#review" });
+  });
+
+  it("brings the Cloud's runs to the Mac like its own: the notch, Results and the click work as for a local run", async () => {
+    await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
+    const m = addPreset(config, "pr-reviewer", { repo });
+    let remote = [{
+      id: "r1", mochi_id: m.id, repo: "Louis-CFM/coucou", item_type: "pr", item_number: 1198, item_title: "cloud: deploy notes",
+      status: "done", started_at: "2026-11-30T02:12:00.000Z", finished_at: "2026-11-30T02:13:10.000Z", cost_usd: 0.11, turns: 5, active_seconds: 48,
+      text: "## Summary\nGood.", proposal: JSON.stringify({ type: "review", pr: 1198, body: "## Summary\nGood." }), proposal_state: "waiting", proposal_url: null, error: null,
+    }, {
+      id: "r0", mochi_id: m.id, repo: "Louis-CFM/coucou", item_type: "pr", item_number: 1199, item_title: "x", status: "running",
+      started_at: "2026-11-30T02:13:00.000Z", cost_usd: null, turns: null, text: null, proposal: null, proposal_state: null, proposal_url: null, error: null,
+    }];
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/runs/, () => ({ json: { runs: remote } })]);
+
+    expect(await pullCloudRuns(config, deps())).toEqual({ added: 1, updated: 0 });
+    const run = readRuns(config, m.id).at(-1)!;
+    expect(run).toMatchObject({ t: "2026-11-30T02:13:10.000Z", trigger: "github", status: "ok", cloud: "r1", ms: 48000,
+      item: { type: "pr", number: 1198 }, proposal: { type: "review", pr: 1198 }, usage: { costUsd: 0.11, turns: 5 } });
+    expect(fs.readFileSync(run.file!, "utf8")).toContain("## Summary");
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(1);
+
+    // pulled once only
+    expect(await pullCloudRuns(config, deps())).toEqual({ added: 0, updated: 0 });
+
+    // the click from the notch goes through the Cloud
+    answers.unshift([/POST https:\/\/cloud\.test\/v1\/runs\/r1\/apply/, () => ({ json: { url: "https://github.com/Louis-CFM/coucou/pull/1198#review" } })]);
+    expect(await decideCloudRun(config, m.id, run.t, true, deps())).toMatchObject({ state: "applied", url: "https://github.com/Louis-CFM/coucou/pull/1198#review" });
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(0);
+    // a local run isn't the Cloud's business
+    expect(await decideCloudRun(config, m.id, "2026-01-01T00:00:00.000Z", true, deps())).toBeNull();
+  });
+
+  it("a click made elsewhere (brain cloud discard) reaches the Mac at the next pull", async () => {
+    await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
+    const m = addPreset(config, "pr-reviewer", { repo });
+    const base = { id: "r2", mochi_id: m.id, repo: "Louis-CFM/coucou", item_type: "pr", item_number: 7, item_title: "t", status: "done",
+      started_at: "2026-11-30T03:00:00.000Z", finished_at: "2026-11-30T03:01:00.000Z", cost_usd: 0.1, turns: 3, text: "## Summary\nok",
+      proposal: JSON.stringify({ type: "review", pr: 7, body: "## Summary\nok" }), proposal_url: null, error: null };
+    let state = "waiting";
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/runs/, () => ({ json: { runs: [{ ...base, proposal_state: state }] } })]);
+    await pullCloudRuns(config, deps());
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(1);
+    state = "discarded";
+    expect(await pullCloudRuns(config, deps())).toEqual({ added: 0, updated: 1 });
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(0);
   });
 });
