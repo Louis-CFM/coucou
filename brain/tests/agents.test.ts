@@ -9,7 +9,7 @@ import {
   presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, usageSummary, type RepoRunner,
 } from "../src/mochis.js";
 import {
-  applyProposal, checkRepo, githubRepo, prDiff, realSh, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
+  applyProposal, checkRepo, githubRepo, prDiff, realSh, turnLimit, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
 } from "../src/agents.js";
 import { PRESETS } from "../src/presets.js";
 
@@ -287,6 +287,31 @@ describe("repo Mochis", () => {
     const prompt = repoPrompt(config, { instructions: "Review", item, diff: d });
     expect(prompt).toMatch(/# Le diff de la PR[\s\S]*\+export const a = 2;/);
     expect(repoPrompt(config, { instructions: "Review", item })).not.toContain("# Le diff de la PR");
+  });
+
+  it("a review stops after 25 turns and still gives its report, with tests limited to what the PR touches", () => {
+    const item = { type: "pr" as const, key: "pr#1148@a", number: 1148, title: "Android", body: "" };
+    const calls: string[][] = [];
+    const answers = [
+      { status: 1, stdout: JSON.stringify({ subtype: "error_max_turns", is_error: true, session_id: "s9", total_cost_usd: 0.3, num_turns: 25 }) },
+      { status: 0, stdout: JSON.stringify({ result: "## Summary\nNo JDK here, read the code.\n## Problems\nNone.", session_id: "s9", total_cost_usd: 0.02, num_turns: 1 }) },
+    ];
+    const sh: Sh = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (cmd !== "claude") return { status: 0, stdout: "", stderr: "" };
+      return { ...answers.shift()!, stderr: "" };
+    };
+    const out = runInRepo({ config, id: "pr-reviewer", name: "PR Reviewer", repo, instructions: "Review", tools: "read", model: "sonnet",
+      item, stamp: "s", system: "", env: {}, sh });
+    expect(out.proposal).toEqual({ type: "review", pr: 1148, body: "## Summary\nNo JDK here, read the code.\n## Problems\nNone." });
+    expect(out.usage!.costUsd).toBeCloseTo(0.32);
+    const [first, again] = calls.filter(c => c[0] === "claude");
+    expect(first![first!.indexOf("--max-turns") + 1]).toBe("25");
+    expect(again![again!.indexOf("--max-turns") + 1]).toBe("3");
+    expect(again![again!.indexOf("--resume") + 1]).toBe("s9");
+    expect(turnLimit("write")).toBeGreaterThan(turnLimit("read"));
+    expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/# Les tests[\s\S]*une seule fois[\s\S]*sans rien installer/);
+    expect(repoPrompt(config, { instructions: "Fix", item: { type: "issue", key: "issue#1", number: 1, title: "Bug", body: "" } })).not.toContain("# Les tests");
   });
 
   it("a run keeps what it cost, summed over its questions to Claude Code", () => {

@@ -224,6 +224,14 @@ export function addUsage(a: RunUsage | undefined, b: RunUsage | undefined): RunU
   };
 }
 
+/**
+ * How far a run may go. A review only reads and runs tests: 25 turns and 20 minutes are plenty, and
+ * past that it was going in circles (the same test suite twice, a toolchain that isn't there). A Mochi
+ * that writes code gets more room. Out of turns, it is asked for its report with what it has.
+ */
+export function turnLimit(tools: "write" | "read"): number { return tools === "write" ? 80 : 25; }
+export function timeLimitMs(tools: "write" | "read"): number { return (tools === "write" ? 60 : 20) * 60_000; }
+
 /** What the repo Mochi may use: no network, no gh, no push. */
 export function toolFlags(tools: "write" | "read"): string[] {
   const allowed = tools === "write" ? "Read,Edit,Write,Glob,Grep,Bash" : "Read,Glob,Grep,Bash";
@@ -290,6 +298,11 @@ export function repoPrompt(config: BrainConfig, input: Pick<RepoRunInput, "instr
     "# Le travail",
     what,
     ...(input.diff ? ["# Le diff de la PR", input.diff] : []),
+    ...(it.type === "pr" ? ["# Les tests", [
+      "- Ne lance que les tests de la partie du dépôt que la PR touche (vois la liste des fichiers), et une seule fois : pas toute la suite d'un autre langage.",
+      "- S'il manque un outil pour les lancer (JDK, Xcode, Rust, une dépendance), dis-le en une ligne dans ton compte rendu et relis le code sans rien installer.",
+      "- Ne relance pas une commande qui a déjà réussi.",
+    ].join("\n")] : []),
     "# Ce que ma mémoire sait qui s'y rapporte",
     relatedMemory(config, it),
     "# Règles",
@@ -360,27 +373,28 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
 
   let usage: RunUsage | undefined;
   try {
-    const ask = (prompt: string, resume?: string) => {
+    const ask = (prompt: string, resume?: string, maxTurns = turnLimit(input.tools)) => {
       const r = sh("claude", [
         "--print", "--output-format", "json", "--model", input.model,
         ...(resume ? ["--resume", resume] : []),
+        "--max-turns", String(maxTurns),
         "--append-system-prompt", input.system,
         ...toolFlags(input.tools),
-      ], { cwd: wt, input: prompt, timeout: 60 * 60_000, env: input.env });
-      if (r.status !== 0) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr || r.stdout).slice(0, 300)}`);
-      try {
-        const j = JSON.parse(r.stdout) as { result?: unknown; session_id?: unknown };
-        usage = addUsage(usage, usageOf(j));
-        return { text: String(j.result ?? "").trim(), session: typeof j.session_id === "string" ? j.session_id : undefined };
-      } catch {
-        return { text: r.stdout.trim(), session: undefined };
-      }
+      ], { cwd: wt, input: prompt, timeout: timeLimitMs(input.tools), env: input.env });
+      let j: { result?: unknown; session_id?: unknown; subtype?: unknown } | null = null;
+      try { j = JSON.parse(r.stdout); } catch { /* below */ }
+      // Out of turns is not a failure: the session is kept, and the report is asked for once more.
+      const outOfTurns = j?.subtype === "error_max_turns";
+      if (r.status !== 0 && !outOfTurns) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr || r.stdout).slice(0, 300)}`);
+      if (!j) return { text: r.stdout.trim(), session: undefined };
+      usage = addUsage(usage, usageOf(j));
+      return { text: outOfTurns ? "" : String(j.result ?? "").trim(), session: typeof j.session_id === "string" ? j.session_id : undefined };
     };
     const diff = item.type === "pr" ? prDiff(sh, wt, base) : "";
     let { text: summary, session } = ask(repoPrompt(input.config, { ...input, diff }));
     // Its last message is what gets posted. When that isn't the report (a line about a command that
     // finished in the background, say), it is asked for the whole report once more; then it gives up.
-    if (!looksLikeReport(summary) && session) summary = ask(REPORT_AGAIN, session).text;
+    if (!looksLikeReport(summary) && session) summary = ask(REPORT_AGAIN, session, 3).text;
     if (!looksLikeReport(summary)) {
       throw new UsageError(usage, `pas de compte rendu complet, rien n'est proposé : « ${summary.replace(/\s+/g, " ").slice(0, 120)} »`);
     }
