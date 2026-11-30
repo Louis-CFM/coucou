@@ -42,6 +42,7 @@ final class MusicController: ObservableObject {
     // Coalesce volume drags to one Apple Event every 120 ms
     private var pendingVolume: Int?
     private var volumeTask: Task<Void, Never>?
+    private var isInitialized = false
 
     private var isPillActive: Bool {
         AppState.shared.activeIntegrations.contains(Self.pillId)
@@ -129,6 +130,7 @@ final class MusicController: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+        isInitialized = true
     }
 
     // MARK: - Private helpers
@@ -148,7 +150,7 @@ final class MusicController: ObservableObject {
             anchor(position(at: Date()))
         }
         AppState.shared.musicPlaying = playing
-        CompactNowPlaying.syncLayout()
+        if isInitialized { CompactNowPlaying.syncLayout() }
         // Reveal only on transition from not-playing → playing
         if playing && !wasPlaying {
             NotificationCenter.default.post(name: .musicReveal, object: nil)
@@ -431,7 +433,7 @@ final class MusicController: ObservableObject {
         AppState.shared.musicPlaying = false
         anchor(0)
         syncTaskName()
-        CompactNowPlaying.syncLayout()
+        if isInitialized { CompactNowPlaying.syncLayout() }
     }
 
     private func syncTaskName() {
