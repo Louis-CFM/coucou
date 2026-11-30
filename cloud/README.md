@@ -36,43 +36,60 @@ not here. It keeps no logs (`observability` off).
 
 ## Deploy (once)
 
-1. **GitHub App**: github.com → Settings → Developer settings → GitHub Apps → New.
+In order: the Worker first (the GitHub App needs its address), then the
+webhook secret, the app, its key, and the Mac. From this folder, on a Mac.
+
+1. **The Worker**, on Cloudflare:
+   ```
+   npm install
+   npx wrangler login
+   npx wrangler d1 create coucou-cloud     # its database_id goes in wrangler.toml
+   npm run db:init
+   npx wrangler deploy                      # prints https://coucou-cloud.<you>.workers.dev
+   openssl rand -base64 32 | npx wrangler secret put KEY_ENCRYPTION_KEY
+   ```
+2. **The webhook secret.** This command makes it, sends it to Cloudflare and
+   leaves it in the clipboard for step 3, without printing it:
+   ```
+   S=$(openssl rand -hex 32); printf %s "$S" | pbcopy; printf %s "$S" | npx wrangler secret put GITHUB_WEBHOOK_SECRET; unset S
+   ```
+   Running it again is fine as long as the secret that ends up in the app
+   (step 3) comes from the last run.
+3. **The GitHub App**: github.com → Settings → Developer settings → GitHub Apps → New.
    - Name: "Coucou Cloud". Homepage: the repo URL.
    - Webhook URL: `https://coucou-cloud.<you>.workers.dev/github/webhook`.
-     Webhook secret: a long random string (keep it for step 3).
+     Webhook secret: paste it (Cmd+V). Afterwards, `pbcopy < /dev/null`
+     clears the clipboard.
    - Permissions:
      - Repository → Pull requests: Read and write;
      - Contents: Read-only;
      - Metadata: Read-only.
    - Events: Pull request.
    - Enable Device Flow, so the Mac can sign in.
-   - Create it, note the **App ID** and the **Client ID**.
-   - Make a private key: the app's **Credentials** tab → **Key pairs** → **New key**
-     (a `.pem` download).
-2. The key goes to Cloudflare in PKCS#8, which WebCrypto reads, without an
-   intermediate file. Run this once the Worker exists (step 4 creates it):
+   - Only on this account, for now.
+   - Create it, and put its **App ID** in `GITHUB_APP_ID` in `wrangler.toml`.
+     Note its **Client ID** for step 6.
+4. **The app's private key.** On the app's page: **Credentials → Key pairs →
+   New key**. A `<app>.<date>.private-key.pem` file downloads. It goes to
+   Cloudflare in PKCS#8, which WebCrypto reads, with no intermediate file. The
+   download is deleted only if both conversion and upload worked:
    ```
-   f=$(ls -t ~/Downloads/*.pem | head -1); [ -n "$f" ] && openssl pkcs8 -topk8 -nocrypt -in "$f" | npx wrangler secret put GITHUB_APP_PRIVATE_KEY && rm "$f"
+   set -o pipefail; f=$(ls -t ~/Downloads/*private-key.pem 2>/dev/null | head -1); [ -n "$f" ] && openssl pkcs8 -topk8 -nocrypt -in "$f" | npx wrangler secret put GITHUB_APP_PRIVATE_KEY && rm "$f"
    ```
-3. In this folder:
+   Then deploy again, so the App ID is taken: `npx wrangler deploy`.
+5. **Install the app** on the repositories the Mochis should watch. Check it:
+   the app's **Advanced** tab lists the deliveries, with a green tick when the
+   Worker took them. A 401 means the two webhook secrets differ: run step 2
+   again, then paste the new secret into the app (General → Webhook → Change
+   secret).
+6. **The Mac**:
    ```
-   npm install
-   npx wrangler login
-   npx wrangler d1 create coucou-cloud        # paste the database_id into wrangler.toml
-   npm run db:init
-   openssl rand -base64 32 | npx wrangler secret put KEY_ENCRYPTION_KEY
+   brain cloud login --url https://coucou-cloud.<you>.workers.dev --client-id <Client ID>
+   brain cloud key
+   brain cloud add pr-reviewer
    ```
-   The webhook secret: make it once, send it to Cloudflare and keep it in the
-   clipboard for the app's form, without printing it.
-   ```
-   S=$(openssl rand -hex 32); printf %s "$S" | pbcopy; printf %s "$S" | npx wrangler secret put GITHUB_WEBHOOK_SECRET; unset S
-   ```
-   Run it only once: a second run makes a new secret, and GitHub's no longer
-   matches. To check, the app's **Advanced** tab lists the deliveries with a
-   green tick when the Worker took them (a 401 means the secrets differ).
-   Put the App ID in `GITHUB_APP_ID` in `wrangler.toml`.
-4. Deploy: `npx wrangler deploy`. `curl https://coucou-cloud.<you>.workers.dev/` answers "Coucou Cloud".
-5. Install the app on the repositories the Mochis should watch.
+   The next pull request is reviewed in the Cloud. `brain cloud runs` lists it
+   a minute or two later.
 
 ## API (for the Mac)
 
