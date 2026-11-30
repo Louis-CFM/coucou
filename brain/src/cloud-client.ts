@@ -64,43 +64,63 @@ async function cloudCall(config: BrainConfig, deps: ClientDeps, method: string, 
   return j;
 }
 
-/**
- * Sign in with the GitHub App's device flow: a code to type on github.com, then the Cloud swaps the
- * GitHub token for its own. The GitHub token is not kept.
- */
-export async function cloudLogin(config: BrainConfig, input: { url: string; clientId: string }, deps: ClientDeps = {}): Promise<{ login: string; installations: string[] }> {
-  const f = deps.fetch ?? fetch;
-  const say = deps.say ?? console.error;
-  const sleep = deps.sleep ?? ((ms: number) => new Promise(r => setTimeout(r, ms)));
-  const form = (o: Record<string, string>) => ({ method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(o).toString() });
+export interface DeviceCode { deviceCode: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
 
-  const code = await (await f("https://github.com/login/device/code", form({ client_id: input.clientId }))).json() as
+const form = (o: Record<string, string>) => ({ method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(o).toString() });
+
+function cloudTarget(config: BrainConfig, input: { url?: string; clientId?: string }): { url: string; clientId: string } {
+  const url = (input.url ?? config.cloudUrl ?? readCloudConfig(config)?.url ?? "").replace(/\/+$/, "");
+  const clientId = input.clientId ?? config.cloudClientId ?? readCloudConfig(config)?.clientId ?? "";
+  if (!url || !clientId) throw new Error("adresse du Cloud ou client id manquant (--url, --client-id)");
+  return { url, clientId };
+}
+
+/** First half of the device flow: the code to type on github.com (the app shows it, the terminal prints it). */
+export async function cloudLoginStart(config: BrainConfig, input: { url?: string; clientId?: string } = {}, deps: ClientDeps = {}): Promise<DeviceCode> {
+  const { clientId } = cloudTarget(config, input);
+  const code = await (await (deps.fetch ?? fetch)("https://github.com/login/device/code", form({ client_id: clientId }))).json() as
     { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number; error?: string };
   if (!code.device_code) throw new Error(`GitHub : ${code.error ?? "pas de code"}`);
-  say(`Ouvre ${code.verification_uri} et tape le code : ${code.user_code}`);
-  if (process.platform === "darwin" && !deps.fetch) spawnSync("open", [code.verification_uri]);
+  return { deviceCode: code.device_code, userCode: code.user_code, verificationUri: code.verification_uri, interval: code.interval ?? 5, expiresIn: code.expires_in ?? 900 };
+}
 
-  let interval = Math.max(code.interval ?? 5, 1) * 1000;
-  const deadline = Date.now() + (code.expires_in ?? 900) * 1000;
+/**
+ * Second half: wait until the code is typed, then the Cloud swaps the GitHub token for its own
+ * (in the Keychain). The GitHub token is not kept.
+ */
+export async function cloudLoginFinish(config: BrainConfig, code: Pick<DeviceCode, "deviceCode" | "interval" | "expiresIn">,
+  input: { url?: string; clientId?: string } = {}, deps: ClientDeps = {}): Promise<{ login: string; installations: string[] }> {
+  const { url, clientId } = cloudTarget(config, input);
+  const f = deps.fetch ?? fetch;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise(r => setTimeout(r, ms)));
+  let interval = Math.max(code.interval, 1) * 1000;
+  const deadline = Date.now() + code.expiresIn * 1000;
   let ghToken = "";
   while (!ghToken && Date.now() < deadline) {
     await sleep(interval);
     const t = await (await f("https://github.com/login/oauth/access_token", form({
-      client_id: input.clientId, device_code: code.device_code, grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      client_id: clientId, device_code: code.deviceCode, grant_type: "urn:ietf:params:oauth:grant-type:device_code",
     }))).json() as { access_token?: string; error?: string; interval?: number };
     if (t.access_token) ghToken = t.access_token;
     else if (t.error === "slow_down") interval = (t.interval ?? interval / 1000 + 5) * 1000;
     else if (t.error && t.error !== "authorization_pending") throw new Error(`GitHub : ${t.error}`);
   }
-  if (!ghToken) throw new Error("GitHub : le code a expiré, relance « brain cloud login »");
+  if (!ghToken) throw new Error("GitHub : le code a expiré, recommence");
 
-  const url = input.url.replace(/\/+$/, "");
   const res = await f(`${url}/v1/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ github_token: ghToken }) });
   const j = await res.json() as { token?: string; login?: string; installations?: string[]; error?: string };
   if (!res.ok || !j.token) throw new Error(`Cloud : ${j.error ?? res.status}`);
   (deps.store ?? keychainStore).write(j.token);
-  writeCloudConfig(config, { url, clientId: input.clientId, login: j.login });
+  writeCloudConfig(config, { url, clientId, login: j.login });
   return { login: j.login ?? "?", installations: j.installations ?? [] };
+}
+
+/** Both halves, for the terminal: prints the code, opens the page on a Mac, waits. */
+export async function cloudLogin(config: BrainConfig, input: { url?: string; clientId?: string } = {}, deps: ClientDeps = {}): Promise<{ login: string; installations: string[] }> {
+  const code = await cloudLoginStart(config, input, deps);
+  (deps.say ?? console.error)(`Ouvre ${code.verificationUri} et tape le code : ${code.userCode}`);
+  if (process.platform === "darwin" && !deps.fetch) spawnSync("open", [code.verificationUri]);
+  return cloudLoginFinish(config, code, input, deps);
 }
 
 /** Hand the Cloud the Anthropic key from the Keychain (`brain mochi key`): the Cloud checks it, then seals it. */
@@ -240,4 +260,63 @@ export async function decideCloudRun(config: BrainConfig, id: string, t: string,
     if (apply) setProposalState(config, id, t, st);
     return st;
   }
+}
+
+// ── What the app shows ────────────────────────────────────────────────────────
+
+export interface CloudStatus {
+  signedIn: boolean;
+  login: string | null;
+  url: string | null;
+  installUrl: string | null;
+  /** The Cloud answered (false: offline, or the token was refused) */
+  reachable: boolean;
+  installations: string[];
+  keyInCloud: boolean;
+  error?: string;
+  mochis: { id: string; name: string; color: string; outfit: string; repo: string | null; on: string; enabled: boolean; cloud: boolean; ready: boolean; reason?: string }[];
+  month: { runs: number; costUsd: number; waiting: number };
+  recent: { mochi: string; name: string; color: string; outfit: string; t: string; number: number | null; title: string; costUsd: number | null; status: string; state: string | null; file: string | null }[];
+}
+
+/** Everything the Cloud page needs, in one call (`brain cloud status --json`). Never throws. */
+export async function cloudStatus(config: BrainConfig, deps: ClientDeps = {}, now = new Date()): Promise<CloudStatus> {
+  const c = readCloudConfig(config);
+  const signedIn = !!c && !!(deps.store ?? keychainStore).read();
+  const out: CloudStatus = {
+    signedIn, login: c?.login ?? null, url: c?.url ?? config.cloudUrl ?? null, installUrl: config.cloudInstallUrl ?? null,
+    reachable: false, installations: [], keyInCloud: false, mochis: [], month: { runs: 0, costUsd: 0, waiting: 0 }, recent: [],
+  };
+  if (signedIn) {
+    try {
+      const me = await cloudCall(config, deps, "GET", "/v1/me");
+      out.reachable = true;
+      out.installations = me.installations ?? [];
+      out.keyInCloud = !!me.has_key;
+      out.login = me.login ?? out.login;
+    } catch (e) { out.error = (e as Error).message; }
+  }
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const all: CloudStatus["recent"] = [];
+  for (const m of loadMochis(config)) {
+    const why = cloudReady(m);
+    out.mochis.push({
+      id: m.id, name: m.name, color: m.color, outfit: m.outfit, repo: m.repo ? path.basename(m.repo) : null, on: m.on,
+      enabled: m.enabled, cloud: m.cloud, ready: !why, ...(why ? { reason: why } : {}),
+    });
+    const states = readProposalStates(config, m.id);
+    for (const r of readRuns(config, m.id).filter(r => r.cloud)) {
+      const state = r.proposal ? (states[r.t]?.state ?? "waiting") : null;
+      if (Date.parse(r.t) >= monthStart) {
+        out.month.runs++;
+        out.month.costUsd += r.usage?.costUsd ?? 0;
+      }
+      if (state === "waiting") out.month.waiting++;
+      all.push({ mochi: m.id, name: m.name, color: m.color, outfit: m.outfit, t: r.t, number: r.item?.number ?? null, title: r.item?.title ?? "",
+        costUsd: r.usage?.costUsd ?? null, status: r.status, state, file: r.file ?? null });
+    }
+  }
+  out.month.costUsd = Math.round(out.month.costUsd * 100) / 100;
+  out.recent = all.sort((a, b) => b.t.localeCompare(a.t)).slice(0, 10);
+  return out;
 }

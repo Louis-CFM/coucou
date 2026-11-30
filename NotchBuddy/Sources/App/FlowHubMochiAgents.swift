@@ -51,6 +51,8 @@ struct BrainMochiRun: Decodable, Identifiable {
     let error: String?
     var item: BrainMochiItem? = nil
     var proposal: BrainMochiProposal? = nil
+    /// The Coucou Cloud run it mirrors, when the Cloud did it
+    var cloud: String? = nil
     var id: String { t + status }
 }
 
@@ -77,6 +79,8 @@ struct BrainMochi: Decodable, Identifiable {
     var urls: [String]? = nil
     /// Proposals waiting for a click, newest first
     var waiting: [BrainMochiWaiting]? = nil
+    /// Runs in Coucou Cloud (Mochis › Cloud): the Mac no longer watches GitHub for it
+    var cloud: Bool? = nil
     /// For a mail Mochi: "vip", "all", or words the sender or subject must contain
     let mail: String?
     let color: String
@@ -314,6 +318,7 @@ struct HubMochisTeamPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: m.name).font(.system(size: 16, weight: .bold))
                     HStack(spacing: 8) {
+                        if m.cloud == true { CloudBadge() }
                         MochiTag(text: Self.startText(m), color: HubTheme.secondary)
                         if let repo = m.repo {
                             MochiTag(text: URL(fileURLWithPath: repo).lastPathComponent, color: Color(hex: m.color))
@@ -515,7 +520,10 @@ struct HubMochisResultsPage: View {
                     HubLiveMochi(color: e.mochi.color, size: 30, state: .idle, outfit: Outfit(rawValue: e.mochi.outfit) ?? .none, wearsOutfit: true)
                         .frame(width: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: e.mochi.name).font(.system(size: 14, weight: .semibold)).foregroundColor(HubTheme.text)
+                        HStack(spacing: 7) {
+                            Text(verbatim: e.mochi.name).font(.system(size: 14, weight: .semibold)).foregroundColor(HubTheme.text)
+                            if e.run.cloud != nil { CloudBadge() }
+                        }
                         Text((e.run.input.map { String(format: String(localized: "hub.mochis.reply-to %@ %@"), $0.from, $0.subject) + " · " } ?? "")
                              + HubMochisTeamPage.when(e.run.t))
                             .font(.system(size: 12)).foregroundColor(HubTheme.secondary).lineLimit(1)
@@ -1139,7 +1147,7 @@ struct MochiEditor: View {
 }
 
 /// A small capsule button in the Mochi's colour (Run now on its card).
-private struct MochiSmallButtonStyle: ButtonStyle {
+struct MochiSmallButtonStyle: ButtonStyle {
     let tint: Color
     @Environment(\.isEnabled) private var enabled
 
@@ -1155,7 +1163,7 @@ private struct MochiSmallButtonStyle: ButtonStyle {
     }
 }
 
-private struct MochiTag: View {
+struct MochiTag: View {
     let text: String
     let color: Color
 

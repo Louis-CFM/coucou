@@ -9,7 +9,7 @@ enum HubPage: String, CaseIterable, Identifiable {
     case room, general, pills, agents, chat, integrations, voice, shortcuts
     case mailOverview, mailRules, mailBanned, mailVIP
     case memorySearch, memoryGraph, memoryRecurrences, memoryUsage, memorySettings
-    case mochisTeam, mochisResults
+    case mochisTeam, mochisResults, mochisCloud
 
     var id: String { rawValue }
 
@@ -17,7 +17,7 @@ enum HubPage: String, CaseIterable, Identifiable {
     static let notchPages: [HubPage] = [.room, .general, .pills, .agents, .chat, .integrations, .voice, .shortcuts]
     static let mailPages: [HubPage] = [.mailOverview, .mailRules, .mailBanned, .mailVIP]
     static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .memoryUsage, .memorySettings]
-    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults]
+    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud]
 
     /// The section of Settings this page shows, for the notch's pages.
     var settingsSection: String? {
@@ -64,6 +64,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .memoryRecurrences: return String(localized: "hub.page.memory-recurrences")
         case .mochisTeam:        return String(localized: "hub.page.mochis-team")
         case .mochisResults:     return String(localized: "hub.page.mochis-results")
+        case .mochisCloud:       return String(localized: "hub.page.mochis-cloud")
         case .memoryUsage:       return String(localized: "hub.page.memory-usage")
         case .memorySettings:    return String(localized: "hub.page.memory-settings")
         }
@@ -95,6 +96,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .memoryRecurrences: return "arrow.trianglehead.2.counterclockwise.rotate.90"
         case .mochisTeam:        return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
         case .mochisResults:     return "tray.full"
+        case .mochisCloud:       return "cloud"
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
         }
@@ -272,6 +274,7 @@ struct FlowHubView: View {
         case .memoryRecurrences: HubMemoryRecurrencesPage(router: router)
         case .mochisTeam:        HubMochisTeamPage(router: router)
         case .mochisResults:     HubMochisResultsPage()
+        case .mochisCloud:       HubMochisCloudPage(router: router)
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()
         #endif
