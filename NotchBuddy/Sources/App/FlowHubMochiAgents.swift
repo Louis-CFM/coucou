@@ -53,7 +53,15 @@ struct BrainMochiRun: Decodable, Identifiable {
     var proposal: BrainMochiProposal? = nil
     /// The Coucou Cloud run it mirrors, when the Cloud did it
     var cloud: String? = nil
+    /// An autonomous Mochi did it on its own: posted (url), or tried and failed (error)
+    var auto: BrainMochiAuto? = nil
     var id: String { t + status }
+}
+
+struct BrainMochiAuto: Decodable {
+    let state: String
+    var url: String? = nil
+    var error: String? = nil
 }
 
 struct BrainMochiWaiting: Decodable, Identifiable {
@@ -113,6 +121,7 @@ struct BrainMochiFull: Decodable {
     let schedule: String
     let budget: Int
     let access: String
+    var level: String? = nil
 }
 
 struct BrainMochiList: Decodable {
@@ -329,7 +338,7 @@ struct HubMochisTeamPage: View {
                                 MochiTag(text: URL(string: u)?.host ?? u, color: Color(hex: m.color))
                             }
                         } else {
-                            MochiTag(text: Self.levelText(m.level), color: Color(hex: "#34D399"))
+                            MochiTag(text: Self.levelText(m.level), color: Color(hex: m.level == "autonome" ? "#C084FC" : "#34D399"))
                             MochiTag(text: String(format: String(localized: "hub.mochis.budget"), m.runsToday, m.budget), color: HubTheme.secondary)
                         }
                     }
@@ -449,6 +458,7 @@ struct HubMochisTeamPage: View {
         switch level {
         case "brouillon": return String(localized: "hub.mochis.level-draft")
         case "demander":  return String(localized: "hub.mochis.level-ask")
+        case "autonome":  return String(localized: "hub.mochis.level-auto")
         default:          return String(localized: "hub.mochis.level-read")
         }
     }
@@ -543,6 +553,8 @@ struct HubMochisResultsPage: View {
                     notice = error
                     Task { await load() }
                 }
+            } else if e.run.auto?.state == "applied", let p = e.run.proposal {
+                MochiAutoRow(mochi: e.mochi, proposal: p, url: e.run.auto?.url)
             }
             if isOpen, let file = e.run.file, let text = try? String(contentsOfFile: file, encoding: .utf8) {
                 HubDivider()
@@ -604,6 +616,40 @@ struct MochiProposalRow: View {
             let failed = r?.state == "failed" || r == nil
             acting = false
             done(failed ? String(format: String(localized: "mochi.proposal.failed %@"), r?.error ?? String(localized: "hub.mochis.error")) : nil)
+        }
+    }
+}
+
+/// What an autonomous Mochi did on its own: said, with a link to it on GitHub. Nothing to click.
+struct MochiAutoRow: View {
+    let mochi: BrainMochi
+    let proposal: BrainMochiProposal
+    let url: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(hex: mochi.color))
+            Text(verbatim: Self.text(proposal))
+                .font(.system(size: 12.5, weight: .medium))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if let u = url.flatMap(URL.init(string:)) {
+                Button(String(localized: "hub.mochis.auto-open")) { NSWorkspace.shared.open(u) }
+                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: mochi.color)))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(hex: mochi.color).opacity(0.1)))
+    }
+
+    static func text(_ p: BrainMochiProposal) -> String {
+        switch p.type {
+        case "pr":     return String(format: String(localized: "hub.mochis.auto-pr %@"), p.title ?? "")
+        case "review": return String(format: String(localized: "hub.mochis.auto-review %lld"), p.pr ?? 0)
+        default:       return String(format: String(localized: "hub.mochis.auto-reply %lld"), p.issue ?? 0)
         }
     }
 }
@@ -772,6 +818,8 @@ struct MochiDraft: Identifiable {
     var on: String?
     var repo: String?
     var urls = ""
+    /// A repo Mochi: "demander" (asks first) or "autonome" (does it on its own)
+    var level = "demander"
 
     private static let days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
@@ -795,6 +843,7 @@ struct MochiDraft: Identifiable {
         color = m.color; outfit = m.outfit; budget = m.budget; access = m.access
         if m.kind == "repo" || m.kind == "watch" { kind = m.kind }
         on = m.on; repo = m.repo; urls = (m.urls ?? []).joined(separator: ", ")
+        level = m.level == "autonome" ? "autonome" : "demander"
         if m.kind == "mail" {
             when = .mail
             switch (m.mail ?? "vip").lowercased() {
@@ -836,6 +885,7 @@ struct MochiDraft: Identifiable {
                                 "color": color, "outfit": outfit, "budget": budget, "access": access,
                                 "kind": kind ?? (when == .mail ? "mail" : "brief")]
         if let repo { d["repo"] = repo }
+        if kind == "repo" { d["level"] = level }
         if kind == "watch" { d["urls"] = urls }
         if when == .mail {
             d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
@@ -974,6 +1024,21 @@ struct MochiEditor: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    }
+                    if draft.kind == "repo" {
+                        field(String(localized: "hub.mochis.field-level")) {
+                            Picker("", selection: $draft.level) {
+                                Text(String(localized: "hub.mochis.level-ask")).tag("demander")
+                                Text(String(localized: "hub.mochis.level-auto")).tag("autonome")
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
+                            Text(draft.level == "autonome" ? String(localized: "hub.mochis.level-auto-note") : String(localized: "hub.mochis.level-ask-note"))
+                                .font(.system(size: 11.5))
+                                .foregroundColor(HubTheme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     field(String(localized: "hub.mochis.field-instructions")) {
                         ZStack(alignment: .topLeading) {

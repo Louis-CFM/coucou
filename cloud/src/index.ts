@@ -16,7 +16,7 @@
  * repository is cloned inside Anthropic's sandbox, not here.
  */
 import { newToken, seal, sha256, verifyGitHubSignature } from "./crypto.js";
-import { applyRun, collectRuns, mochisForPullRequest, startPullRequestRun, type Env, type PullRequestEvent, type UserRow } from "./engine.js";
+import { applyRun, collectRuns, ensureSchema, mochisForPullRequest, startPullRequestRun, type Env, type PullRequestEvent, type UserRow } from "./engine.js";
 import { githubUser, userInstallations } from "./github.js";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -99,7 +99,7 @@ async function api(env: Env, req: Request, url: URL): Promise<Response> {
   }
 
   if (req.method === "PUT" && url.pathname === "/v1/mochis") {
-    const { mochis } = (await req.json()) as { mochis?: { id: string; name: string; repo: string; trigger: string; instructions: string; model: string; budget_cents?: number; enabled: boolean }[] };
+    const { mochis } = (await req.json()) as { mochis?: { id: string; name: string; repo: string; trigger: string; instructions: string; model: string; budget_cents?: number; enabled: boolean; autonomous?: boolean }[] };
     if (!Array.isArray(mochis)) return json({ error: "mochis missing" }, 400);
     // Only repositories whose owner has the app installed by this user.
     const owners = new Set(((await env.DB.prepare("SELECT account FROM installations WHERE user_id = ?").bind(user.id).all<{ account: string }>()).results ?? [])
@@ -109,8 +109,8 @@ async function api(env: Env, req: Request, url: URL): Promise<Response> {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM mochis WHERE user_id = ?").bind(user.id),
       ...ok.map(m => env.DB.prepare(
-        "INSERT INTO mochis (user_id, id, name, repo, trigger, instructions, model, budget_cents, enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      ).bind(user.id, m.id, m.name, m.repo, m.trigger, m.instructions, m.model, Math.min(Math.max(m.budget_cents ?? 100, 10), 500), m.enabled ? 1 : 0)),
+        "INSERT INTO mochis (user_id, id, name, repo, trigger, instructions, model, budget_cents, enabled, autonomous) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      ).bind(user.id, m.id, m.name, m.repo, m.trigger, m.instructions, m.model, Math.min(Math.max(m.budget_cents ?? 100, 10), 500), m.enabled ? 1 : 0, m.autonomous ? 1 : 0)),
     ]);
     return json({ ok: true, mochis: ok.length, refused });
   }
@@ -119,7 +119,7 @@ async function api(env: Env, req: Request, url: URL): Promise<Response> {
     const since = url.searchParams.get("since") ?? "1970-01-01T00:00:00.000Z";
     const rows = await env.DB.prepare(
       `SELECT id, mochi_id, repo, item_type, item_number, item_title, status, started_at, finished_at, cost_usd, turns, active_seconds,
-              text, proposal, proposal_state, proposal_url, error
+              text, proposal, proposal_state, proposal_url, error, auto
        FROM runs WHERE user_id = ? AND (started_at > ? OR finished_at > ?) ORDER BY started_at DESC LIMIT 100`,
     ).bind(user.id, since, since).all();
     return json({ runs: rows.results ?? [] });
@@ -145,6 +145,7 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     try {
+      await ensureSchema(env);
       if (req.method === "GET" && url.pathname === "/") return new Response("Coucou Cloud");
       if (req.method === "POST" && url.pathname === "/github/webhook") return await webhook(env, req, ctx);
       if (url.pathname.startsWith("/v1/")) return await api(env, req, url);
@@ -154,6 +155,6 @@ export default {
     }
   },
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(collectRuns(env));
+    ctx.waitUntil(ensureSchema(env).then(() => collectRuns(env)));
   },
 } satisfies ExportedHandler<Env>;

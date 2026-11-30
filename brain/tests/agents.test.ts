@@ -121,6 +121,32 @@ describe("repo Mochis", () => {
     expect(calls[0]!.args).toEqual(["branch", "-D", "mochi/release-prep/y"]);
   });
 
+  it("an autonomous Mochi posts on its own and says so; when it can't, the click is still there", () => {
+    const m = addPreset(config, "issue-triage", { repo });
+    saveMochi(config, { id: m.id, name: m.name, instructions: "x", level: "autonome" });
+    expect(loadMochi(config, m.id)!.level).toBe("autonome");
+    const proposal = { type: "issue-comment" as const, issue: 4, body: "Thanks!" };
+    const ok = fakeSh({ "gh issue comment": "https://github.com/me/app/issues/4#issuecomment-1\n" });
+    const r = runMochi(config, m.id, { item: { type: "issue", key: "issue#4", number: 4, title: "Bug" }, repoRun: runner("## Reply to post\nThanks!", proposal), sh: ok.sh, now: at("2026-11-30T10:00:00") });
+    expect(r.auto).toEqual({ state: "applied", url: "https://github.com/me/app/issues/4#issuecomment-1" });
+    expect(readRuns(config, m.id).at(-1)!.auto?.state).toBe("applied");
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toEqual([]);
+
+    const bad = fakeSh({ "gh issue comment": { status: 1, stdout: "", stderr: "HTTP 403" } });
+    const r2 = runMochi(config, m.id, { item: { type: "issue", key: "issue#5", number: 5, title: "Other" }, repoRun: runner("## Reply to post\nThanks!", { ...proposal, issue: 5 }), sh: bad.sh, now: at("2026-11-30T11:00:00") });
+    expect(r2.auto).toMatchObject({ state: "failed", error: expect.stringContaining("403") });
+    // it waits for the click instead
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting.map(w => w.t)).toEqual([r2.t]);
+    expect(applyMochiProposal(config, m.id, r2.t, ok.sh).state).toBe("applied");
+  });
+
+  it("only a repo Mochi can be autonomous; a mail Mochi only drafts", () => {
+    const brief = saveMochi(config, { name: "Brief", instructions: "x", level: "autonome" });
+    expect(brief.level).toBe("demander");
+    const mail = saveMochi(config, { name: "Mail", instructions: "x", kind: "mail", level: "autonome" });
+    expect(mail.level).toBe("brouillon");
+  });
+
   it("GitHub Mochis first note what exists, then take only what is new", () => {
     const m = addPreset(config, "issue-triage", { repo });
     setEnabled(config, m.id, true);

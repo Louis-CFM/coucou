@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS mochis (
   model TEXT NOT NULL,
   budget_cents INTEGER NOT NULL,
   enabled INTEGER NOT NULL,
+  -- 1: it posts on its own (a review as a comment), no click
+  autonomous INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, id)
 );
 
@@ -61,6 +63,8 @@ CREATE TABLE IF NOT EXISTS runs (
   proposal TEXT,
   proposal_state TEXT,
   proposal_url TEXT,
+  -- 1: posted (or tried to) on its own, by an autonomous Mochi
+  auto INTEGER,
   error TEXT,
   UNIQUE (user_id, mochi_id, repo, item_number, sha)
 );

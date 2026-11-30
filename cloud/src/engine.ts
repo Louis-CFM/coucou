@@ -21,12 +21,24 @@ export interface Env {
 }
 
 export interface UserRow { id: number; github_id: number; login: string; anthropic_key: string | null; language: string }
-export interface MochiRow { user_id: number; id: string; name: string; repo: string; trigger: string; instructions: string; model: string; budget_cents: number; enabled: number }
+export interface MochiRow { user_id: number; id: string; name: string; repo: string; trigger: string; instructions: string; model: string; budget_cents: number; enabled: number; autonomous?: number }
 export interface RunRow {
   id: string; user_id: number; mochi_id: string; repo: string; item_type: string; item_number: number | null; item_title: string | null;
   sha: string | null; session_id: string | null; status: string; started_at: string; finished_at: string | null; cost_usd: number | null;
   turns: number | null; active_seconds: number | null; text: string | null; proposal: string | null; proposal_state: string | null;
-  proposal_url: string | null; error: string | null;
+  proposal_url: string | null; error: string | null; auto?: number | null;
+}
+
+/** Columns added after the first deploy: added here, once per Worker instance, so an existing
+ *  database needs no command (a fresh one gets them from schema.sql). */
+const schemaChecked = new WeakSet<object>();
+export async function ensureSchema(env: Env): Promise<void> {
+  if (schemaChecked.has(env.DB)) return;
+  const has = async (table: string, col: string) =>
+    ((await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>()).results ?? []).some(c => c.name === col);
+  if (!(await has("mochis", "autonomous"))) await env.DB.prepare("ALTER TABLE mochis ADD COLUMN autonomous INTEGER NOT NULL DEFAULT 0").run();
+  if (!(await has("runs", "auto"))) await env.DB.prepare("ALTER TABLE runs ADD COLUMN auto INTEGER").run();
+  schemaChecked.add(env.DB);
 }
 
 /** A run that hasn't finished after this long is stopped. */
@@ -73,7 +85,7 @@ export async function mochisForPullRequest(env: Env, ev: PullRequestEvent): Prom
   ).bind(ev.installation.id, ev.repository.full_name).all<MochiRow & UserRow>();
   return (rows.results ?? []).map(r => ({
     user: { id: r.user_id, github_id: r.github_id, login: r.login, anthropic_key: r.anthropic_key, language: r.language },
-    mochi: { user_id: r.user_id, id: r.id, name: r.name, repo: r.repo, trigger: r.trigger, instructions: r.instructions, model: r.model, budget_cents: r.budget_cents, enabled: r.enabled },
+    mochi: { user_id: r.user_id, id: r.id, name: r.name, repo: r.repo, trigger: r.trigger, instructions: r.instructions, model: r.model, budget_cents: r.budget_cents, enabled: r.enabled, autonomous: r.autonomous },
   }));
 }
 
@@ -123,8 +135,9 @@ export async function startPullRequestRun(env: Env, user: UserRow, mochi: MochiR
 /** Every minute: the sessions that finished become results, and a review becomes a proposal. */
 export async function collectRuns(env: Env, at = Date.now()): Promise<number> {
   const running = (await env.DB.prepare(
-    `SELECT r.*, u.anthropic_key, u.language, u.github_id, u.login FROM runs r JOIN users u ON u.id = r.user_id WHERE r.status = 'running' LIMIT 50`,
-  ).all<RunRow & UserRow>()).results ?? [];
+    `SELECT r.*, u.anthropic_key, u.language, u.github_id, u.login, m.autonomous FROM runs r JOIN users u ON u.id = r.user_id
+     LEFT JOIN mochis m ON m.user_id = r.user_id AND m.id = r.mochi_id WHERE r.status = 'running' LIMIT 50`,
+  ).all<RunRow & UserRow & { autonomous: number | null }>()).results ?? [];
   let done = 0;
   for (const r of running) {
     try {
@@ -146,6 +159,11 @@ export async function collectRuns(env: Env, at = Date.now()): Promise<number> {
         proposal, proposal ? "waiting" : null, report ? null : (tooLong ? "stopped after 30 minutes" : `no report (${res.stopReason ?? res.status})`), r.id,
       ).run();
       await api("POST", `/v1/sessions/${r.session_id}/archive`, {}).catch(() => {});
+      // an autonomous Mochi posts it now; if GitHub says no, it waits for the click instead
+      if (proposal && r.autonomous) {
+        await env.DB.prepare("UPDATE runs SET auto = 1 WHERE id = ?").bind(r.id).run();
+        await applyRun(env, r.user_id, r.id).catch(() => {});
+      }
       done++;
     } catch (e) {
       await env.DB.prepare("UPDATE runs SET error = ? WHERE id = ?").bind(String((e as Error).message).slice(0, 500), r.id).run();
@@ -157,7 +175,8 @@ export async function collectRuns(env: Env, at = Date.now()): Promise<number> {
 /** The click: post the review on GitHub, as the Coucou Cloud app. */
 export async function applyRun(env: Env, userId: number, runId: string): Promise<{ url: string }> {
   const r = await env.DB.prepare("SELECT * FROM runs WHERE id = ? AND user_id = ?").bind(runId, userId).first<RunRow>();
-  if (!r?.proposal || r.proposal_state !== "waiting") throw new Error("nothing waiting");
+  // waiting for the click, or an autonomous post that failed and is tried again by hand
+  if (!r?.proposal || !(r.proposal_state === "waiting" || (r.proposal_state === "failed" && r.auto))) throw new Error("nothing waiting");
   const p = JSON.parse(r.proposal) as { type: "review"; pr: number; body: string };
   const owner = r.repo.split("/")[0]!;
   const inst = await env.DB.prepare("SELECT id FROM installations WHERE user_id = ? AND lower(account) = lower(?)").bind(userId, owner).first<{ id: number }>();

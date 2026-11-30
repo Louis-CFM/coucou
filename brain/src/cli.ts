@@ -1559,7 +1559,7 @@ mochi
 
 mochi
   .command("save")
-  .description("Create or rewrite a Mochi from JSON (base64): {id?, name, instructions, schedule, color, outfit, budget, access}")
+  .description("Create or rewrite a Mochi from JSON (base64): {id?, name, instructions, schedule, color, outfit, budget, access, level}")
   .requiredOption("--data <base64>", "The Mochi, as JSON in base64")
   .option("--json", "Output JSON (Coucou app)")
   .action(async (opts: { data: string; json?: boolean }) => {
@@ -1574,6 +1574,11 @@ mochi
         if (bad) throw new Error(bad);
       }
       const m = saveMochi(config, data);
+      // a Cloud Mochi changed here: the Cloud gets it too (its level, its instructions)
+      if (m.cloud) {
+        const { syncCloudMochis } = await import("./cloud-client.js");
+        await syncCloudMochis(config).catch(() => { /* shown on the Cloud page; the Mac's copy is saved */ });
+      }
       let scheduler = false;
       try { scheduler = syncScheduler(config, cliPath()); } catch { /* shown by enable */ }
       if (opts.json) { console.log(JSON.stringify({ id: m.id, scheduler })); return; }
