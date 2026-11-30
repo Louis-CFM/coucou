@@ -26,7 +26,19 @@ final class MochiCenter: ObservableObject {
         let outfit: String
         /// A mail Mochi's draft: the mail it answers
         var mail: MailMessage? = nil
+        /// A repo Mochi's work, waiting for the click: its run (brain's key for it) and what it proposes
+        var runT: String? = nil
+        var proposal: BrainMochiProposal? = nil
+        /// Done in Coucou Cloud: the card says so
+        var cloud = false
+        /// An autonomous Mochi already did it: the card says what, with a link, and asks nothing
+        var autoDone = false
+        var autoURL: String? = nil
     }
+
+    /// The click on a proposal is being done (push, PR, post): the card shows it.
+    @Published private(set) var applying = false
+    @Published private(set) var applyError: String?
 
     /// The Mochis, as brain lists them (reloaded when a Mochi's file changes).
     @Published private(set) var mochis: [BrainMochi] = []
@@ -72,7 +84,7 @@ final class MochiCenter: ObservableObject {
     func check(announce: Bool) {
         var seen = UserDefaults.standard.dictionary(forKey: Self.lastSeenKey) as? [String: String] ?? [:]
         let dirs = (try? FileManager.default.contentsOfDirectory(at: Self.runsDir, includingPropertiesForKeys: nil)) ?? []
-        var fresh: (id: String, t: String, file: String)?
+        var fresh: (id: String, t: String, file: String, proposal: BrainMochiProposal?, cloud: Bool, auto: BrainMochiAuto?)?
         for dir in dirs {
             let id = dir.lastPathComponent
             guard let text = try? String(contentsOf: dir.appendingPathComponent("runs.jsonl"), encoding: .utf8),
@@ -80,8 +92,9 @@ final class MochiCenter: ObservableObject {
                   let run = try? JSONDecoder().decode(BrainMochiRun.self, from: Data(line.utf8)) else { continue }
             if let last = seen[id], last >= run.t { continue }
             seen[id] = run.t
-            if run.status == "ok", run.trigger == "schedule", let file = run.file, run.t > (fresh?.t ?? "") {
-                fresh = (id, run.t, file)
+            // what a Mochi did on its own: its schedule, something on GitHub, a site that fell or came back
+            if run.status == "ok", ["schedule", "github", "watch"].contains(run.trigger), let file = run.file, run.t > (fresh?.t ?? "") {
+                fresh = (id, run.t, file, run.proposal, run.cloud != nil, run.auto)
             }
         }
         UserDefaults.standard.set(seen, forKey: Self.lastSeenKey)
@@ -89,7 +102,10 @@ final class MochiCenter: ObservableObject {
         let fm = Self.frontmatter(of: fresh.id)
         finished = Finished(id: fresh.id, name: fm["name"] ?? fresh.id, preview: Self.preview(of: fresh.file), file: fresh.file,
                             color: fm["color"].flatMap { $0.range(of: #"^#[0-9a-fA-F]{6}$"#, options: .regularExpression) != nil ? $0 : nil } ?? "#22D3EE",
-                            outfit: fm["outfit"] ?? "none")
+                            outfit: fm["outfit"] ?? "none", runT: fresh.t, proposal: fresh.proposal, cloud: fresh.cloud,
+                            autoDone: fresh.auto?.state == "applied", autoURL: fresh.auto?.url)
+        // it tried on its own and GitHub said no: the card says why, and the click is there
+        applyError = fresh.auto?.state == "failed" ? (fresh.auto?.error ?? "") : nil
         tryShow(attempts: 20)
     }
 
@@ -233,9 +249,31 @@ final class MochiCenter: ObservableObject {
         close()
     }
 
+    /// Opens this very result in Mochis › Results (with its button, when it waits for a click).
     func read() {
+        let file = finished?.file
         close()
-        FlowHubController.shared.show(.mochisResults)
+        MochiResultsFocus.show(file)
+    }
+
+    /// The click on a repo Mochi's work: brain pushes its branch and opens the draft PR, or posts
+    /// the review or the reply, with the user's own git and gh. Only here, only on this click.
+    func applyProposal() {
+        guard let f = finished, let t = f.runT, f.proposal != nil, !f.autoDone, !applying else { return }
+        applying = true
+        applyError = nil
+        Task {
+            struct Reply: Decodable { let state: String; let url: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["mochi", "apply", f.id, t, "--json"], as: Reply.self)
+            applying = false
+            guard let r, r.state == "applied" else {
+                applyError = r?.error ?? String(localized: "hub.mochis.error")
+                return
+            }
+            if let url = r.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
+            NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.proud)
+            close()
+        }
     }
 
     func later() { close() }
@@ -297,18 +335,36 @@ struct MochiResultCardView: View {
             CardBackground(wash: .custom(Color(hex: center.finished?.color ?? "#6366F1").opacity(0.5)))
             VStack(alignment: .leading, spacing: 6) {
                 if let f = center.finished {
-                    Text(f.mail.map { String(format: String(localized: "mochi.card.draft-title %@ %@"), f.name, $0.senderName) }
-                         ?? String(format: String(localized: "mochi.card.title %@"), f.name))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color(hex: "#F1F2F4"))
-                        .lineLimit(1)
-                    Text(verbatim: f.preview)
+                    HStack(spacing: 6) {
+                        if f.cloud {
+                            Image(systemName: "cloud.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(CloudBadge.tint)
+                                .help(String(localized: "hub.cloud.badge-help"))
+                        }
+                        Text(Self.title(f))
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color(hex: "#F1F2F4"))
+                            .lineLimit(1)
+                    }
+                    Text(verbatim: center.applyError.map { String(format: String(localized: "mochi.proposal.failed %@"), $0) } ?? f.preview)
                         .font(.system(size: 11))
-                        .foregroundColor(Color(hex: "#8E939C"))
+                        .foregroundColor(center.applyError == nil ? Color(hex: "#8E939C") : Color(hex: "#FF6B6B"))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
-                        if f.mail != nil {
+                        if f.autoDone {
+                            if let u = f.autoURL.flatMap(URL.init(string:)) {
+                                PrimaryButton(verbatim: String(localized: "hub.mochis.auto-open")) { NSWorkspace.shared.open(u); center.later() }
+                                SecondaryButton(verbatim: String(localized: "mochi.card.read")) { center.read() }
+                            } else {
+                                PrimaryButton(verbatim: String(localized: "mochi.card.read")) { center.read() }
+                            }
+                        } else if let p = f.proposal {
+                            PrimaryButton(verbatim: center.applying ? String(localized: "hub.mochis.running")
+                                                                    : HubMochisTeamPage.applyLabel(p.type)) { center.applyProposal() }
+                            SecondaryButton(verbatim: String(localized: "mochi.card.read")) { center.read() }
+                        } else if f.mail != nil {
                             PrimaryButton(verbatim: String(localized: "mochi.card.open-draft")) { center.openDraft() }
                             SecondaryButton(verbatim: String(localized: "mochi.card.read")) { center.read() }
                         } else {
@@ -324,6 +380,24 @@ struct MochiResultCardView: View {
             .padding(.top, 12)      // the title sat a little high with two lines under it
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private static func title(_ f: MochiCenter.Finished) -> String {
+        if let m = f.mail { return String(format: String(localized: "mochi.card.draft-title %@ %@"), f.name, m.senderName) }
+        if f.autoDone {
+            switch f.proposal?.type {
+            case "pr":     return String(format: String(localized: "mochi.card.auto-pr %@"), f.name)
+            case "review": return String(format: String(localized: "mochi.card.auto-review %@ %lld"), f.name, f.proposal?.pr ?? 0)
+            default:       return String(format: String(localized: "mochi.card.auto-reply %@ %lld"), f.name, f.proposal?.issue ?? 0)
+            }
+        }
+        switch f.proposal?.type {
+        case "pr":     return String(format: String(localized: "mochi.card.proposal-pr %@"), f.name)
+        case "review": return String(format: String(localized: "mochi.card.proposal-review %@ %lld"), f.name, f.proposal?.pr ?? 0)
+        case "issue-comment":
+            return String(format: String(localized: "mochi.card.proposal-reply %@ %lld"), f.name, f.proposal?.issue ?? 0)
+        default:       return String(format: String(localized: "mochi.card.title %@"), f.name)
         }
     }
 }

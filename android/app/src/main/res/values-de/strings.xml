@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Kürbis</string>
     <string name="outfit_santaHat">Weihnachtsmütze</string>
     <string name="outfit_bunnyEars">Hasenohren</string>
+    <string name="outfit_headlamp">Stirnlampe</string>
+    <string name="outfit_hardHat">Bauhelm</string>
+    <string name="outfit_monocle">Monokel</string>
+    <string name="outfit_knightHelm">Ritterhelm</string>
+    <string name="outfit_deerstalker">Sherlock-Mütze</string>
+    <string name="outfit_captainHat">Kapitänsmütze</string>
+    <string name="outfit_headset">Headset</string>
+    <string name="outfit_aviator">Fliegermütze</string>
+    <string name="outfit_gardenHat">Strohhut</string>
     <string name="files_heading">Geänderte Dateien</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">Neue Datei</string>

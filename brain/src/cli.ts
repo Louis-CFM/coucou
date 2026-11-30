@@ -23,7 +23,7 @@ import {
   formatConversationAsSessionCondensed,
 } from "./collect.js";
 import { Manifest } from "./manifest.js";
-import { digestSessionWithRetry, digestRepo, digestPromptHash } from "./digest.js";
+import { digestSessionWithRetry, digestRepo, digestPromptHash, ClaudeLimitError } from "./digest.js";
 import {
   ensureBrainDir,
   writeRecord,
@@ -52,12 +52,16 @@ import {
   remapDesktopProjects,
 } from "./desktop-routing.js";
 
+const pkg = JSON.parse(
+  fs.readFileSync(new URL("../package.json", import.meta.url), "utf-8"),
+);
+
 const program = new Command();
 
 program
   .name("brain")
   .description("Coucou Brain — digest Claude Code sessions and repos into a Markdown knowledge base")
-  .version("0.7.0");
+  .version(pkg.version);
 
 // ── safety guard ──────────────────────────────────────────────────────────────
 
@@ -281,6 +285,11 @@ program
             doneCount++;
             console.log(`    ✓ ${recordId}`);
           } catch (e) {
+            if (e instanceof ClaudeLimitError) {
+              // Not the session's fault: leave it to the next run and stop asking Claude now.
+              console.error(`    ⏸  Claude refuse pour l'instant : ${e.message.slice(0, 200)}`);
+              break;
+            }
             console.error(`    ✗ Échec: ${(e as Error).message.slice(0, 200)}`);
             manifest.markSessionFailed(s.id);
             failCount++;
@@ -402,8 +411,8 @@ program
         let desktopDone = 0;
         let desktopFail = 0;
 
-        // Sonnet alias + compute valid projects list once (known slugs + fixed domains)
-        const desktopConfig = { ...config, mergeModel: "sonnet" };
+        // Compute valid projects list once (known slugs + fixed domains)
+        const desktopConfig = config;
         const knownSlugs = getKnownProjectSlugs(config.brainPath);
         const validProjects = [...knownSlugs, ...FIXED_DOMAINS];
 
@@ -514,6 +523,10 @@ program
             desktopDone++;
             console.log(`    ✓ ${recordId}`);
           } catch (e) {
+            if (e instanceof ClaudeLimitError) {
+              console.error(`    ⏸  Claude refuse pour l'instant : ${e.message.slice(0, 200)}`);
+              break;
+            }
             console.error(`    ✗ Échec: ${(e as Error).message.slice(0, 200)}`);
             manifest.markDesktopConversationFailed(entry.uuid);
             desktopFail++;
@@ -1453,7 +1466,14 @@ mochi
     if (opts.json) { console.log(JSON.stringify({ scheduler: schedulerInstalled(), mochis: list })); return; }
     for (const m of list) {
       const last = m.last ? `${m.last.status} ${m.last.t.slice(0, 16).replace("T", " ")}` : "jamais lancé";
-      console.log(`${m.enabled ? "●" : "○"} ${m.name} (${m.id}) · ${m.schedule} · ${m.level} · ${last}`);
+      const fr = (config.language ?? "fr").toLowerCase().startsWith("fr");
+      const on: Record<string, string> = fr
+        ? { "issue-label": `issues marquées « ${m.label} »`, "ci-failed": "quand la CI échoue", "pr-opened": "à chaque nouvelle PR", "issue-opened": "à chaque nouvelle issue" }
+        : { "issue-label": `issues labelled "${m.label}"`, "ci-failed": "when CI fails", "pr-opened": "on new PRs", "issue-opened": "on new issues" };
+      const when = m.kind === "watch" ? (fr ? "toutes les 15 minutes" : "every 15 minutes")
+        : [m.on && on[m.on], m.schedule !== "manual" || !(m.on && on[m.on]) ? m.schedule : null].filter(Boolean).join(" + ");
+      const where = m.repo ? ` · ${m.repo}` : "";
+      console.log(`${m.enabled ? "●" : "○"} ${m.name} (${m.id}) · ${when} · ${m.level}${where} · ${last}`);
     }
   });
 
@@ -1486,7 +1506,27 @@ mochi
     const { readRuns } = await import("./mochis.js");
     const runs = readRuns(config, id).slice(-30).reverse();
     if (opts.json) { console.log(JSON.stringify(runs)); return; }
-    for (const r of runs) console.log(`${r.t.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.trigger}  ${(r.ms / 1000).toFixed(0)} s  ${r.error ?? r.file ?? ""}`);
+    for (const r of runs) {
+      const cost = r.usage ? `  $${r.usage.costUsd.toFixed(2)}` : "";
+      console.log(`${r.t.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.trigger}  ${(r.ms / 1000).toFixed(0)} s${cost}  ${r.error ?? r.file ?? ""}`);
+    }
+  });
+
+mochi
+  .command("usage")
+  .description("What each Mochi cost over the last days: runs, average and total, at API rates")
+  .option("--days <n>", "How many days back", "30")
+  .option("--json", "Output JSON")
+  .action(async (opts: { days: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { usageSummary } = await import("./mochis.js");
+    const list = usageSummary(config, Math.max(1, Number(opts.days) || 30));
+    if (opts.json) { console.log(JSON.stringify(list)); return; }
+    for (const m of list) {
+      const avg = m.avgUsd === null ? "—" : `$${m.avgUsd.toFixed(2)}/run`;
+      const tok = m.avgTokens ? ` · ${Math.round(m.avgTokens.turns)} turns, ${Math.round((m.avgTokens.input + m.avgTokens.cacheWrite + m.avgTokens.cacheRead) / 1000)}k in, ${Math.round(m.avgTokens.output / 1000)}k out` : "";
+      console.log(`${m.name} (${m.id}, ${m.model}) · ${m.runs} runs, ${m.priced} priced · ${avg} · $${m.totalUsd.toFixed(2)} total${tok}`);
+    }
   });
 
 mochi
@@ -1519,14 +1559,26 @@ mochi
 
 mochi
   .command("save")
-  .description("Create or rewrite a Mochi from JSON (base64): {id?, name, instructions, schedule, color, outfit, budget, access}")
+  .description("Create or rewrite a Mochi from JSON (base64): {id?, name, instructions, schedule, color, outfit, budget, access, level}")
   .requiredOption("--data <base64>", "The Mochi, as JSON in base64")
   .option("--json", "Output JSON (Coucou app)")
   .action(async (opts: { data: string; json?: boolean }) => {
     const config = loadConfig();
     const { saveMochi, syncScheduler } = await import("./mochis.js");
+    const { checkRepo } = await import("./agents.js");
     try {
-      const m = saveMochi(config, JSON.parse(Buffer.from(opts.data, "base64").toString("utf8")));
+      const data = JSON.parse(Buffer.from(opts.data, "base64").toString("utf8"));
+      // a repo Mochi's repository is checked like in `brain mochi add`
+      if (data?.kind === "repo" && typeof data.repo === "string" && data.repo.trim()) {
+        const bad = checkRepo(path.resolve(expandHome(data.repo.trim())), (config.language ?? "fr").toLowerCase().startsWith("fr"));
+        if (bad) throw new Error(bad);
+      }
+      const m = saveMochi(config, data);
+      // a Cloud Mochi changed here: the Cloud gets it too (its level, its instructions)
+      if (m.cloud) {
+        const { syncCloudMochis } = await import("./cloud-client.js");
+        await syncCloudMochis(config).catch(() => { /* shown on the Cloud page; the Mac's copy is saved */ });
+      }
       let scheduler = false;
       try { scheduler = syncScheduler(config, cliPath()); } catch { /* shown by enable */ }
       if (opts.json) { console.log(JSON.stringify({ id: m.id, scheduler })); return; }
@@ -1571,11 +1623,100 @@ mochi
 
 mochi
   .command("due")
-  .description("Run the Mochis whose time has come (launchd calls this every 15 minutes)")
+  .description("Run the Mochis whose time has come, poll the GitHub ones, check Prod Watch (launchd, every 15 minutes)")
   .action(async () => {
     const config = loadConfig();
-    const { runDue } = await import("./mochis.js");
-    for (const r of runDue(config)) console.log(`${new Date().toISOString()} ${r.status} ${r.file ?? r.error ?? ""}`);
+    const { runDue, runWatches } = await import("./mochis.js");
+    const stamp = () => new Date().toISOString();
+    for (const r of await runWatches(config)) console.log(`${stamp()} watch ${r.file ?? ""}`);
+    // what the Cloud did while the Mac was away, once signed in
+    const { pullCloudRuns, readCloudConfig } = await import("./cloud-client.js");
+    if (readCloudConfig(config)) {
+      try {
+        const p = await pullCloudRuns(config);
+        if (p.added || p.updated) console.log(`${stamp()} cloud · ${p.added} run(s), ${p.updated} update(s)`);
+      } catch (e) { console.log(`${stamp()} cloud · ${(e as Error).message}`); }
+    }
+    // the GitHub Mochis say what they did even when they had nothing to do; the others only when they ran
+    const noted = new Set<string>();
+    const ran = runDue(config, {
+      onNote: (m, r) => {
+        noted.add(r.t + r.status);
+        console.log(`${stamp()} ${m.name} (${m.id}) · ${r.status}${r.error ? ` · ${r.error}` : ""}${r.file ? ` · ${r.file}` : ""}`);
+      },
+    });
+    for (const r of ran) if (!noted.has(r.t + r.status)) console.log(`${stamp()} ${r.status} ${r.file ?? r.error ?? ""}`);
+  });
+
+mochi
+  .command("presets")
+  .description("The ready-made Mochis (Night Shift, CI Fixer, PR Reviewer…) and whether you have them")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { presetList } = await import("./mochis.js");
+    const list = presetList(config);
+    if (opts.json) { console.log(JSON.stringify(list)); return; }
+    for (const p of list) console.log(`${p.added ? "✓" : " "} ${p.name} (${p.id}) — ${p.pitch}`);
+  });
+
+mochi
+  .command("add <preset>")
+  .description("Add a ready-made Mochi, off (see brain mochi presets)")
+  .option("--repo <path>", "The local git repository it works on")
+  .option("--urls <list>", "Prod Watch: the addresses to check, separated by commas")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (preset: string, opts: { repo?: string; urls?: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { addPreset } = await import("./mochis.js");
+    const { checkRepo } = await import("./agents.js");
+    try {
+      const repo = opts.repo ? path.resolve(expandHome(opts.repo)) : undefined;
+      const bad = repo ? checkRepo(repo, (config.language ?? "fr").toLowerCase().startsWith("fr")) : null;
+      if (bad) throw new Error(bad);
+      const m = addPreset(config, preset, { repo, urls: opts.urls });
+      if (opts.json) { console.log(JSON.stringify({ id: m.id })); return; }
+      console.log(`✓ ${m.name} (${m.id}) ajouté, éteint : « brain mochi enable ${m.id} on » pour le lancer`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("apply <id> <t>")
+  .description("Do what a Mochi proposed (open the draft PR, post the review or the reply): the click in Coucou")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, t: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { applyMochiProposal } = await import("./mochis.js");
+    const { decideCloudRun } = await import("./cloud-client.js");
+    try {
+      const st = (await decideCloudRun(config, id, t, true)) ?? applyMochiProposal(config, id, t);
+      if (opts.json) { console.log(JSON.stringify(st)); return; }
+      console.log(st.state === "applied" ? `✓ ${st.url ?? "fait"}` : `✗ ${st.error ?? st.state}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ state: "failed", error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("discard <id> <t>")
+  .description("Drop what a Mochi proposed (its branch is deleted, nothing was pushed)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, t: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { discardMochiProposal } = await import("./mochis.js");
+    const { decideCloudRun } = await import("./cloud-client.js");
+    try {
+      const st = (await decideCloudRun(config, id, t, false)) ?? discardMochiProposal(config, id, t);
+      if (opts.json) { console.log(JSON.stringify(st)); return; }
+      console.log("✓ abandonné");
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ state: "failed", error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
   });
 
 mochi
@@ -2003,5 +2144,190 @@ program
 
     console.log();
   });
+
+// ── cloud (prototype) ─────────────────────────────────────────────────────────
+
+const cloud = program.command("cloud").description("Coucou Cloud prototype: Mochis on Claude Managed Agents");
+
+cloud
+  .command("try <id>")
+  .description("Run a repo Mochi once on Managed Agents with the Keychain API key; posts nothing")
+  .option("--pr <number>", "The pull request to review")
+  .option("--budget <usd>", "Spend ceiling for the session, in USD", "1")
+  .option("--json", "Output JSON")
+  .action(async (id: string, opts: { pr?: string; budget: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { tryOnCloud } = await import("./cloud.js");
+    try {
+      const r = await tryOnCloud(config, id, {
+        pr: opts.pr ? parseInt(opts.pr, 10) : undefined,
+        budgetCents: Math.round(parseFloat(opts.budget) * 100),
+        log: opts.json ? undefined : (l) => console.error(l),
+      });
+      if (opts.json) { console.log(JSON.stringify(r)); return; }
+      console.log(r.text || "(pas de message final)");
+      const cost = r.costUsd !== null ? `$${r.costUsd.toFixed(2)}` : "coût pas encore connu";
+      const time = r.activeSeconds !== null ? `${Math.round(r.activeSeconds / 60 * 10) / 10} min actives` : "";
+      console.error(`\n— ${cost} · ${r.turns} appels au modèle · ${time} · ${r.status}${r.stopReason ? ` (${r.stopReason})` : ""} · session ${r.sessionId}`);
+      const counts = r.tools.reduce<Record<string, number>>((a, t) => ({ ...a, [t]: (a[t] ?? 0) + 1 }), {});
+      if (r.tools.length) console.error(`— outils : ${Object.entries(counts).map(([t, n]) => `${t} ×${n}`).join(", ")}`);
+    } catch (e) {
+      console.error(`✗ ${(e as Error).message}`);
+      process.exitCode = 1;
+    }
+  });
+
+const fail = (opts: { json?: boolean }, e: unknown) => {
+  const message = (e as Error).message;
+  if (opts.json) console.log(JSON.stringify({ error: message }));
+  else { console.error(`✗ ${message}`); process.exitCode = 1; }
+};
+
+cloud
+  .command("login")
+  .description("Sign in to Coucou Cloud with GitHub (the Coucou Cloud app's device flow)")
+  .option("--url <url>", "The Cloud's address (default: brain.config.json cloudUrl)")
+  .option("--client-id <id>", "The Coucou Cloud GitHub App's client id (default: cloudClientId)")
+  .action(async (opts: { url?: string; clientId?: string }) => {
+    const { cloudLogin } = await import("./cloud-client.js");
+    try {
+      const r = await cloudLogin(loadConfig(), { url: opts.url, clientId: opts.clientId });
+      console.log(`✓ Connecté au Cloud en tant que ${r.login}`);
+      console.log(r.installations.length ? `  App GitHub installée pour : ${r.installations.join(", ")}` : "  L'app GitHub Coucou Cloud n'est installée nulle part encore : installe-la sur tes dépôts.");
+    } catch (e) { fail({}, e); }
+  });
+
+cloud
+  .command("login-start")
+  .description("First half of the sign-in, for the app: the code to type on github.com (JSON)")
+  .action(async () => {
+    const { cloudLoginStart } = await import("./cloud-client.js");
+    try { console.log(JSON.stringify(await cloudLoginStart(loadConfig()))); } catch (e) { fail({ json: true }, e); }
+  });
+
+cloud
+  .command("login-finish <deviceCode>")
+  .description("Second half, for the app: wait until the code is typed, then sign in (JSON)")
+  .option("--interval <s>", "Seconds between checks, as login-start said", "5")
+  .option("--expires-in <s>", "Seconds the code lives, as login-start said", "900")
+  .action(async (deviceCode: string, opts: { interval: string; expiresIn: string }) => {
+    const { cloudLoginFinish } = await import("./cloud-client.js");
+    try {
+      console.log(JSON.stringify(await cloudLoginFinish(loadConfig(), { deviceCode, interval: Number(opts.interval) || 5, expiresIn: Number(opts.expiresIn) || 900 })));
+    } catch (e) { fail({ json: true }, e); }
+  });
+
+cloud
+  .command("status")
+  .description("Where the Cloud stands: signed in, key, installations, Cloud Mochis, this month's runs")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const { cloudStatus } = await import("./cloud-client.js");
+    const st = await cloudStatus(loadConfig());
+    if (opts.json) { console.log(JSON.stringify(st)); return; }
+    console.log(st.signedIn ? `Connecté : ${st.login} · ${st.reachable ? "Cloud joignable" : `Cloud injoignable (${st.error ?? "?"})`}` : "Pas connecté : brain cloud login");
+    if (st.signedIn) {
+      console.log(`Clé API dans le Cloud : ${st.keyInCloud ? "oui" : "non (brain cloud key)"}`);
+      console.log(`App GitHub installée pour : ${st.installations.join(", ") || "personne"}`);
+    }
+    for (const m of st.mochis.filter(m => m.cloud)) console.log(`☁︎ ${m.name} (${m.id})`);
+    console.log(`Ce mois : ${st.month.runs} run(s), $${st.month.costUsd.toFixed(2)}, ${st.month.waiting} en attente`);
+  });
+
+cloud
+  .command("key")
+  .description("Hand the Cloud the Anthropic API key from the Keychain (brain mochi key), or from stdin; the Cloud checks it, then seals it")
+  .option("--stdin", "Read the key from stdin (the app), never from the command line")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { stdin?: boolean; json?: boolean }) => {
+    const { cloudKey } = await import("./cloud-client.js");
+    try {
+      let key: string | null | undefined = undefined;
+      if (opts.stdin) {
+        const chunks: Buffer[] = [];
+        for await (const c of process.stdin) chunks.push(c as Buffer);
+        key = Buffer.concat(chunks).toString("utf8").trim() || null;
+      }
+      await cloudKey(loadConfig(), {}, key === undefined ? undefined : key);
+      if (opts.json) console.log(JSON.stringify({ ok: true })); else console.log("✓ Clé envoyée au Cloud, vérifiée et chiffrée");
+    } catch (e) { fail(opts, e); }
+  });
+
+for (const [name, toCloud, what] of [["add", true, "Move a Mochi to the Cloud: the Mac stops watching GitHub for it"], ["remove", false, "Bring a Mochi back to the Mac"]] as const) {
+  cloud
+    .command(`${name} <id>`)
+    .description(what)
+    .option("--json", "Output JSON (Coucou app)")
+    .action(async (id: string, opts: { json?: boolean }) => {
+      const { cloudMove } = await import("./cloud-client.js");
+      try {
+        const n = await cloudMove(loadConfig(), id, toCloud);
+        if (opts.json) { console.log(JSON.stringify({ ok: true, mochis: n })); return; }
+        console.log(toCloud ? `✓ ${id} tourne dans le Cloud (${n} Mochi${n > 1 ? "s" : ""} au total)` : `✓ ${id} revient sur le Mac`);
+      } catch (e) { fail(opts, e); }
+    });
+}
+
+for (const [name, what, desc] of [["subscribe", "checkout", "Open Stripe Checkout for an offer (default: the Cloud with your key)"], ["billing", "portal", "Open Stripe's customer portal: card, invoices, cancel"]] as const) {
+  cloud
+    .command(name)
+    .description(desc)
+    .option("--plan <id>", "The offer (byok)", "byok")
+    .option("--json", "Output JSON (Coucou app): { url }, the app opens it")
+    .action(async (opts: { plan: string; json?: boolean }) => {
+      const { cloudBilling } = await import("./cloud-client.js");
+      try {
+        const url = await cloudBilling(loadConfig(), what, opts.plan);
+        if (opts.json) { console.log(JSON.stringify({ url })); return; }
+        console.log(url);
+        if (process.platform === "darwin") (await import("node:child_process")).spawnSync("open", [url]);
+      } catch (e) { fail(opts, e); }
+    });
+}
+
+cloud
+  .command("pull")
+  .description("Bring the Cloud's finished runs to the Mac now (brain mochi due does it every 15 minutes)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const { pullCloudRuns } = await import("./cloud-client.js");
+    try {
+      const p = await pullCloudRuns(loadConfig());
+      if (opts.json) { console.log(JSON.stringify(p)); return; }
+      console.log(`✓ ${p.added} run(s) du Cloud ajouté(s), ${p.updated} mis à jour`);
+    } catch (e) { fail(opts, e); }
+  });
+
+cloud
+  .command("runs")
+  .description("The Cloud's last runs and what waits for a click")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { json?: boolean }) => {
+    const { cloudRuns } = await import("./cloud-client.js");
+    try {
+      const runs = await cloudRuns(loadConfig());
+      if (opts.json) { console.log(JSON.stringify(runs)); return; }
+      if (!runs.length) { console.log("Aucun run dans le Cloud pour l'instant."); return; }
+      for (const r of runs) {
+        const what = r.item_number ? `${r.repo}#${r.item_number}` : r.repo;
+        const cost = r.cost_usd !== null ? `$${r.cost_usd.toFixed(2)}` : "—";
+        const state = r.proposal_state ?? r.error ?? "";
+        console.log(`${r.started_at.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.mochi_id}  ${what}  ${cost}  ${state}  ${r.id}`);
+      }
+    } catch (e) { fail(opts, e); }
+  });
+
+for (const [name, apply] of [["post", true], ["discard", false]] as const) {
+  cloud
+    .command(`${name} <runId>`)
+    .description(apply ? "Post what a Cloud run proposes (the review), on GitHub" : "Drop what a Cloud run proposes")
+    .action(async (runId: string) => {
+      const { cloudDecide } = await import("./cloud-client.js");
+      try {
+        const r = await cloudDecide(loadConfig(), runId, apply);
+        console.log(apply ? `✓ Posté : ${r.url}` : "✓ Abandonné");
+      } catch (e) { fail({}, e); }
+    });
+}
 
 program.parse();

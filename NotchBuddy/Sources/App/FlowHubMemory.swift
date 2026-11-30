@@ -34,7 +34,8 @@ final class BrainRunner: ObservableObject {
     var isInstalled: Bool { binaryPath != nil }
 
     // Run brain <args> and return stdout as Data. Throws on non-zero exit.
-    func run(_ args: [String]) async throws -> Data {
+    // `stdin`: what brain reads on its standard input (a secret, never put in the arguments).
+    func run(_ args: [String], stdin: Data? = nil) async throws -> Data {
         let bin = try await resolvedBinary()
         return try await Task.detached(priority: .userInitiated) {
             let proc = Process()
@@ -62,7 +63,13 @@ final class BrainRunner: ObservableObject {
             let pipe = Pipe()
             proc.standardOutput = pipe
             proc.standardError = FileHandle.nullDevice
+            let input = stdin.map { _ in Pipe() }
+            if let input { proc.standardInput = input }
             try proc.run()
+            if let input, let stdin {
+                input.fileHandleForWriting.write(stdin)
+                try? input.fileHandleForWriting.close()
+            }
             // Read before waiting: a big output would otherwise fill the pipe and block both sides.
             let out = pipe.fileHandleForReading.readDataToEndOfFile()
             proc.waitUntilExit()
@@ -73,8 +80,8 @@ final class BrainRunner: ObservableObject {
         }.value
     }
 
-    func run<T: Decodable>(_ args: [String], as type: T.Type) async throws -> T {
-        let data = try await run(args)
+    func run<T: Decodable>(_ args: [String], stdin: Data? = nil, as type: T.Type) async throws -> T {
+        let data = try await run(args, stdin: stdin)
         return try JSONDecoder().decode(type, from: data)
     }
 

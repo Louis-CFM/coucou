@@ -13,6 +13,12 @@ export interface BrainConfig {
   repoScanMaxDepth?: number;
   chunkModel: string;
   mergeModel: string;
+  /** Model that reads each session to write its record (`brain ingest`). Defaults to Sonnet. */
+  digestModel?: string;
+  /** Coucou Cloud: its address, the GitHub App's client id (device flow), and where to install the app. Not secrets. */
+  cloudUrl?: string;
+  cloudClientId?: string;
+  cloudInstallUrl?: string;
   maxChunkTokens: number;
   language: string;
   repoAliases: Record<string, string>;

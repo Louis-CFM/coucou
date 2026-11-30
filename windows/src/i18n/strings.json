@@ -617,6 +617,36 @@
    "ko": "이 키로 계속 입력할 수 있도록 ⌃, ⌥, ⌘ 또는 fn을 추가하세요.",
    "ja": "このキーで文字を入力できるよう、⌃・⌥・⌘・fn のいずれかを加えてください。"
   },
+  "Added": {
+   "zh-Hans": "已添加",
+   "hi": "जोड़ा गया",
+   "es": "Añadido",
+   "ar": "تمت الإضافة",
+   "fr": "Ajouté",
+   "bn": "যোগ হয়েছে",
+   "pt-BR": "Adicionado",
+   "ru": "Добавлен",
+   "id": "Ditambahkan",
+   "de": "Hinzugefügt",
+   "tr": "Eklendi",
+   "ko": "추가됨",
+   "ja": "追加済み"
+  },
+  "Addresses": {
+   "zh-Hans": "地址",
+   "hi": "पते",
+   "es": "Direcciones",
+   "ar": "العناوين",
+   "fr": "Adresses",
+   "bn": "ঠিকানা",
+   "pt-BR": "Endereços",
+   "ru": "Адреса",
+   "id": "Alamat",
+   "de": "Adressen",
+   "tr": "Adresler",
+   "ko": "주소",
+   "ja": "アドレス"
+  },
   "Adds the brain context to every Claude Code session": {
    "zh-Hans": "为每个 Claude Code 会话加入 brain 上下文",
    "hi": "हर Claude Code सत्र में brain का संदर्भ जोड़ता है",
@@ -706,6 +736,21 @@
    "tr": "Ajanlar",
    "ko": "에이전트",
    "ja": "エージェント"
+  },
+  "Agents for your dev environment. Add one, pick its repository, turn it on: nothing is pushed or posted without your click.": {
+   "zh-Hans": "为你的开发环境准备的智能体。添加一个、选好仓库、打开它：没有你的点击，什么都不会推送或发布。",
+   "hi": "आपके डेवलपमेंट एनवायरनमेंट के लिए एजेंट। एक जोड़ें, उसका रिपॉज़िटरी चुनें, चालू करें: आपके क्लिक के बिना कुछ भी पुश या पोस्ट नहीं होता।",
+   "es": "Agentes para tu entorno de desarrollo. Añade uno, elige su repositorio y actívalo: nada se sube ni se publica sin tu clic.",
+   "ar": "وكلاء لبيئة التطوير لديك. أضف واحدًا واختر مستودعه وشغّله: لا يُدفع أو يُنشر شيء دون نقرتك.",
+   "fr": "Des agents pour ton environnement de dev. Ajoute-en un, choisis son dépôt, allume-le : rien n'est poussé ni posté sans ton clic.",
+   "bn": "আপনার ডেভেলপমেন্ট পরিবেশের জন্য এজেন্ট। একটি যোগ করুন, তার রিপোজিটরি বেছে নিন, চালু করুন: আপনার ক্লিক ছাড়া কিছুই পুশ বা পোস্ট হয় না।",
+   "pt-BR": "Agentes para o seu ambiente de desenvolvimento. Adicione um, escolha o repositório e ative: nada é enviado ou publicado sem o seu clique.",
+   "ru": "Агенты для твоей среды разработки. Добавь агента, выбери репозиторий, включи: без твоего клика ничего не отправляется и не публикуется.",
+   "id": "Agen untuk lingkungan pengembanganmu. Tambahkan satu, pilih repositorinya, nyalakan: tidak ada yang di-push atau diposting tanpa klikmu.",
+   "de": "Agenten für deine Entwicklungsumgebung. Füge einen hinzu, wähle sein Repository, schalte ihn ein: Nichts wird ohne deinen Klick gepusht oder gepostet.",
+   "tr": "Geliştirme ortamın için ajanlar. Birini ekle, deposunu seç, aç: senin tıklaman olmadan hiçbir şey gönderilmez veya paylaşılmaz.",
+   "ko": "개발 환경을 위한 에이전트예요. 하나를 추가하고 저장소를 고른 뒤 켜세요. 클릭하기 전에는 아무것도 푸시하거나 게시하지 않아요.",
+   "ja": "開発環境のためのエージェント。追加してリポジトリを選び、オンにするだけ。あなたがクリックするまで何もプッシュも投稿もされません。"
   },
   "Alert me when a coin moves {0} %": {
    "zh-Hans": "币价变动 {0} % 时提醒我",
@@ -1547,6 +1592,21 @@
    "ko": "자동화가 허용되지 않았어요",
    "ja": "オートメーションが許可されていません"
   },
+  "Aviator cap": {
+   "zh-Hans": "飞行帽",
+   "hi": "पायलट टोपी",
+   "es": "Gorro de aviador",
+   "ar": "قبعة طيار",
+   "fr": "Bonnet d'aviateur",
+   "bn": "বৈমানিকের টুপি",
+   "pt-BR": "Gorro de aviador",
+   "ru": "Шлем лётчика",
+   "id": "Topi penerbang",
+   "de": "Fliegermütze",
+   "tr": "Pilot başlığı",
+   "ko": "비행 모자",
+   "ja": "飛行帽"
+  },
   "Back": {
    "zh-Hans": "返回",
    "hi": "वापस",
@@ -2042,6 +2102,21 @@
    "ko": "~/.claude/settings.json을 읽을 수 없습니다",
    "ja": "~/.claude/settings.json を読み込めません"
   },
+  "Captain hat": {
+   "zh-Hans": "船长帽",
+   "hi": "कप्तान की टोपी",
+   "es": "Gorra de capitán",
+   "ar": "قبعة القبطان",
+   "fr": "Casquette de capitaine",
+   "bn": "ক্যাপ্টেনের টুপি",
+   "pt-BR": "Quepe de capitão",
+   "ru": "Капитанская фуражка",
+   "id": "Topi kapten",
+   "de": "Kapitänsmütze",
+   "tr": "Kaptan şapkası",
+   "ko": "선장 모자",
+   "ja": "船長帽"
+  },
   "Capture the screen for Claude": {
    "zh-Hans": "为 Claude 截取屏幕",
    "hi": "Claude के लिए स्क्रीन कैप्चर करें",
@@ -2101,6 +2176,21 @@
    "tr": "Kısayolu değiştir…",
    "ko": "단축키 변경…",
    "ja": "ショートカットを変更…"
+  },
+  "Change…": {
+   "zh-Hans": "更改…",
+   "hi": "बदलें…",
+   "es": "Cambiar…",
+   "ar": "تغيير…",
+   "fr": "Changer…",
+   "bn": "বদলান…",
+   "pt-BR": "Alterar…",
+   "ru": "Изменить…",
+   "id": "Ubah…",
+   "de": "Ändern…",
+   "tr": "Değiştir…",
+   "ko": "변경…",
+   "ja": "変更…"
   },
   "Chat": {
    "zh-Hans": "聊天",
@@ -2176,6 +2266,21 @@
    "tr": "Şimdi kontrol et",
    "ko": "지금 확인",
    "ja": "今すぐ確認"
+  },
+  "Checked every 15 minutes. You hear from it only when one goes down or comes back.": {
+   "zh-Hans": "每 15 分钟检查一次。只有在某个地址宕机或恢复时才会提醒你。",
+   "hi": "हर 15 मिनट में जांच होती है। यह तभी बताता है जब कोई पता बंद हो या वापस आए।",
+   "es": "Se revisan cada 15 minutos. Solo te avisa cuando una cae o vuelve.",
+   "ar": "يتم التحقق كل 15 دقيقة. لن ينبهك إلا عندما يتعطل عنوان أو يعود.",
+   "fr": "Vérifiées toutes les 15 minutes. Il ne te prévient que quand l'une tombe ou revient.",
+   "bn": "প্রতি ১৫ মিনিটে দেখা হয়। কোনোটি বন্ধ হলে বা ফিরে এলে তবেই জানায়।",
+   "pt-BR": "Verificados a cada 15 minutos. Ele só avisa quando um cai ou volta.",
+   "ru": "Проверяются каждые 15 минут. Сообщает, только когда адрес падает или снова работает.",
+   "id": "Diperiksa setiap 15 menit. Kamu hanya diberi tahu saat salah satunya mati atau kembali.",
+   "de": "Alle 15 Minuten geprüft. Er meldet sich nur, wenn eine ausfällt oder wieder da ist.",
+   "tr": "Her 15 dakikada bir kontrol edilir. Yalnızca biri çöktüğünde veya geri geldiğinde haber verir.",
+   "ko": "15분마다 확인해요. 다운되거나 다시 살아날 때만 알려 드려요.",
+   "ja": "15分ごとに確認します。ダウンしたときと復旧したときだけ知らせます。"
   },
   "Checking the download…": {
    "zh-Hans": "正在校验下载内容…",
@@ -2266,6 +2371,21 @@
    "tr": "Bir alan seç (pencere için Boşluk): Mochi onu adaya alır; yapıştırabilir, not ekleyebilir ya da Claude'a sorabilirsin.",
    "ko": "영역을 고르세요(창은 스페이스): Mochi가 아일랜드로 가져가 붙여넣기, 주석, Claude에게 질문할 수 있어요.",
    "ja": "範囲を選択（ウインドウはスペースキー）：Mochi がアイランドに取り込み、ペースト・注釈・Claude への質問ができます。"
+  },
+  "Choose the repository this Mochi works on": {
+   "zh-Hans": "选择这个 Mochi 工作的仓库",
+   "hi": "वह रिपॉज़िटरी चुनें जिस पर यह Mochi काम करेगा",
+   "es": "Elige el repositorio en el que trabaja este Mochi",
+   "ar": "اختر المستودع الذي يعمل عليه هذا الـ Mochi",
+   "fr": "Choisis le dépôt sur lequel ce Mochi travaille",
+   "bn": "এই Mochi যে রিপোজিটরিতে কাজ করবে সেটি বেছে নিন",
+   "pt-BR": "Escolha o repositório em que este Mochi trabalha",
+   "ru": "Выбери репозиторий, с которым работает этот Mochi",
+   "id": "Pilih repositori tempat Mochi ini bekerja",
+   "de": "Wähle das Repository, an dem dieser Mochi arbeitet",
+   "tr": "Bu Mochi'nin çalışacağı depoyu seç",
+   "ko": "이 Mochi가 작업할 저장소를 고르세요",
+   "ja": "このMochiが作業するリポジトリを選んでください"
   },
   "Choose the tools you use. Coucou only shows what you declare here.": {
    "zh-Hans": "选择你使用的工具。Coucou 只显示你在这里声明的内容。",
@@ -3857,6 +3977,21 @@
    "ko": "DeepSeek 키 저장 완료!",
    "ja": "DeepSeek のキーを保存しました。"
   },
+  "Deerstalker": {
+   "zh-Hans": "猎鹿帽",
+   "hi": "जासूसी टोपी",
+   "es": "Gorra de detective",
+   "ar": "قبعة المحقق",
+   "fr": "Casquette de détective",
+   "bn": "ডিয়ারস্টকার টুপি",
+   "pt-BR": "Chapéu de detetive",
+   "ru": "Охотничья шапка",
+   "id": "Topi detektif",
+   "de": "Sherlock-Mütze",
+   "tr": "Dedektif şapkası",
+   "ko": "탐정 모자",
+   "ja": "鹿撃ち帽"
+  },
   "Default": {
    "zh-Hans": "默认",
    "hi": "डिफ़ॉल्ट",
@@ -4142,6 +4277,21 @@
    "ko": "사전",
    "ja": "辞書"
   },
+  "Didn't work: {0}": {
+   "zh-Hans": "没有成功：{0}",
+   "hi": "नहीं हुआ: {0}",
+   "es": "No funcionó: {0}",
+   "ar": "لم ينجح: {0}",
+   "fr": "Ça n'a pas marché : {0}",
+   "bn": "হয়নি: {0}",
+   "pt-BR": "Não funcionou: {0}",
+   "ru": "Не получилось: {0}",
+   "id": "Tidak berhasil: {0}",
+   "de": "Hat nicht geklappt: {0}",
+   "tr": "Olmadı: {0}",
+   "ko": "실패했어요: {0}",
+   "ja": "うまくいきませんでした：{0}"
+  },
   "Diff too large": {
    "zh-Hans": "Diff 太大",
    "hi": "Diff बहुत बड़ा है",
@@ -4156,6 +4306,21 @@
    "tr": "Değişiklikler çok büyük",
    "ko": "변경 사항이 너무 거대해요",
    "ja": "差分が大きすぎます"
+  },
+  "Discard": {
+   "zh-Hans": "放弃",
+   "hi": "छोड़ें",
+   "es": "Descartar",
+   "ar": "تجاهل",
+   "fr": "Abandonner",
+   "bn": "বাতিল",
+   "pt-BR": "Descartar",
+   "ru": "Отклонить",
+   "id": "Buang",
+   "de": "Verwerfen",
+   "tr": "Vazgeç",
+   "ko": "버리기",
+   "ja": "破棄"
   },
   "Disconnect": {
    "zh-Hans": "断开连接",
@@ -4291,6 +4456,21 @@
    "tr": "Taslak",
    "ko": "초안",
    "ja": "下書き"
+  },
+  "Draft PR ready: {0}": {
+   "zh-Hans": "草稿 PR 已就绪：{0}",
+   "hi": "ड्राफ़्ट PR तैयार: {0}",
+   "es": "PR en borrador lista: {0}",
+   "ar": "طلب دمج مسودة جاهز: {0}",
+   "fr": "PR en brouillon prête : {0}",
+   "bn": "খসড়া PR প্রস্তুত: {0}",
+   "pt-BR": "PR em rascunho pronta: {0}",
+   "ru": "Черновик PR готов: {0}",
+   "id": "PR draf siap: {0}",
+   "de": "Entwurfs-PR bereit: {0}",
+   "tr": "Taslak PR hazır: {0}",
+   "ko": "초안 PR 준비됨: {0}",
+   "ja": "ドラフトPRの準備完了：{0}"
   },
   "Drafts": {
    "zh-Hans": "草稿",
@@ -4577,6 +4757,21 @@
    "ko": "Esc, Return, Caps Lock은 포함할 수 없습니다.",
    "ja": "Esc、Return、Caps Lock は使えません。"
   },
+  "Every 15 minutes": {
+   "zh-Hans": "每 15 分钟",
+   "hi": "हर 15 मिनट",
+   "es": "Cada 15 minutos",
+   "ar": "كل 15 دقيقة",
+   "fr": "Toutes les 15 minutes",
+   "bn": "প্রতি ১৫ মিনিটে",
+   "pt-BR": "A cada 15 minutos",
+   "ru": "Каждые 15 минут",
+   "id": "Setiap 15 menit",
+   "de": "Alle 15 Minuten",
+   "tr": "Her 15 dakikada",
+   "ko": "15분마다",
+   "ja": "15分ごと"
+  },
   "Every day": {
    "zh-Hans": "每天",
    "hi": "हर दिन",
@@ -4606,6 +4801,21 @@
    "tr": "Her gün {0}",
    "ko": "매일 {0}",
    "ja": "毎日 {0}"
+  },
+  "Every {0} at {1}": {
+   "zh-Hans": "每{0} {1}",
+   "hi": "हर {0} को {1} बजे",
+   "es": "Cada {0} a las {1}",
+   "ar": "كل {0} الساعة {1}",
+   "fr": "Chaque {0} à {1}",
+   "bn": "প্রতি {0} {1}-এ",
+   "pt-BR": "Toda {0} às {1}",
+   "ru": "Каждый {0} в {1}",
+   "id": "Setiap {0} pukul {1}",
+   "de": "Jeden {0} um {1}",
+   "tr": "Her {0} {1}'de",
+   "ko": "매주 {0} {1}",
+   "ja": "毎週{0} {1}"
   },
   "Everything stays on your Mac. Tell the people in the call that you are recording.": {
    "zh-Hans": "一切都留在你的 Mac 上。请告知通话中的人你正在录音。",
@@ -5237,6 +5447,21 @@
    "ko": "한 번 눌러 핸즈프리",
    "ja": "1 回押すだけでハンズフリー"
   },
+  "Hard hat": {
+   "zh-Hans": "安全帽",
+   "hi": "हार्ड हैट",
+   "es": "Casco de obra",
+   "ar": "خوذة عمل",
+   "fr": "Casque de chantier",
+   "bn": "হার্ড হ্যাট",
+   "pt-BR": "Capacete de obra",
+   "ru": "Каска",
+   "id": "Helm proyek",
+   "de": "Bauhelm",
+   "tr": "Baret",
+   "ko": "안전모",
+   "ja": "ヘルメット"
+  },
   "He sweats when the processor is at full load, flushes when the Mac is hot, puffs up when memory is short and gets sleepy when the battery is low. Point at Mochi to see why. Read only while Mochi is on screen; nothing leaves your Mac.": {
    "zh-Hans": "处理器满载时他会流汗，Mac 发热时他会脸红，内存不足时他会鼓起来，电量低时他会犯困。把指针放到 Mochi 上就能看到原因。仅在 Mochi 显示时读取，所有数据都留在你的 Mac 上。",
    "hi": "प्रोसेसर पूरी तरह व्यस्त हो तो उसे पसीना आता है, Mac गर्म हो तो वह लाल हो जाता है, मेमोरी कम हो तो फूल जाता है और बैटरी कम हो तो उसे नींद आती है। वजह देखने के लिए मोची पर पॉइंटर रखें। सिर्फ़ तब पढ़ा जाता है जब मोची स्क्रीन पर हो; कुछ भी आपके Mac से बाहर नहीं जाता।",
@@ -5251,6 +5476,36 @@
    "tr": "İşlemci tam yükteyken terler, Mac ısındığında kızarır, bellek azaldığında şişer ve pil azaldığında uykusu gelir. Nedenini görmek için imleci Mochi'nin üzerine getir. Bilgiler yalnızca Mochi ekrandayken okunur; hiçbir şey Mac'inden dışarı çıkmaz.",
    "ko": "프로세서가 풀가동이면 땀을 뻘뻘, Mac이 뜨거우면 얼굴이 빨개지고, 메모리가 모자라면 빵빵하게 부풀고, 배터리가 부족하면 꾸벅꾸벅 졸아요. 모찌를 가리키면 이유를 알려 줘요. 모찌가 화면에 있을 때만 읽고, Mac 밖으로는 아무것도 안 나가요.",
    "ja": "プロセッサがフル稼働すると汗をかき、Mac が熱いと赤くなり、メモリが足りないとふくらみ、バッテリーが少ないと眠そうになります。Mochi を指すと理由がわかります。Mochi が画面にいる間だけ読み取り、何も Mac の外に出ません。"
+  },
+  "Headlamp": {
+   "zh-Hans": "头灯",
+   "hi": "हेडलैंप",
+   "es": "Linterna frontal",
+   "ar": "مصباح رأس",
+   "fr": "Lampe frontale",
+   "bn": "হেডল্যাম্প",
+   "pt-BR": "Lanterna de cabeça",
+   "ru": "Налобный фонарик",
+   "id": "Lampu kepala",
+   "de": "Stirnlampe",
+   "tr": "Kafa lambası",
+   "ko": "헤드램프",
+   "ja": "ヘッドランプ"
+  },
+  "Headset": {
+   "zh-Hans": "耳麦",
+   "hi": "हेडसेट",
+   "es": "Auriculares con micro",
+   "ar": "سماعة رأس",
+   "fr": "Casque micro",
+   "bn": "হেডসেট",
+   "pt-BR": "Headset",
+   "ru": "Гарнитура",
+   "id": "Headset",
+   "de": "Headset",
+   "tr": "Kulaklık",
+   "ko": "헤드셋",
+   "ja": "ヘッドセット"
   },
   "Heard, e.g. cloud code": {
    "zh-Hans": "听到的，例如 cloud code",
@@ -6077,6 +6332,21 @@
    "ko": "연동",
    "ja": "連携"
   },
+  "Issues labelled “{0}”": {
+   "zh-Hans": "带“{0}”标签的 issue",
+   "hi": "“{0}” लेबल वाले issues",
+   "es": "Issues con la etiqueta «{0}»",
+   "ar": "المشكلات الموسومة «{0}»",
+   "fr": "Issues marquées « {0} »",
+   "bn": "“{0}” লেবেলযুক্ত issue",
+   "pt-BR": "Issues com o rótulo “{0}”",
+   "ru": "Issues с меткой «{0}»",
+   "id": "Issue berlabel “{0}”",
+   "de": "Issues mit Label „{0}“",
+   "tr": "“{0}” etiketli issue'lar",
+   "ko": "“{0}” 라벨이 붙은 이슈",
+   "ja": "ラベル「{0}」のissue"
+  },
   "It listens only while Mail is open, to mails that arrive after you turn it on. It writes a draft; you open it in Mail and send it yourself.": {
    "zh-Hans": "只在 Mail 打开时监听开启后到达的邮件。它只写草稿；由你在 Mail 中打开并发送。",
    "hi": "यह सिर्फ़ Mail खुला रहने पर, चालू करने के बाद आए मेल सुनता है। यह ड्राफ़्ट लिखता है; आप Mail में खोलकर खुद भेजते हैं।",
@@ -6301,6 +6571,21 @@
    "tr": "Tuşlar",
    "ko": "키",
    "ja": "キー"
+  },
+  "Knight helm": {
+   "zh-Hans": "骑士头盔",
+   "hi": "शूरवीर का टोप",
+   "es": "Yelmo de caballero",
+   "ar": "خوذة فارس",
+   "fr": "Heaume de chevalier",
+   "bn": "নাইটের শিরস্ত্রাণ",
+   "pt-BR": "Elmo de cavaleiro",
+   "ru": "Рыцарский шлем",
+   "id": "Helm ksatria",
+   "de": "Ritterhelm",
+   "tr": "Şövalye miğferi",
+   "ko": "기사 투구",
+   "ja": "騎士の兜"
   },
   "LM Studio disconnected.": {
    "zh-Hans": "LM Studio 已断开连接。",
@@ -7082,20 +7367,20 @@
    "ko": "기본: {0}",
    "ja": "メイン：{0}"
   },
-  "Make it a Mochi": {
-   "zh-Hans": "做成 Mochi",
-   "hi": "Mochi बनाएँ",
-   "es": "Hacer un Mochi",
-   "ar": "حوّله إلى Mochi",
-   "fr": "En faire un Mochi",
-   "bn": "Mochi বানাও",
-   "pt-BR": "Virar um Mochi",
-   "ru": "Сделать Mochi",
-   "id": "Jadikan Mochi",
-   "de": "Als Mochi",
-   "tr": "Mochi yap",
-   "ko": "Mochi로 만들기",
-   "ja": "Mochiにする"
+  "Make it a Mochis": {
+   "zh-Hans": "做成 Mochis",
+   "hi": "Mochis बनाएँ",
+   "es": "Hacer un Mochis",
+   "ar": "حوّله إلى Mochis",
+   "fr": "En faire un Mochis",
+   "bn": "Mochis বানাও",
+   "pt-BR": "Virar um Mochis",
+   "ru": "Сделать Mochis",
+   "id": "Jadikan Mochis",
+   "de": "Als Mochis",
+   "tr": "Mochis yap",
+   "ko": "Mochis로 만들기",
+   "ja": "Mochisにする"
   },
   "Man": {
    "zh-Hans": "男声",
@@ -7531,6 +7816,21 @@
    "tr": "Model kimliği (ör. claude-sonnet-4-6)",
    "ko": "모델 ID (예: claude-sonnet-4-6)",
    "ja": "モデル ID（例：claude-sonnet-4-6）"
+  },
+  "Monocle": {
+   "zh-Hans": "单片眼镜",
+   "hi": "मोनोकल",
+   "es": "Monóculo",
+   "ar": "مونوكل",
+   "fr": "Monocle",
+   "bn": "মনোকল",
+   "pt-BR": "Monóculo",
+   "ru": "Монокль",
+   "id": "Monokel",
+   "de": "Monokel",
+   "tr": "Monokl",
+   "ko": "외알 안경",
+   "ja": "モノクル"
   },
   "Month": {
    "zh-Hans": "月",
@@ -8071,6 +8371,21 @@
    "tr": "Sonraki parça",
    "ko": "다음 곡",
    "ja": "次の曲"
+  },
+  "No AI: a plain check of each address, nothing taken from your Claude plan.": {
+   "zh-Hans": "不用 AI：只是检查每个地址，不占用你的 Claude 套餐。",
+   "hi": "कोई AI नहीं: हर पते की साधारण जांच, आपके Claude प्लान से कुछ खर्च नहीं होता।",
+   "es": "Sin IA: una simple comprobación de cada dirección, no se descuenta nada de tu plan de Claude.",
+   "ar": "بلا ذكاء اصطناعي: فحص بسيط لكل عنوان، ولا يُستهلك شيء من خطة Claude.",
+   "fr": "Pas d'IA : une simple vérification de chaque adresse, rien n'est pris sur ton forfait Claude.",
+   "bn": "কোনো AI নেই: প্রতিটি ঠিকানার সাধারণ যাচাই, আপনার Claude প্ল্যান থেকে কিছুই খরচ হয় না।",
+   "pt-BR": "Sem IA: uma verificação simples de cada endereço, nada sai do seu plano do Claude.",
+   "ru": "Без ИИ: простая проверка каждого адреса, тариф Claude не расходуется.",
+   "id": "Tanpa AI: hanya pemeriksaan biasa tiap alamat, tidak memakai paket Claude-mu.",
+   "de": "Keine KI: eine einfache Prüfung jeder Adresse, nichts geht von deinem Claude-Plan ab.",
+   "tr": "Yapay zekâ yok: her adresin basit bir kontrolü, Claude planından hiçbir şey harcanmaz.",
+   "ko": "AI를 쓰지 않아요. 각 주소를 확인만 하고 Claude 요금제에서는 아무것도 쓰지 않아요.",
+   "ja": "AIは使いません。各アドレスを確認するだけで、Claudeのプランは消費しません。"
   },
   "No Mochi yet.": {
    "zh-Hans": "还没有 Mochi。",
@@ -9077,6 +9392,36 @@
    "ko": "필요할 때",
    "ja": "必要なときに"
   },
+  "On new PRs": {
+   "zh-Hans": "每个新 PR",
+   "hi": "हर नए PR पर",
+   "es": "Con cada PR nueva",
+   "ar": "عند كل طلب دمج جديد",
+   "fr": "À chaque nouvelle PR",
+   "bn": "প্রতিটি নতুন PR-এ",
+   "pt-BR": "A cada nova PR",
+   "ru": "На каждый новый PR",
+   "id": "Di setiap PR baru",
+   "de": "Bei neuen PRs",
+   "tr": "Her yeni PR'da",
+   "ko": "새 PR마다",
+   "ja": "新しいPRごとに"
+  },
+  "On new issues": {
+   "zh-Hans": "每个新 issue",
+   "hi": "हर नए issue पर",
+   "es": "Con cada issue nueva",
+   "ar": "عند كل مشكلة جديدة",
+   "fr": "À chaque nouvelle issue",
+   "bn": "প্রতিটি নতুন issue-তে",
+   "pt-BR": "A cada nova issue",
+   "ru": "На каждую новую issue",
+   "id": "Di setiap issue baru",
+   "de": "Bei neuen Issues",
+   "tr": "Her yeni issue'da",
+   "ko": "새 이슈마다",
+   "ja": "新しいissueごとに"
+  },
   "On-device when your Mac supports it, nothing to download.": {
    "zh-Hans": "Mac 支持时在设备上完成，无需下载。",
    "hi": "Mac समर्थन करे तो डिवाइस पर ही, कुछ डाउनलोड नहीं करना।",
@@ -9676,6 +10021,21 @@
    "tr": "Not alıcıyı aç →",
    "ko": "노트테이커 열기 →",
    "ja": "ノートテイカーを開く →"
+  },
+  "Open the PR": {
+   "zh-Hans": "打开 PR",
+   "hi": "PR खोलें",
+   "es": "Abrir la PR",
+   "ar": "فتح طلب الدمج",
+   "fr": "Ouvrir la PR",
+   "bn": "PR খুলুন",
+   "pt-BR": "Abrir a PR",
+   "ru": "Открыть PR",
+   "id": "Buka PR",
+   "de": "PR öffnen",
+   "tr": "PR'ı aç",
+   "ko": "PR 열기",
+   "ja": "PRを開く"
   },
   "Open the draft": {
    "zh-Hans": "打开草稿",
@@ -10427,6 +10787,36 @@
    "ko": "위치",
    "ja": "位置"
   },
+  "Post the reply": {
+   "zh-Hans": "发布回复",
+   "hi": "जवाब पोस्ट करें",
+   "es": "Publicar la respuesta",
+   "ar": "نشر الرد",
+   "fr": "Poster la réponse",
+   "bn": "উত্তর পোস্ট করুন",
+   "pt-BR": "Publicar a resposta",
+   "ru": "Опубликовать ответ",
+   "id": "Kirim balasan",
+   "de": "Antwort posten",
+   "tr": "Yanıtı paylaş",
+   "ko": "답변 게시",
+   "ja": "返信を投稿"
+  },
+  "Post the review": {
+   "zh-Hans": "发布审查",
+   "hi": "रिव्यू पोस्ट करें",
+   "es": "Publicar la revisión",
+   "ar": "نشر المراجعة",
+   "fr": "Poster la review",
+   "bn": "রিভিউ পোস্ট করুন",
+   "pt-BR": "Publicar a revisão",
+   "ru": "Опубликовать ревью",
+   "id": "Kirim ulasan",
+   "de": "Review posten",
+   "tr": "İncelemeyi paylaş",
+   "ko": "리뷰 게시",
+   "ja": "レビューを投稿"
+  },
   "Preference": {
    "zh-Hans": "偏好",
    "hi": "पसंद",
@@ -10786,6 +11176,21 @@
    "tr": "Hazır · kurulum gerekmez",
    "ko": "준비 완료 · 설정 필요 없음",
    "ja": "準備完了 · 設定不要"
+  },
+  "Ready-made Mochis": {
+   "zh-Hans": "现成的 Mochi",
+   "hi": "तैयार Mochis",
+   "es": "Mochis listos para usar",
+   "ar": "Mochis جاهزة",
+   "fr": "Mochis prêts à l'emploi",
+   "bn": "তৈরি Mochis",
+   "pt-BR": "Mochis prontos para usar",
+   "ru": "Готовые Mochi",
+   "id": "Mochi siap pakai",
+   "de": "Fertige Mochis",
+   "tr": "Hazır Mochi'ler",
+   "ko": "바로 쓰는 Mochi",
+   "ja": "すぐ使えるMochi"
   },
   "Recent": {
    "zh-Hans": "最近",
@@ -11207,6 +11612,21 @@
    "ko": "응답 도착!",
    "ja": "返信が届きました"
   },
+  "Reply ready for issue #{0}": {
+   "zh-Hans": "issue #{0} 的回复已就绪",
+   "hi": "issue #{0} के लिए जवाब तैयार",
+   "es": "Respuesta lista para la issue #{0}",
+   "ar": "الرد جاهز للمشكلة #{0}",
+   "fr": "Réponse prête pour l'issue #{0}",
+   "bn": "issue #{0}-এর উত্তর প্রস্তুত",
+   "pt-BR": "Resposta pronta para a issue #{0}",
+   "ru": "Ответ для issue #{0} готов",
+   "id": "Balasan untuk issue #{0} siap",
+   "de": "Antwort für Issue #{0} bereit",
+   "tr": "#{0} numaralı issue için yanıt hazır",
+   "ko": "이슈 #{0} 답변 준비됨",
+   "ja": "issue #{0} への返信の準備完了"
+  },
   "Reply to {0} — {1}": {
    "zh-Hans": "回复 {0} — {1}",
    "hi": "{0} को जवाब — {1}",
@@ -11221,6 +11641,21 @@
    "tr": "{0} kişisine yanıt — {1}",
    "ko": "{0}에게 답장 — {1}",
    "ja": "{0} への返信 — {1}"
+  },
+  "Repository": {
+   "zh-Hans": "仓库",
+   "hi": "रिपॉज़िटरी",
+   "es": "Repositorio",
+   "ar": "المستودع",
+   "fr": "Dépôt",
+   "bn": "রিপোজিটরি",
+   "pt-BR": "Repositório",
+   "ru": "Репозиторий",
+   "id": "Repositori",
+   "de": "Repository",
+   "tr": "Depo",
+   "ko": "저장소",
+   "ja": "リポジトリ"
   },
   "Request permissions": {
    "zh-Hans": "请求权限",
@@ -11416,6 +11851,21 @@
    "tr": "Yeniden dene",
    "ko": "다시 시도",
    "ja": "再試行"
+  },
+  "Review ready for PR #{0}": {
+   "zh-Hans": "PR #{0} 的审查已就绪",
+   "hi": "PR #{0} के लिए रिव्यू तैयार",
+   "es": "Revisión lista para la PR #{0}",
+   "ar": "المراجعة جاهزة لطلب الدمج #{0}",
+   "fr": "Review prête pour la PR #{0}",
+   "bn": "PR #{0}-এর রিভিউ প্রস্তুত",
+   "pt-BR": "Revisão pronta para a PR #{0}",
+   "ru": "Ревью для PR #{0} готово",
+   "id": "Ulasan untuk PR #{0} siap",
+   "de": "Review für PR #{0} bereit",
+   "tr": "PR #{0} için inceleme hazır",
+   "ko": "PR #{0} 리뷰 준비됨",
+   "ja": "PR #{0} のレビューの準備完了"
   },
   "Review the JSON below before confirming.": {
    "zh-Hans": "确认前请检查以下 JSON。",
@@ -12961,6 +13411,21 @@
    "tr": "Mac'inde yerel olarak saklanır. Hiçbir veri Mac'inden çıkmaz. 12 hafta tutulur.",
    "ko": "Mac에만 저장되고 밖으로는 하나도 안 나가요. 12주 동안 보관해요.",
    "ja": "Mac 上にローカル保存されます。何も Mac の外に出ません。12 週間保持されます。"
+  },
+  "Straw hat": {
+   "zh-Hans": "草帽",
+   "hi": "पुआल की टोपी",
+   "es": "Sombrero de paja",
+   "ar": "قبعة قش",
+   "fr": "Chapeau de paille",
+   "bn": "খড়ের টুপি",
+   "pt-BR": "Chapéu de palha",
+   "ru": "Соломенная шляпа",
+   "id": "Topi jerami",
+   "de": "Strohhut",
+   "tr": "Hasır şapka",
+   "ko": "밀짚모자",
+   "ja": "麦わら帽子"
   },
   "Streak": {
    "zh-Hans": "连续",
@@ -14852,6 +15317,21 @@
    "ko": "평일 {0}",
    "ja": "平日 {0}"
   },
+  "Weekly": {
+   "zh-Hans": "每周",
+   "hi": "साप्ताहिक",
+   "es": "Cada semana",
+   "ar": "أسبوعيًا",
+   "fr": "Chaque semaine",
+   "bn": "সাপ্তাহিক",
+   "pt-BR": "Toda semana",
+   "ru": "Раз в неделю",
+   "id": "Mingguan",
+   "de": "Wöchentlich",
+   "tr": "Haftalık",
+   "ko": "매주",
+   "ja": "毎週"
+  },
   "Weekly recap": {
    "zh-Hans": "每周回顾",
    "hi": "साप्ताहिक सारांश",
@@ -15032,6 +15512,21 @@
    "ko": "언제",
    "ja": "いつ"
   },
+  "When CI fails": {
+   "zh-Hans": "CI 失败时",
+   "hi": "जब CI फ़ेल हो",
+   "es": "Cuando falla la CI",
+   "ar": "عند فشل التكامل المستمر",
+   "fr": "Quand la CI échoue",
+   "bn": "CI ব্যর্থ হলে",
+   "pt-BR": "Quando a CI falha",
+   "ru": "Когда падает CI",
+   "id": "Saat CI gagal",
+   "de": "Wenn die CI fehlschlägt",
+   "tr": "CI başarısız olduğunda",
+   "ko": "CI가 실패하면",
+   "ja": "CIが失敗したとき"
+  },
   "When Coucou hears the words on the left, it writes the ones on the right.": {
    "zh-Hans": "Coucou 听到左边的词时，会写成右边的词。",
    "hi": "जब Coucou बाईं ओर के शब्द सुनता है, तो दाईं ओर के शब्द लिखता है।",
@@ -15151,6 +15646,21 @@
    "tr": "Nerede dikte ediyorsun",
    "ko": "받아쓰기한 곳",
    "ja": "口述する場所"
+  },
+  "Which addresses should Prod Watch check?": {
+   "zh-Hans": "Prod Watch 要检查哪些地址？",
+   "hi": "Prod Watch किन पतों की जांच करे?",
+   "es": "¿Qué direcciones debe vigilar Prod Watch?",
+   "ar": "ما العناوين التي يجب أن يتحقق منها Prod Watch؟",
+   "fr": "Quelles adresses Prod Watch doit-il surveiller ?",
+   "bn": "Prod Watch কোন ঠিকানাগুলো দেখবে?",
+   "pt-BR": "Quais endereços o Prod Watch deve verificar?",
+   "ru": "Какие адреса проверять Prod Watch?",
+   "id": "Alamat mana yang harus diperiksa Prod Watch?",
+   "de": "Welche Adressen soll Prod Watch prüfen?",
+   "tr": "Prod Watch hangi adresleri kontrol etsin?",
+   "ko": "Prod Watch가 확인할 주소는 무엇인가요?",
+   "ja": "Prod Watchはどのアドレスを確認しますか？"
   },
   "Which mails": {
    "zh-Hans": "哪些邮件",
@@ -16142,6 +16652,21 @@
    "ko": "계획 짜 왔어요!",
    "ja": "のプランが準備できました"
   },
+  "https://example.com, https://api.example.com": {
+   "zh-Hans": "https://example.com, https://api.example.com",
+   "hi": "https://example.com, https://api.example.com",
+   "es": "https://example.com, https://api.example.com",
+   "ar": "https://example.com, https://api.example.com",
+   "fr": "https://example.com, https://api.example.com",
+   "bn": "https://example.com, https://api.example.com",
+   "pt-BR": "https://example.com, https://api.example.com",
+   "ru": "https://example.com, https://api.example.com",
+   "id": "https://example.com, https://api.example.com",
+   "de": "https://example.com, https://api.example.com",
+   "tr": "https://example.com, https://api.example.com",
+   "ko": "https://example.com, https://api.example.com",
+   "ja": "https://example.com, https://api.example.com"
+  },
   "in {0} sessions": {
    "zh-Hans": "在 {0} 个会话中",
    "hi": "{0} सत्रों में",
@@ -16607,6 +17132,21 @@
    "ko": "{0} 추가 완료! 근데 훅이 아직 설치 안 됐어요",
    "ja": "{0} を追加しました — フックが未インストールです"
   },
+  "{0} answered issue #{1}": {
+   "zh-Hans": "{0} 回复了 issue #{1}",
+   "hi": "{0} ने issue #{1} का जवाब दिया",
+   "es": "{0} respondió la issue #{1}",
+   "ar": "رد {0} على المشكلة #{1}",
+   "fr": "{0} a répondu à l'issue #{1}",
+   "bn": "{0} issue #{1}-এর উত্তর দিয়েছে",
+   "pt-BR": "{0} respondeu a issue #{1}",
+   "ru": "{0} ответил на issue #{1}",
+   "id": "{0} menjawab issue #{1}",
+   "de": "{0} hat Issue #{1} beantwortet",
+   "tr": "{0}, #{1} numaralı issue'yu yanıtladı",
+   "ko": "{0}이(가) 이슈 #{1}에 답했어요",
+   "ja": "{0} がissue #{1} に返信しました"
+  },
   "{0} contains “{1}” → {2}": {
    "zh-Hans": "{0}包含“{1}”→ {2}",
    "hi": "{0} में “{1}” → {2}",
@@ -16726,6 +17266,21 @@
    "tr": "{0} sa %02lld",
    "ko": "{0}시간 %02lld분",
    "ja": "{0} 時間 %02lld"
+  },
+  "{0} has a PR ready": {
+   "zh-Hans": "{0} 准备好了一个 PR",
+   "hi": "{0} का PR तैयार है",
+   "es": "{0} tiene una PR lista",
+   "ar": "لدى {0} طلب دمج جاهز",
+   "fr": "{0} a une PR prête",
+   "bn": "{0}-এর PR প্রস্তুত",
+   "pt-BR": "{0} tem uma PR pronta",
+   "ru": "У {0} готов PR",
+   "id": "{0} punya PR yang siap",
+   "de": "{0} hat eine PR bereit",
+   "tr": "{0} bir PR hazırladı",
+   "ko": "{0}의 PR이 준비됐어요",
+   "ja": "{0} のPRの準備ができました"
   },
   "{0} has a plan ready": {
    "zh-Hans": "{0} 的计划已就绪",
@@ -16981,6 +17536,21 @@
    "tr": "{0} kaldırıldı",
    "ko": "{0} 빠졌어요",
    "ja": "{0} を削除しました"
+  },
+  "{0} reviewed PR #{1}": {
+   "zh-Hans": "{0} 审查了 PR #{1}",
+   "hi": "{0} ने PR #{1} रिव्यू किया",
+   "es": "{0} revisó la PR #{1}",
+   "ar": "راجع {0} طلب الدمج #{1}",
+   "fr": "{0} a relu la PR #{1}",
+   "bn": "{0} PR #{1} রিভিউ করেছে",
+   "pt-BR": "{0} revisou a PR #{1}",
+   "ru": "{0} проверил PR #{1}",
+   "id": "{0} mengulas PR #{1}",
+   "de": "{0} hat PR #{1} geprüft",
+   "tr": "{0}, PR #{1}'i inceledi",
+   "ko": "{0}이(가) PR #{1}을(를) 리뷰했어요",
+   "ja": "{0} がPR #{1} をレビューしました"
   },
   "{0} sessions": {
    "zh-Hans": "{0} 个会话",
