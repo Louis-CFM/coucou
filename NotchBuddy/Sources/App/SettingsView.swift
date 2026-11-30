@@ -2522,14 +2522,35 @@ struct SettingsView: View {
                 get: { colorPalettePill == def.id },
                 set: { open in if !open && colorPalettePill == def.id { colorPalettePill = nil } }
             ), arrowEdge: .bottom) {
-                PillColorPalette(
-                    current: def.color,
-                    isCustom: state.pillColors[def.id] != nil,
-                    pick: { hex in
-                        state.setPillColor(def.id, hex)
-                        colorPalettePill = nil
+                VStack(alignment: .leading, spacing: 0) {
+                    PillColorPalette(
+                        current: def.color,
+                        isCustom: state.pillColors[def.id] != nil,
+                        pick: { hex in
+                            state.setPillColor(def.id, hex)
+                            colorPalettePill = nil
+                        }
+                    )
+                    Divider()
+                    // its outfit, worn in the pill and on Mochi when the pill is open
+                    HStack(spacing: 8) {
+                        Text(String(localized: "hub.mochis.look-outfit"))
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                        Picker("", selection: Binding(
+                            get: { state.pillOutfits[def.id] ?? .none },
+                            set: { state.setPillOutfit(def.id, $0) }
+                        )) {
+                            ForEach(PillOutfits.choices, id: \.rawValue) { o in
+                                Text(o.displayName).tag(o)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
                     }
-                )
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                }
             }
             Text(def.name)
                 .font(.system(size: 12))

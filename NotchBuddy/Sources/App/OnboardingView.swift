@@ -125,7 +125,7 @@ final class OnboardingStage: ObservableObject {
 
     /// A Mochi joins the troupe the way Mochi came: it appears at the right of the notch, hops
     /// along it, trips and falls onto the stage, at its place in the row.
-    func join(color: String, slot: Int, of count: Int, outfit: Outfit = .none) {
+    func join(color: String, slot: Int, of count: Int, gap: CGFloat = OnboardingStage.troupeGap, outfit: Outfit = .none) {
         let e = BotEngine()
         e.isMini = true
         e.bodyColor = cgColorFromHex(color)
@@ -135,7 +135,7 @@ final class OnboardingStage: ObservableObject {
         }
         let a = Figure(engine: e, size: Self.troupeSize, x: Self.notch.maxX - 34, y: Self.notchFloor)
         troupe.append(a)
-        stroll(a, dir: -1, hops: 3, fallTo: floor, landX: slotX(slot, of: count))
+        stroll(a, dir: -1, hops: 3, fallTo: floor, landX: slotX(slot, of: count, gap: gap))
         SoundEngine.shared.play("pop")
     }
 
@@ -151,6 +151,54 @@ final class OnboardingStage: ObservableObject {
         a.landX = landX
         a.bounced = false
         a.pauseUntil = CACurrentMediaTime() + 0.15
+    }
+
+    /// The one you are dressing: a ring on the floor under it.
+    private(set) var selected: Int?
+
+    func select(_ i: Int?) {
+        selected = i
+        guard let i, troupe.indices.contains(i) else { return }
+        hopInPlace(troupe[i])
+    }
+
+    /// A colour or an outfit picked for a Mochi of the troupe: it changes, and is happy about it.
+    func dress(_ i: Int, color: String? = nil, outfit: Outfit? = nil) {
+        guard troupe.indices.contains(i) else { return }
+        let e = troupe[i].engine
+        if let color { e.bodyColor = cgColorFromHex(color) }
+        if let outfit {
+            if outfit != .none { e.miniWearsOutfit = true }
+            e.setOutfit(outfit, animated: true)
+        }
+        e.triggerEmote(outfit != nil && outfit != Outfit.none ? .love : .happy, duration: 1.2, silent: true)
+        hopInPlace(troupe[i])
+    }
+
+    private func hopInPlace(_ a: Figure) {
+        a.engine.squash()
+        guard a.mode == .resting else { return }
+        a.mode = .falling
+        a.bounced = true
+        a.vy = -330
+    }
+
+    /// The troupe walks together into a tight row.
+    func gather(of count: Int) {
+        selected = nil
+        for (i, a) in troupe.enumerated() {
+            a.walkTo = slotX(i, of: max(count, troupe.count))
+            if a.mode == .resting { a.mode = .walking }
+        }
+    }
+
+    /// The Mochi of the troupe under a click, if any.
+    func troupeIndex(at p: CGPoint) -> Int? {
+        troupe.indices.first { i in
+            let a = troupe[i]
+            let cy = a.y - a.size * 0.45 * a.scale
+            return hypot(p.x - a.x, p.y - cy) < a.size * 0.6 * a.scale
+        }
     }
 
     /// Everybody jumps.
@@ -177,8 +225,11 @@ final class OnboardingStage: ObservableObject {
         hero.engine.triggerEmote(.wink, silent: true)
     }
 
-    private func slotX(_ i: Int, of n: Int) -> CGFloat {
-        let gap: CGFloat = 84
+    /// The troupe's row, close together; and spread out on the screen where you dress them.
+    static let troupeGap: CGFloat = 84
+    static let editorsGap: CGFloat = 150
+
+    func slotX(_ i: Int, of n: Int, gap: CGFloat = OnboardingStage.troupeGap) -> CGFloat {
         let total = CGFloat(max(n - 1, 0)) * gap
         return area.width / 2 - total / 2 + CGFloat(i) * gap
     }
@@ -268,7 +319,7 @@ final class OnboardingStage: ObservableObject {
                     a.bounced = true
                 } else {
                     a.vy = 0
-                    a.mode = .resting
+                    a.mode = a.walkTo == nil ? .resting : .walking
                     a.scale = 1
                     if let to = a.landX { a.x = to }
                     a.landX = nil
@@ -311,6 +362,12 @@ final class OnboardingStage: ObservableObject {
         context.fill(notch, with: .color(.black))
         context.stroke(notch, with: .color(.white.opacity(0.06)), lineWidth: 1)
 
+        if let i = selected, troupe.indices.contains(i) {
+            let a = troupe[i]
+            let ring = CGRect(x: a.x - a.size * 0.5, y: floor - a.size * 0.13, width: a.size, height: a.size * 0.2)
+            context.fill(Path(ellipseIn: ring), with: .color(.white.opacity(0.1)))
+            context.stroke(Path(ellipseIn: ring), with: .color(.white.opacity(0.45)), lineWidth: 1.5)
+        }
         for a in troupe.sorted(by: { $0.y < $1.y }) { draw(a, &context) }
         draw(hero, &context)
     }
@@ -369,6 +426,7 @@ struct OnboardingView: View {
         ZStack {
             HubHeroBackdrop(color: accent, light: light, cornerRadius: 0)
             OnboardingStageCanvas(stage: store.stage)
+            if store.step == .editors && store.ready { editorNames }
             VStack(spacing: 0) {
                 topBar
                 Spacer().frame(height: OnboardingStore.height * 0.38 - 10)
@@ -398,15 +456,44 @@ struct OnboardingView: View {
                 store.stage.look(at: nil)
             }
         }
-        .simultaneousGesture(SpatialTapGesture().onEnded { tap in _ = store.stage.poke(at: tap.location) })
+        .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+            if store.step == .editors, store.ready, let i = store.stage.troupeIndex(at: tap.location) {
+                store.selectEditor(i)
+            } else {
+                _ = store.stage.poke(at: tap.location)
+            }
+        })
         .onAppear { store.begin() }
     }
 
     private var accent: Color {
         switch store.step {
-        case .wake:   return Color(hex: "#A78BFA")
-        case .troupe: return Color(hex: "#34D399")
+        case .wake:    return Color(hex: "#A78BFA")
+        case .editors: return Color(hex: "#38BDF8")
+        case .troupe:  return Color(hex: "#34D399")
         }
+    }
+
+    /// The editors' names under their Mochis: a click picks the one you dress.
+    private var editorNames: some View {
+        ZStack {
+            ForEach(Array(OnboardingStore.editorIds.enumerated()), id: \.offset) { i, id in
+                let on = store.selectedEditor == i
+                Button { store.selectEditor(i) } label: {
+                    Text(verbatim: PillCatalog.definition(for: id)?.name ?? id)
+                        .font(.system(size: 12.5, weight: on ? .semibold : .regular))
+                        .foregroundColor(on ? HubTheme.text : HubTheme.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .position(x: store.stage.slotX(i, of: OnboardingStore.editorIds.count, gap: OnboardingStage.editorsGap),
+                          y: store.stage.floor + 18)
+            }
+        }
+        .frame(width: OnboardingStore.width, height: OnboardingStore.height)
+        .transition(.opacity)
     }
 
     private var topBar: some View {
@@ -459,6 +546,53 @@ struct OnboardingView: View {
             }
             .onChange(of: store.ready) { _, ready in
                 if ready { nameFocused = true }
+            }
+        case .editors:
+            VStack(spacing: 14) {
+                // the selected Mochi's colour (the pills' palette: readable on the island's black)
+                HStack(spacing: 9) {
+                    ForEach(PillColors.palette, id: \.self) { hex in
+                        let on = PillColors.normalized(store.editorColors[store.selectedEditor]) == hex
+                        Button { store.pickEditorColor(hex) } label: {
+                            Circle().fill(Color(hex: hex)).frame(width: 22, height: 22)
+                                .overlay(Circle().strokeBorder(Color.white, lineWidth: 2).padding(-4).opacity(on ? 1 : 0))
+                                .frame(width: 28, height: 28)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(hex))
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .onboardingGlass(cornerRadius: 22)
+                // and its outfit
+                HStack(spacing: 10) {
+                    Text(String(localized: "hub.mochis.look-outfit"))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(HubTheme.secondary)
+                    Picker("", selection: Binding(
+                        get: { store.editorOutfits[store.selectedEditor] },
+                        set: { store.pickEditorOutfit($0) }
+                    )) {
+                        ForEach(PillOutfits.choices, id: \.rawValue) { o in
+                            Text(o.displayName).tag(o)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .onboardingGlass(cornerRadius: 14)
+                Button {
+                    store.confirmEditors()
+                } label: {
+                    Text(String(localized: "onboarding.next"))
+                        .frame(minWidth: 120)
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+                .keyboardShortcut(.defaultAction)
             }
         case .troupe:
             VStack(spacing: 14) {
