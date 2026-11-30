@@ -216,6 +216,7 @@ describe("repo Mochis", () => {
     expect(fr).toContain("langue du dépôt");
     expect(fr).toMatch(/Notes pour moi.*s'écrit en français/);
     expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/Notes pour moi.*s'écrit en anglais/);
+    expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/langue des fichiers modifiés ne compte pas/);
     // whatever the language of the reply, the notes are never posted
     expect(replyPart("## Reply to post\nThanks, fixed in 0.8.\n\n## Notes pour moi\nbug UI")).toBe("Thanks, fixed in 0.8.");
   });
