@@ -112,6 +112,7 @@ final class SettingsSearch: ObservableObject {
             e("general.language", .general, "Language", ["Restart Coucou"]),
             e("general.iphone", .general, "iPhone", ["iphone.sync.toggle", "iphone.live-activity.toggle", "iphone.instruction.toggle"]),
             e("general.android", .general, "Android phone", ["android.link.toggle", "android.link.details", "android.link.answers", "android.link.usage"]),
+            e("general.botan", .general, "Botan", ["botan.link.toggle"]),
             // Notch → Mochi's room
             e("room.settings", .room, "room.settings",
               ["room.title", "room.enabled", "room.setting.door", "room.setting.weather", "room.setting.day-night"]),
@@ -151,12 +152,24 @@ final class SettingsSearch: ObservableObject {
             e("mail.rules", .mailRules, "hub.mail.rules", ["hub.mail.field.sender", "hub.mail.field.subject", "hub.mail.do.junk"]),
             e("mail.banned", .mailBanned, "hub.mail.banned"),
             e("mail.vip", .mailVIP, "hub.mail.vip"),
+            // Memory
+            e("memory.search", .memorySearch, "hub.page.memory-search", ["hub.memory.search.placeholder"]),
+            e("memory.graph", .memoryGraph, "hub.page.memory-graph"),
+            e("memory.recurrences", .memoryRecurrences, "hub.page.memory-recurrences"),
+            // Mochis
+            e("mochis.team", .mochisTeam, "hub.page.mochis-team", ["hub.mochis.run-now", "hub.mochis.turn-on"]),
+            e("mochis.results", .mochisResults, "hub.page.mochis-results", ["hub.mochis.result"]),
+            e("memory.usage", .memoryUsage, "hub.page.memory-usage", ["hub.memory.usage.useful", "hub.memory.usage.never", "hub.memory.usage.archived"]),
+            e("memory.settings", .memorySettings, "hub.page.memory-settings",
+              ["hub.memory.settings.sources", "hub.memory.settings.depth", "hub.memory.settings.privacy",
+               "hub.memory.settings.wipe", "hub.memory.settings.open-folder"]),
         ]
         #if !PHONE_LINK
         list.removeAll { $0.id == "general.iphone" }
         #endif
         #if APPSTORE
         list.removeAll { $0.id == "general.android" }
+        list.removeAll { $0.id == "general.botan" }
         #endif
         return list
     }()
@@ -285,8 +298,7 @@ private struct HubSearchRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: hit.entry.page.symbol)
-                    .font(.system(size: 13, weight: .medium))
+                hit.entry.page.icon(size: 13)
                     .frame(width: 20)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 2) {

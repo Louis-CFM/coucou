@@ -2,7 +2,9 @@ import Foundation
 
 enum Outfit: String, CaseIterable {
     case auto, none, partyHat, beanie, crown, sunglasses, roundGlasses,
-         bow, scarf, witchHat, pumpkin, santaHat, bunnyEars
+         bow, scarf, witchHat, pumpkin, santaHat, bunnyEars,
+         // the ready-made Mochis' outfits
+         headlamp, hardHat, monocle, knightHelm, deerstalker, captainHat, headset, aviator, gardenHat
 
     var displayName: String {
         switch self {
@@ -19,6 +21,15 @@ enum Outfit: String, CaseIterable {
         case .pumpkin:      return String(localized: "Pumpkin")
         case .santaHat:     return String(localized: "Santa hat")
         case .bunnyEars:    return String(localized: "Bunny ears")
+        case .headlamp:     return String(localized: "Headlamp")
+        case .hardHat:      return String(localized: "Hard hat")
+        case .monocle:      return String(localized: "Monocle")
+        case .knightHelm:   return String(localized: "Knight helm")
+        case .deerstalker:  return String(localized: "Deerstalker")
+        case .captainHat:   return String(localized: "Captain hat")
+        case .headset:      return String(localized: "Headset")
+        case .aviator:      return String(localized: "Aviator cap")
+        case .gardenHat:     return String(localized: "Straw hat")
         }
     }
 

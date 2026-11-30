@@ -63,6 +63,12 @@ struct IslandViewContent: View {
             #else
             EmptyView()
             #endif
+        case .mochi:
+            #if !APPSTORE
+            MochiResultCardView()
+            #else
+            EmptyView()
+            #endif
         }
     }
 }
@@ -786,7 +792,7 @@ struct ErrorView: View {
                             openClaudeDesktopApp()
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
                         }
-                    } else {
+                    } else if !isPhoneTask(task) {
                         PrimaryButton("Open terminal") {
                             openSessionApp(task)
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
@@ -807,6 +813,13 @@ struct ErrorView: View {
 
 /// The app a session runs in (its terminal, or VS Code), else any known terminal.
 /// Only brings apps to the front, so the App Store build has it too.
+/// A Claude Code run this Mac started for the iPhone: no window to open.
+@MainActor
+private func isPhoneTask(_ task: AgentTask?) -> Bool {
+    guard let id = task?.sessionId, !id.isEmpty else { return false }
+    return PhoneTaskSessions.ids.contains(id)
+}
+
 private func openSessionApp(_ task: AgentTask?) {
     if !(task?.pill == "integration_claude" && ClaudeHost.activate(task?.hostApp)),
        !TerminalTarget.activate(sessionBundleId: task?.sessionBundleId) {
@@ -848,7 +861,7 @@ struct FinishedView: View {
                             openClaudeDesktopApp()
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
                         }
-                    } else {
+                    } else if !isPhoneTask(state.focusTask) {
                         PrimaryButton("Open terminal") {
                             openSessionApp(state.focusTask)
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
@@ -5008,7 +5021,9 @@ private func drawOutfitIcon(context: GraphicsContext, size: CGSize, outfit: Outf
 // MARK: - Card background
 
 struct CardBackground<Content: View>: View {
-    enum Wash { case red, green, pink, amber, cyan, indigo, soft }
+    enum Wash { case red, green, pink, amber, cyan, indigo, soft
+        /// Any colour (a Mochi's own, on its card)
+        case custom(Color) }
 
     let wash: Wash?
     let content: (() -> Content)?
@@ -5027,6 +5042,7 @@ struct CardBackground<Content: View>: View {
         case .cyan:   return Color(hex: "#22D3EE").opacity(0.38)
         case .indigo: return Color(hex: "#6366F1").opacity(0.5)
         case .soft:   return Color.white.opacity(0.08)
+        case .custom(let c): return c
         case nil:     return Color.clear
         }
     }

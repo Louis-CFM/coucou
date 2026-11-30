@@ -1,0 +1,61 @@
+{
+  "name": "coucou-brain",
+  "version": "0.8.0",
+  "description": "The memory of Coucou: indexes your Claude Code sessions and Claude conversations into a local, searchable memory, and runs your Mochis (small agents working from it). Everything stays on your Mac.",
+  "keywords": [
+    "coucou",
+    "claude",
+    "claude-code",
+    "memory",
+    "mcp",
+    "agents",
+    "local"
+  ],
+  "homepage": "https://github.com/Louis-CFM/coucou/tree/main/brain",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Louis-CFM/coucou.git",
+    "directory": "brain"
+  },
+  "bugs": "https://github.com/Louis-CFM/coucou/issues",
+  "license": "MIT",
+  "author": "Louis Raillé",
+  "type": "module",
+  "bin": {
+    "brain": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/node-path",
+    "hooks",
+    "brain.config.json",
+    "scripts/pin-node.cjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/pin-node.cjs",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "postinstall": "node scripts/pin-node.cjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3": "^9.4.3",
+    "commander": "^12.1.0",
+    "gray-matter": "^4.0.3",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^20.0.0",
+    "tsx": "^4.19.1",
+    "typescript": "^5.5.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

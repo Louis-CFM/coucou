@@ -1016,10 +1016,11 @@ export class BotEngine {
         x.stroke();
         break;
       case "closed":
-        x.lineWidth = w * 0.36;
+        // asleep: two small arcs about as wide as an open eye, well apart (same as the Mac)
+        x.lineWidth = w * 0.32;
         x.lineCap = "round";
         x.beginPath();
-        x.arc(0, -h * 0.08, w * 0.78, Math.PI * 0.15, Math.PI * 0.85);
+        x.arc(0, h * 0.05, w * 0.5, Math.PI / 9, Math.PI * 8 / 9);
         x.stroke();
         break;
       case "spiral": {

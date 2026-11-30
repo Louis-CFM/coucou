@@ -164,6 +164,9 @@ jobs:
       - name: Test the Android link (pairing, framing, admission, approvals, certificate)
         run: bash scripts/test-android-link.sh
 
+      - name: Test the Botan link (screen, fields, button decisions)
+        run: bash scripts/test-botan-link.sh
+
       - name: Diff engine tests
         run: bash scripts/test-diff-engine.sh
 
@@ -181,6 +184,9 @@ jobs:
 
       - name: Claude settings file tests
         run: bash scripts/test-claude-settings.sh
+
+      - name: Test memory settings protection
+        run: bash scripts/test-memory-settings.sh
 
       - name: Turn end policy tests
         run: bash scripts/test-turn-end-policy.sh

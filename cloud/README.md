@@ -1,0 +1,126 @@
+# Coucou Cloud
+
+A Cloudflare Worker that runs the Mochis while the Mac is off. A pull request
+arrives on GitHub, the PR Reviewer Mochi reviews it in a sandbox on Claude
+Managed Agents, and the review waits in Coucou until you click to post it.
+
+**V0: your own Anthropic API key.** Each session runs on the subscriber's own
+key, so Anthropic bills them directly. Coucou never pays for or resells Claude
+usage. See "Conditions d'Anthropic" in the Cloud spec.
+
+## How a run goes
+
+1. GitHub sends `pull_request` to `POST /github/webhook` (signed with the app's secret).
+2. Each enabled Cloud Mochi with `trigger: pr-opened` on that repo starts a
+   session, once per PR head commit:
+   - an agent and an environment are made once in the user's Anthropic
+     organization;
+   - the session gets the repo cloned on the PR's commit, the prompt with the
+     PR's diff, and a spend ceiling.
+3. Every minute, the cron collects the finished sessions: cost, model calls,
+   the final report. A review becomes a proposal, `waiting`. A session still
+   running after 30 minutes is stopped.
+4. `POST /v1/runs/:id/apply` (your click in Coucou) posts the review as a
+   comment, as the Coucou Cloud app. Nothing is posted without it.
+
+## What it keeps (D1)
+
+- Your GitHub id and login.
+- The hash of the token your Mac uses.
+- Your Anthropic key, sealed with AES-GCM using a Worker secret.
+- Your Cloud Mochis.
+- Each run's result.
+
+It never keeps your code: the repository is cloned inside Anthropic's sandbox,
+not here. It keeps no logs (`observability` off).
+
+## Deploy (once)
+
+In order: the Worker first (the GitHub App needs its address), then the
+webhook secret, the app, its key, and the Mac. From this folder, on a Mac
+(`pbcopy` and `brain` are Mac commands; on Linux, `wl-copy` or `xclip` do the
+clipboard part).
+
+1. **The Worker**, on Cloudflare:
+   ```
+   npm install
+   npx wrangler login
+   npx wrangler d1 create coucou-cloud     # its database_id goes in wrangler.toml
+   npm run db:init
+   npx wrangler deploy                      # prints https://coucou-cloud.<you>.workers.dev
+   openssl rand -base64 32 | npx wrangler secret put KEY_ENCRYPTION_KEY
+   ```
+2. **The webhook secret.** This command makes it, sends it to Cloudflare and
+   leaves it in the clipboard for step 3, without printing it:
+   ```
+   S=$(openssl rand -hex 32); printf %s "$S" | pbcopy; printf %s "$S" | npx wrangler secret put GITHUB_WEBHOOK_SECRET; unset S
+   ```
+   Paste it into the app right away (step 3). Clipboard managers and Universal
+   Clipboard can keep it, so clear it afterwards. Running the command again is
+   fine as long as the secret that ends up in the app comes from the last run.
+3. **The GitHub App**: github.com → Settings → Developer settings → GitHub Apps → New.
+   - Name: "Coucou Cloud". Homepage: the repo URL.
+   - Webhook URL: `https://coucou-cloud.<you>.workers.dev/github/webhook`.
+     Webhook secret: paste it (Cmd+V). Afterwards, `pbcopy < /dev/null`
+     clears the clipboard.
+   - Permissions:
+     - Repository → Pull requests: Read and write;
+     - Contents: Read-only;
+     - Metadata: Read-only.
+   - Events: Pull request.
+   - Enable Device Flow, so the Mac can sign in.
+   - "Where can this GitHub App be installed?": **Only on this account** (for the beta).
+   - Create it, and put its **App ID** in `GITHUB_APP_ID` in `wrangler.toml`.
+     Note its **Client ID** for step 6.
+4. **The app's private key.** On the app's page: **Credentials → Key pairs →
+   New key**. A `<app>.<date>.private-key.pem` file downloads. It goes to
+   Cloudflare in PKCS#8, which WebCrypto reads, with no intermediate file. The
+   command only takes a key downloaded in the last 30 minutes, says which one,
+   and deletes it only if both conversion and upload worked. It runs in a
+   subshell, so `pipefail` and `f` don't stay in your terminal:
+   ```
+   ( set -o pipefail; f=$(find ~/Downloads -maxdepth 1 -name '*private-key.pem' -mmin -30 | head -1); [ -n "$f" ] || { echo "No private key downloaded in ~/Downloads in the last 30 minutes"; exit 1; }; echo "Key: $f"; openssl pkcs8 -topk8 -nocrypt -in "$f" | npx wrangler secret put GITHUB_APP_PRIVATE_KEY && rm "$f" )
+   ```
+   Then deploy again, so the App ID is taken: `npx wrangler deploy`.
+5. **Install the app** on the repositories the Mochis should watch. Check it:
+   the app's **Advanced** tab lists the deliveries, with a green tick when the
+   Worker took them. A 401 means the two webhook secrets differ: run step 2
+   again, paste the new secret into the app (General → Webhook → Change
+   secret), then **Redeliver** the failed delivery to see the tick.
+6. **The Mac**. `brain cloud key` sends the Anthropic API key stored by
+   `brain mochi key`, so that one comes first:
+   ```
+   brain mochi key
+   brain cloud login --url https://coucou-cloud.<you>.workers.dev --client-id <Client ID>
+   brain cloud key
+   brain cloud add pr-reviewer
+   ```
+   The next pull request is reviewed in the Cloud. `brain cloud runs` lists it
+   a minute or two later.
+
+## API (for the Mac)
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /v1/login` | `{ github_token }`, a user token from the app's device flow | `{ token, login, installations }` |
+| `PUT /v1/anthropic-key` | `{ key, language }` | checked against Anthropic, then sealed |
+| `PUT /v1/mochis` | `{ mochis: [{ id, name, repo: "owner/name", trigger: "pr-opened", instructions, model, budget_cents, enabled }] }` | replaces the user's Cloud Mochis |
+| `GET /v1/runs?since=ISO` | | `{ runs: [...] }`, newest first, with `proposal` and `proposal_state` |
+| `POST /v1/runs/:id/apply` | | `{ url }` of the posted review |
+| `POST /v1/runs/:id/discard` | | |
+
+Every `/v1/` route except `login` takes `Authorization: Bearer <token>`.
+
+## Code
+
+- `src/index.ts`: routes and the cron.
+- `src/engine.ts`: start, collect, apply.
+- `src/github.ts`: GitHub calls.
+- `src/crypto.ts`: webhook signature, app JWT, sealing.
+
+The prompt and the Managed Agents requests come from the brain
+(`brain/src/prompt-core.ts`, `brain/src/cloud-core.ts`). A review is written
+the same way on the Mac (`brain cloud try`) and in the Cloud.
+
+Tests: `npm test`. They use SQLite in memory for D1 and a fake `fetch` for
+GitHub and Anthropic.

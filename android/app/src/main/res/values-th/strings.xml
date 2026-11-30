@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">ฟักทอง</string>
     <string name="outfit_santaHat">หมวกซานต้า</string>
     <string name="outfit_bunnyEars">หูกระต่าย</string>
+    <string name="outfit_headlamp">ไฟฉายคาดหัว</string>
+    <string name="outfit_hardHat">หมวกนิรภัย</string>
+    <string name="outfit_monocle">แว่นตาข้างเดียว</string>
+    <string name="outfit_knightHelm">หมวกอัศวิน</string>
+    <string name="outfit_deerstalker">หมวกนักสืบ</string>
+    <string name="outfit_captainHat">หมวกกัปตัน</string>
+    <string name="outfit_headset">หูฟังพร้อมไมค์</string>
+    <string name="outfit_aviator">หมวกนักบิน</string>
+    <string name="outfit_gardenHat">หมวกฟาง</string>
     <string name="files_heading">ไฟล์ที่เปลี่ยนแปลง</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">ไฟล์ใหม่</string>

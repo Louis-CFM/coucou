@@ -21,6 +21,7 @@ private fun drawFace(ctx: Ctx2D, outfit: Outfit, h: Head, body: Path2D, simple: 
         Outfit.SCARF -> scarf(ctx, h)
         Outfit.PUMPKIN -> pumpkin(ctx, h, body, simple)
         Outfit.BOW -> bow(ctx, h)
+        Outfit.MONOCLE -> monocle(ctx, h, body)
         else -> {}
     }
 }
@@ -52,6 +53,7 @@ fun drawOutfitBehind(ctx: Ctx2D, outfit: Outfit, h: Head, st: OutfitState) {
             Outfit.BUNNY_EARS -> bunnyEars(l, h)
             Outfit.CROWN -> crownPart(l, h, -1, simple)
             Outfit.WITCH_HAT -> witchHatBack(l, h)
+            Outfit.GARDEN_HAT -> gardenHatBack(l, h)
             else -> {}
         }
     }
@@ -75,7 +77,7 @@ fun drawOutfitFront(ctx: Ctx2D, outfit: Outfit, h: Head, st: OutfitState) {
         val hatScale = 0.85 + 0.15 * posP
         ctx.translate(0.0, -(1 - posP) * h.ry)
         ctx.scale(hatScale, hatScale)
-    } else if (outfit == Outfit.SUNGLASSES || outfit == Outfit.ROUND_GLASSES) {
+    } else if (outfit == Outfit.SUNGLASSES || outfit == Outfit.ROUND_GLASSES || outfit == Outfit.MONOCLE) {
         ctx.translate(0.0, (1 - p) * 0.25 * h.ry)
     } else if (outfit == Outfit.SCARF) {
         ctx.translate(0.0, (1 - p) * 0.3 * h.ry)
@@ -89,6 +91,14 @@ fun drawOutfitFront(ctx: Ctx2D, outfit: Outfit, h: Head, st: OutfitState) {
             Outfit.PARTY_HAT -> partyHat(l, h, simple)
             Outfit.CROWN -> crownFront(l, h, body, simple)
             Outfit.WITCH_HAT -> witchHatFront(l, h, body)
+            Outfit.HEADLAMP -> headlamp(l, h, body, simple)
+            Outfit.HARD_HAT -> hardHat(l, h, body, simple)
+            Outfit.KNIGHT_HELM -> knightHelm(l, h, body, simple)
+            Outfit.DEERSTALKER -> deerstalker(l, h, body, simple)
+            Outfit.CAPTAIN_HAT -> captainHat(l, h, body, simple)
+            Outfit.HEADSET -> headset(l, h, simple)
+            Outfit.AVIATOR -> aviator(l, h, body, simple)
+            Outfit.GARDEN_HAT -> gardenHatFront(l, h, body, simple)
             else -> drawFace(l, outfit, h, body, simple)
         }
     }

@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Abóbora</string>
     <string name="outfit_santaHat">Gorro de Papai Noel</string>
     <string name="outfit_bunnyEars">Orelhas de coelho</string>
+    <string name="outfit_headlamp">Lanterna de cabeça</string>
+    <string name="outfit_hardHat">Capacete de obra</string>
+    <string name="outfit_monocle">Monóculo</string>
+    <string name="outfit_knightHelm">Elmo de cavaleiro</string>
+    <string name="outfit_deerstalker">Chapéu de detetive</string>
+    <string name="outfit_captainHat">Quepe de capitão</string>
+    <string name="outfit_headset">Headset</string>
+    <string name="outfit_aviator">Gorro de aviador</string>
+    <string name="outfit_gardenHat">Chapéu de palha</string>
     <string name="files_heading">Arquivos alterados</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">Novo arquivo</string>

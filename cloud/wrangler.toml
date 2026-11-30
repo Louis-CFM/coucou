@@ -1,0 +1,22 @@
+# Coucou Cloud: runs the Mochis while the Mac is off, on Claude Managed Agents.
+# Deploy: see README.md. Secrets (never in git): GITHUB_APP_PRIVATE_KEY, GITHUB_WEBHOOK_SECRET, KEY_ENCRYPTION_KEY.
+name = "coucou-cloud"
+main = "src/index.ts"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+# The GitHub App "Coucou Cloud" (Settings → Developer settings → GitHub Apps).
+GITHUB_APP_ID = "5985283"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "coucou-cloud"
+database_id = "8b93e57d-5bfb-4879-a09b-49e9483c720b"
+
+# Every minute: collect the runs that finished.
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = false
