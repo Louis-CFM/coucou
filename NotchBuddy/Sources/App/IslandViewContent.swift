@@ -2177,12 +2177,10 @@ struct IntegrationCardView: View {
         task.id == "integration_notion" && appState.notionLoaded
     }
 
-    // Apple Music: show card when a track is loaded (playing or paused) or automation is denied
+    // Apple Music: its own card for every state (playing, idle, Automation denied), matching SpotifyCardView
     private var musicIsActive: Bool {
         #if !APPSTORE
-        guard task.id == "integration_music" else { return false }
-        if appState.musicAutomationDenied { return true }
-        return MusicController.shared.trackTitle != nil
+        return task.id == "integration_music"
         #else
         return false
         #endif
@@ -4569,96 +4567,179 @@ struct MusicControlButton: View {
 }
 #endif
 
-// MARK: - Music Card View (GitHub build only)
+// MARK: - Music Card View (GitHub build only — parity with SpotifyCardView)
 
 #if !APPSTORE
 struct MusicCardView: View {
     @ObservedObject private var controller = MusicController.shared
     @ObservedObject private var appState = AppState.shared
 
+    private let accent = Color(hex: MusicController.accentHex)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        Group {
             if appState.musicAutomationDenied {
-                // Automation denied — prompt user to fix
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color(hex: "#F4505E"))
-                        .frame(width: 7, height: 7)
-                    Text("Apple Music")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Color(hex: "#F5F6F8"))
-                    Spacer(minLength: 2)
-                }
-                .padding(.top, 6)
-                .padding(.leading, 108)
-                .padding(.trailing, 36)
-
-                Text("Allow Coucou to control Music")
-                    .font(.system(size: 11))
-                    .foregroundColor(Color(hex: "#8E939C"))
-                    .padding(.leading, 108)
-                    .padding(.trailing, 12)
-
-                Button("Open Settings…") { MusicController.shared.openAutomationSettings() }
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(Color(hex: "#FA2D48").opacity(0.85))
-                    .buttonStyle(.plain)
-                    .padding(.leading, 108)
-                    .padding(.top, 2)
+                deniedView
+            } else if let title = controller.trackTitle {
+                nowPlaying(title: title)
             } else {
-                // Line 1: dot + title
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color(hex: "#FA2D48"))
-                        .frame(width: 7, height: 7)
-                    if let title = controller.trackTitle {
-                        Text(title)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(Color(hex: "#F5F6F8"))
-                            .lineLimit(1).truncationMode(.tail)
-                            .frame(maxWidth: 150, alignment: .leading)
-                    }
-                }
-                .padding(.top, 6)
-                .padding(.leading, 108)
-
-                // Line 2: artist
-                if let artist = controller.artist {
-                    Text(artist)
-                        .font(.system(size: 11))
-                        .foregroundColor(Color(hex: "#8E939C"))
-                        .lineLimit(1).truncationMode(.tail)
-                        .frame(maxWidth: 150, alignment: .leading)
-                        .padding(.leading, 108)
-                }
-
-                // Line 3: controls
-                HStack(spacing: 8) {
-                    Button(action: { MusicController.shared.previousTrack() }) {
-                        Image(systemName: "backward.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(Color(hex: "#8E939C"))
-                    }
-                    .buttonStyle(.plain)
-                    Button(action: { MusicController.shared.playPause() }) {
-                        Image(systemName: appState.musicPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(Color(hex: "#FA2D48"))
-                    }
-                    .buttonStyle(.plain)
-                    Button(action: { MusicController.shared.nextTrack() }) {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(Color(hex: "#8E939C"))
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.leading, 108)
-                .padding(.top, 6)
+                idleView
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.top, 4)
+        // Music doesn't announce seeks made in its own window: re-read when the card shows
+        .onAppear { controller.refresh() }
+    }
+
+    // MARK: Now playing
+
+    // The card is 98 pt tall: artwork row, progress row, controls row (identical to SpotifyCardView).
+    private func nowPlaying(title: String) -> some View {
+        let artist = controller.artist ?? ""
+        let album  = controller.album ?? ""
+        let subtitle = [artist, album].filter { !$0.isEmpty }.joined(separator: " · ")
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 9) {
+                NowPlayingArtwork(image: controller.artwork, accent: accent)
+                    .frame(width: 36, height: 36)
+                    .onTapGesture { controller.openMusic() }
+                    .help(album.isEmpty ? String(localized: "Open Music") : String(localized: "\(album) — open Music"))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Circle().fill(accent).frame(width: 6, height: 6)
+                        Text(title)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Color(hex: "#F5F6F8"))
+                            .lineLimit(1).truncationMode(.tail)
+                    }
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundColor(Color(hex: "#8E939C"))
+                            .lineLimit(1).truncationMode(.tail)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.trailing, 24)   // the ↗ button sits top-right
+            .padding(.top, 6)
+
+            // Position runs on its own clock only while playing and on screen
+            TimelineView(.animation(minimumInterval: 0.5, paused: !appState.musicPlaying)) { context in
+                NowPlayingProgress(
+                    position: controller.position(at: context.date),
+                    duration: controller.duration,
+                    accent: accent,
+                    canSeek: controller.duration > 0,
+                    onSeek: { controller.seek(to: $0) }
+                )
+            }
+            .padding(.top, 7)
+
+            controls
+                .padding(.top, 4)
+        }
+        .padding(.leading, 108)
+        .padding(.trailing, 12)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 10) {
+                NowPlayingIconButton(icon: "shuffle", size: 10,
+                                     tint: controller.shuffling ? accent : Color(hex: "#6B7079"),
+                                     help: controller.shuffling ? "Shuffle on" : "Shuffle off") {
+                    controller.setShuffling(!controller.shuffling)
+                }
+                NowPlayingIconButton(icon: "backward.fill", size: 11, tint: Color(hex: "#C5C8CD"), help: "Previous") {
+                    controller.previousTrack()
+                }
+                Button(action: { controller.playPause() }) {
+                    ZStack {
+                        Circle().fill(Color(hex: "#F5F6F8"))
+                        Image(systemName: appState.musicPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(Color(hex: "#0E0F11"))
+                            .offset(x: appState.musicPlaying ? 0 : 1)
+                    }
+                    .frame(width: 20, height: 20)
+                }
+                .buttonStyle(NowPlayingPressStyle())
+                .help(appState.musicPlaying ? String(localized: "Pause") : String(localized: "Play"))
+                NowPlayingIconButton(icon: "forward.fill", size: 11, tint: Color(hex: "#C5C8CD"), help: "Next") {
+                    controller.nextTrack()
+                }
+                NowPlayingIconButton(icon: "repeat", size: 10,
+                                     tint: controller.repeating ? accent : Color(hex: "#6B7079"),
+                                     help: controller.repeating ? "Repeat on" : "Repeat off") {
+                    controller.setRepeating(!controller.repeating)
+                }
+            }
+            Spacer(minLength: 8)
+            NowPlayingVolume(volume: controller.volume, accent: accent) { controller.setVolume($0) }
+        }
+    }
+
+    // MARK: Idle / denied (same layout as SpotifyCardView)
+
+    private var idleView: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header(dot: accent)
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(Color(hex: "#22C55E"))
+                    .frame(width: 5, height: 5)
+                Text(String(localized: "Not playing"))
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(hex: "#6B7079"))
+            }
+            .padding(.leading, 108)
+            .padding(.top, 2)
+
+            Button(String(localized: "Open Music")) {
+                controller.openMusic()
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(accent.opacity(0.85))
+            .buttonStyle(.plain)
+            .padding(.leading, 108)
+            .padding(.top, 2)
+        }
+    }
+
+    private var deniedView: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            header(dot: Color(hex: "#F4505E"))
+            Text("Allow Coucou to control Music")
+                .font(.system(size: 11))
+                .foregroundColor(Color(hex: "#8E939C"))
+                .padding(.leading, 108)
+                .padding(.trailing, 12)
+            Button("Open Settings…") { controller.openAutomationSettings() }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(accent.opacity(0.85))
+                .buttonStyle(.plain)
+                .padding(.leading, 108)
+                .padding(.top, 2)
+        }
+    }
+
+    private func header(dot: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(dot).frame(width: 7, height: 7)
+            Text("Apple Music")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(hex: "#F5F6F8"))
+            Text(PillCatalog.definition(for: MusicController.pillId)?.subtitle ?? "Integration")
+                .font(.system(size: 11))
+                .foregroundColor(Color(hex: "#8E939C"))
+            Spacer(minLength: 2)
+        }
+        .padding(.top, 6)
+        .padding(.leading, 108)
+        .padding(.trailing, 36)
     }
 }
 #endif
