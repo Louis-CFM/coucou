@@ -4,6 +4,10 @@ import type { HookPreview } from "../core/bridge";
 import { t } from "../i18n/i18n";
 import { clear, h } from "../views/dom";
 
+export const KEY_STORE = navigator.userAgent.includes("Windows")
+  ? "Windows Credential Manager"
+  : "Secret Service (GNOME Keyring, KWallet)";
+
 export function statusDot(ok: boolean): HTMLElement {
   return h("i", { class: "dot", style: `background:${ok ? "#22c55e" : "#f4505e"}` });
 }

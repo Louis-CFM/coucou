@@ -21,8 +21,7 @@ Ensure you have the following installed on your Windows PC:
 
 | Requirement | Recommended Version | Verification Command | Notes |
 | :--- | :--- | :--- | :--- |
-| **Node.js** | v20.x or v22.x+ | `node -v` | JavaScript runtime |
-| **pnpm** | v9.x or v10.x | `pnpm -v` | Fast package manager (`corepack enable pnpm`) |
+| **Node.js & npm** | v20.x or v22.x+ | `node -v`, `npm -v` | JavaScript runtime & package manager |
 | **Rust & Cargo** | Stable (1.80+) | `cargo --version` | Install via [rustup.rs](https://rustup.rs) (x86_64-pc-windows-msvc) |
 | **Visual Studio Build Tools** | 2022 | Visual Studio Installer | Workload: **Desktop development with C++** |
 | **WebView2 Runtime** | Evergreen | Pre-installed | Bundled by default on Windows 10 & 11 |
@@ -31,18 +30,18 @@ Ensure you have the following installed on your Windows PC:
 Before running or building, install the Node dependencies:
 ```powershell
 # From the project root
-pnpm --prefix windows install
+npm --prefix windows ci
 
 # Or navigate directly into windows/
 cd windows
-pnpm install
+npm ci
 ```
 
 ---
 
 ## 2. Running in the Browser (Fast Frontend Dev)
 
-Running Coucou in the browser is the fastest way to tweak and inspect UI components (Liquid Glass styling, Framer Motion spring animations, Inter typography, and custom dropdowns) with **instant Hot Module Replacement (HMR)** without compiling Rust every time.
+Running Coucou in the browser is the fastest way to tweak and inspect UI components (Liquid Glass styling, Motion spring animations, Inter typography, and custom dropdowns) with **instant Hot Module Replacement (HMR)** without compiling Rust every time.
 
 ### 🚀 Quick Command: Test Only in the Browser
 
@@ -50,10 +49,10 @@ To immediately launch and test the Coucou Settings UI in your default web browse
 
 ```powershell
 # From the project root:
-pnpm --prefix windows run test:browser
+npm --prefix windows run test:browser
 
 # Or if you are inside the windows/ folder:
-pnpm run test:browser
+npm run test:browser
 ```
 
 > **What this command does**:
@@ -66,10 +65,10 @@ pnpm run test:browser
 
 ```powershell
 # Start Vite dev server without opening browser automatically:
-pnpm --prefix windows run dev
+npm --prefix windows run dev
 
 # Start Vite and open the default root view (Island Notch):
-pnpm --prefix windows run dev:browser
+npm --prefix windows run dev:browser
 ```
 
 ### Accessing App Pages in the Browser
@@ -92,7 +91,7 @@ To test the actual native desktop application with live hooks, system tray, tran
 
 ```powershell
 cd windows
-pnpm tauri dev
+npm run tauri dev
 ```
 
 ### What Happens:
@@ -115,11 +114,11 @@ When you have made changes to the code or UI and want to compile the standalone 
 
 ```powershell
 # From the project root:
-pnpm --prefix windows run build
+npm --prefix windows run build
 powershell -Command "(Get-Item 'windows/src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path windows/src-tauri/Cargo.toml"
 
 # Or if you are inside the windows/ folder:
-pnpm run build
+npm run build
 powershell -Command "(Get-Item 'src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path src-tauri/Cargo.toml"
 ```
 
@@ -138,7 +137,7 @@ powershell -Command "(Get-Item 'src-tauri/src/main.rs').LastWriteTime = Get-Date
 .\target\release\coucou.exe
 
 # Or using the full path from anywhere:
-& "D:\Madhan Kumar\Web Development Projects\coucou\windows\target\release\coucou.exe"
+& "<path-to-repo>\windows\target\release\coucou.exe"
 ```
 
 ---
@@ -148,12 +147,12 @@ powershell -Command "(Get-Item 'src-tauri/src/main.rs').LastWriteTime = Get-Date
 Run the complete build & pack script to build the app and generate installer bundles (`.exe` setup and `.msi`):
 ```powershell
 # From project root
-pnpm --prefix windows run pack
+npm --prefix windows run pack
 ```
 *Or from the `windows/` folder:*
 ```powershell
 cd windows
-pnpm run pack
+npm run pack
 ```
 
 ---
@@ -171,14 +170,14 @@ cargo build --release --manifest-path windows/hook/Cargo.toml
 #### Step 2: Build the Production Frontend
 Typechecks with `tsc` and bundles minified HTML, CSS, fonts, and Motion scripts:
 ```powershell
-pnpm --prefix windows run build
+npm --prefix windows run build
 ```
 
 #### Step 3: Compile Rust & Package Installers
 Invokes Tauri with release profile optimizations (`opt-level = "s"`, Link-Time Optimization `lto = true`, and symbol stripping `strip = true`):
 ```powershell
 cd windows
-pnpm tauri build
+npm run tauri build
 ```
 
 #### Step 4: Stage Shipping Packages
@@ -186,18 +185,6 @@ Extracts and standardizes installer names into the `windows/release/` directory:
 ```powershell
 node windows/scripts/pack.mjs
 ```
-
----
-
-### 📦 Where to Find the Output Files
-
-All packaged files are staged in **`windows/release/`**:
-
-| Output File | Format | Purpose |
-| :--- | :--- | :--- |
-| **`Coucou-Windows-0.6.0-setup.exe`** | NSIS Setup | **Recommended Installer**. Installs to `%LOCALAPPDATA%\Coucou`, creates Start Menu shortcut, desktop icon, and registered uninstaller. |
-| **`Coucou-Windows-0.6.0.msi`** | MSI Package | Native Windows Installer for enterprise and standard deployment. |
-| **`coucou.exe`** *(in `windows/target/release/`)* | Portable `.exe` | Standalone binary. Runs directly with zero installation required. |
 
 ---
 
@@ -215,9 +202,9 @@ Stop-Process -Name "coucou" -ErrorAction SilentlyContinue
    ```text
    windows\release\
    ```
-2. Double-click **`Coucou-Windows-0.6.0-setup.exe`**.
+2. Double-click **`Coucou-Windows-0.6.2-setup.exe`** (or the current versioned installer).
 3. **If Windows Defender SmartScreen appears**:
-   > Because this binary is compiled locally without an expensive commercial EV certificate, SmartScreen may say *"Windows protected your PC"*.
+   > Because this binary is compiled locally without a commercial EV certificate, SmartScreen may say *"Windows protected your PC"*.
    - Click **More info**.
    - Click **Run anyway**.
 4. The installer sets up Coucou and launches it automatically.
@@ -238,7 +225,7 @@ Stop-Process -Name "coucou" -ErrorAction SilentlyContinue
 
 ### Issue 2: "io: invalid peer certificate: UnknownIssuer" during packaging
 - **Cause**: Tauri attempts to download the NSIS packager binary from GitHub inside an isolated sandbox without network certificates.
-- **Fix**: Run `pnpm run pack` in an unrestricted shell with standard internet access so Tauri can download the NSIS runtime once.
+- **Fix**: Run `npm run pack` in an unrestricted shell with standard internet access so Tauri can download the NSIS runtime once.
 
 ### Issue 3: "File in use / Access is denied" during compilation
 - **Cause**: `coucou.exe` is currently running and Windows locked the file on disk.
@@ -264,18 +251,18 @@ cargo clean
 
 | Task | Command (from root) | Command (in `windows/`) | Description |
 | :--- | :--- | :--- | :--- |
-| **Test in Browser Only** | `pnpm --prefix windows run test:browser` | `pnpm run test:browser` | **Starts Vite & opens Settings UI directly in your browser** |
-| **Start Browser Dev Server** | `pnpm --prefix windows run dev` | `pnpm run dev` | Starts Vite on `http://127.0.0.1:1420/` |
-| **Open Dev Root in Browser** | `pnpm --prefix windows run dev:browser` | `pnpm run dev:browser` | Starts Vite & opens Island Notch |
-| **Install Packages** | `pnpm --prefix windows install` | `pnpm install` | Installs frontend dependencies |
-| **Run Native App in Dev Mode** | — | `pnpm tauri dev` | Starts desktop app with live Rust backend & HMR |
-| **Convert into Windows App (`.exe`)** | `pnpm --prefix windows run build; powershell -Command "(Get-Item 'windows/src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path windows/src-tauri/Cargo.toml"` | `pnpm run build; powershell -Command "(Get-Item 'src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path src-tauri/Cargo.toml"` | **Compiles the standalone `coucou.exe` release binary** |
+| **Test in Browser Only** | `npm --prefix windows run test:browser` | `npm run test:browser` | **Starts Vite & opens Settings UI directly in your browser** |
+| **Start Browser Dev Server** | `npm --prefix windows run dev` | `npm run dev` | Starts Vite on `http://127.0.0.1:1420/` |
+| **Open Dev Root in Browser** | `npm --prefix windows run dev:browser` | `npm run dev:browser` | Starts Vite & opens Island Notch |
+| **Install Packages** | `npm --prefix windows ci` | `npm ci` | Installs frontend dependencies |
+| **Run Native App in Dev Mode** | — | `npm run tauri dev` | Starts desktop app with live Rust backend & HMR |
+| **Convert into Windows App (`.exe`)** | `npm --prefix windows run build; powershell -Command "(Get-Item 'windows/src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path windows/src-tauri/Cargo.toml"` | `npm run build; powershell -Command "(Get-Item 'src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path src-tauri/Cargo.toml"` | **Compiles the standalone `coucou.exe` release binary** |
 | **Run Compiled Windows App** | `.\windows\target\release\coucou.exe` | `.\target\release\coucou.exe` | **Runs the compiled desktop notch application** |
-| **Package Windows Installers (.exe / .msi)** | `pnpm --prefix windows run pack` | `pnpm run pack` | Compiles & creates release setup installers in `windows/release/` |
-| **Verify Frontend Build** | `pnpm --prefix windows run build` | `pnpm run build` | Typechecks (`tsc`) & builds production JS/CSS |
+| **Package Windows Installers (.exe / .msi)** | `npm --prefix windows run pack` | `npm run pack` | Compiles & creates release setup installers in `windows/release/` |
+| **Verify Frontend Build** | `npm --prefix windows run build` | `npm run build` | Typechecks (`tsc`) & builds production JS/CSS |
 | **Verify Rust Code** | — | `cargo check` (in `src-tauri/`) | Checks Rust backend without building |
 | **Kill Running Coucou Instances** | `Stop-Process -Name "coucou*" -Force` | `Stop-Process -Name "coucou*" -Force` | Frees port 1420 & executable locks |
 
 ---
 
-*Maintained by Madhan Kumar — Built with TypeScript, Vite, Tailwind-free custom CSS, Framer Motion, Rust, and Tauri v2.*
+*Coucou for Windows — Built with TypeScript, React, Vite, Motion, Rust, and Tauri v2.*

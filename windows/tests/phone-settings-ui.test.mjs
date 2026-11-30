@@ -177,6 +177,8 @@ test("renders compact hero status and expands full controls when Phone link is e
 
   // Detail sections are hidden when off
   assert.equal(el.querySelector(".phone-services-grid"), null);
+  assert.equal(el.querySelector(".phone-workspace")?.classList.contains("is-running"), false);
+  assert.equal(el.querySelector(".phone-hero-meta")?.hidden, true);
 
   // Turn Phone link ON
   const switches = el.find(".switch");
@@ -187,6 +189,9 @@ test("renders compact hero status and expands full controls when Phone link is e
   assert.equal(sent("phone_link_set_enabled").at(-1).enabled, true);
   assert.equal(pill?.textContent, "Enabled · Listening");
   assert.ok(pill?.classList.contains("listening"));
+  assert.equal(el.querySelector(".phone-workspace")?.classList.contains("is-running"), true);
+  assert.equal(el.querySelector(".phone-hero-meta")?.hidden, false);
+  assert.equal(el.querySelector(".phone-hero-clients")?.textContent, "Phones connected: 0");
 
   // Detail sections now exist
   assert.ok(el.querySelector(".phone-services-grid"), "service visibility grid rendered");

@@ -1,13 +1,13 @@
 // Settings → Coudrop (windows/src/settings/coudrop.ts)
-// macOS Sequoia / Sonoma Inset Grouped Settings Panel for Coudrop
-// Device status, dynamic download folder picker, auto-open, sounds, and transfer history.
+// Premium macOS-inspired full-width redesign with connection status, preferences,
+// download folder, and recent transfers — all existing functionality preserved.
 
 import { Bridge, type CoudropReceivedFile } from "../core/bridge";
 import type { Settings } from "../core/state";
 import { State } from "../core/state";
 import { h, svg } from "../views/dom";
 import { ICONS } from "../views/icons";
-import { tl } from "../i18n/i18n";
+import { tl, type Msg } from "../i18n/i18n";
 
 type Toggle = (on: boolean, onChange: (v: boolean) => void) => HTMLElement;
 type Save = (patch: Partial<Settings>) => Promise<void>;
@@ -19,16 +19,65 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// ── Section label ─────────────────────────────────────────────────────────────
+
+function sectionLabel(text: string | Msg, pill?: HTMLElement): HTMLElement {
+  const label = h("h2", { class: "cd-section-label", text });
+  return pill
+    ? h("div", { class: "cd-section-header" }, label, pill)
+    : h("div", { class: "cd-section-header" }, label);
+}
+
+// ── Status pill ───────────────────────────────────────────────────────────────
+
+function statusPill(connected: boolean): HTMLElement {
+  const dot = h("span", { class: "cd-pill-dot" });
+  const text = h("span", {
+    class: "cd-pill-text",
+    text: connected ? tl("Connected") : "Offline",
+  });
+  return h(
+    "span",
+    { class: `cd-status-pill ${connected ? "is-ok" : "is-muted"}` },
+    dot,
+    text,
+  );
+}
+
+// ── Settings row ──────────────────────────────────────────────────────────────
+
+function settingsRow(
+  title: string,
+  desc: string,
+  control: HTMLElement,
+  noDivider = false,
+): HTMLElement {
+  const copy = h(
+    "div",
+    { class: "cd-row-copy" },
+    h("span", { class: "cd-row-title", text: title }),
+    h("span", { class: "cd-row-desc", text: desc }),
+  );
+  return h(
+    "div",
+    { class: `cd-row${noDivider ? " no-divider" : ""}` },
+    copy,
+    control,
+  );
+}
+
+// ── Main export ───────────────────────────────────────────────────────────────
+
 export function coudropSettingsSection(
   makeToggle: Toggle,
   settings: Settings,
   save: Save,
 ): HTMLElement {
-  const section = h("section", { class: "coudrop-settings-section" });
+  const page = h("section", { class: "coudrop-page" });
   const note = h("div", { class: "hint" });
   let sendInFlight = false;
 
-  // Native hidden file picker for sending files directly from settings
+  // Hidden file picker for sending files from settings
   const fileInput = h("input", {
     type: "file",
     multiple: "true",
@@ -60,121 +109,134 @@ export function coudropSettingsSection(
     }
   });
 
-  // 1. Heading
-  const heading = h("h2", {}, h("span", { text: "Coudrop" }));
-  const intro = h(
-    "div",
-    {
-      class: "coudrop-row-desc",
-      style: "margin-top: -6px; margin-bottom: 2px;",
-      text:
-        "Zero-cloud peer-to-peer file transfer between your PC and Android phone over your private TLS connection. No file size limits, no compression, and no internet relay required.",
-    },
-  );
+  // ── Hero ──────────────────────────────────────────────────────────────────
 
-  // 2. Apple Continuity / AirDrop Hero Device Status Card
+  const heroCanvas = h("canvas", { class: "cd-hero-backdrop", "aria-hidden": "true" });
+  const heroTitle = h("h1", { class: "cd-hero-title", text: "Coudrop" });
+  const heroSub = h("p", {
+    class: "cd-hero-sub",
+    text: "Zero-cloud peer-to-peer file transfer between PC and phone.",
+  });
+  const heroCopy = h("div", { class: "cd-hero-copy" }, heroTitle, heroSub);
+  const hero = h("div", { class: "cd-hero" }, heroCanvas, heroCopy);
+
+  // ── Top two-column grid ───────────────────────────────────────────────────
+
+  // LEFT: Connection surface
   const isOnline = State.coudropConnected;
   const devName = State.coudropConnectedDevice || tl("Paired Phone");
 
-  const dot = h("div", {
-    class: `coudrop-status-indicator ${isOnline ? "" : "offline"}`,
-  });
-  const devTitle = h("span", {
-    class: "coudrop-device-title",
+  const connPill = statusPill(isOnline);
+
+  const connTitle = h("span", {
+    class: "cd-conn-name",
     text: isOnline ? devName : tl("Phone offline"),
   });
-  const devStatus = h("span", {
-    class: "coudrop-device-status",
-    text: isOnline ? "Ready to receive" : "Open Coucou on your phone to connect",
+  const connSub = h("span", {
+    class: "cd-conn-sub",
+    text: isOnline
+      ? "Ready to receive files"
+      : "Open Coucou on your phone to connect",
   });
-  const devInfo = h("div", { class: "coudrop-device-meta" }, devTitle, devStatus);
-  const devLeft = h("div", { class: "coudrop-device-left" }, dot, devInfo);
+  const connMeta = h("div", { class: "cd-conn-meta" }, connTitle, connSub);
 
   const sendBtn = h("button", {
-    class: "coudrop-mac-btn",
+    class: `cd-btn primary${isOnline ? "" : " disabled"}`,
     text: "Send files to phone…",
+    disabled: !isOnline,
     onclick: () => fileInput.click(),
   });
 
-  const devCard = h("div", { class: "coudrop-hero-card" }, devLeft, sendBtn);
+  const connBody = h("div", { class: "cd-surface cd-conn-surface" },
+    h("div", { class: "cd-conn-top" }, connMeta, connPill),
+    h("div", { class: "cd-conn-actions" }, sendBtn),
+  );
 
-  // 3. macOS Inset Group: Preferences
-  const prefGroup = h("div", { class: "coudrop-group" });
+  // RIGHT: Security surface — inline text bullet rows (no missing icon deps)
+  const secRow = (label: string) =>
+    h(
+      "div",
+      { class: "cd-sec-row" },
+      h("span", { class: "cd-sec-dot" }),
+      h("span", { class: "cd-sec-label", text: label }),
+    );
 
-  // 3a. Notch Header Tab Switch
-  const notchTabSwitch = makeToggle(settings.showTabCoudrop !== false, (next) => {
+  const secBody = h("div", { class: "cd-surface cd-sec-surface" },
+    h("div", { class: "cd-sec-badge" },
+      h("span", { class: "cd-sec-badge-dot" }),
+      h("span", { class: "cd-sec-badge-text", text: "TLS Encrypted" }),
+    ),
+    h("div", { class: "cd-sec-rows" },
+      secRow("Peer-to-peer, no relay"),
+      secRow("No file size limit"),
+      secRow("No internet required"),
+      secRow("No compression"),
+    ),
+  );
+
+  const topGrid = h("div", { class: "cd-top-grid" }, connBody, secBody);
+
+  // ── Preferences surface ───────────────────────────────────────────────────
+
+  const notchSwitch = makeToggle(settings.showTabCoudrop !== false, (next) => {
     void save({ showTabCoudrop: next });
   });
-  const notchLabelGroup = h(
-    "div",
-    { class: "coudrop-row-label-group" },
-    h("span", { class: "coudrop-row-title", text: "Show Coudrop in Notch header" }),
-    h("span", {
-      class: "coudrop-row-desc",
-      text: "Displays the Coudrop drop target tab in your top notch navigation bar for instant access.",
-    }),
-  );
-  const notchRow = h("div", { class: "coudrop-group-row" }, notchLabelGroup, notchTabSwitch);
-
-  // 3b. Auto-Open Received Files Switch
   const autoOpenSwitch = makeToggle(settings.coudropAutoOpen ?? false, (next) => {
     void save({ coudropAutoOpen: next });
   });
-  const autoOpenLabelGroup = h(
-    "div",
-    { class: "coudrop-row-label-group" },
-    h("span", { class: "coudrop-row-title", text: "Auto-open received files" }),
-    h("span", {
-      class: "coudrop-row-desc",
-      text: "Automatically opens received photos, documents, and files in your default Windows apps.",
-    }),
-  );
-  const autoOpenRow = h("div", { class: "coudrop-group-row" }, autoOpenLabelGroup, autoOpenSwitch);
-
-  // 3c. Sound Effects Switch
   const soundSwitch = makeToggle(settings.coudropSound !== false, (next) => {
     void save({ coudropSound: next });
   });
-  const soundLabelGroup = h(
+
+  const prefsSurface = h(
     "div",
-    { class: "coudrop-row-label-group" },
-    h("span", { class: "coudrop-row-title", text: "Transfer sound effects" }),
-    h("span", {
-      class: "coudrop-row-desc",
-      text: "Plays audio chimes when file transfers start and complete.",
-    }),
+    { class: "cd-surface cd-prefs-surface" },
+    settingsRow(
+      "Show Coudrop in Notch header",
+      "Displays the Coudrop drop target tab in your top notch navigation bar for instant access.",
+      notchSwitch,
+    ),
+    settingsRow(
+      "Auto-open received files",
+      "Automatically opens received photos, documents, and files in your default Windows apps.",
+      autoOpenSwitch,
+    ),
+    settingsRow(
+      "Transfer sound effects",
+      "Plays audio chimes when file transfers start and complete.",
+      soundSwitch,
+      true,
+    ),
   );
-  const soundRow = h("div", { class: "coudrop-group-row" }, soundLabelGroup, soundSwitch);
 
-  prefGroup.append(notchRow, autoOpenRow, soundRow);
+  const prefsGroup = h("section", { class: "cd-group", "data-anchor": "coudrop.prefs" },
+    sectionLabel(tl("Preferences")),
+    prefsSurface,
+  );
 
-  // 4. macOS Inset Group: Download Location (Apple HIG Path Capsule)
-  const storageGroup = h("div", { class: "coudrop-group" });
+  // ── Download folder surface ───────────────────────────────────────────────
 
   const pathDisplay = h("span", {
-    class: "coudrop-path-text",
+    class: "cd-path-text",
     text: tl("Loading…"),
   }) as HTMLSpanElement;
 
   const folderIcon = svg(ICONS.folder, 14);
   const pathCapsule = h(
     "div",
-    { class: "coudrop-path-capsule", title: "Destination folder" },
-    h("span", { class: "coudrop-path-icon" }, folderIcon),
+    { class: "cd-path-capsule", title: "Destination folder" },
+    h("span", { class: "cd-path-icon" }, folderIcon),
     pathDisplay,
   );
 
-  const browseBtn = h("button", {
-    class: "coudrop-mac-btn",
-    text: "Browse…",
-  });
+  const browseBtn = h("button", { class: "cd-btn", text: "Browse…" });
   const resetBtn = h("button", {
-    class: "coudrop-mac-btn subtle",
+    class: "cd-btn subtle",
     text: "Reset",
     style: "display: none;",
   });
   const openFolderBtn = h("button", {
-    class: "coudrop-mac-btn",
+    class: "cd-btn",
     text: tl("Open folder"),
     onclick: () => void Bridge.coudropOpenFolder(),
   });
@@ -191,7 +253,6 @@ export function coudropSettingsSection(
     }
   };
 
-  // Load current setting on open
   void Bridge.coudropGetDownloadDir().then((dir) => {
     updatePathDisplay(dir || "");
   });
@@ -206,7 +267,7 @@ export function coudropSettingsSection(
         updatePathDisplay(chosen);
       }
     } catch {
-      // Ignore cancellation / errors
+      // ignore cancellation
     } finally {
       browseBtn.disabled = false;
     }
@@ -218,44 +279,42 @@ export function coudropSettingsSection(
     updatePathDisplay("");
   });
 
-  const folderLabelGroup = h(
-    "div",
-    { class: "coudrop-row-label-group" },
-    h("span", { class: "coudrop-row-title", text: "Download folder" }),
-    h("span", {
-      class: "coudrop-row-desc",
-      text: "Files received from your phone are saved here. Choose any folder or reset to default.",
-    }),
+  const folderControl = h("div", { class: "cd-folder-control" },
+    pathCapsule,
+    h("div", { class: "cd-folder-btns" }, browseBtn, resetBtn, openFolderBtn),
   );
 
-  const actionBtns = h("div", { class: "coudrop-action-btns" }, browseBtn, resetBtn, openFolderBtn);
-  const folderControls = h("div", { class: "coudrop-folder-control" }, pathCapsule, actionBtns);
+  const folderSurface = h(
+    "div",
+    { class: "cd-surface cd-folder-surface" },
+    settingsRow(
+      "Download folder",
+      "Files received from your phone are saved here. Choose any folder or reset to default.",
+      folderControl,
+      true,
+    ),
+  );
 
-  const folderRow = h("div", { class: "coudrop-group-row" }, folderLabelGroup, folderControls);
-  storageGroup.append(folderRow);
+  const folderGroup = h("section", { class: "cd-group", "data-anchor": "coudrop.folder" },
+    sectionLabel("Storage"),
+    folderSurface,
+  );
 
-  // 5. Recent Transfers List (macOS Style List Card)
-  const historyContainer = h("div", { style: "display: flex; flex-direction: column; gap: 8px;" });
-  const historyTitle = h("h3", {
-    style:
-      "font-family: var(--font-sub); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.4); margin-left: 2px;",
-    text: tl("Recent transfers"),
-  });
+  // ── Recent transfers surface ──────────────────────────────────────────────
 
-  const historyCard = h("div", {
-    class: "coudrop-history-card",
-    style: "max-height: 200px; overflow-y: auto;",
-  });
+  const historyCard = h("div", { class: "cd-surface cd-history-surface" });
 
   const renderHistory = (files: CoudropReceivedFile[]) => {
     historyCard.replaceChildren();
     if (!files || files.length === 0) {
       historyCard.append(
-        h("div", {
-          class: "coudrop-row-desc",
-          style: "padding: 16px; text-align: center; color: rgba(255, 255, 255, 0.35);",
-          text: "No files transferred yet. Drop files onto the Notch or share from your phone!",
-        }),
+        h("div", { class: "cd-empty-state" },
+          h("span", { class: "cd-empty-icon" }, svg(ICONS.phoneArrowUp, 20)),
+          h("span", {
+            class: "cd-empty-text",
+            text: "No files transferred yet. Drop files onto the Notch or share from your phone!",
+          }),
+        ),
       );
       return;
     }
@@ -263,19 +322,19 @@ export function coudropSettingsSection(
       const checkIcon = svg(ICONS.check, 12);
       const fileItem = h(
         "div",
-        { class: "coudrop-history-item" },
+        { class: "cd-history-item" },
         h(
           "div",
-          { class: "coudrop-history-item-left" },
-          h("span", { style: "color: #22c55e; display: flex; align-items: center;" }, checkIcon),
-          h("span", { class: "coudrop-history-item-name", text: file.name }),
+          { class: "cd-history-item-left" },
+          h("span", { class: "cd-history-check" }, checkIcon),
+          h("span", { class: "cd-history-name", text: file.name }),
         ),
         h(
           "div",
-          { style: "display: flex; align-items: center; gap: 10px; flex-shrink: 0;" },
-          h("span", { class: "coudrop-history-item-size", text: formatBytes(file.size) }),
+          { class: "cd-history-right" },
+          h("span", { class: "cd-history-size", text: formatBytes(file.size) }),
           h("button", {
-            class: "coudrop-mac-btn",
+            class: "cd-btn",
             style: "padding: 2px 8px; font-size: 11px;",
             text: tl("Open"),
             onclick: () => {
@@ -292,18 +351,22 @@ export function coudropSettingsSection(
     renderHistory(history || State.coudropReceivedFiles);
   });
 
-  historyContainer.append(historyTitle, historyCard);
+  const historyGroup = h("section", { class: "cd-group", "data-anchor": "coudrop.transfers" },
+    sectionLabel("Recent Transfers"),
+    historyCard,
+  );
 
-  section.append(
+  // ── Assemble ──────────────────────────────────────────────────────────────
+
+  page.append(
     fileInput,
-    heading,
-    intro,
-    devCard,
-    prefGroup,
-    storageGroup,
-    historyContainer,
+    hero,
+    topGrid,
+    prefsGroup,
+    folderGroup,
+    historyGroup,
     note,
   );
 
-  return section;
+  return page;
 }

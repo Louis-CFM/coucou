@@ -213,8 +213,14 @@ export async function startHub(root: HTMLElement, opts: HubOptions) {
     updateSearchRowHighlights();
     const token = ++rendering;
     const PAGE_VARIANTS: Partial<Record<PageId, string>> = {
+      general: "general",
       appearance: "appearance",
       pills: "pills",
+      agents: "agents",
+      chat: "chat",
+      integrations: "integrations",
+      phone: "phone",
+      shortcuts: "shortcuts",
     };
     const variant = PAGE_VARIANTS[def.id];
     const page_ = h("div", { class: variant ? `hub-page ${variant}-page` : "hub-page" });

@@ -220,21 +220,33 @@ $NormSdk = $env:ANDROID_HOME.Replace("\", "/")
 Set-Content -Path "$AndroidDir\local.properties" -Value "sdk.dir=$NormSdk"
 Write-Host "Configured Android SDK at: $env:ANDROID_HOME" -ForegroundColor Green
 
-# 3. Release Keystore Generation / Verification
-$KeystorePath = "$AndroidDir\app\release.keystore"
-if ($GenerateKeystore -or (-not (Test-Path $KeystorePath) -and -not $env:COUCOU_KEYSTORE_FILE)) {
-    if (-not (Test-Path $KeystorePath)) {
-        Write-Host "Generating local release signing keystore..." -ForegroundColor Yellow
-        & $keytoolExe -genkeypair -v `
-            -keystore $KeystorePath `
-            -alias "coucou" `
-            -keyalg RSA `
-            -keysize 2048 `
-            -validity 10000 `
-            -storepass "coucou123" `
-            -keypass "coucou123" `
-            -dname "CN=Coucou, OU=Coucou Mobile, O=Coucou, L=Paris, ST=IDF, C=FR"
-        Write-Host "Release keystore generated at: $KeystorePath" -ForegroundColor Green
+# 3. Release Keystore Generation / Verification (kept outside android/ per ReleaseBuildTest)
+$LocalKeystoreDir = Join-Path $env:USERPROFILE ".coucou"
+$KeystorePath = Join-Path $LocalKeystoreDir "android-release.keystore"
+if (-not $env:COUCOU_KEYSTORE_FILE) {
+    if ($GenerateKeystore -or -not (Test-Path $KeystorePath)) {
+        if (-not (Test-Path $LocalKeystoreDir)) {
+            New-Item -ItemType Directory -Path $LocalKeystoreDir -Force | Out-Null
+        }
+        if (-not (Test-Path $KeystorePath)) {
+            Write-Host "Generating local release signing keystore at $KeystorePath..." -ForegroundColor Yellow
+            & $keytoolExe -genkeypair -v `
+                -keystore $KeystorePath `
+                -alias "coucou" `
+                -keyalg RSA `
+                -keysize 2048 `
+                -validity 10000 `
+                -storepass "coucou123" `
+                -keypass "coucou123" `
+                -dname "CN=Coucou, OU=Coucou Mobile, O=Coucou, L=Paris, ST=IDF, C=FR"
+            Write-Host "Release keystore generated at: $KeystorePath" -ForegroundColor Green
+        }
+    }
+    if (Test-Path $KeystorePath) {
+        $env:COUCOU_KEYSTORE_FILE = $KeystorePath
+        if (-not $env:COUCOU_KEYSTORE_PASSWORD) { $env:COUCOU_KEYSTORE_PASSWORD = "coucou123" }
+        if (-not $env:COUCOU_KEY_ALIAS) { $env:COUCOU_KEY_ALIAS = "coucou" }
+        if (-not $env:COUCOU_KEY_PASSWORD) { $env:COUCOU_KEY_PASSWORD = $env:COUCOU_KEYSTORE_PASSWORD }
     }
 }
 

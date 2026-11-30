@@ -1,6 +1,5 @@
 {
   "name": "coucou-windows",
-  "author": "Madhan Kumar",
   "private": true,
   "version": "0.6.2",
   "type": "module",
@@ -15,7 +14,7 @@
     "test": "node --import ./tests/setup.mjs --test \"tests/**/*.test.mjs\"",
     "icons": "node scripts/gen-icons.mjs",
     "tauri": "tauri",
-    "pack": "pnpm run build:hook && tauri build && node scripts/pack.mjs"
+    "pack": "npm run build:hook && tauri build && node scripts/pack.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

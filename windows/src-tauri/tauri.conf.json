@@ -4,9 +4,9 @@
   "version": "0.6.2",
   "identifier": "fr.louisraille.coucou",
   "build": {
-    "beforeDevCommand": "pnpm run dev",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "pnpm run build && pnpm run build:hook",
+    "beforeBuildCommand": "npm run build && npm run build:hook",
     "frontendDist": "../dist"
   },
   "app": {
@@ -49,8 +49,7 @@
       "icons/icon.ico"
     ],
     "resources": { "../target/release/coucou-hook.exe": "coucou-hook.exe" },
-    "publisher": "Madhan Kumar",
-    "copyright": "© Madhan Kumar",
+    "copyright": "© Louis Raille",
     "category": "DeveloperTool",
     "shortDescription": "Mochi lives at the top of your screen",
     "longDescription": "Coucou puts Mochi at the top of your screen: it shows your Claude Code sessions and a few integrations, and lets you approve, answer, chat and drop files without leaving what you are doing.",

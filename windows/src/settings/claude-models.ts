@@ -39,9 +39,14 @@ export function claudeModelControl(saved: () => string, save: (id: string) => Pr
     { ariaLabel: t("Model"), class: "hub-select" },
   );
 
-  const refresh = h("button", { text: t("Refresh") }) as HTMLButtonElement;
-  const feedback = h("div", { class: "hint", role: "status" });
-  const element = h("div", {}, h("div", { class: "row" }, h("label", { text: t("Model") }), select, refresh), feedback);
+  const refresh = h("button", { type: "button", class: "claude-model-refresh", text: t("Refresh") }) as HTMLButtonElement;
+  const feedback = h("div", { class: "hint claude-model-feedback", role: "status" });
+  const element = h(
+    "div",
+    { class: "claude-model-control" },
+    h("div", { class: "row claude-model-row" }, h("label", { class: "claude-model-label", text: t("Model") }), select, refresh),
+    feedback,
+  );
   let models = CLAUDE_MODELS;
   let hasKey = false, loading = false, saving = false, generation = 0;
   let loadError = "", saveError = "";

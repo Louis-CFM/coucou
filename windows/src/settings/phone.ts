@@ -8,9 +8,10 @@ import { PROVIDERS, type ProviderDef } from "../core/providers";
 import type { Settings } from "../core/state";
 import { animate, MACOS_JELLY } from "../hub/motion";
 import { icon } from "../hub/ui";
-import { dot, h, svg } from "../views/dom";
+import { h, svg } from "../views/dom";
 import { ICONS } from "../views/icons";
 import { t, tl } from "../i18n/i18n";
+import { brandLogoBadge } from "./integration-logos";
 
 type Toggle = (on: boolean, onChange: (v: boolean) => void) => HTMLElement;
 
@@ -97,7 +98,9 @@ function relaySlot(makeToggle: Toggle, refreshPairing: () => void): HTMLElement 
 }
 
 export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings): HTMLElement {
-  const detail = h("div", { class: "phone-detail-stack" });
+  const workspace = h("div", { class: "phone-workspace" });
+  const leftCol = h("div", { class: "phone-col-primary" });
+  const rightCol = h("div", { class: "phone-col-secondary" });
   const noteWrap = h("div", { class: "phone-inline-notice" });
   /** Where the pairing code is drawn, so showing it never hides the switches below. */
   const pairingBox = h("div", { class: "phone-pairing-slot" });
@@ -107,6 +110,10 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
   const heroStatusDot = h("i", { class: "phone-status-dot" });
   const heroStatusText = h("span", { text: on ? t("Enabled · Listening") : t("Off") });
   const heroStatusPill = h("div", { class: `phone-status-pill ${on ? "listening" : ""}` }, heroStatusDot, heroStatusText);
+  const heroClientsEl = h("span", { class: "phone-hero-clients" });
+  const heroEndpointEl = h("code", { class: "phone-endpoint" });
+  const heroMeta = h("div", { class: "phone-hero-meta" }, heroClientsEl, heroEndpointEl);
+  heroMeta.hidden = !on;
 
   const heroCard = h(
     "div",
@@ -122,7 +129,7 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
         h("p", { class: "phone-hero-subtitle", text: t("View agent activity, answer approvals, and chat from your phone over local Wi-Fi.") }),
       ),
     ),
-    heroStatusPill,
+    h("div", { class: "phone-hero-status-cluster" }, heroMeta, heroStatusPill),
   );
 
   // Live metadata nodes updated in-place on poll so open pairing UI never flickers
@@ -153,10 +160,14 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
       heroStatusText.textContent = t("Enabled · Listening");
     }
 
+    heroMeta.hidden = !(running && status);
     if (running && status) {
       const address = status.host ? `${status.host}:${status.port}` : `:${status.port}`;
-      clientsEl.textContent = t("Phones connected: {count}", { count });
+      const clientsLabel = t("Phones connected: {count}", { count });
+      clientsEl.textContent = clientsLabel;
+      heroClientsEl.textContent = clientsLabel;
       endpointEl.textContent = address;
+      heroEndpointEl.textContent = address;
       networkAddressEl.textContent = t("The phone connects to {address}", { address });
     }
   };
@@ -210,6 +221,7 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
 
   const connectionGroup = h("div", { class: "phone-group" });
   const connectionExtras = h("div", { class: "phone-connection-extras" });
+  const leftExtras = h("div", { class: "phone-col-stack" });
 
   /** Draws what is below the switch from the link's state. */
   const draw = (status: PhoneLinkStatus | null) => {
@@ -221,8 +233,10 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
     if (lastRunning === running) return;
     lastRunning = running;
 
+    workspace.classList.toggle("is-running", running);
     connectionExtras.replaceChildren();
-    detail.replaceChildren();
+    leftExtras.replaceChildren();
+    rightCol.replaceChildren();
     pairingBox.replaceChildren();
     pairingOpen = false;
     showBtn = null;
@@ -304,8 +318,15 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
       launchBlock(makeToggle),
     );
 
-    detail.append(
+    // Column 1: Connection, optional Relay, Service visibility, File transfer
+    leftExtras.append(
       relaySlot(makeToggle, () => void refreshPairing()),
+      servicesBlock(),
+      coudropBlock(),
+    );
+
+    // Column 2: Privacy & approvals + AI chat
+    rightCol.append(
       h(
         "div",
         { class: "phone-section" },
@@ -317,9 +338,7 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
         ),
         privacyGroup,
       ),
-      servicesBlock(),
       chatBlock(makeToggle, settings),
-      coudropBlock(),
     );
   };
 
@@ -346,8 +365,10 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
         switchEl.classList.remove("on");
         switchEl.setAttribute("aria-pressed", "false");
         lastRunning = false;
+        workspace.classList.remove("is-running");
         connectionExtras.replaceChildren();
-        detail.replaceChildren();
+        leftExtras.replaceChildren();
+        rightCol.replaceChildren();
         updateHeroAndMeta(null);
         showError(String(err));
       }
@@ -368,19 +389,23 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
 
   connectionGroup.append(phoneLinkRow, noteWrap, connectionExtras);
 
+  const connectionSection = h(
+    "div",
+    { class: "phone-section" },
+    h("div", { class: "phone-section-header" }, h("span", { class: "phone-section-title", text: t("Connection & pairing") })),
+    connectionGroup,
+  );
+
+  leftCol.append(connectionSection, leftExtras);
+  workspace.append(leftCol, rightCol);
+
   void Bridge.phoneLinkStatus().then(draw);
 
   const page = h(
     "div",
     { class: "phone-settings-page", "data-anchor": "phone.android" },
     heroCard,
-    h(
-      "div",
-      { class: "phone-section" },
-      h("div", { class: "phone-section-header" }, h("span", { class: "phone-section-title", text: t("Connection & pairing") })),
-      connectionGroup,
-    ),
-    detail,
+    workspace,
   );
   return page;
 }
@@ -575,13 +600,12 @@ function servicesBlock(): HTMLElement {
       })();
     });
 
-    const color = pillDefinition(id)?.color ?? "#8e939c";
     const tile = h(
       "label",
       { class: "phone-service-tile" },
       box,
       indicator,
-      dot(color, 7),
+      brandLogoBadge(id, pillDefinition(id)?.color ?? "#8e939c"),
       h("span", { class: "phone-service-name", text: name }),
     );
     return { id, box, tile };
@@ -773,7 +797,7 @@ function chatBlock(makeToggle: Toggle, settings: Settings): HTMLElement {
         h(
           "div",
           { class: "phone-provider-head" },
-          dot(p.accent, 7),
+          h("i", { class: "dot", style: `width:7px;height:7px;background:${p.accent}` }),
           h("span", { class: "phone-provider-name", text: p.name }),
         ),
         summaryEl,
