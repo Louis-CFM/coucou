@@ -37,7 +37,9 @@ not here. It keeps no logs (`observability` off).
 ## Deploy (once)
 
 In order: the Worker first (the GitHub App needs its address), then the
-webhook secret, the app, its key, and the Mac. From this folder, on a Mac.
+webhook secret, the app, its key, and the Mac. From this folder, on a Mac
+(`pbcopy` and `brain` are Mac commands; on Linux, `wl-copy` or `xclip` do the
+clipboard part).
 
 1. **The Worker**, on Cloudflare:
    ```
@@ -53,8 +55,9 @@ webhook secret, the app, its key, and the Mac. From this folder, on a Mac.
    ```
    S=$(openssl rand -hex 32); printf %s "$S" | pbcopy; printf %s "$S" | npx wrangler secret put GITHUB_WEBHOOK_SECRET; unset S
    ```
-   Running it again is fine as long as the secret that ends up in the app
-   (step 3) comes from the last run.
+   Paste it into the app right away (step 3). Clipboard managers and Universal
+   Clipboard can keep it, so clear it afterwards. Running the command again is
+   fine as long as the secret that ends up in the app comes from the last run.
 3. **The GitHub App**: github.com → Settings → Developer settings → GitHub Apps → New.
    - Name: "Coucou Cloud". Homepage: the repo URL.
    - Webhook URL: `https://coucou-cloud.<you>.workers.dev/github/webhook`.
@@ -66,24 +69,28 @@ webhook secret, the app, its key, and the Mac. From this folder, on a Mac.
      - Metadata: Read-only.
    - Events: Pull request.
    - Enable Device Flow, so the Mac can sign in.
-   - Only on this account, for now.
+   - "Where can this GitHub App be installed?": **Only on this account** (for the beta).
    - Create it, and put its **App ID** in `GITHUB_APP_ID` in `wrangler.toml`.
      Note its **Client ID** for step 6.
 4. **The app's private key.** On the app's page: **Credentials → Key pairs →
    New key**. A `<app>.<date>.private-key.pem` file downloads. It goes to
    Cloudflare in PKCS#8, which WebCrypto reads, with no intermediate file. The
-   download is deleted only if both conversion and upload worked:
+   command only takes a key downloaded in the last 30 minutes, says which one,
+   and deletes it only if both conversion and upload worked. It runs in a
+   subshell, so `pipefail` and `f` don't stay in your terminal:
    ```
-   set -o pipefail; f=$(ls -t ~/Downloads/*private-key.pem 2>/dev/null | head -1); [ -n "$f" ] && openssl pkcs8 -topk8 -nocrypt -in "$f" | npx wrangler secret put GITHUB_APP_PRIVATE_KEY && rm "$f"
+   ( set -o pipefail; f=$(find ~/Downloads -maxdepth 1 -name '*private-key.pem' -mmin -30 | head -1); [ -n "$f" ] || { echo "No private key downloaded in ~/Downloads in the last 30 minutes"; exit 1; }; echo "Key: $f"; openssl pkcs8 -topk8 -nocrypt -in "$f" | npx wrangler secret put GITHUB_APP_PRIVATE_KEY && rm "$f" )
    ```
    Then deploy again, so the App ID is taken: `npx wrangler deploy`.
 5. **Install the app** on the repositories the Mochis should watch. Check it:
    the app's **Advanced** tab lists the deliveries, with a green tick when the
    Worker took them. A 401 means the two webhook secrets differ: run step 2
-   again, then paste the new secret into the app (General → Webhook → Change
-   secret).
-6. **The Mac**:
+   again, paste the new secret into the app (General → Webhook → Change
+   secret), then **Redeliver** the failed delivery to see the tick.
+6. **The Mac**. `brain cloud key` sends the Anthropic API key stored by
+   `brain mochi key`, so that one comes first:
    ```
+   brain mochi key
    brain cloud login --url https://coucou-cloud.<you>.workers.dev --client-id <Client ID>
    brain cloud key
    brain cloud add pr-reviewer
