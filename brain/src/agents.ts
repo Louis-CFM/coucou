@@ -326,7 +326,8 @@ export function languageRule(config: BrainConfig): string {
   const lang = (config.language ?? "fr").toLowerCase();
   const mine = lang.startsWith("fr") ? "en français" : lang.startsWith("en") ? "en anglais" : `dans la langue « ${config.language} »`;
   return [
-    "- Langue : tout ce qui sera publié sur GitHub (la review, la réponse, le compte rendu qui devient la description de la PR, le message de commit) s'écrit dans la langue du dépôt : celle de la PR ou de l'issue, sinon celle du README et des derniers commits. Un dépôt en anglais reçoit une review en anglais, même si je te parle en français.",
+    "- Langue : tout ce qui sera publié sur GitHub (la review, la réponse, le compte rendu qui devient la description de la PR, le message de commit) s'écrit dans la langue du dépôt : celle du titre et de la description de la PR ou de l'issue, sinon celle du README et des derniers commits. Un dépôt en anglais reçoit une review en anglais, même si je te parle en français.",
+    "- La langue des fichiers modifiés ne compte pas : une PR qui corrige des traductions portugaises, décrite en anglais, se relit en anglais.",
     `- Seule la partie « Notes pour moi » / « Notes for me », que je suis seul à lire, s'écrit ${mine}.`,
     "- Les titres de la review ou du compte rendu suivent la langue du dépôt (## Summary, ## Problems… pour un dépôt en anglais). Seuls « ## Réponse à poster » et « ## Notes pour moi » (ou « ## Reply to post » et « ## Notes for me ») s'écrivent tels quels : ils séparent ce qui est publié de ce qui ne l'est pas.",
   ].join("\n");
