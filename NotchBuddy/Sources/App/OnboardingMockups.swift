@@ -604,7 +604,7 @@ private struct MockGalaxy {
         }
         // behind the black hole first, then the hole (the real shader), then the front
         for i in stars.indices where depth[i] > 0 { dot(i) }
-        let R = 9.0, Q = GalaxyRenderer.bhQuad
+        let R = 9.0, Q = 7.5   // GalaxyRenderer.bhQuad: the half side of the square the shader computes
         let hole = CGRect(x: cx - R * Q, y: cy - R * Q, width: 2 * R * Q, height: 2 * R * Q)
         ctx.fill(Path(hole), with: .shader(ShaderLibrary.galaxyBlackHole(
             .float2(Float(cx), Float(cy)), .float(Float(R)), .float(Float(time.truncatingRemainder(dividingBy: 3600))),
