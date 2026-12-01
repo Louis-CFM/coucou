@@ -218,7 +218,8 @@ struct PlansPageContent: View {
                     Text(String(localized: "plans.cta.yours"))
                         .frame(maxWidth: .infinity, minHeight: 30)
                         .foregroundColor(color)
-                } else if billing {
+                } else if billing, current != "comp" {
+                    // a paid offer: going back to Free is cancelling it on Stripe
                     cta(String(localized: "hub.plans.manage"), color: color, filled: false) { checkout.manage() }
                 }
             } else if mine {
