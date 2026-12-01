@@ -306,7 +306,9 @@ final class OnboardingStore: ObservableObject {
             let list = OnboardingAgents.detect()
             agents = list
             revealed = 0
-            chosenAgents = Set(list.filter(\.found).map(\.id))
+            // lit from the start: only the ones Coucou is already plugged into; the others come out
+            // off, for you to pick
+            chosenAgents = Set(list.filter { $0.found && $0.hooked }.map(\.id))
             stage.removeOrbs()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1400))
@@ -314,7 +316,7 @@ final class OnboardingStore: ObservableObject {
                 for agent in list where agent.found {
                     guard step == .agents else { return }
                     revealed += 1
-                    stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: true, plugged: agent.hooked)
+                    stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: agent.hooked, plugged: agent.hooked)
                     stage.hero.engine.triggerEmote(.surprised, duration: 0.45, silent: true)
                     SoundEngine.shared.play("pop")
                     try? await Task.sleep(for: .milliseconds(420))
