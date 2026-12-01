@@ -458,12 +458,7 @@ final class OnboardingStore: ObservableObject {
             stage.placeHero()
             featureTried = false
             guard let f = currentFeature else { go(.troupe); return }
-            // its Mochi comes down onto the stage, in its outfit
-            if !stage.troupe.contains(where: { $0.tag == f.id }) {
-                stage.join(color: f.color, slot: stage.troupe.count, of: stage.troupe.count + 1,
-                           outfit: OnboardingFeature.outfit(for: f.id), tag: f.id)
-                stage.regroup()
-            }
+            // no Mochi for a feature: the stage keeps the main Mochi and the four pills
             let line = f.id == "flow"
                 ? String(format: String(localized: String.LocalizationValue(f.detail)), FlowDictation.shared.key.label)
                 : String(localized: String.LocalizationValue(f.detail))
@@ -765,10 +760,8 @@ final class OnboardingStore: ObservableObject {
     /// A try worked: the feature's Mochi is proud, and so is Mochi.
     private func featureWorked() {
         featureTried = true
-        if let f = currentFeature, let a = stage.troupe.first(where: { $0.tag == f.id }) {
-            a.engine.triggerEmote(.proud, duration: 1.6, silent: true)
-            a.engine.squash()
-        }
+        // the troupe hops, happy
+        for a in stage.troupe where !a.leaving { a.engine.squash() }
         stage.hero.engine.triggerEmote(.love, duration: 1.4, silent: true)
         SoundEngine.shared.play("proud")
     }
