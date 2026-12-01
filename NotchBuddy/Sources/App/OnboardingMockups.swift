@@ -467,75 +467,179 @@ private struct VoiceMock: View {
     }
 }
 
-// MARK: - Memory: everything you did with your agents, found again
+// MARK: - Memory: the galaxy of everything you did with your agents
 
+/// A small galaxy drawn like Memory › Graph: projects as clusters of stars around the black hole
+/// (the real shader), turning slowly; then one memory is picked and its links light up.
 private struct MemoryMock: View {
     let color: String
+    @State private var start = Date()
+    private static let scene = MockGalaxy.make()
 
     var body: some View {
-        MockLoop(period: 9) { t in
-            let query = String(localized: "onboarding.mock.memory.query")
-            let fade = 1 - mockRamp(t, 8.3, 8.8)
-            let results: [(project: String, tint: String, text: String, days: Double)] = [
-                ("coucou", "#F5F6F8", String(localized: "onboarding.mock.memory.r1"), 3),
-                ("coucou", "#F5F6F8", String(localized: "onboarding.mock.memory.r2"), 3),
-                ("api", "#7C5CFF", String(localized: "onboarding.mock.memory.r3"), 21),
-            ]
-            MockScreen(color: color) {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "brain").font(.system(size: 11, weight: .semibold)).foregroundColor(Color(hex: color))
-                        Text("hub.section.memory").font(.system(size: 12, weight: .semibold))
-                    }
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 10.5)).foregroundColor(HubTheme.secondary)
-                        Text(verbatim: mockTyped(query, (t - 0.4) / 1.6)).font(.system(size: 11)).lineLimit(1)
-                        MockCaret(t: t)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 9)
-                    .frame(height: 26)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.06)))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(hex: color).opacity(0.5)))
-                    ForEach(0..<3, id: \.self) { i in
-                        let k = mockRamp(t, 2.4 + Double(i) * 0.35, 2.8 + Double(i) * 0.35)
-                        HStack(alignment: .top, spacing: 8) {
-                            HStack(spacing: 4) {
-                                Circle().fill(Color(hex: results[i].tint)).frame(width: 6, height: 6)
-                                Text(verbatim: results[i].project).font(.system(size: 9, weight: .semibold, design: .monospaced))
-                            }
-                            .padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(Capsule().fill(Color.white.opacity(0.07)))
-                            Text(verbatim: results[i].text)
-                                .font(.system(size: 10.5))
-                                .foregroundColor(HubTheme.body)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 4)
-                            Text(verbatim: Self.ago(days: results[i].days))
-                                .font(.system(size: 9))
-                                .foregroundColor(HubTheme.secondary)
-                        }
-                        .padding(8)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.04)))
-                        .opacity(k)
-                        .offset(y: CGFloat(8 * (1 - k)))
-                    }
+        TimelineView(.animation) { timeline in
+            let now = max(0, timeline.date.timeIntervalSince(start))
+            let loop = now.truncatingRemainder(dividingBy: 11)
+            let focus = mockRamp(loop, 4.2, 4.9) * (1 - mockRamp(loop, 9.8, 10.5))
+            ZStack(alignment: .topLeading) {
+                Canvas { ctx, size in
+                    Self.scene.draw(&ctx, size: size, time: now, focus: focus)
                 }
-                .padding(14)
-                .frame(width: 370, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(HubTheme.card.opacity(0.96)))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
-                .opacity(fade)
-                .padding(.top, 26)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("hub.section.memory").font(.system(size: 11, weight: .semibold))
+                    Text(verbatim: String(format: String(localized: "hub.memory.galaxy.memories"), Self.scene.total))
+                        .font(.system(size: 9)).foregroundColor(HubTheme.secondary)
+                }
+                .padding(12)
+                // the memory picked, on the right, like the Memories panel
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("onboarding.mock.memory.node").font(.system(size: 12, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: Self.ago(days: 3)).font(.system(size: 8.5)).foregroundColor(HubTheme.secondary)
+                    VStack(alignment: .leading, spacing: 5) {
+                        MockTextBar(width: 116); MockTextBar(width: 124); MockTextBar(width: 98); MockTextBar(width: 110)
+                    }
+                    .padding(.top, 3)
+                }
+                .padding(11)
+                .frame(width: 146, alignment: .topLeading)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(hex: "#141518").opacity(0.94)))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+                .opacity(focus)
+                .offset(x: CGFloat(272 + 24 * (1 - focus)), y: 44)
             }
+            .frame(width: MockSize.screen.width, height: MockSize.screen.height, alignment: .topLeading)
+            .background(Color.black)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         }
     }
 
     private static func ago(days: Double) -> String {
         let f = RelativeDateTimeFormatter()
-        f.unitsStyle = .short
+        f.unitsStyle = .full
         return f.localizedString(for: Date().addingTimeInterval(-days * 86_400), relativeTo: Date())
+    }
+}
+
+/// The stars of the mock galaxy, made once (always the same, from a fixed seed).
+private struct MockGalaxy {
+    struct Star { var x, y, z: Double; var group: Int; var size: Double; var bright: Double }
+    let stars: [Star]
+    let links: [(Int, Int)]
+    /// Each project: its name, how many memories, the star at its heart.
+    let groups: [(name: String, count: Int, hub: Int)]
+    /// The memory picked, and the stars it is linked to.
+    let picked: Int
+    let pickedLinks: [Int]
+    var total: Int { groups.reduce(0) { $0 + $1.count } }
+
+    static func make() -> MockGalaxy {
+        var seed: UInt64 = 0x9E3779B97F4A7C15
+        func rnd() -> Double {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Double(seed >> 11) / Double(1 << 53)
+        }
+        func gauss() -> Double { (rnd() + rnd() + rnd() - 1.5) / 0.5 }
+        var stars: [Star] = []
+        var links: [(Int, Int)] = []
+        var groups: [(String, Int, Int)] = []
+        let names: [(String, Int)] = [("coucou", 292), ("portfolio", 222), ("api", 113), ("lessons", 110), ("reels", 79), ("notes", 62)]
+        for (gi, g) in names.enumerated() {
+            let a = Double(gi) / Double(names.count) * 2 * .pi + rnd() * 0.5
+            let r = 78 + rnd() * 46
+            let cx = cos(a) * r, cz = sin(a) * r, cy = gauss() * 6
+            let hub = stars.count
+            stars.append(Star(x: cx, y: cy, z: cz, group: gi, size: 2.3, bright: 1))
+            let n = 16 + g.1 / 14
+            for k in 0..<n {
+                let i = stars.count
+                stars.append(Star(x: cx + gauss() * 17, y: cy + gauss() * 7, z: cz + gauss() * 17, group: gi,
+                                  size: 0.9 + rnd() * 0.9, bright: 0.45 + rnd() * 0.5))
+                links.append((k % 3 == 0 ? hub : i - 1, i))
+            }
+            groups.append((g.0, g.1, hub))
+        }
+        // the dust of the disk, between and around the projects
+        for _ in 0..<240 {
+            let a = rnd() * 2 * .pi, r = 30 + pow(rnd(), 0.7) * 150
+            stars.append(Star(x: cos(a) * r, y: gauss() * 9, z: sin(a) * r, group: -1, size: 0.6 + rnd() * 0.6, bright: 0.15 + rnd() * 0.35))
+        }
+        let picked = groups[0].2 + 5
+        return MockGalaxy(stars: stars, links: links, groups: groups.map { (name: $0.0, count: $0.1, hub: $0.2) },
+                          picked: picked, pickedLinks: [groups[0].2, picked + 3, picked + 7, groups[2].2])
+    }
+
+    func draw(_ ctx: inout GraphicsContext, size: CGSize, time: Double, focus: Double) {
+        let yaw = time * 0.09
+        let pitch = 0.40 + 0.05 * sin(time * 0.21)
+        let cx = Double(size.width) / 2 - 22, cy = Double(size.height) / 2 + 6
+        let cyw = cos(yaw), syw = sin(yaw), cp = cos(pitch), sp = sin(pitch)
+        var px = [Double](repeating: 0, count: stars.count)
+        var py = px, depth = px, scale = px
+        for (i, s) in stars.enumerated() {
+            let x1 = s.x * cyw - s.z * syw, z1 = s.x * syw + s.z * cyw
+            let y2 = s.y * cp - z1 * sp, z2 = s.y * sp + z1 * cp
+            let f = 420 / (420 + z2)
+            px[i] = cx + x1 * f * 0.95
+            py[i] = cy - y2 * f * 0.95
+            depth[i] = z2
+            scale[i] = f
+        }
+        let dim = 1 - 0.6 * focus
+        // the threads between memories
+        var lines = Path()
+        for (a, b) in links {
+            lines.move(to: CGPoint(x: px[a], y: py[a]))
+            lines.addLine(to: CGPoint(x: px[b], y: py[b]))
+        }
+        ctx.stroke(lines, with: .color(.white.opacity(0.07 * dim)), lineWidth: 0.5)
+
+        func dot(_ i: Int) {
+            let s = stars[i]
+            let r = s.size * scale[i] * (i == picked ? 1 + 0.8 * focus : 1)
+            let a = s.bright * (0.45 + 0.55 * (depth[i] < 0 ? 1 : 0.7)) * (i == picked || pickedLinks.contains(i) ? 1 : dim)
+            ctx.fill(Path(ellipseIn: CGRect(x: px[i] - r, y: py[i] - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(a)))
+        }
+        // behind the black hole first, then the hole (the real shader), then the front
+        for i in stars.indices where depth[i] > 0 { dot(i) }
+        let R = 9.0, Q = GalaxyRenderer.bhQuad
+        let hole = CGRect(x: cx - R * Q, y: cy - R * Q, width: 2 * R * Q, height: 2 * R * Q)
+        ctx.fill(Path(hole), with: .shader(ShaderLibrary.galaxyBlackHole(
+            .float2(Float(cx), Float(cy)), .float(Float(R)), .float(Float(time.truncatingRemainder(dividingBy: 3600))),
+            .float(Float(asin(0.12))), .float(Float(Q)), .float3(Float(yaw), Float(pitch), 0), .float3(0, 0, 0))))
+        for i in stars.indices where depth[i] <= 0 { dot(i) }
+
+        // the projects' names, under their heart
+        for g in groups {
+            let i = g.hub
+            let name = ctx.resolve(Text(verbatim: g.name).font(.system(size: 9, weight: .semibold))
+                .foregroundColor(Color.white.opacity(0.9 * dim)))
+            let count = ctx.resolve(Text(verbatim: String(format: String(localized: "hub.memory.galaxy.memories"), g.count))
+                .font(.system(size: 7)).foregroundColor(Color.white.opacity(0.5 * dim)))
+            ctx.draw(name, at: CGPoint(x: px[i], y: py[i] + 10), anchor: .center)
+            ctx.draw(count, at: CGPoint(x: px[i], y: py[i] + 20), anchor: .center)
+        }
+
+        // a memory picked: its links light up, a ring around it
+        guard focus > 0.01 else { return }
+        var lit = Path()
+        for j in pickedLinks {
+            lit.move(to: CGPoint(x: px[picked], y: py[picked]))
+            lit.addLine(to: CGPoint(x: px[j], y: py[j]))
+        }
+        ctx.stroke(lit, with: .color(.white.opacity(0.75 * focus)), lineWidth: 0.9)
+        let ring = 6.0
+        ctx.stroke(Path(ellipseIn: CGRect(x: px[picked] - ring, y: py[picked] - ring, width: 2 * ring, height: 2 * ring)),
+                   with: .color(.white.opacity(0.9 * focus)), lineWidth: 1)
+        let label = ctx.resolve(Text("onboarding.mock.memory.node").font(.system(size: 9.5, weight: .semibold))
+            .foregroundColor(.white.opacity(focus)))
+        let w = label.measure(in: CGSize(width: 300, height: 30)).width + 14
+        let box = CGRect(x: px[picked] - w / 2, y: py[picked] - 26, width: w, height: 17)
+        ctx.fill(Path(roundedRect: box, cornerRadius: 8.5), with: .color(Color(hex: "#141518").opacity(0.92 * focus)))
+        ctx.stroke(Path(roundedRect: box, cornerRadius: 8.5), with: .color(.white.opacity(0.12 * focus)), lineWidth: 0.8)
+        ctx.draw(label, at: CGPoint(x: box.midX, y: box.midY), anchor: .center)
     }
 }
 
@@ -648,115 +752,177 @@ private struct MochisMock: View {
     }
 }
 
-// MARK: - iPhone: your sessions on the lock screen, approve from anywhere
+// MARK: - iPhone: the request in the notch, the same one on the iPhone
 
+/// The island asks (the real approval card: amber, Deny · Allow · Always), and the same request
+/// shows on the iPhone's lock screen, where it is allowed.
 private struct PhoneMock: View {
     let color: String
 
     var body: some View {
-        MockLoop(period: 10) { t in
-            let ask = mockRamp(t, 2.4, 2.8) * (1 - mockRamp(t, 5.0, 5.4))
-            let allowed = t >= 4.6 && t < 5.4
-            let status: String = t < 2.4
-                ? String(format: String(localized: "onboarding.mock.phone.editing %@"), "auth.ts")
-                : (t < 5.2 ? String(localized: "onboarding.mock.phone.waiting")
-                   : (t < 7.6 ? String(localized: "onboarding.mock.phone.running") : String(localized: "onboarding.mock.phone.passed")))
-            let progress = t < 2.4 ? 0.2 + 0.25 * t / 2.4 : (t < 5.2 ? 0.45 : min(1, 0.45 + 0.55 * (t - 5.2) / 2.4))
-            MockScreen(color: color) {
-                ZStack {
-                    // the Mac: Mochi at work in the notch
-                    VStack(spacing: 6) {
-                        MockNotch(width: 150, height: 30, radius: 12) {
-                            HStack(spacing: 8) {
-                                HubLiveMochi(color: "#F5F6F8", size: 18, state: .working)
-                                Text(verbatim: "Claude Code").font(.system(size: 9.5, weight: .semibold))
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 12)
-                        }
-                        Image(systemName: "laptopcomputer").font(.system(size: 40, weight: .thin)).foregroundColor(HubTheme.secondary)
+        MockLoop(period: 9.5) { t in
+            let open = mockRamp(t, 0.3, 0.8) * (1 - mockRamp(t, 6.0, 6.5))
+            let phone = mockRamp(t, 1.4, 2.0) * (1 - mockRamp(t, 8.6, 9.2))
+            let note = mockRamp(t, 2.1, 2.5) * (1 - mockRamp(t, 6.0, 6.4))
+            let tapped = t >= 5.0 && t < 6.0
+            MockScreen(color: color, notch: false) {
+                ZStack(alignment: .top) {
+                    // the island, opened on the request
+                    ZStack(alignment: .top) {
+                        MockNotch(width: 96, height: 15)
+                            .opacity(1 - open)
+                        MockApprovalIsland()
+                            .scaleEffect(0.52, anchor: .top)
+                            .frame(width: 640 * 0.52, height: 160 * 0.52, alignment: .top)
+                            .scaleEffect(x: CGFloat(0.3 + 0.7 * open), y: CGFloat(0.1 + 0.9 * open), anchor: .top)
+                            .opacity(open)
                     }
-                    .position(x: 105, y: 100)
-                    // the link: dots running from the Mac to the iPhone
-                    ForEach(0..<6, id: \.self) { k in
-                        let p = (t * 0.6 + Double(k) / 6).truncatingRemainder(dividingBy: 1)
-                        let arc = sin(p * Double.pi)
-                        Circle().fill(Color(hex: color))
-                            .frame(width: 4, height: 4)
-                            .opacity(arc)
-                            .position(x: CGFloat(175 + 95 * p), y: CGFloat(110 - 34 * arc))
-                    }
-                    phone(status: status, progress: progress, ask: ask, allowed: allowed)
-                        .position(x: 330, y: 122)
+                    // the iPhone, below, the same request on its lock screen
+                    MockPhone(waiting: Int(max(0, t - 2.1)), note: note, tapped: tapped, done: t >= 6.0)
+                        .scaleEffect(0.44, anchor: .top)
+                        .frame(width: 150 * 0.44, height: 304 * 0.44, alignment: .top)
+                        .padding(.top, 88)
+                        .opacity(phone)
+                        .offset(y: CGFloat(14 * (1 - phone)))
                 }
             }
         }
     }
+}
 
-    private func phone(status: String, progress: Double, ask: Double, allowed: Bool) -> some View {
-        ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.black)
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: color).opacity(0.35), Color(hex: "#0C1A14")], startPoint: .top, endPoint: .bottom))
-                .padding(4)
-            Capsule().fill(Color.black).frame(width: 36, height: 10).padding(.top, 9)
-            VStack(spacing: 0) {
-                Text(verbatim: Date().formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
-                    .padding(.top, 30)
-                Spacer(minLength: 0)
-                // the Live Activity
+/// The open island on a permission request, at its real size (640 × 160): the header, Mochi
+/// waiting in amber, the real card with its buttons.
+private struct MockApprovalIsland: View {
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            MockNotch(width: 640, height: 160, radius: IslandConst.expandedCorner)
+            HStack(spacing: 6) {
+                Circle().fill(Color(hex: "#F5F6F8")).frame(width: 8, height: 8)
+                Text(verbatim: "VS Code").font(.system(size: 12, weight: .semibold))
+            }
+            .padding(.leading, 22)
+            .frame(height: 34)
+            .offset(y: 8)
+            CardBackground(wash: .amber) {
                 VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        HubLiveMochi(color: "#F5F6F8", size: 15, state: .working)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: "Claude Code").font(.system(size: 8.5, weight: .semibold))
-                            Text(verbatim: status).font(.system(size: 8)).foregroundColor(HubTheme.secondary).lineLimit(1)
-                        }
+                    AgentWho(task: AgentTask(id: "integration_claude", name: "VS Code", color: "#F5F6F8", state: .approval,
+                                             steps: [], source: .claudeCode, isIntegration: true),
+                             label: "needs permission")
+                    CodeBlock(text: "npm test")
+                    HStack(spacing: 8) {
+                        SecondaryButton("Deny") {}
+                        PrimaryButton("Allow") {}
+                        SecondaryButton("Always") {}
                     }
-                    GeometryReader { g in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.15))
-                            Capsule().fill(Color(hex: color)).frame(width: g.size.width * CGFloat(progress))
-                        }
-                    }
-                    .frame(height: 3)
                 }
-                .padding(7)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.black.opacity(0.55)))
-                .padding(.horizontal, 9)
-                .padding(.bottom, 14)
+                .padding(.leading, 116)
+                .padding(.trailing, 16)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // a request: allow it from the iPhone
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
-                    HubLiveMochi(color: "#F5F6F8", size: 11)
-                    Text(verbatim: "Claude Code").font(.system(size: 8, weight: .semibold))
-                }
-                Text(verbatim: String(format: String(localized: "onboarding.mock.phone.ask %@"), "npm test"))
-                    .font(.system(size: 8.5))
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 4) {
-                    Text("Deny").font(.system(size: 8, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 16)
-                        .background(Capsule().fill(Color.white.opacity(0.14)))
-                    Text("Allow").font(.system(size: 8, weight: .semibold))
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity, minHeight: 16)
-                        .background(Capsule().fill(Color.white.opacity(allowed ? 1 : 0.85)))
-                        .scaleEffect(allowed ? 0.92 : 1)
-                }
-            }
-            .padding(7)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(hex: "#2A2C31").opacity(0.96)))
-            .padding(.horizontal, 8)
-            .padding(.top, 22)
-            .opacity(ask)
-            .offset(y: CGFloat(-16 * (1 - ask)))
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: allowed)
+            .frame(width: 620, height: 108)
+            .offset(x: 10, y: 42)
+            HubLiveMochi(color: "#F5C451", size: 56, state: .approval)
+                .position(x: 62, y: 96)
         }
-        .frame(width: 128, height: 222)
+        .frame(width: 640, height: 160, alignment: .topLeading)
         .foregroundColor(HubTheme.text)
+        .allowsHitTesting(false)
+    }
+}
+
+/// An iPhone 15 Pro (titanium edge, Dynamic Island) on its lock screen, drawn at 150 × 304 and
+/// shown smaller: the request, as Coucou's notification shows it.
+private struct MockPhone: View {
+    var waiting: Int
+    var note: Double
+    var tapped: Bool
+    var done: Bool
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            // the titanium edge, the black border, the screen
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: "#9A9DA3"), Color(hex: "#55585E"), Color(hex: "#8B8E94")],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black).padding(2)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: "#3C3A52"), Color(hex: "#5B4A3E"), Color(hex: "#2B3A33")],
+                                     startPoint: .top, endPoint: .bottom))
+                .padding(6)
+            Capsule().fill(Color.black).frame(width: 44, height: 13).padding(.top, 12)
+            VStack(spacing: 0) {
+                Text(verbatim: Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.85))
+                    .padding(.top, 38)
+                Text(verbatim: Date().formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.9))
+                Spacer(minLength: 0)
+                notification
+                    .opacity(note)
+                    .offset(y: CGFloat(10 * (1 - note)))
+                    .padding(.horizontal, 10)
+                HStack {
+                    Circle().fill(Color.white.opacity(0.18)).frame(width: 22, height: 22)
+                        .overlay(Image(systemName: "flashlight.off.fill").font(.system(size: 9)).foregroundColor(.white))
+                    Spacer()
+                    Circle().fill(Color.white.opacity(0.18)).frame(width: 22, height: 22)
+                        .overlay(Image(systemName: "camera.fill").font(.system(size: 9)).foregroundColor(.white))
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                Capsule().fill(Color.white.opacity(0.85)).frame(width: 48, height: 3).padding(.top, 9).padding(.bottom, 12)
+            }
+        }
+        .frame(width: 150, height: 304)
+    }
+
+    /// Coucou's request on the lock screen: Mochi in amber, who asks, how long it has waited,
+    /// Deny and Allow.
+    private var notification: some View {
+        HStack(alignment: .center, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                HubLiveMochi(color: "#F5C451", size: 22, state: .approval)
+                Circle().fill(Color(hex: "#F59E0B")).frame(width: 5, height: 5)
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.4), lineWidth: 0.6))
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: "VS Code").font(.system(size: 9.5, weight: .semibold)).foregroundColor(.white)
+                HStack(spacing: 3) {
+                    Text(LocalizedStringKey(done ? "onboarding.mock.phone.allowed" : "onboarding.mock.phone.waiting-ok"))
+                        .font(.system(size: 7.5, weight: .semibold))
+                        .foregroundColor(done ? Color(hex: "#5FCB64") : Color(hex: "#F59E0B"))
+                        .lineLimit(1)
+                    Text(verbatim: "· 0:" + String(format: "%02d", min(59, waiting)))
+                        .font(.system(size: 7.5)).foregroundColor(.white.opacity(0.55))
+                        .opacity(done ? 0 : 1)
+                }
+                HStack(spacing: 4) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "xmark").font(.system(size: 6.5, weight: .bold))
+                        Text("Deny").font(.system(size: 7.5, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, minHeight: 15)
+                    .background(Capsule().fill(Color(hex: "#6B2F2A")))
+                    HStack(spacing: 3) {
+                        Image(systemName: "faceid").font(.system(size: 6.5, weight: .semibold))
+                        Text("Allow").font(.system(size: 7.5, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, minHeight: 15)
+                    .background(Capsule().fill(Color(hex: "#5FCB64").opacity(tapped ? 0.7 : 1)))
+                    .scaleEffect(tapped ? 0.92 : 1)
+                    .animation(.spring(response: 0.2, dampingFraction: 0.6), value: tapped)
+                }
+                .opacity(done ? 0.35 : 1)
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: "#1E1C1E").opacity(0.82)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.6))
     }
 }
 
