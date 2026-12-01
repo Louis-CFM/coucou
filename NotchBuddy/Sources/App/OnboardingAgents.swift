@@ -29,7 +29,9 @@ enum OnboardingAgents {
     static func detect() -> [OnboardingAgent] {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser.path
-        func exists(_ path: String) -> Bool { fm.fileExists(atPath: path.hasPrefix("/") ? path : home + "/" + path) }
+        func exists(_ path: String) -> Bool {
+            FileManager.default.fileExists(atPath: path.hasPrefix("/") ? path : home + "/" + path)
+        }
         // A command in one of the places installers put them (a Mac app does not see the shell's
         // PATH), node version managers included.
         var bins = ["/opt/homebrew/bin/", "/usr/local/bin/", home + "/.local/bin/", home + "/.npm-global/bin/",
@@ -40,7 +42,11 @@ enum OnboardingAgents {
                 bins.append(root + "/" + v + (manager.hasPrefix(".fnm") ? "/installation/bin/" : "/bin/"))
             }
         }
-        func command(_ name: String) -> Bool { bins.contains { fm.isExecutableFile(atPath: $0 + name) } }
+        let dirs = bins
+        func command(_ name: String) -> Bool {
+            for dir in dirs where FileManager.default.isExecutableFile(atPath: dir + name) { return true }
+            return false
+        }
         // Only the agent itself: its command or its app. Never a folder or a login file: Coucou's own
         // hooks create ~/.copilot and ~/.codex, a Google sign-in (Antigravity) leaves ~/.gemini
         // logins, VS Code's Copilot leaves ~/.copilot/config.json, none of which mean the CLI is there.
