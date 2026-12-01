@@ -478,6 +478,8 @@ final class OnboardingStage: ObservableObject {
         var outTarget: CGFloat = 1
         /// How lit it is (dimmed when not watched), eased.
         var lit: CGFloat = 1
+        /// The pointer on it, eased: it grows and glows, so you see it can be clicked.
+        var hover: CGFloat = 0
         /// Its own phase, so no two skies move together.
         let seed: CGFloat
         let born: Double
@@ -485,6 +487,17 @@ final class OnboardingStage: ObservableObject {
 
     private(set) var orbs: [Orb] = []
     private var orbTurn: CGFloat = 0
+    /// The orb under the pointer.
+    private(set) var hoveredOrb: String?
+    private var orbPointer: CGPoint?
+
+    /// The pointer moved: the orb under it, if any (true when there is one, for the cursor).
+    @discardableResult
+    func hoverOrbs(at p: CGPoint?) -> Bool {
+        orbPointer = p
+        hoveredOrb = p.flatMap { orbID(at: $0) }
+        return hoveredOrb != nil
+    }
     /// The ring's width, eased: it opens as orbs arrive.
     private var ringNow: CGFloat = 0
 
@@ -525,6 +538,8 @@ final class OnboardingStage: ObservableObject {
 
     private func moveOrbs(dt: CGFloat) {
         guard !orbs.isEmpty else { return }
+        // the orbs turn under a still pointer too
+        hoveredOrb = orbPointer.flatMap { orbID(at: $0) }
         orbTurn += dt * 0.3
         ringNow += (ringTarget - ringNow) * min(1, dt * 3)
         for i in orbs.indices {
@@ -534,6 +549,7 @@ final class OnboardingStage: ObservableObject {
             if orbs[i].out < orbs[i].outTarget { orbs[i].out = min(orbs[i].outTarget, orbs[i].out + dt * speed) }
             if orbs[i].out > orbs[i].outTarget { orbs[i].out = max(orbs[i].outTarget, orbs[i].out - dt * speed) }
             orbs[i].lit += ((orbs[i].on ? 1 : 0.35) - orbs[i].lit) * min(1, dt * 6)
+            orbs[i].hover += ((hoveredOrb == orbs[i].id ? 1 : 0) - orbs[i].hover) * min(1, dt * 10)
         }
         if orbs.allSatisfy({ $0.outTarget == 0 && $0.out <= 0 }) { removeOrbs() }
     }
@@ -555,7 +571,8 @@ final class OnboardingStage: ObservableObject {
             let depth = (sin(a) + 1) / 2
             // grows with a soft overshoot, like a bubble finding its size
             let grow = k >= 1 ? 1 : max(0, 1 + 2.2 * pow(k - 1, 3) + 1.2 * pow(k - 1, 2))
-            return OrbPlace(orb: o, at: CGPoint(x: x, y: y), radius: 23 * (0.74 + 0.26 * depth) * grow, depth: depth)
+            return OrbPlace(orb: o, at: CGPoint(x: x, y: y),
+                            radius: 23 * (0.74 + 0.26 * depth) * grow * (1 + 0.16 * o.hover), depth: depth)
         }
     }
 
@@ -574,14 +591,16 @@ final class OnboardingStage: ObservableObject {
         let t = CGFloat(CACurrentMediaTime() - o.orb.born)
         let seed = o.orb.seed
         var ctx = context
-        ctx.opacity = Double(o.orb.lit * (0.6 + 0.4 * o.depth) * min(1, o.orb.out * 3))
+        let h = o.orb.hover
+        ctx.opacity = Double(min(1, o.orb.lit + 0.35 * h) * (0.6 + 0.4 * o.depth) * min(1, o.orb.out * 3))
         let rect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
         let sphere = Path(ellipseIn: rect)
         let deep = Self.tint(o.orb.color, -0.18), mid = Self.tint(o.orb.color, 0.12), pale = Self.tint(o.orb.color, 0.62)
         // a faint glow of its colour
-        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -r * 0.55, dy: -r * 0.55)),
-                 with: .radialGradient(Gradient(colors: [Color(hex: o.orb.color).opacity(0.28), .clear]),
-                                       center: c, startRadius: r * 0.8, endRadius: r * 1.55))
+        // a faint glow of its colour, brighter and wider under the pointer
+        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -r * (0.55 + 0.45 * h), dy: -r * (0.55 + 0.45 * h))),
+                 with: .radialGradient(Gradient(colors: [Color(hex: o.orb.color).opacity(0.28 + 0.4 * h), .clear]),
+                                       center: c, startRadius: r * 0.8, endRadius: r * (1.55 + 0.45 * h)))
         ctx.drawLayer { l in
             l.clip(to: sphere)
             // the sky turns a little: the band tilts and rises and falls
@@ -619,7 +638,7 @@ final class OnboardingStage: ObservableObject {
             w.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.8, y: band + r * 0.05, width: r * 1.6, height: r * 0.4)),
                    with: .color(.white.opacity(0.35)))
         }
-        ctx.stroke(sphere, with: .color(.white.opacity(0.12)), lineWidth: 0.8)
+        ctx.stroke(sphere, with: .color(.white.opacity(0.12 + 0.3 * h)), lineWidth: 0.8 + 0.7 * h)
         // its name under it, once it is out
         if o.orb.out > 0.85 {
             ctx.draw(Text(verbatim: o.orb.name)
@@ -695,6 +714,7 @@ struct OnboardingView: View {
     @StateObject private var light = HubHeroLight()
     @FocusState private var nameFocused: Bool
     @State private var showingPreview = false
+    @State private var pointingAtOrb = false
     @State private var previewText = ""
 
     var body: some View {
@@ -729,9 +749,22 @@ struct OnboardingView: View {
             case .active(let p):
                 light.target = p
                 store.stage.look(at: p)
+                if store.step == .agents && store.ready {
+                    let on = store.stage.hoverOrbs(at: p)
+                    if on != pointingAtOrb {
+                        pointingAtOrb = on
+                        if on { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                    }
+                } else if pointingAtOrb {
+                    store.stage.hoverOrbs(at: nil)
+                    pointingAtOrb = false
+                    NSCursor.pop()
+                }
             case .ended:
                 light.target = nil
                 store.stage.look(at: nil)
+                store.stage.hoverOrbs(at: nil)
+                if pointingAtOrb { pointingAtOrb = false; NSCursor.pop() }
             }
         }
         .simultaneousGesture(SpatialTapGesture().onEnded { tap in
