@@ -843,8 +843,8 @@ struct OnboardingView: View {
                 Spacer().frame(height: OnboardingStore.height * OnboardingStore.heroLayout(store.step).ratio
                                - 10 + (store.step == .agents ? 46 : 0))
                     .animation(.spring(response: 0.5, dampingFraction: 0.85), value: store.step)
-                OnboardingLine(text: store.line)
-                    .frame(maxWidth: 560)
+                OnboardingLine(text: store.line, size: store.step == .feature ? 18 : 22)
+                    .frame(maxWidth: store.step == .feature ? 660 : 560)
                     .frame(height: 64, alignment: .top)
                 content
                     .padding(.top, store.step == .agents ? -16 : 10)
@@ -988,7 +988,22 @@ struct OnboardingView: View {
     @ViewBuilder
     private func featureScreen(_ f: OnboardingFeature) -> some View {
         let _ = store.permissionTick
-        VStack(spacing: 12) {
+        HStack(alignment: .center, spacing: 24) {
+            OnboardingMockup(feature: f)
+                .id(f.id)
+            VStack(alignment: .leading, spacing: 12) {
+            ForEach(Self.bullets(f.id), id: \.1) { symbol, key in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Color(hex: f.color))
+                        .frame(width: 18)
+                    Text(String(localized: String.LocalizationValue(key)))
+                        .font(.system(size: 13))
+                        .foregroundColor(HubTheme.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             switch f.id {
             case "flow":
                 permissionRow(String(localized: "onboarding.f.accessibility"), granted: OnboardingPermissions.accessibility)
@@ -1013,7 +1028,7 @@ struct OnboardingView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .frame(width: 420)
+                .frame(width: 340)
                 .onboardingField(cornerRadius: 12)
                 TextField(String(format: String(localized: "onboarding.f.flow.try %@"), FlowDictation.shared.key.label),
                           text: $flowTry)
@@ -1021,7 +1036,7 @@ struct OnboardingView: View {
                     .font(.system(size: 15, weight: .medium))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
-                    .frame(width: 420, height: 44)
+                    .frame(width: 340, height: 44)
                     .onboardingField(cornerRadius: 12, focused: flowFocused)
                     .focused($flowFocused)
                     .onChange(of: flowTry) { _, text in store.flowTyped(text) }
@@ -1038,6 +1053,8 @@ struct OnboardingView: View {
             default:
                 EmptyView()
             }
+            }
+            .frame(width: 340, alignment: .leading)
         }
         .onAppear {
             flowTry = ""
@@ -1053,6 +1070,20 @@ struct OnboardingView: View {
         // back from System Settings: read the permissions again
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             store.recheckPermissions()
+        }
+    }
+
+    /// What a feature page says beside its mockup (SF Symbol, catalog key).
+    private static func bullets(_ id: String) -> [(String, String)] {
+        switch id {
+        case "notetaker": return [("person.slash", "onboarding.f.notetaker.b1"), ("trash", "onboarding.f.notetaker.b2")]
+        case "memory":    return [("magnifyingglass", "onboarding.f.memory.b1"), ("sparkles", "onboarding.f.memory.b2")]
+        case "mochis":    return [("calendar.badge.clock", "onboarding.f.mochis.b1"), ("bell", "onboarding.f.mochis.b2")]
+        case "iphone":    return [("lock.iphone", "onboarding.f.iphone.b1"), ("hand.tap", "onboarding.f.iphone.b2"),
+                                  ("link", "onboarding.f.iphone.b3")]
+        case "desktop":   return [("hand.draw", "onboarding.f.desktop.b1"), ("cursorarrow.click.2", "onboarding.f.desktop.b2"),
+                                  ("tshirt", "onboarding.f.desktop.b3")]
+        default:          return []
         }
     }
 
@@ -1075,7 +1106,7 @@ struct OnboardingView: View {
             }
         }
         .padding(.horizontal, 16)
-        .frame(width: 420, height: 50)
+        .frame(width: 340, height: 50)
         .onboardingField(cornerRadius: 12)
     }
 
@@ -1335,11 +1366,12 @@ extension View {
 /// Mochi's sentence, typed in letter by letter.
 private struct OnboardingLine: View {
     let text: String
+    var size: CGFloat = 22
     @State private var shown = 0
 
     var body: some View {
         Text(verbatim: String(text.prefix(shown)))
-            .font(.system(size: 22, weight: .semibold))
+            .font(.system(size: size, weight: .semibold))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)

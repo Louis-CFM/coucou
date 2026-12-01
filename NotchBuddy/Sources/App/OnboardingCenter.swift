@@ -258,7 +258,9 @@ final class OnboardingStore: ObservableObject {
     /// and smaller where there is more under it, so the buttons stay clear of the troupe.
     nonisolated static func heroLayout(_ step: Step) -> (ratio: CGFloat, scale: CGFloat) {
         switch step {
-        case .pills, .feature: return (0.24, 0.62)
+        case .pills:   return (0.24, 0.62)
+        // the feature pages: a mockup beside what to do, so Mochi waits small at the top
+        case .feature: return (0.19, 0.48)
         case .hooks:           return (0.32, 0.85)
         default:               return (0.38, 1)
         }
