@@ -32,6 +32,9 @@ final class OnboardingStage: ObservableObject {
         var hop: CGFloat = 0
         var walkTo: CGFloat?
         var bounced = false
+        /// Which Mochi it is (an editor's or a feature's), and whether it is going back to the notch.
+        var tag: String?
+        var leaving = false
         var onLand: (() -> Void)?
         var onArrive: (() -> Void)?
         /// Flying home: where to, and how small once there.
@@ -69,7 +72,11 @@ final class OnboardingStage: ObservableObject {
     /// The island the troupe goes home to: Mochi on the left, the four in a square on the right.
     static let homeWidth: CGFloat = 400
     static let homeMini: CGFloat = 20
-    var heroFeet: CGFloat { area.height * 0.38 }
+    var heroFeet: CGFloat { area.height * heroRatio }
+    /// Where Mochi stands, as a share of the window's height, and how big: it moves up and gets a
+    /// little smaller on the screens that need room (the features). It eases there on its own.
+    var heroRatio: CGFloat = 0.38
+    var heroRestScale: CGFloat = 1
     /// Where the troupe lands: under the step's controls, centred.
     var floor: CGFloat { area.height - 112 }
     static let heroSize: CGFloat = 150
@@ -131,7 +138,7 @@ final class OnboardingStage: ObservableObject {
         hero.x = area.width / 2
         hero.y = heroFeet
         hero.ground = heroFeet
-        hero.scale = 1
+        hero.scale = heroRestScale
         hero.vy = 0
         hero.onLand = nil
         hero.mode = .resting
@@ -139,7 +146,7 @@ final class OnboardingStage: ObservableObject {
 
     /// A Mochi joins the troupe the way Mochi came: it appears at the right of the notch, hops
     /// along it, trips and falls onto the stage, at its place in the row.
-    func join(color: String, slot: Int, of count: Int, gap: CGFloat = OnboardingStage.troupeGap, outfit: Outfit = .none) {
+    func join(color: String, slot: Int, of count: Int, gap: CGFloat? = nil, outfit: Outfit = .none, tag: String? = nil) {
         let e = BotEngine()
         e.isMini = true
         e.bodyColor = cgColorFromHex(color)
@@ -148,6 +155,7 @@ final class OnboardingStage: ObservableObject {
             e.setOutfit(outfit, animated: false)
         }
         let a = Figure(engine: e, size: Self.troupeSize, x: notch.maxX - 34, y: notchFloor)
+        a.tag = tag
         troupe.append(a)
         stroll(a, dir: -1, hops: 3, fallTo: floor, landX: slotX(slot, of: count, gap: gap))
         SoundEngine.shared.play("pop")
@@ -199,6 +207,28 @@ final class OnboardingStage: ObservableObject {
     }
 
     /// The troupe walks together into a tight row.
+    /// A Mochi of the troupe goes back up into the notch (a feature unticked), the others close up.
+    func leave(tag: String) {
+        guard let a = troupe.first(where: { $0.tag == tag && !$0.leaving }) else { return }
+        a.leaving = true
+        jump(a, to: CGPoint(x: notch.maxX - 40, y: notchFloor), scale: Self.inNotch / a.size)
+        SoundEngine.shared.play("blip")
+        regroup()
+    }
+
+    /// Everyone still on the stage walks to its place in a row that fits them all.
+    func regroup() {
+        let staying = troupe.filter { !$0.leaving }
+        for (i, a) in staying.enumerated() {
+            let to = slotX(i, of: staying.count)
+            switch a.mode {
+            case .resting, .walking: a.walkTo = to; a.mode = .walking
+            case .falling, .strolling: a.landX = to
+            default: break
+            }
+        }
+    }
+
     func gather(of count: Int) {
         selected = nil
         for (i, a) in troupe.enumerated() {
@@ -246,14 +276,19 @@ final class OnboardingStage: ObservableObject {
         // the square: two columns, two rows, like the pills in the island
         let spots = [CGPoint(x: home.maxX - 58, y: floorY - 14), CGPoint(x: home.maxX - 36, y: floorY - 14),
                      CGPoint(x: home.maxX - 58, y: floorY), CGPoint(x: home.maxX - 36, y: floorY)]
-        let minis = troupe
+        // the editors' Mochis first: they take the island's square
+        let isEditor: (Figure) -> Bool = { OnboardingStore.editorIds.contains($0.tag ?? "") }
+        let minis = troupe.filter(isEditor) + troupe.filter { !isEditor($0) }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(420))
-            for (i, a) in minis.enumerated() where i < spots.count {
+            for (i, a) in minis.enumerated() {
+                // the four editors take the square; the others slip in behind them
+                let spot = i < spots.count ? spots[i] : CGPoint(x: home.maxX - 47, y: floorY)
                 // a little hop to take off, then up into the island
                 a.engine.squash()
                 try? await Task.sleep(for: .milliseconds(110))
-                self.jump(a, to: spots[i], scale: Self.homeMini / a.size)
+                self.jump(a, to: spot, scale: Self.homeMini / a.size)
+                if i >= spots.count { a.leaving = true }
                 SoundEngine.shared.play("pop")
                 try? await Task.sleep(for: .milliseconds(240))
             }
@@ -276,7 +311,11 @@ final class OnboardingStage: ObservableObject {
     static let troupeGap: CGFloat = 84
     static let editorsGap: CGFloat = 150
 
-    func slotX(_ i: Int, of n: Int, gap: CGFloat = OnboardingStage.troupeGap) -> CGFloat {
+    /// The row's spacing: close together, tighter as the troupe grows so it stays in the window.
+    func autoGap(_ n: Int) -> CGFloat { n <= 1 ? 0 : min(Self.troupeGap, 700 / CGFloat(n - 1)) }
+
+    func slotX(_ i: Int, of n: Int, gap: CGFloat? = nil) -> CGFloat {
+        let gap = gap ?? autoGap(n)
         let total = CGFloat(max(n - 1, 0)) * gap
         return area.width / 2 - total / 2 + CGFloat(i) * gap
     }
@@ -320,13 +359,26 @@ final class OnboardingStage: ObservableObject {
             MochiFrameClock.advance(a.engine)
             move(a, dt: dt, now: now)
         }
+        if !gone.isEmpty {
+            troupe.removeAll { gone.contains(ObjectIdentifier($0)) }
+            gone.removeAll()
+        }
     }
+
+    private var gone: [ObjectIdentifier] = []
 
     private func move(_ a: Figure, dt: CGFloat, now: Double) {
         let isHero = a === hero
         switch a.mode {
         case .resting:
             a.hop = max(0, a.hop - dt * 4)
+            // Mochi eases to where the screen wants it (up and smaller for the features)
+            if isHero && a.ground > notch.maxY + 20 {
+                let k = min(1, dt * 5)
+                a.y += (heroFeet - a.y) * k
+                a.ground = a.y
+                a.scale += (heroRestScale - a.scale) * k
+            }
         case .strolling:
             let airborne = a.y < a.ground - 0.01 || a.vy < 0
             if airborne {
@@ -410,6 +462,7 @@ final class OnboardingStage: ObservableObject {
                 a.vy = 0
                 a.mode = .resting
                 a.engine.squash()
+                if a.leaving { gone.append(ObjectIdentifier(a)) }
             }
         case .walking:
             guard let to = a.walkTo else { a.mode = .resting; return }
@@ -747,6 +800,8 @@ struct OnboardingView: View {
     @FocusState private var nameFocused: Bool
     @State private var showingPreview = false
     @State private var pointingAtOrb = false
+    @State private var flowTry = ""
+    @FocusState private var flowFocused: Bool
     /// Where the buttons' foot sits: above the heads of the troupe on the stage.
     static let actionsBottom: CGFloat = OnboardingStore.height - 112 - 100
     @State private var previewText = ""
@@ -759,7 +814,8 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 topBar
                 // on screen 3 the orbs' ring turns around Mochi: the sentence moves down to make room
-                Spacer().frame(height: OnboardingStore.height * 0.38 - 10 + (store.step == .agents ? 46 : 0))
+                Spacer().frame(height: OnboardingStore.height * (store.step == .features || store.step == .feature ? 0.27 : 0.38)
+                               - 10 + (store.step == .agents ? 46 : 0))
                     .animation(.spring(response: 0.5, dampingFraction: 0.85), value: store.step)
                 OnboardingLine(text: store.line)
                     .frame(maxWidth: 560)
@@ -829,6 +885,8 @@ struct OnboardingView: View {
         case .editors: return Color(hex: "#38BDF8")
         case .agents:  return Color(hex: "#3B9EFF")
         case .hooks:   return Color(hex: "#F7B32B")
+        case .features: return Color(hex: "#F472B6")
+        case .feature:  return Color(hex: store.currentFeature?.color ?? "#F472B6")
         case .troupe:  return Color(hex: "#34D399")
         }
     }
@@ -865,6 +923,103 @@ struct OnboardingView: View {
         }
         .frame(width: OnboardingStore.width, height: OnboardingStore.height)
         .transition(.opacity)
+    }
+
+    /// A feature's card: its Mochi in its outfit, its name, one line; ticked, it lights up.
+    private func featureCard(_ f: OnboardingFeature) -> some View {
+        let on = store.chosenFeatures.contains(f.id)
+        return Button { store.toggleFeature(f.id) } label: {
+            HStack(alignment: .center, spacing: 10) {
+                HubLiveMochi(color: f.color, size: 26, state: .idle,
+                             outfit: OnboardingFeature.outfit(for: f.id), wearsOutfit: true)
+                    .opacity(on ? 1 : 0.55)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: f.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(on ? HubTheme.text : Color(hex: "#C7CAD0"))
+                    Text(String(localized: String.LocalizationValue(f.card)))
+                        .font(.system(size: 10.5))
+                        .foregroundColor(HubTheme.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(on ? Color(hex: f.color) : HubTheme.muted)
+            }
+            .padding(.horizontal, 10)
+            .frame(width: 196, height: 58)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(on ? Color(hex: f.color).opacity(0.12) : HubTheme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(on ? Color(hex: f.color).opacity(0.55) : Color.white.opacity(0.07)))
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.18), value: on)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// A feature's own screen: what it needs, and a try when there is one.
+    @ViewBuilder
+    private func featureScreen(_ f: OnboardingFeature) -> some View {
+        let _ = store.permissionTick
+        VStack(spacing: 12) {
+            switch f.id {
+            case "flow":
+                permissionRow(String(localized: "onboarding.f.accessibility"), granted: OnboardingPermissions.accessibility)
+                TextField(String(format: String(localized: "onboarding.f.flow.try %@"), FlowDictation.shared.key.label),
+                          text: $flowTry)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .frame(width: 420, height: 44)
+                    .onboardingField(cornerRadius: 12, focused: flowFocused)
+                    .focused($flowFocused)
+                    .onChange(of: flowTry) { _, text in store.flowTyped(text) }
+            case "notetaker":
+                permissionRow(String(localized: "onboarding.f.mic"), granted: OnboardingPermissions.microphone)
+            case "voice":
+                permissionRow(String(localized: "onboarding.f.speech"), granted: OnboardingPermissions.speech)
+            case "desktop":
+                Button { store.tryDesktop() } label: {
+                    Label(String(localized: "onboarding.f.desktop.try"), systemImage: "arrow.up.forward.app")
+                        .frame(minWidth: 200)
+                }
+                .buttonStyle(HubButtonStyle())
+            default:
+                EmptyView()
+            }
+        }
+        .onAppear { flowTry = ""; store.recheckPermissions() }
+        // back from System Settings: read the permissions again
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            store.recheckPermissions()
+        }
+    }
+
+    /// A permission a feature needs: given, or a button to give it.
+    private func permissionRow(_ title: String, granted: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: granted ? "checkmark.circle.fill" : "lock.circle")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(granted ? HubTheme.green : HubTheme.secondary)
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+            Spacer(minLength: 16)
+            if granted {
+                Text(String(localized: "onboarding.f.granted"))
+                    .font(.system(size: 12))
+                    .foregroundColor(HubTheme.green)
+            } else {
+                Button(String(localized: "onboarding.f.allow")) { store.allowFeature() }
+                    .buttonStyle(HubButtonStyle(primary: true))
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(width: 420, height: 50)
+        .onboardingField(cornerRadius: 12)
     }
 
     /// The editors' names under their Mochis: a click picks the one you dress.
@@ -938,6 +1093,10 @@ struct OnboardingView: View {
                 .buttonStyle(HubButtonStyle(primary: store.hookPhase == .done))
                 .keyboardShortcut(.defaultAction)
             }
+        case .features:
+            primary(String(localized: "onboarding.next")) { store.confirmFeatures() }
+        case .feature:
+            primary(String(localized: "onboarding.next")) { store.nextFeature() }
         case .troupe:
             primary(String(localized: "onboarding.open")) { store.finish() }
         }
@@ -1071,6 +1230,17 @@ struct OnboardingView: View {
                             .frame(maxWidth: 520)
                     }
                 }
+            }
+        case .features:
+            // a card per feature, each with its Mochi in its outfit; ticked, the Mochi joins the stage
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(196), spacing: 10), count: 4), spacing: 10) {
+                ForEach(OnboardingFeature.all) { f in
+                    featureCard(f)
+                }
+            }
+        case .feature:
+            if let f = store.currentFeature {
+                featureScreen(f)
             }
         case .troupe:
             VStack(spacing: 14) {

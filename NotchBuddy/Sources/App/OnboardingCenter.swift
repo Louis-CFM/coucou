@@ -183,7 +183,7 @@ final class OnboardingStore: ObservableObject {
 
     /// In the plan's order. The next steps join this list as they are built.
     enum Step: String, CaseIterable {
-        case wake, editors, agents, hooks, troupe
+        case wake, editors, agents, hooks, features, feature, troupe
     }
 
     /// Screen 4's moments: what to plug in, the « try it » card, done.
@@ -208,6 +208,18 @@ final class OnboardingStore: ObservableObject {
     @Published var chosenAgents: Set<String> = []
     /// Screen 4.
     @Published private(set) var hookPhase: HookPhase = .choose
+    /// Screens 5 and 6: the features picked, in the cards' order, and the one on screen.
+    @Published private(set) var chosenFeatures: [String] = []
+    @Published private(set) var featureIndex = 0
+    /// Screen 6's live try: something happened (a dictation typed, Mochi on the desktop…).
+    @Published var featureTried = false
+    /// Read again when a screen asks for a permission (they change in System Settings).
+    @Published private(set) var permissionTick = 0
+
+    var currentFeature: OnboardingFeature? {
+        guard step == .feature, chosenFeatures.indices.contains(featureIndex) else { return nil }
+        return OnboardingFeature.all.first { $0.id == chosenFeatures[featureIndex] }
+    }
     @Published private(set) var hookError: String?
     let stage = OnboardingStage()
     let resumed: Bool
@@ -241,6 +253,10 @@ final class OnboardingStore: ObservableObject {
     func go(_ next: Step) {
         if step == .hooks && next != .hooks { OnboardingCenter.shared.clearPretendApproval() }
         if step == .agents && next != .agents { stage.clearOrbs() }
+        // the features screens need room: Mochi moves up and gets a little smaller there
+        let roomy = next == .features || next == .feature
+        stage.heroRatio = roomy ? 0.27 : 0.38
+        stage.heroRestScale = roomy ? 0.7 : 1
         ready = false
         step = next
         UserDefaults.standard.set(next.rawValue, forKey: OnboardingCenter.stepKey)
@@ -288,7 +304,7 @@ final class OnboardingStore: ObservableObject {
                         try? await Task.sleep(for: .milliseconds(i == 0 ? 600 : 620))
                         guard step == .editors else { return }
                         stage.join(color: editorColors[i], slot: i, of: Self.editorIds.count,
-                                   gap: OnboardingStage.editorsGap, outfit: editorOutfits[i])
+                                   gap: OnboardingStage.editorsGap, outfit: editorOutfits[i], tag: Self.editorIds[i])
                     }
                     try? await Task.sleep(for: .milliseconds(1900))
                 }
@@ -357,22 +373,54 @@ final class OnboardingStore: ObservableObject {
                     ready = true
                 }
             }
+        case .features:
+            stage.placeHero()
+            say(String(localized: "onboarding.features.intro"))
+            if chosenFeatures.isEmpty {
+                // seen again: what is already in use comes ticked, its Mochi on the stage
+                let on = OnboardingFeature.all.filter { $0.isOn }
+                chosenFeatures = on.map(\.id)
+                for f in on where !stage.troupe.contains(where: { $0.tag == f.id }) {
+                    stage.join(color: f.color, slot: stage.troupe.count, of: stage.troupe.count + 1,
+                               outfit: OnboardingFeature.outfit(for: f.id), tag: f.id)
+                }
+                stage.regroup()
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                guard step == .features else { return }
+                ready = true
+            }
+        case .feature:
+            stage.placeHero()
+            featureTried = false
+            guard let f = currentFeature else { go(.troupe); return }
+            let line = f.id == "flow"
+                ? String(format: String(localized: String.LocalizationValue(f.detail)), FlowDictation.shared.key.label)
+                : String(localized: String.LocalizationValue(f.detail))
+            say(line)
+            startFeature(f)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                guard step == .feature else { return }
+                ready = true
+            }
         case .troupe:
             stage.placeHero()
             say(String(format: String(localized: "onboarding.troupe.ready %@"), callName))
             Task { @MainActor in
-                let count = Self.editorIds.count
-                let here = stage.troupe.count
-                // the ones dressed on screen 2 gather into a row…
-                if here > 0 { stage.gather(of: count) }
-                // …and the ones not there yet (screen 2 skipped) come as they are dressed
-                for i in here..<count {
-                    try? await Task.sleep(for: .milliseconds(i == here ? 500 : 620))
-                    let id = Self.editorIds[i]
+                // the editors not there yet (screen 2 skipped) come as they are dressed, then
+                // everyone gathers into one row
+                let missing = Self.editorIds.filter { id in !stage.troupe.contains { $0.tag == id } }
+                stage.regroup()
+                for (n, id) in missing.enumerated() {
+                    try? await Task.sleep(for: .milliseconds(n == 0 ? 500 : 620))
                     let color = PillCatalog.definition(for: id)?.color ?? "#F5F6F8"
-                    stage.join(color: color, slot: i, of: count, outfit: AppState.shared.pillOutfit(for: id))
+                    stage.join(color: color, slot: stage.troupe.count, of: stage.troupe.count + 1,
+                               outfit: AppState.shared.pillOutfit(for: id), tag: id)
+                    stage.regroup()
                 }
-                try? await Task.sleep(for: .milliseconds(here < count ? 1900 : 1100))
+                try? await Task.sleep(for: .milliseconds(missing.isEmpty ? 1100 : 1900))
                 stage.cheer()
                 ready = true
             }
@@ -453,7 +501,7 @@ final class OnboardingStore: ObservableObject {
         guard ready, step == .agents else { return }
         // nothing to plug in and nothing plugged in: no « try it » to show
         let watched = agents.filter { chosenAgents.contains($0.id) }
-        go(watched.isEmpty ? .troupe : .hooks)
+        go(watched.isEmpty ? .features : .hooks)
     }
 
     // MARK: Screen 4: plug them in, then try it
@@ -496,7 +544,7 @@ final class OnboardingStore: ObservableObject {
 
     func plugLater() {
         guard step == .hooks else { return }
-        go(.troupe)
+        go(.features)
     }
 
     /// Plugged in: Mochi puts its crown on, and a request comes down from the real notch.
@@ -539,7 +587,113 @@ final class OnboardingStore: ObservableObject {
 
     func leaveHooks() {
         guard step == .hooks else { return }
-        go(.troupe)
+        go(.features)
+    }
+
+    // MARK: Screen 5: what you want from Coucou
+
+    func toggleFeature(_ id: String) {
+        guard ready, step == .features, let f = OnboardingFeature.all.first(where: { $0.id == id }) else { return }
+        if let i = chosenFeatures.firstIndex(of: id) {
+            // unticked: its Mochi hops back up into the notch
+            chosenFeatures.remove(at: i)
+            stage.leave(tag: id)
+            stage.hero.engine.triggerEmote(.surprised, duration: 0.5, silent: true)
+        } else {
+            // ticked: its Mochi comes down onto the stage, in its outfit
+            let order = OnboardingFeature.all.map(\.id)
+            chosenFeatures.append(id)
+            chosenFeatures.sort { (order.firstIndex(of: $0) ?? 0) < (order.firstIndex(of: $1) ?? 0) }
+            stage.join(color: f.color, slot: stage.troupe.count, of: stage.troupe.count + 1,
+                       outfit: OnboardingFeature.outfit(for: id), tag: id)
+            stage.regroup()
+            stage.hero.engine.squash()
+        }
+    }
+
+    func confirmFeatures() {
+        guard ready, step == .features else { return }
+        featureIndex = 0
+        if chosenFeatures.isEmpty { go(.troupe) } else { go(.feature) }
+    }
+
+    // MARK: Screen 6: one short screen per feature picked
+
+    /// What a feature's screen turns on as it opens.
+    private func startFeature(_ f: OnboardingFeature) {
+        switch f.id {
+        case "flow":
+            // on, so the try below works; macOS asks for Accessibility if it is not given yet
+            if !FlowDictation.shared.isEnabled { FlowDictation.shared.isEnabled = true }
+        default:
+            break
+        }
+    }
+
+    /// « Allow »: the permission the feature needs.
+    func allowFeature() {
+        guard let f = currentFeature else { return }
+        switch f.id {
+        case "flow":
+            FlowDictation.shared.openAccessibilitySettings()
+        case "notetaker":
+            Task { @MainActor in
+                _ = await OnboardingPermissions.askMicrophone()
+                permissionTick += 1
+                if OnboardingPermissions.microphone { featureWorked() }
+            }
+        case "voice":
+            Task { @MainActor in
+                let ok = await VoiceSettings.requestPermissions()
+                permissionTick += 1
+                if ok {
+                    VoiceEngine.shared.isEnabled = true
+                    featureWorked()
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    /// Screen 6's try for Mochi on the desktop: out and back.
+    func tryDesktop() {
+        DesktopMochiController.shared.flyOutOrHome()
+        featureWorked()
+    }
+
+    /// Something typed in Flow's try field: the dictation works.
+    func flowTyped(_ text: String) {
+        guard step == .feature, currentFeature?.id == "flow", !featureTried,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        featureWorked()
+        say(String(localized: "onboarding.f.flow.done"))
+    }
+
+    /// A try worked: the feature's Mochi is proud, and so is Mochi.
+    private func featureWorked() {
+        featureTried = true
+        if let f = currentFeature, let a = stage.troupe.first(where: { $0.tag == f.id }) {
+            a.engine.triggerEmote(.proud, duration: 1.6, silent: true)
+            a.engine.squash()
+        }
+        stage.hero.engine.triggerEmote(.love, duration: 1.4, silent: true)
+        SoundEngine.shared.play("proud")
+    }
+
+    func recheckPermissions() {
+        FlowDictation.shared.recheckTrust()
+        permissionTick += 1
+    }
+
+    func nextFeature() {
+        guard ready, step == .feature else { return }
+        if featureIndex + 1 < chosenFeatures.count {
+            featureIndex += 1
+            go(.feature)
+        } else {
+            go(.troupe)
+        }
     }
 
     /// Their colours and outfits become the pills' (Settings › Active pills changes them later).
