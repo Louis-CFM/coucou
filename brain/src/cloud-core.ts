@@ -5,6 +5,7 @@
 
 export const BETA = "managed-agents-2026-04-01";
 export const MOUNT = "/workspace/repo";
+export const FILES_BETA = "files-api-2025-04-14";
 const DIFF_MAX = 60_000;
 
 /** Files left out of a PR's diff in the prompt: big, generated, read only when needed. */
@@ -26,7 +27,9 @@ export function managedAgentsApi(key: string, base = "https://api.anthropic.com"
     const res = await f(`${base}${route}`, {
       method,
       headers: {
-        "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": BETA,
+        "x-api-key": key, "anthropic-version": "2023-06-01",
+        // the session's files (its outputs, the pack script) also need the Files API beta
+        "anthropic-beta": route.startsWith("/v1/files") ? `${BETA},${FILES_BETA}` : BETA,
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -78,7 +81,7 @@ export function whereSection(sha?: string, pr?: number): string {
     "# Où tu es",
     `- Le dépôt est dans ${MOUNT}.` + (sha && pr
       ? ` Il devrait être sur le commit ${sha.slice(0, 12)} de la PR. Vérifie avec git rev-parse HEAD ; sinon : git fetch origin pull/${pr}/head && git checkout FETCH_HEAD.`
-      : ""),
+      : sha ? ` Il est sur le commit ${sha.slice(0, 12)}.` : ""),
     "- Tu tournes dans un environnement neuf : les outils ne sont pas tous installés. Ce qui manque pour lancer les tests, dis-le en une ligne plutôt que de l'installer longuement.",
   ].join("\n");
 }
@@ -110,6 +113,8 @@ export function environmentParams() {
 export function sessionParams(input: {
   agentId: string; environmentId: string; title: string; repo: string; sha?: string; token?: string;
   prompt: string; budgetCents: number; metadata?: Record<string, string>;
+  /** Files uploaded once to the user's organization, mounted under /mnt/session/uploads */
+  files?: { fileId: string; mountPath: string }[];
 }) {
   return {
     agent: input.agentId,
@@ -120,7 +125,7 @@ export function sessionParams(input: {
       type: "github_repository", url: `https://github.com/${input.repo}`, mount_path: MOUNT,
       ...(input.sha ? { checkout: { type: "commit", sha: input.sha } } : {}),
       ...(input.token ? { authorization_token: input.token } : {}),
-    }],
+    }, ...(input.files ?? []).map(f => ({ type: "file", file_id: f.fileId, mount_path: f.mountPath }))],
     initial_events: [{ type: "user.message", content: [{ type: "text", text: input.prompt }] }],
     metadata: { app: "coucou", ...(input.metadata ?? {}) },
   };
@@ -191,4 +196,120 @@ export function withoutNotes(text: string): string {
     .replace(/(\n\s*---\s*)+$/, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+
+/** Issue Triage writes "## Reply to post" then its notes: only the reply is posted. */
+export function replyPart(summary: string): string {
+  const m = /^##\s*(Réponse à poster|Reply to post)\s*\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/im.exec(summary);
+  return (m ? m[2]! : summary).trim();
+}
+
+// ── A Mochi that changes files: what it changed, brought out of the sandbox ─────────────────────
+
+/** Where the pack script is mounted in the sandbox (a file uploaded once to the user's organization). */
+export const PACK_MOUNT = "/coucou-pack.py";
+export const PACK_PATH = "/mnt/session/uploads/coucou-pack.py";
+export const PACK_VERSION = "pack:v1";
+
+/**
+ * Run after the Mochi's report: every file that differs from the commit it started on, whole
+ * (base64, so binaries too), or null when it was deleted. Written to the session's outputs, where
+ * the Cloud downloads it. Nothing is committed or pushed from the sandbox.
+ */
+export const PACK_SCRIPT = `import base64, json, os, stat, subprocess, sys
+base = sys.argv[1]
+os.chdir("${MOUNT}")
+git = ["git", "-c", "safe.directory=*"]
+subprocess.run(git + ["add", "-A"], check=True)
+out = subprocess.run(git + ["diff", "--cached", "--name-only", "-z", "--no-renames", base], check=True, capture_output=True).stdout
+files = {}
+for raw in out.split(b"\\0"):
+    if not raw:
+        continue
+    p = raw.decode()
+    if os.path.islink(p):
+        files[p] = {"mode": "120000", "b64": base64.b64encode(os.readlink(p).encode()).decode()}
+    elif os.path.isfile(p):
+        mode = "100755" if os.stat(p).st_mode & stat.S_IXUSR else "100644"
+        with open(p, "rb") as f:
+            files[p] = {"mode": mode, "b64": base64.b64encode(f.read()).decode()}
+    else:
+        files[p] = None
+os.makedirs("/mnt/session/outputs", exist_ok=True)
+with open("/mnt/session/outputs/changes.json", "w") as f:
+    json.dump({"base": base, "files": files}, f)
+print(len(files), "file(s)")
+`;
+
+/** What the Cloud asks once the report is written: run the pack script, nothing else. */
+export function packMessage(baseSha: string): string {
+  return `Ton compte rendu est enregistré. Dernière étape, sans rien changer d'autre : lance exactement cette commande, puis réponds seulement « ok ».\n\npython3 ${PACK_PATH} ${baseSha}`;
+}
+
+export interface Changes { base: string; files: Record<string, { mode: string; b64: string } | null> }
+
+/** changes.json, checked: only relative paths inside the repository, a known mode. */
+export function readChanges(raw: unknown): Changes | null {
+  const c = raw as Changes;
+  if (!c || typeof c !== "object" || typeof c.base !== "string" || !c.files || typeof c.files !== "object") return null;
+  const files: Changes["files"] = {};
+  for (const [p, f] of Object.entries(c.files)) {
+    if (!p || p.startsWith("/") || p.split("/").some(x => x === ".." || x === ".git" || x === "")) return null;
+    if (f !== null && (typeof f?.b64 !== "string" || !["100644", "100755", "120000"].includes(f.mode))) return null;
+    files[p] = f;
+  }
+  return { base: c.base, files };
+}
+
+// ── Schedules, in the user's time zone ──────────────────────────────────────────────────────────
+
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** "daily 08:30", "weekdays 08:30", "weekly mon 03:00" (the Mac's own format); anything else: none. */
+export function parseCloudSchedule(s: string): { days: "daily" | "weekdays" | "weekly"; dow?: number; h: number; min: number } | null {
+  const m = /^\s*(daily|weekdays|weekly\s+(sun|mon|tue|wed|thu|fri|sat))\s+(\d{1,2}):(\d{2})\s*$/i.exec(s ?? "");
+  if (!m) return null;
+  const h = Number(m[3]), min = Number(m[4]);
+  if (h > 23 || min > 59) return null;
+  if (m[2]) return { days: "weekly", dow: DAYS.indexOf(m[2].toLowerCase()), h, min };
+  return { days: m[1]!.toLowerCase() as "daily" | "weekdays", h, min };
+}
+
+/** The date, weekday, hour and minute where the user lives. */
+export function localParts(at: Date, tz: string): { date: string; dow: number; h: number; min: number } {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone: tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  } catch {
+    return localParts(at, "UTC");
+  }
+  const get = (t: string) => parts.find(p => p.type === t)?.value ?? "";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, dow: DAYS.indexOf(get("weekday").toLowerCase().slice(0, 3)), h: Number(get("hour")), min: Number(get("minute")) };
+}
+
+/** Today's slot if it has come (the user's local date, to run it once), else null. */
+export function dueSlot(schedule: string, tz: string, at: Date): string | null {
+  const s = parseCloudSchedule(schedule);
+  if (!s) return null;
+  const l = localParts(at, tz);
+  const day = s.days === "daily" || (s.days === "weekly" ? l.dow === s.dow : l.dow !== 0 && l.dow !== 6);
+  return day && l.h * 60 + l.min >= s.h * 60 + s.min ? l.date : null;
+}
+
+// ── Prod Watch ──────────────────────────────────────────────────────────────────────────────────
+
+export interface UrlCheck { url: string; ok: boolean; status?: number; ms: number; error?: string }
+
+/** What went down, what came back since the last look; null when nothing changed. */
+export function watchChanges(prev: Record<string, boolean>, checks: UrlCheck[], fr: boolean): { report: string | null; state: Record<string, boolean> } {
+  const down = checks.filter(c => !c.ok && prev[c.url] !== false);
+  const back = checks.filter(c => c.ok && prev[c.url] === false);
+  const state = Object.fromEntries(checks.map(c => [c.url, c.ok]));
+  if (!down.length && !back.length) return { report: null, state };
+  const why = (c: UrlCheck) => c.status ? `HTTP ${c.status}` : c.error ?? "?";
+  const lines: string[] = [];
+  if (down.length) lines.push(fr ? "## En panne" : "## Down", ...down.map(c => `- ${c.url} — ${why(c)}`));
+  if (back.length) lines.push(fr ? "## Revenu" : "## Back up", ...back.map(c => `- ${c.url} — HTTP ${c.status} ${fr ? "en" : "in"} ${c.ms} ms`));
+  return { report: lines.join("\n"), state };
 }

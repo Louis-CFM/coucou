@@ -179,7 +179,7 @@ final class BotanLinkService: NSObject, ObservableObject {
             return BotanLinkScreen.screen(sessions: [], approval: nil, question: nil)
         }
         let approval = state.pendingApproval.flatMap { info -> BotanApprovalIn? in
-            guard info.sessionId != "demo_session" else { return nil }
+            guard !info.isPretend else { return nil }
             return BotanApprovalIn(requestId: info.id.uuidString, agent: agentName(for: info.pillId, tasks: state.tasks),
                                    project: info.projectName, tool: info.tool, command: info.command)
         }

@@ -35,7 +35,12 @@ import {
   setProposalState, watchReport, type Fetcher, type Proposal, type ProposalState, type RunUsage, type Sh, type WorkItem,
 } from "./agents.js";
 
-export type MochiLevel = "lire" | "brouillon" | "demander";
+/** lire: writes, nothing else; brouillon: a draft you send; demander: proposes and waits for the click;
+ *  autonome (repo Mochis): does what is safe and can be undone on its own — a draft PR, a review
+ *  posted as a comment, a reply on an issue — and tells you after. Never a merge, a push to main,
+ *  an approval or a mail. */
+export type MochiLevel = "lire" | "brouillon" | "demander" | "autonome";
+export const MOCHI_LEVELS: MochiLevel[] = ["lire", "brouillon", "demander", "autonome"];
 export type MochiAccess = "subscription" | "api";
 
 export interface Mochi {
@@ -100,6 +105,9 @@ export interface MochiRun {
   usage?: RunUsage;
   /** Done in Coucou Cloud: the Cloud's id for the run (its click goes through the Cloud) */
   cloud?: string;
+  /** An autonomous Mochi did what it proposes on its own: posted (url), or tried and failed (error,
+   *  and the proposal waits for the click instead) */
+  auto?: { state: "applied" | "failed"; url?: string; error?: string };
 }
 
 export interface MochiStatus extends Omit<Mochi, "instructions"> {
@@ -211,7 +219,8 @@ function readMochi(file: string): Mochi | null {
   try {
     const { data, content } = matter(fs.readFileSync(file, "utf8"));
     const id = path.basename(file, ".md");
-    const level = ["lire", "brouillon", "demander"].includes(String(data.level)) ? data.level as MochiLevel : "lire";
+    let level = MOCHI_LEVELS.includes(data.level as MochiLevel) ? data.level as MochiLevel : "lire";
+    if (level === "autonome" && data.kind !== "repo") level = "demander";
     return {
       id,
       name: String(data.name ?? id),
@@ -301,6 +310,13 @@ export interface MochiInput {
   cloud?: boolean;
 }
 
+/** What a Mochi of this kind may be: a mail Mochi only drafts; only a repo Mochi can be autonomous. */
+function levelFor(kind: Mochi["kind"], level: MochiLevel | undefined): MochiLevel {
+  if (kind === "mail") return "brouillon";
+  const l = level && MOCHI_LEVELS.includes(level) ? level : "lire";
+  return l === "autonome" && kind !== "repo" ? "demander" : l;
+}
+
 /** Create a Mochi (no id) or rewrite one (its id): settings in the frontmatter, instructions below. */
 export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   const name = input.name.trim().slice(0, 60);
@@ -329,7 +345,7 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
     color: /^#[0-9a-f]{6}$/i.test(input.color ?? "") ? input.color : old?.color ?? "#22D3EE",
     outfit: input.outfit ?? old?.outfit ?? "none",
     schedule,
-    level: kind === "mail" ? "brouillon" : input.level ?? old?.level ?? "lire",
+    level: levelFor(kind, input.level ?? old?.level),
     budget: Math.max(1, Math.min(24, Math.round(input.budget ?? old?.budget ?? 3))),
     model: input.model ?? old?.model ?? "sonnet",
     access: input.access ?? old?.access ?? "subscription",
@@ -482,7 +498,8 @@ export function mochiStatuses(config: BrainConfig, now = new Date()): MochiStatu
     const s = parseSchedule(m.schedule);
     const { instructions: _omit, ...rest } = m;
     const states = readProposalStates(config, m.id);
-    const waiting = runs.filter(r => r.proposal && (states[r.t]?.state ?? "waiting") === "waiting")
+    // what waits for the click — and what an autonomous Mochi tried on its own but couldn't post
+    const waiting = runs.filter(r => r.proposal && ((states[r.t]?.state ?? "waiting") === "waiting" || (states[r.t]?.state === "failed" && states[r.t]?.auto)))
       .reverse().map(r => ({ t: r.t, proposal: r.proposal!, item: r.item }));
     return {
       ...rest,
@@ -765,10 +782,22 @@ export function runMochi(config: BrainConfig, id: string, opts: {
     if (!output) throw new Error("réponse vide");
     const file = path.join(dir, `${stamp}.md`);
     fs.writeFileSync(file, output + "\n", "utf8");
+    // an autonomous Mochi does it now, with the user's own git and gh: no click to wait for
+    let auto: MochiRun["auto"];
+    if (proposal && m.level === "autonome" && m.repo) {
+      try {
+        const { url } = applyProposal(m.repo, proposal, opts.sh);
+        auto = { state: "applied", ...(url ? { url } : {}) };
+        setProposalState(config, id, now.toISOString(), { state: "applied", ...(url ? { url } : {}), auto: true });
+      } catch (e) {
+        auto = { state: "failed", error: (e as Error).message.slice(0, 300) };
+        setProposalState(config, id, now.toISOString(), { state: "failed", error: auto.error, auto: true });
+      }
+    }
     const r: RunResult = {
       t: now.toISOString(), trigger, status: "ok", ms: Date.now() - t0, file,
       ...(input ? { input } : {}), ...(itemMeta ? { item: itemMeta } : {}), ...(proposal ? { proposal } : {}),
-      ...(usage ? { usage } : {}),
+      ...(usage ? { usage } : {}), ...(auto ? { auto } : {}),
     };
     logRun(config, id, r);
     return { ...r, output };
@@ -797,7 +826,8 @@ export function runDue(config: BrainConfig, opts: {
   const out: RunResult[] = [];
   for (const m of loadMochis(config)) {
     const runs = readRuns(config, m.id);
-    if (isDue(m, runs, now)) {
+    // a Mochi in the Cloud runs there, on its schedule too
+    if (!m.cloud && isDue(m, runs, now)) {
       out.push(runMochi(config, m.id, { trigger: "schedule", now, llm: opts.llm, repoRun: opts.repoRun, sh: opts.sh }));
     } else if (m.enabled && !m.cloud && m.kind === "repo" && GITHUB_ON.has(m.on) && m.on !== "issue-label"
       && runsToday(runs, now) < m.budget && !isRunning(config, m.id, now, REPO_LOCK_MINUTES)) {
@@ -813,7 +843,7 @@ export function runDue(config: BrainConfig, opts: {
 export async function runWatches(config: BrainConfig, opts: { now?: Date; fetcher?: Fetcher } = {}): Promise<RunResult[]> {
   const now = opts.now ?? new Date();
   const out: RunResult[] = [];
-  for (const m of loadMochis(config).filter(x => x.enabled && x.kind === "watch" && x.urls.length)) {
+  for (const m of loadMochis(config).filter(x => x.enabled && !x.cloud && x.kind === "watch" && x.urls.length)) {
     const t0 = Date.now();
     const checks = await checkUrls(m.urls, opts.fetcher);
     const report = watchReport(config, m.id, checks, french(config));

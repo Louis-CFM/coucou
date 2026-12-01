@@ -2,6 +2,172 @@
   "about": "What's new, shown once in the notch after Coucou updates itself (WhatsNew.swift). Every Mac release adds its entry here, in the 16 languages, before release.sh: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.9.1",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "All the Mochis in the Cloud",
+            "fr": "Tous les Mochis dans le Cloud",
+            "es": "Todos los Mochis en el Cloud",
+            "pt-BR": "Todos os Mochis no Cloud",
+            "ru": "Все Mochi в Cloud",
+            "zh-Hans": "所有 Mochi 都能上 Cloud",
+            "hi": "सभी Mochis Cloud में",
+            "ar": "كل الـ Mochis في Cloud",
+            "bn": "সব Mochi এখন Cloud-এ",
+            "id": "Semua Mochi di Cloud",
+            "de": "Alle Mochis in der Cloud",
+            "tr": "Tüm Mochi'ler Cloud'da",
+            "th": "Mochi ทุกตัวใน Cloud",
+            "zh-Hant": "所有 Mochi 都能上 Cloud",
+            "ko": "모든 Mochi를 Cloud에서",
+            "ja": "すべてのMochiがCloudで"
+          },
+          "detail": {
+            "en": "Triage, night fixes, CI, dependencies, releases: they work while your Mac sleeps. PRs wait for your click.",
+            "fr": "Tri, correctifs la nuit, CI, dépendances, releases : ils bossent Mac fermé. Les PR attendent ton clic.",
+            "es": "Triaje, arreglos de noche, CI, dependencias, releases: trabajan con tu Mac dormido. Las PR esperan tu clic.",
+            "pt-BR": "Triagem, correções à noite, CI, dependências, releases: trabalham com o Mac dormindo. PRs esperam seu clique.",
+            "ru": "Разбор issues, ночные фиксы, CI, зависимости, релизы — пока Mac спит. PR ждут твоего клика.",
+            "zh-Hans": "分类、夜间修复、CI、依赖、发布：Mac 休眠时也在工作。PR 等你点击。",
+            "hi": "ट्रायाज, रात के फ़िक्स, CI, डिपेंडेंसी, रिलीज़: Mac सोते समय भी काम। PR आपके क्लिक का इंतज़ार करते हैं।",
+            "ar": "الفرز، الإصلاحات الليلية، CI، الاعتماديات، الإصدارات: تعمل وجهازك نائم. طلبات PR تنتظر نقرتك.",
+            "bn": "ট্রায়াজ, রাতের ফিক্স, CI, ডিপেন্ডেন্সি, রিলিজ: Mac ঘুমালেও কাজ চলে। PR তোমার ক্লিকের অপেক্ষায়।",
+            "id": "Triase, perbaikan malam, CI, dependensi, rilis: bekerja saat Mac tidur. PR menunggu klikmu.",
+            "de": "Triage, Fixes bei Nacht, CI, Abhängigkeiten, Releases: Sie arbeiten, während dein Mac schläft. PRs warten.",
+            "tr": "Ayıklama, gece düzeltmeleri, CI, bağımlılıklar, sürümler: Mac uyurken çalışırlar. PR'lar tıklamanı bekler.",
+            "th": "คัดแยก แก้บั๊กตอนกลางคืน CI ไลบรารี รีลีส: ทำงานตอน Mac หลับ PR รอคุณคลิก",
+            "zh-Hant": "分類、夜間修復、CI、相依套件、發布：Mac 休眠時也在工作。PR 等你點擊。",
+            "ko": "이슈 분류, 밤샘 수정, CI, 의존성, 릴리스: Mac이 잠든 사이 일해요. PR은 클릭을 기다려요.",
+            "ja": "トリアージ、夜間修正、CI、依存関係、リリース：Macのスリープ中も働きます。PRはクリック待ち。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "items": [
+        {
+          "icon": "heart",
+          "title": {
+            "en": "A brand-new first launch",
+            "fr": "Un tout nouveau premier lancement",
+            "es": "Un primer inicio totalmente nuevo",
+            "pt-BR": "Uma primeira abertura toda nova",
+            "ru": "Совсем новый первый запуск",
+            "zh-Hans": "全新的首次启动",
+            "hi": "बिल्कुल नया पहला लॉन्च",
+            "ar": "تشغيل أول جديد كليًا",
+            "bn": "একদম নতুন প্রথম চালু",
+            "id": "Peluncuran pertama yang serba baru",
+            "de": "Ein ganz neuer erster Start",
+            "tr": "Yepyeni bir ilk açılış",
+            "th": "การเปิดครั้งแรกแบบใหม่หมด",
+            "zh-Hant": "全新的首次啟動",
+            "ko": "완전히 새로워진 첫 실행",
+            "ja": "まったく新しい初回起動"
+          },
+          "detail": {
+            "en": "Mochi wakes up in the notch and sets Coucou up with you. Replay it any time in Settings.",
+            "fr": "Mochi se réveille dans le notch et installe Coucou avec toi. À revoir quand tu veux dans Réglages.",
+            "es": "Mochi despierta en el notch y configura Coucou contigo. Vuelve a verlo cuando quieras en Ajustes.",
+            "pt-BR": "Mochi acorda no notch e configura o Coucou com você. Reveja quando quiser em Ajustes.",
+            "ru": "Mochi просыпается в вырезе и настраивает Coucou вместе с тобой. Повтори в Настройках.",
+            "zh-Hans": "Mochi 在刘海里醒来，和你一起设置 Coucou。随时可在设置中重温。",
+            "hi": "Mochi नॉच में जागता है और आपके साथ Coucou सेट करता है। सेटिंग्स में कभी भी दोबारा देखें।",
+            "ar": "يستيقظ Mochi في النوتش ويضبط Coucou معك. أعِده متى شئت من الإعدادات.",
+            "bn": "Mochi নচে জেগে ওঠে আর তোমার সাথে Coucou সাজায়। সেটিংসে যখন খুশি আবার দেখো।",
+            "id": "Mochi bangun di notch dan menyiapkan Coucou bersamamu. Ulangi kapan saja di Pengaturan.",
+            "de": "Mochi wacht in der Notch auf und richtet Coucou mit dir ein. Jederzeit in den Einstellungen.",
+            "tr": "Mochi çentikte uyanıp Coucou'yu seninle kurar. İstediğinde Ayarlar'dan yeniden izle.",
+            "th": "Mochi ตื่นขึ้นในรอยบากแล้วตั้งค่า Coucou ไปกับคุณ ดูซ้ำได้ทุกเมื่อในการตั้งค่า",
+            "zh-Hant": "Mochi 在瀏海裡醒來，和你一起設定 Coucou。隨時可在設定中重看。",
+            "ko": "Mochi가 노치에서 깨어나 함께 Coucou를 설정해요. 설정에서 언제든 다시 볼 수 있어요.",
+            "ja": "Mochiがノッチで目を覚まし、一緒にCoucouを設定します。設定からいつでも見直せます。"
+          }
+        },
+        {
+          "icon": "clock",
+          "title": {
+            "en": "Mochis that work while you sleep",
+            "fr": "Des Mochis qui bossent pendant ton sommeil",
+            "es": "Mochis que trabajan mientras duermes",
+            "pt-BR": "Mochis que trabalham enquanto você dorme",
+            "ru": "Mochi работают, пока ты спишь",
+            "zh-Hans": "在你睡觉时工作的 Mochi",
+            "hi": "आपके सोते समय काम करने वाले Mochis",
+            "ar": "Mochis تعمل وأنت نائم",
+            "bn": "তুমি ঘুমালেও কাজ করা Mochis",
+            "id": "Mochi yang bekerja saat kamu tidur",
+            "de": "Mochis, die arbeiten, während du schläfst",
+            "tr": "Sen uyurken çalışan Mochi'ler",
+            "th": "Mochi ที่ทำงานตอนคุณหลับ",
+            "zh-Hant": "在你睡覺時工作的 Mochi",
+            "ko": "잠든 사이에도 일하는 Mochi",
+            "ja": "寝ている間も働くMochi"
+          },
+          "detail": {
+            "en": "Coucou Cloud reviews your new PRs while your Mac sleeps. On your Anthropic key, $9 a month.",
+            "fr": "Coucou Cloud relit tes nouvelles PR pendant que ton Mac dort. Sur ta clé Anthropic, 9 $ par mois.",
+            "es": "Coucou Cloud revisa tus nuevas PR mientras tu Mac duerme. Con tu clave de Anthropic, 9 $ al mes.",
+            "pt-BR": "O Coucou Cloud revisa suas novas PRs enquanto o Mac dorme. Com sua chave Anthropic, US$ 9/mês.",
+            "ru": "Coucou Cloud проверяет новые PR, пока Mac спит. На твоём ключе Anthropic, $9 в месяц.",
+            "zh-Hans": "Mac 休眠时，Coucou Cloud 审查你的新 PR。使用你自己的 Anthropic 密钥，每月 9 美元。",
+            "hi": "Mac सोते समय Coucou Cloud आपके नए PR रिव्यू करता है। आपकी Anthropic key पर, $9 प्रति माह।",
+            "ar": "يراجع Coucou Cloud طلبات PR الجديدة أثناء نوم جهاز Mac. بمفتاح Anthropic الخاص بك، 9 $ شهريًا.",
+            "bn": "Mac ঘুমালে Coucou Cloud তোমার নতুন PR রিভিউ করে। তোমার Anthropic key-তে, মাসে $9।",
+            "id": "Coucou Cloud me-review PR barumu saat Mac tidur. Dengan kunci Anthropic-mu, $9 per bulan.",
+            "de": "Coucou Cloud prüft neue PRs, während dein Mac schläft. Mit deinem Anthropic-Key, 9 $ im Monat.",
+            "tr": "Mac uyurken Coucou Cloud yeni PR'larını inceler. Kendi Anthropic anahtarınla, ayda 9 $.",
+            "th": "Coucou Cloud รีวิว PR ใหม่ตอน Mac หลับ ใช้คีย์ Anthropic ของคุณ เดือนละ $9",
+            "zh-Hant": "Mac 休眠時，Coucou Cloud 審查你的新 PR。使用你自己的 Anthropic 金鑰，每月 9 美元。",
+            "ko": "Mac이 잠든 동안 Coucou Cloud가 새 PR을 리뷰해요. 내 Anthropic 키로, 월 $9.",
+            "ja": "Macがスリープ中もCoucou Cloudが新しいPRをレビュー。自分のAnthropicキーで月9ドル。"
+          }
+        },
+        {
+          "icon": "puzzle",
+          "title": {
+            "en": "Settings in one place",
+            "fr": "Les réglages au même endroit",
+            "es": "Los ajustes en un solo lugar",
+            "pt-BR": "Ajustes num só lugar",
+            "ru": "Все настройки в одном месте",
+            "zh-Hans": "设置集中在一处",
+            "hi": "सारी सेटिंग्स एक जगह",
+            "ar": "الإعدادات في مكان واحد",
+            "bn": "সব সেটিংস এক জায়গায়",
+            "id": "Pengaturan di satu tempat",
+            "de": "Einstellungen an einem Ort",
+            "tr": "Ayarlar tek yerde",
+            "th": "การตั้งค่ารวมไว้ที่เดียว",
+            "zh-Hant": "設定集中在一處",
+            "ko": "설정을 한곳에",
+            "ja": "設定をひとまとめに"
+          },
+          "detail": {
+            "en": "One button at the foot of the sidebar, every setting grouped by what it belongs to.",
+            "fr": "Un bouton en bas de la barre latérale, chaque réglage rangé avec ce qu'il concerne.",
+            "es": "Un botón al pie de la barra lateral, cada ajuste agrupado con lo que le corresponde.",
+            "pt-BR": "Um botão no pé da barra lateral, cada ajuste agrupado com o que ele afeta.",
+            "ru": "Одна кнопка внизу боковой панели, каждая настройка там, где ей место.",
+            "zh-Hans": "侧边栏底部一个按钮，每项设置按所属内容分组。",
+            "hi": "साइडबार के नीचे एक बटन, हर सेटिंग अपने विषय के साथ समूहित।",
+            "ar": "زر واحد أسفل الشريط الجانبي، وكل إعداد مجمّع مع ما يخصه.",
+            "bn": "সাইডবারের নিচে একটি বোতাম, প্রতিটি সেটিং তার বিষয়ের সাথে সাজানো।",
+            "id": "Satu tombol di bawah bilah samping, tiap pengaturan dikelompokkan sesuai fungsinya.",
+            "de": "Ein Knopf unten in der Seitenleiste, jede Einstellung dort, wo sie hingehört.",
+            "tr": "Kenar çubuğunun altında tek düğme, her ayar ait olduğu yerde.",
+            "th": "ปุ่มเดียวท้ายแถบข้าง ทุกการตั้งค่าจัดกลุ่มตามเรื่องของมัน",
+            "zh-Hant": "側邊欄底部一個按鈕，每項設定依所屬內容分組。",
+            "ko": "사이드바 아래 버튼 하나, 모든 설정을 관련된 곳끼리 묶었어요.",
+            "ja": "サイドバー下のボタンひとつで、各設定を関連ごとにまとめました。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.8.0",
       "items": [
         {

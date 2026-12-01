@@ -31,7 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Ignore SIGPIPE — prevents crash when nb-hook closes socket before we write response
         signal(SIGPIPE, SIG_IGN)
         #if !APPSTORE
-        // Before anything writes its settings: did Coucou just update itself? (What's new, once.)
+        // Before anything writes its settings: a first launch (the onboarding)? Then: did Coucou
+        // just update itself? (What's new, once.)
+        OnboardingCenter.shared.noteLaunch()
         WhatsNewCenter.shared.noteLaunch()
         #endif
         // Warm up Keychain cache on main thread BEFORE any poller or view touches it
@@ -46,8 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupIsland()
         MachineVitals.shared.start()
         #if !APPSTORE
+        // A first launch: the onboarding, after Mochi's greeting in the notch (it opens Coucou at the end).
+        OnboardingCenter.shared.showAfterGreeting()
         // Opened by hand (Finder, Dock, Spotlight): the Coucou window shows. Not at login.
-        if FlowHubController.openAtLaunch && !FlowHubController.launchedAtLogin() {
+        if FlowHubController.openAtLaunch && !FlowHubController.launchedAtLogin() && !OnboardingCenter.shared.showAtLaunch {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(600))
                 FlowHubController.shared.show()

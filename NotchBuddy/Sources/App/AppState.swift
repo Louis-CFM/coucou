@@ -93,6 +93,21 @@ final class AppState: ObservableObject {
             if changed { tasks = repainted }
         }
     }
+    /// An outfit of the user's own for each pill's Mochi (pill id → outfit) — persisted.
+    /// Empty means bare, as before.
+    @Published var pillOutfits: [String: Outfit] = [:] {
+        didSet { PillOutfits.stored = pillOutfits }
+    }
+    /// Dresses a pill's Mochi; .none takes the outfit off.
+    func setPillOutfit(_ id: String, _ outfit: Outfit) {
+        var next = pillOutfits
+        if outfit == .none || outfit == .auto { next.removeValue(forKey: id) } else { next[id] = outfit }
+        pillOutfits = next
+    }
+    /// What a pill's Mochi wears (a session's own pill wears its client's).
+    func pillOutfit(for id: String) -> Outfit {
+        pillOutfits[PillCatalog.basePillId(id)] ?? .none
+    }
     /// Picks a colour for a pill's Mochi; nil, or the pill's own catalog colour, goes back to the default.
     func setPillColor(_ id: String, _ hex: String?) {
         guard let def = PillCatalog.definition(for: id) else { return }
@@ -576,6 +591,7 @@ final class AppState: ObservableObject {
         if let v = ud.object(forKey: "soundVolume")  as? Double { soundVolume  = v }
         mochiOutfitSelection = Outfit.stored
         pillColors = PillColors.stored
+        pillOutfits = PillOutfits.stored
         if let v = ud.string(forKey: "claudeModel"),
            !v.trimmingCharacters(in: .whitespaces).isEmpty { claudeModel = v }
         if let v = ud.string(forKey: "chatProvider"), let p = ChatProvider(rawValue: v) { chatProvider = p }

@@ -92,6 +92,11 @@ struct BotCanvasView: View {
                 let isFocusMain = state.focusId == state.mainPillId || state.focusId == nil
                 let showOutfit = isFocusMain || state.mode != .expanded || isWardrobe
                 var outfit = showOutfit ? state.resolvedOutfit : .none
+                // Open on a pill whose Mochi you dressed: Mochi wears that pill's outfit.
+                if state.mode == .expanded, !isFocusMain, !isWardrobe, let task = state.focusTask {
+                    let own = state.pillOutfit(for: task.pill)
+                    if own != .none { outfit = own }
+                }
                 engine.agentLook = false
                 #if !APPSTORE
                 // A Mochi finished: in its card, Mochi wears that Mochi's skin (colour and outfit).
@@ -279,10 +284,20 @@ struct MiniBotCanvasView: View {
             Canvas { context, size in
                 _ = frame
                 engine.setDancing(isDancing)
+                // the outfit you gave this pill's Mochi in Settings › Active pills (none: bare, as always)
+                let outfit = AppState.shared.pillOutfit(for: task.pill)
+                if outfit != .none { engine.miniWearsOutfit = true }
+                engine.setOutfit(outfit, animated: true)
                 MochiFrameClock.advance(engine, fps: MochiFrameClock.miniFPS)
                 var ctx = context
                 engine.applyDance(&ctx, size: size)
-                engine.draw(context: ctx, size: size)
+                if engine.miniWearsOutfit && engine.outfit != .none {
+                    engine.drawOutfitBehind(context: ctx, size: size)
+                    engine.draw(context: ctx, size: size)
+                    engine.drawOutfitFront(context: ctx, size: size)
+                } else {
+                    engine.draw(context: ctx, size: size)
+                }
             }
         }
         .onChange(of: task.state) { _, newState in

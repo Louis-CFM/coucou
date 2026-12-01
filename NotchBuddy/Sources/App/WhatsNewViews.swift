@@ -15,7 +15,7 @@ final class WhatsNewCenter: ObservableObject {
     @Published private(set) var stats = WhatsNew.Stats()
 
     // Not a secret: UserDefaults.
-    private static let lastSeenKey = "whatsNewLastVersion"
+    static let lastSeenKey = "whatsNewLastVersion"
 
     /// First thing at launch, before anything else writes its settings: was this Mac on an older
     /// Coucou? The version is recorded at once, so the card comes once per version.
@@ -33,7 +33,7 @@ final class WhatsNewCenter: ObservableObject {
     }
 
     /// Coucou 0.5.2 and earlier kept no version: settings only written once you used Coucou.
-    private static func usedBefore() -> Bool {
+    static func usedBefore() -> Bool {
         let d = UserDefaults.standard
         let keys = ["coucouHooksInstalled", "updateCheckConsent", "activeIntegrations", "recapLastShownWeek",
                     "settingsSection", "soundEnabled", "openOnHover", "hotkeyEnabled"]

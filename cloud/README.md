@@ -1,27 +1,46 @@
 # Coucou Cloud
 
-A Cloudflare Worker that runs the Mochis while the Mac is off. A pull request
-arrives on GitHub, the PR Reviewer Mochi reviews it in a sandbox on Claude
-Managed Agents, and the review waits in Coucou until you click to post it.
+A Cloudflare Worker that runs the Mochis while the Mac is off, in a sandbox on
+Claude Managed Agents. What a Mochi made — a review, a reply on an issue, a draft
+PR — waits in Coucou until you click, or an Autonomous Mochi does it itself.
 
 **V0: your own Anthropic API key.** Each session runs on the subscriber's own
 key, so Anthropic bills them directly. Coucou never pays for or resells Claude
 usage. See "Conditions d'Anthropic" in the Cloud spec.
 
+## Which Mochis, started by what
+
+| Mochi | Starts on | Makes |
+|---|---|---|
+| PR Reviewer | a new PR (`pull_request`) | a review, posted as a comment |
+| Issue Triage | a new issue (`issues.opened`) | a reply on the issue |
+| Night Shift | its schedule (the oldest open issue with its label), or the label being added when it has no schedule | a draft PR with `Closes #n` |
+| CI Fixer | a failed run on the default branch (`workflow_run`) | a draft PR |
+| Deps & Security | its schedule | a draft PR |
+| Release Prep | a click on the Mac (`POST /v1/mochis/:id/run`) | a draft PR |
+| Ship Log | its schedule (the week's commits) | a text, nothing to post |
+| Prod Watch | every 15 minutes, no AI, no session | a run when an address goes down or comes back |
+
+Memory Gardener stays on the Mac: it works from your memory, which never leaves it.
+Schedules ("daily 01:30", "weekly mon 03:00"…) run in the time zone the Mac sends.
+
 ## How a run goes
 
-1. GitHub sends `pull_request` to `POST /github/webhook` (signed with the app's secret).
-2. Each enabled Cloud Mochi with `trigger: pr-opened` on that repo starts a
-   session, once per PR head commit:
-   - an agent and an environment are made once in the user's Anthropic
-     organization;
-   - the session gets the repo cloned on the PR's commit, the prompt with the
-     PR's diff, and a spend ceiling.
-3. Every minute, the cron collects the finished sessions: cost, model calls,
-   the final report. A review becomes a proposal, `waiting`. A session still
-   running after 30 minutes is stopped.
-4. `POST /v1/runs/:id/apply` (your click in Coucou) posts the review as a
-   comment, as the Coucou Cloud app. Nothing is posted without it.
+1. Something starts it (above). Once per item — the PR's head commit, the issue,
+   the CI run, the slot — and no more than the Mochi's runs a day.
+2. An agent and an environment are made once in the user's Anthropic organization.
+   The session gets the repository cloned on the right commit (read-only, a token
+   for that repository only), the prompt, and a spend ceiling.
+3. Every minute, the cron collects the finished sessions: cost, model calls, the
+   final report. A Mochi that changes files is then asked to run the pack script
+   (uploaded once to the user's organization, mounted in the sandbox): it writes
+   every changed file to the session's outputs, where the Worker downloads them.
+   Nothing is committed or pushed from the sandbox. A session still running after
+   30 minutes (60 for one that changes files) is stopped.
+4. `POST /v1/runs/:id/apply` (your click in Coucou) posts the review or the reply,
+   or makes the draft PR with GitHub's API — blobs, a tree on the commit it started
+   from, a commit, a new `mochi/…` branch — as the Coucou Cloud app. Nothing touches
+   the default branch, and nothing is posted without the click (or the Autonomous level).
 
 ## What it keeps (D1)
 
@@ -64,12 +83,14 @@ clipboard part).
      Webhook secret: paste it (Cmd+V). Afterwards, `pbcopy < /dev/null`
      clears the clipboard.
    - Permissions:
-     - Repository → Pull requests: Read and write;
-     - Contents: Read-only;
+     - Repository → Pull requests: Read and write (reviews, the draft PRs);
+     - Contents: Read and write (the draft PRs' branches; the sandbox only ever gets read);
+     - Issues: Read and write (Night Shift and Issue Triage read them, the reply is posted);
+     - Actions: Read-only (CI Fixer reads the failed logs);
      - Metadata: Read-only.
-   - Events: Pull request.
+   - Events: Pull request, Issues, Workflow run.
    - Enable Device Flow, so the Mac can sign in.
-   - "Where can this GitHub App be installed?": **Only on this account** (for the beta).
+   - "Where can this GitHub App be installed?": **Any account**.
    - Create it, and put its **App ID** in `GITHUB_APP_ID` in `wrangler.toml`.
      Note its **Client ID** for step 6.
 4. **The app's private key.** On the app's page: **Credentials → Key pairs →
@@ -98,15 +119,40 @@ clipboard part).
    The next pull request is reviewed in the Cloud. `brain cloud runs` lists it
    a minute or two later.
 
+## Billing (Stripe)
+
+Without `STRIPE_SECRET_KEY`, billing is off and every signed-in user may run in the Cloud (development).
+With it, a user's Mochis run in the Cloud only with an active subscription, or when their GitHub login
+is in `COMP_LOGINS` (`wrangler.toml`).
+
+The offers live in `src/billing.ts` (`PLANS`); the app shows what `GET /v1/plans` says. Today only
+**Cloud · your key** ($9/month, the AI on the user's own Anthropic key) can be bought; Solo, Pro and Max
+are listed as coming. Stripe direct, under the VAT franchise: no VAT, and every invoice carries
+`INVOICE_FOOTER` (« TVA non applicable, article 293 B du CGI »). `STRIPE_TAX = "1"` turns Stripe Tax on.
+
+Once per mode, test first, then live, from `cloud/`. Best with a restricted key (`rk_…`, Developers › API keys ›
+Create restricted key) allowed only: Customers, Checkout Sessions, Customer portal, Subscriptions (read),
+Products, Prices, Webhook Endpoints (write for the rest).
+
+1. The secret key, typed, never in a file: `npx wrangler secret put STRIPE_SECRET_KEY`
+2. The same key for the setup script, without echo: `read -rs STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY`
+3. The price, the customer portal and the webhook; its signing secret goes straight to the Worker:
+   `node scripts/stripe-setup.mjs https://coucou-cloud.<you>.workers.dev | npx wrangler secret put STRIPE_WEBHOOK_SECRET`
+4. `unset STRIPE_SECRET_KEY`, then `npx wrangler deploy`
+
+In the Stripe Dashboard, once: the business name, address and SIRET under Settings › Business (they go on
+every invoice), and Settings › Customer emails › « Successful payments » so receipts are sent.
+
 ## API (for the Mac)
 
 | Route | Body | Answer |
 |---|---|---|
 | `POST /v1/login` | `{ github_token }`, a user token from the app's device flow | `{ token, login, installations }` |
 | `PUT /v1/anthropic-key` | `{ key, language }` | checked against Anthropic, then sealed |
-| `PUT /v1/mochis` | `{ mochis: [{ id, name, repo: "owner/name", trigger: "pr-opened", instructions, model, budget_cents, enabled }] }` | replaces the user's Cloud Mochis |
-| `GET /v1/runs?since=ISO` | | `{ runs: [...] }`, newest first, with `proposal` and `proposal_state` |
-| `POST /v1/runs/:id/apply` | | `{ url }` of the posted review |
+| `PUT /v1/mochis` | `{ tz, mochis: [{ id, name, repo: "owner/name", trigger, kind, tools, schedule, label, urls, instructions, model, budget_cents, per_day, enabled, autonomous }] }` | replaces the user's Cloud Mochis (as many as the offer allows) |
+| `POST /v1/mochis/:id/run` | | the run started, or `{ nothing: true }` |
+| `GET /v1/runs?since=ISO` | | `{ runs: [...] }`, newest first, with `proposal`, `proposal_state`, `trigger`, `item_url` |
+| `POST /v1/runs/:id/apply` | | `{ url }` of the review, the reply or the draft PR |
 | `POST /v1/runs/:id/discard` | | |
 
 Every `/v1/` route except `login` takes `Authorization: Bearer <token>`.
