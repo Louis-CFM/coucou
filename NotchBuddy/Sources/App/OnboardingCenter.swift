@@ -312,14 +312,15 @@ final class OnboardingStore: ObservableObject {
             stage.removeOrbs()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1400))
-                // the ones found come out of Mochi one by one, as orbs that turn around it
-                for agent in list where agent.found {
+                // every agent comes out of Mochi, one by one, as an orb that turns around it: lit if
+                // Coucou is plugged into it, misty otherwise
+                for agent in list {
                     guard step == .agents else { return }
                     revealed += 1
                     stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: agent.hooked, plugged: agent.hooked)
-                    stage.hero.engine.triggerEmote(.surprised, duration: 0.45, silent: true)
-                    SoundEngine.shared.play("pop")
-                    try? await Task.sleep(for: .milliseconds(420))
+                    if agent.hooked { stage.hero.engine.triggerEmote(.surprised, duration: 0.45, silent: true) }
+                    SoundEngine.shared.play(agent.hooked ? "pop" : "tick")
+                    try? await Task.sleep(for: .milliseconds(300))
                 }
                 guard step == .agents else { return }
                 revealed = list.count
@@ -429,7 +430,7 @@ final class OnboardingStore: ObservableObject {
     // MARK: Screen 3: the agents
 
     func toggleAgent(_ id: String) {
-        guard ready, step == .agents, agents.first(where: { $0.id == id })?.found == true else { return }
+        guard ready, step == .agents, agents.contains(where: { $0.id == id }) else { return }
         if chosenAgents.contains(id) {
             chosenAgents.remove(id)
             stage.setOrb(id, on: false)

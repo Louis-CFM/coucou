@@ -594,7 +594,14 @@ final class OnboardingStage: ObservableObject {
         let seed = o.orb.seed
         var ctx = context
         let h = o.orb.hover
-        ctx.opacity = Double(min(1, o.orb.lit + 0.35 * h) * (0.6 + 0.4 * o.depth) * min(1, o.orb.out * 3))
+        // 0 lit … 1 misty: an orb not watched is washed out, soft and veiled, like seen through fog
+        let mist = max(0, min(1, (1 - o.orb.lit) / 0.65)) * (1 - 0.6 * h)
+        ctx.opacity = Double((1 - 0.4 * mist) * (0.6 + 0.4 * o.depth) * min(1, o.orb.out * 3))
+        let lc = ctx   // the names stay sharp
+        if mist > 0.01 {
+            ctx.addFilter(.saturation(Double(1 - 0.7 * mist)))
+            ctx.addFilter(.blur(radius: r * 0.16 * mist))
+        }
         let rect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
         let sphere = Path(ellipseIn: rect)
         let deep = Self.tint(o.orb.color, -0.18), mid = Self.tint(o.orb.color, 0.12), pale = Self.tint(o.orb.color, 0.62)
@@ -649,18 +656,23 @@ final class OnboardingStage: ObservableObject {
                    with: .color(.white.opacity(0.35)))
         }
         ctx.stroke(sphere, with: .color(.white.opacity(0.12 + 0.3 * h)), lineWidth: 0.8 + 0.7 * h)
+        if mist > 0.01 {
+            // the fog: a pale veil over it and a haze around it
+            ctx.fill(sphere, with: .color(.white.opacity(0.2 * mist)))
+            ctx.fill(Path(ellipseIn: rect.insetBy(dx: -r * 0.35, dy: -r * 0.35)),
+                     with: .radialGradient(Gradient(colors: [.white.opacity(0.1 * mist), .clear]),
+                                           center: c, startRadius: r * 0.7, endRadius: r * 1.35))
+        }
         // its name under it, once it is out
         if o.orb.out > 0.85 {
-            ctx.draw(Text(verbatim: o.orb.name)
+            lc.draw(Text(verbatim: o.orb.name)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.white.opacity(0.85)),
                      at: CGPoint(x: c.x, y: c.y + r + 11))
-            if o.orb.plugged {
-                ctx.draw(Text(String(localized: "onboarding.agents.plugged"))
-                            .font(.system(size: 9.5, weight: .medium))
-                            .foregroundColor(Color(hex: "#34D399").opacity(0.9)),
-                         at: CGPoint(x: c.x, y: c.y + r + 24))
-            }
+            lc.draw(Text(o.orb.plugged ? String(localized: "onboarding.agents.plugged") : String(localized: "onboarding.agents.unplugged"))
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundColor(o.orb.plugged ? Color(hex: "#34D399").opacity(0.9) : Color.white.opacity(0.45)),
+                     at: CGPoint(x: c.x, y: c.y + r + 24))
         }
     }
 
@@ -749,7 +761,7 @@ struct OnboardingView: View {
                     .frame(maxWidth: 560)
                     .frame(height: 64, alignment: .top)
                 content
-                    .padding(.top, 10)
+                    .padding(.top, store.step == .agents ? -16 : 10)
                     .opacity(store.ready ? 1 : 0)
                     .offset(y: store.ready ? 0 : 8)
                     .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
@@ -1005,18 +1017,10 @@ struct OnboardingView: View {
             }
         case .agents:
             VStack(spacing: 14) {
-                let missing = store.agents.filter { !$0.found }
                 Text(String(localized: "onboarding.agents.tap"))
                     .font(.system(size: 12))
                     .foregroundColor(HubTheme.secondary)
                     .opacity(store.revealed > 0 ? 1 : 0)
-                if !missing.isEmpty {
-                    Text(String(localized: "onboarding.agents.missing") + " · " + missing.map(\.name).joined(separator: ", "))
-                        .font(.system(size: 11.5))
-                        .foregroundColor(HubTheme.muted)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 620)
-                }
             }
         case .hooks:
             VStack(spacing: 12) {
