@@ -227,26 +227,94 @@ final class OnboardingStage: ObservableObject {
         regroup()
     }
 
-    /// The Cloud page's night: the troupe sleeps, except the Mochis on a cloud.
-    var cloudTags: Set<String> = []
+    // MARK: The sky (the Mochis pages)
 
-    func sleep(except tags: Set<String>) {
-        for a in troupe where !a.leaving && !tags.contains(a.tag ?? "") { a.engine.setState(.sleeping, force: true) }
+    /// The sun, out of the notch (1) or back in it (0); the moon, up on the left (1) or gone (0).
+    /// They ease there on their own, slowly.
+    var sunTarget: CGFloat = 0
+    var moonTarget: CGFloat = 0
+    private var sunK: CGFloat = 0
+    private var moonK: CGFloat = 0
+    /// The Mochis that stay awake at night, each under its own light.
+    var spotTags: Set<String> = []
+    private var spotK: CGFloat = 0
+
+    /// Night falls: one after the other, the troupe dozes off, except the ones under a light.
+    func doze(except tags: Set<String>) {
+        let sleepers = troupe.filter { !$0.leaving && !tags.contains($0.tag ?? "") }
+        Task { @MainActor in
+            for a in sleepers {
+                a.engine.setState(.sleeping, force: true)
+                a.engine.squash()
+                try? await Task.sleep(for: .milliseconds(160))
+            }
+        }
     }
 
     func wakeAll() {
         for a in troupe { a.engine.setState(.idle, force: true) }
+        hero.engine.setState(.idle, force: true)
     }
 
-    /// A little cloud under a Mochi that works in the Cloud.
-    private func drawCloud(under a: Figure, _ context: inout GraphicsContext) {
-        let w = a.size * a.scale
-        let y = a.y + 1
-        var cloud = Path()
-        cloud.addEllipse(in: CGRect(x: a.x - w * 0.62, y: y - w * 0.10, width: w * 0.62, height: w * 0.26))
-        cloud.addEllipse(in: CGRect(x: a.x - w * 0.32, y: y - w * 0.16, width: w * 0.64, height: w * 0.32))
-        cloud.addEllipse(in: CGRect(x: a.x, y: y - w * 0.10, width: w * 0.62, height: w * 0.26))
-        context.fill(cloud, with: .color(.white.opacity(0.88)))
+    /// The sun: from behind the notch to the top right, a round cartoon face in its glow.
+    private func drawSun(_ context: inout GraphicsContext) {
+        let k = sunK
+        guard k > 0.01 else { return }
+        let from = CGPoint(x: area.width / 2, y: notch.midY + 6)
+        let to = CGPoint(x: area.width * 0.86, y: 74)
+        let c = CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k - sin(k * .pi) * 14)
+        let r: CGFloat = 21
+        let t = CACurrentMediaTime()
+        var glow = context
+        glow.opacity = Double(k)
+        glow.fill(Path(ellipseIn: CGRect(x: c.x - r * 4, y: c.y - r * 4, width: r * 8, height: r * 8)),
+                  with: .radialGradient(Gradient(colors: [Color(hex: "#FFC94A").opacity(0.45), Color(hex: "#FFB020").opacity(0.12), .clear]),
+                                        center: c, startRadius: r * 0.6, endRadius: r * 4))
+        // rays, turning slowly
+        var rays = Path()
+        for i in 0..<10 {
+            let a = Double(i) / 10 * 2 * .pi + t * 0.25
+            rays.move(to: CGPoint(x: c.x + cos(a) * (r + 6), y: c.y + sin(a) * (r + 6)))
+            rays.addLine(to: CGPoint(x: c.x + cos(a) * (r + 12), y: c.y + sin(a) * (r + 12)))
+        }
+        glow.stroke(rays, with: .color(Color(hex: "#FFD25E").opacity(0.9)), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+        glow.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
+                  with: .linearGradient(Gradient(colors: [Color(hex: "#FFE58A"), Color(hex: "#FFB52E")]),
+                                        startPoint: CGPoint(x: c.x, y: c.y - r), endPoint: CGPoint(x: c.x, y: c.y + r)))
+        // a face like a Mochi's: two eyes, pink cheeks
+        for dx in [-6.5, 6.5] {
+            glow.fill(Path(ellipseIn: CGRect(x: c.x + dx - 2.2, y: c.y - 4, width: 4.4, height: 5.6)), with: .color(Color(hex: "#5A3A12")))
+            glow.fill(Path(ellipseIn: CGRect(x: c.x + dx * 1.5 - 3, y: c.y + 3, width: 6, height: 3.4)), with: .color(Color(hex: "#FF8A6B").opacity(0.55)))
+        }
+    }
+
+    /// The moon: it rises on the left, pale, its eyes closed, in a cool glow.
+    private func drawMoon(_ context: inout GraphicsContext) {
+        let k = moonK
+        guard k > 0.01 else { return }
+        let from = CGPoint(x: -40, y: 140)
+        let to = CGPoint(x: area.width * 0.14, y: 74)
+        let c = CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)
+        let r: CGFloat = 20
+        var m = context
+        m.opacity = Double(k)
+        m.fill(Path(ellipseIn: CGRect(x: c.x - r * 4, y: c.y - r * 4, width: r * 8, height: r * 8)),
+               with: .radialGradient(Gradient(colors: [Color(hex: "#C9BFFF").opacity(0.4), Color(hex: "#8B7CF6").opacity(0.1), .clear]),
+                                     center: c, startRadius: r * 0.6, endRadius: r * 4))
+        m.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
+               with: .linearGradient(Gradient(colors: [Color(hex: "#FFF8DF"), Color(hex: "#E9E1C4")]),
+                                     startPoint: CGPoint(x: c.x - r, y: c.y - r), endPoint: CGPoint(x: c.x + r, y: c.y + r)))
+        for (dx, dy, cr) in [(-9.0, -8.0, 3.6), (8.0, 7.0, 2.8), (10.0, -9.0, 2.0)] {
+            m.fill(Path(ellipseIn: CGRect(x: c.x + dx - cr, y: c.y + dy - cr, width: 2 * cr, height: 2 * cr)),
+                   with: .color(Color(hex: "#D8CFAE").opacity(0.8)))
+        }
+        // asleep: two closed eyes
+        var eyes = Path()
+        for dx in [-6.0, 6.0] {
+            eyes.move(to: CGPoint(x: c.x + dx - 3.2, y: c.y + 1))
+            eyes.addQuadCurve(to: CGPoint(x: c.x + dx + 3.2, y: c.y + 1), control: CGPoint(x: c.x + dx, y: c.y + 4))
+        }
+        m.stroke(eyes, with: .color(Color(hex: "#5B5170")), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
     }
 
     /// A key saved for a pill: its Mochi hops, happy.
@@ -415,6 +483,9 @@ final class OnboardingStage: ObservableObject {
         notchWidth += (notchTarget - notchWidth) * min(1, dt * 5)
         moveOrbs(dt: dt)
         spotlight += ((selected == nil ? 0 : 1) - spotlight) * min(1, dt * 6)
+        sunK += (sunTarget - sunK) * min(1, dt * 1.1)
+        moonK += (moonTarget - moonK) * min(1, dt * 1.0)
+        spotK += ((spotTags.isEmpty ? 0 : 1) - spotK) * min(1, dt * 3)
         for a in [hero] + troupe {
             MochiFrameClock.advance(a.engine)
             move(a, dt: dt, now: now)
@@ -540,16 +611,18 @@ final class OnboardingStage: ObservableObject {
     }
 
     func draw(_ context: inout GraphicsContext) {
+        // the sky first: the sun goes behind the notch
+        drawSun(&context)
+        drawMoon(&context)
         // the notch, where Mochi walks, falls from and goes back to
         let notchPath = Path(roundedRect: notch, cornerRadius: 20, style: .continuous)
         context.fill(notchPath, with: .color(.black))
         context.stroke(notchPath, with: .color(.white.opacity(0.06)), lineWidth: 1)
 
-        if let i = selected, staying.indices.contains(i) { drawSpotlight(on: staying[i], &context) }
-        for a in troupe.sorted(by: { $0.y < $1.y }) {
-            if let tag = a.tag, cloudTags.contains(tag) { drawCloud(under: a, &context) }
-            draw(a, &context)
-        }
+        if let i = selected, staying.indices.contains(i) { drawSpotlight(on: staying[i], k: spotlight, &context) }
+        // the night's lights, on the Mochis still awake
+        for a in staying where spotTags.contains(a.tag ?? "") { drawSpotlight(on: a, k: spotK, &context) }
+        for a in troupe.sorted(by: { $0.y < $1.y }) { draw(a, &context) }
         // the agents' orbs turn around Mochi: the ones behind first, then Mochi, then the front
         let placed = orbPlaces()
         for o in placed where o.depth < 0.5 { drawOrb(o, &context) }
@@ -558,8 +631,7 @@ final class OnboardingStage: ObservableObject {
     }
 
     /// The one you are dressing: a stage light from above, its pool of light on the floor.
-    private func drawSpotlight(on a: Figure, _ context: inout GraphicsContext) {
-        let k = spotlight
+    private func drawSpotlight(on a: Figure, k: CGFloat, _ context: inout GraphicsContext) {
         guard k > 0.01 else { return }
         let poolW = a.size * 1.5, poolH = a.size * 0.32
         let top = floor - 230
@@ -878,6 +950,12 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             HubHeroBackdrop(color: accent, light: light, cornerRadius: 0)
+                .animation(.easeInOut(duration: 1.8), value: store.night)
+            // the night, over the sky
+            Color(hex: "#0A0620")
+                .opacity(store.night ? 0.42 : 0)
+                .animation(.easeInOut(duration: 1.8), value: store.night)
+                .allowsHitTesting(false)
             OnboardingStageCanvas(stage: store.stage)
             if store.step == .editors && store.ready { editorNames }
             VStack(spacing: 0) {
@@ -963,8 +1041,9 @@ struct OnboardingView: View {
         case .hooks:   return Color(hex: "#F7B32B")
         case .pills:    return Color(hex: "#A78BFA")
         case .services: return Color(hex: "#7C5CFF")
-        case .mochis:   return Color(hex: "#A78BFA")
-        case .cloud:    return Color(hex: "#60A5FA")
+        // a sunny day for the Mochis, then the night falls on the Cloud page
+        case .mochis:   return Color(hex: "#F5B82E")
+        case .cloud:    return store.night ? Color(hex: "#8B5CF6") : Color(hex: "#F5B82E")
         case .feature:  return Color(hex: store.currentFeature?.color ?? "#F472B6")
         case .troupe:  return Color(hex: "#34D399")
         }
@@ -1353,16 +1432,10 @@ struct OnboardingView: View {
         case .mochis:
             primary(String(localized: "onboarding.next")) { store.leaveMochis() }
         case .cloud:
-            // the same weight for both: no wrong answer
-            HStack(spacing: 12) {
-                Button { store.chooseCloud(false) } label: {
-                    Text(String(localized: "onboarding.cloud.free")).frame(minWidth: 170)
-                }
-                .buttonStyle(HubButtonStyle(primary: true))
-                Button { store.chooseCloud(true) } label: {
-                    Text(String(localized: "onboarding.cloud.setup")).frame(minWidth: 170)
-                }
-                .buttonStyle(HubButtonStyle(primary: true))
+            // one button, saying what the card picked means: no wrong answer
+            let cloud = store.cloudChoice != "free"
+            primary(String(localized: cloud ? "onboarding.cloud.setup" : "onboarding.cloud.free")) {
+                store.chooseCloud(cloud)
             }
         case .feature:
             primary(String(localized: "onboarding.next")) { store.nextFeature() }
@@ -1532,7 +1605,7 @@ struct OnboardingView: View {
                 .foregroundColor(HubTheme.secondary)
             }
         case .cloud:
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 if store.cloudPlans.isEmpty {
                     Text(String(localized: "onboarding.cloud.detail"))
                         .font(.system(size: 13))
@@ -1540,11 +1613,18 @@ struct OnboardingView: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 520)
                 } else {
-                    CloudPlansView(plans: store.cloudPlans, current: store.cloudPlan)
-                        .frame(width: 800)
-                    Text(String(localized: "onboarding.cloud.detail"))
-                        .font(.system(size: 11.5))
-                        .foregroundColor(HubTheme.secondary)
+                    // the offers side by side, Free first and picked; a click picks another
+                    PlanComparison(plans: store.cloudPlans, current: store.cloudPlan,
+                                   selected: $store.cloudChoice, reveal: store.planReveal)
+                        .frame(width: 816)
+                    HStack(spacing: 18) {
+                        PlanCreditsNote()
+                        Text(String(localized: "onboarding.cloud.detail"))
+                            .font(.system(size: 11.5))
+                            .foregroundColor(HubTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(width: 816, alignment: .leading)
                 }
             }
         case .feature:
