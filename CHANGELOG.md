@@ -13,6 +13,11 @@ Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Cou
 - **The relay** forwards a Live Activity to the app its token belongs to (Coucou or Botan), from an allowlist
 -->
 
+## 0.9.1 — December 1, 2026
+
+- **Every ready-made Mochi in the Cloud** *(GitHub build)* — Coucou Cloud no longer runs only PR Reviewer. **Issue Triage** answers each new issue, **Night Shift** takes the oldest issue labelled `mochi` at night, **CI Fixer** looks into a failed run on your main branch, **Deps & Security** and **Ship Log** run on their day, **Release Prep** runs when you click Run, and **Prod Watch** checks your sites every 15 minutes, with no AI. Schedules follow your time zone. What a Mochi made waits for your click as before: a review, a reply on the issue, or a draft PR the Cloud opens from the files it changed, on a branch of its own, never on your main branch. The sandbox only ever reads your code. Only the **Memory Gardener** stays on your Mac: it works from your memory, which never leaves it. Mochis → Cloud: move a Mochi there with its switch
+- **brain 0.9.1** — a Mochi in the Cloud no longer runs on the Mac's schedule, **Run** sends it to the Cloud, and turning it on or off reaches the Cloud. `npm install -g coucou-brain`
+
 ## 0.9.0 — December 1, 2026
 
 - **A brand-new first launch** — Mochi wakes up in the notch, asks your name and sets Coucou up with you: the agents on your Mac come out as orbs around him (lit when Coucou already sees them), you see exactly which lines plugging one in adds before anything is written, and you answer a real request in the notch. Then you dress your editors' Mochis, pick the four pills on the right of the notch and paste the keys the ones that need it use (kept in the Keychain), see each feature on a page of its own with a live preview, and hire ready-made Mochis. **Back** (⌘[) returns to the page before, **Skip** skips one page and leaves nothing behind. Replay it any time: Settings → App → Onboarding *(GitHub build)*

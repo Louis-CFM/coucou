@@ -2,6 +2,50 @@
   "about": "What's new, shown once in the notch after Coucou updates itself (WhatsNew.swift). Every Mac release adds its entry here, in the 16 languages, before release.sh: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.9.1",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "All the Mochis in the Cloud",
+            "fr": "Tous les Mochis dans le Cloud",
+            "es": "Todos los Mochis en el Cloud",
+            "pt-BR": "Todos os Mochis no Cloud",
+            "ru": "Все Mochi в Cloud",
+            "zh-Hans": "所有 Mochi 都能上 Cloud",
+            "hi": "सभी Mochis Cloud में",
+            "ar": "كل الـ Mochis في Cloud",
+            "bn": "সব Mochi এখন Cloud-এ",
+            "id": "Semua Mochi di Cloud",
+            "de": "Alle Mochis in der Cloud",
+            "tr": "Tüm Mochi'ler Cloud'da",
+            "th": "Mochi ทุกตัวใน Cloud",
+            "zh-Hant": "所有 Mochi 都能上 Cloud",
+            "ko": "모든 Mochi를 Cloud에서",
+            "ja": "すべてのMochiがCloudで"
+          },
+          "detail": {
+            "en": "Triage, night fixes, CI, dependencies, releases: they work while your Mac sleeps. PRs wait for your click.",
+            "fr": "Tri, correctifs la nuit, CI, dépendances, releases : ils bossent Mac fermé. Les PR attendent ton clic.",
+            "es": "Triaje, arreglos de noche, CI, dependencias, releases: trabajan con tu Mac dormido. Las PR esperan tu clic.",
+            "pt-BR": "Triagem, correções à noite, CI, dependências, releases: trabalham com o Mac dormindo. PRs esperam seu clique.",
+            "ru": "Разбор issues, ночные фиксы, CI, зависимости, релизы — пока Mac спит. PR ждут твоего клика.",
+            "zh-Hans": "分类、夜间修复、CI、依赖、发布：Mac 休眠时也在工作。PR 等你点击。",
+            "hi": "ट्रायाज, रात के फ़िक्स, CI, डिपेंडेंसी, रिलीज़: Mac सोते समय भी काम। PR आपके क्लिक का इंतज़ार करते हैं।",
+            "ar": "الفرز، الإصلاحات الليلية، CI، الاعتماديات، الإصدارات: تعمل وجهازك نائم. طلبات PR تنتظر نقرتك.",
+            "bn": "ট্রায়াজ, রাতের ফিক্স, CI, ডিপেন্ডেন্সি, রিলিজ: Mac ঘুমালেও কাজ চলে। PR তোমার ক্লিকের অপেক্ষায়।",
+            "id": "Triase, perbaikan malam, CI, dependensi, rilis: bekerja saat Mac tidur. PR menunggu klikmu.",
+            "de": "Triage, Fixes bei Nacht, CI, Abhängigkeiten, Releases: Sie arbeiten, während dein Mac schläft. PRs warten.",
+            "tr": "Ayıklama, gece düzeltmeleri, CI, bağımlılıklar, sürümler: Mac uyurken çalışırlar. PR'lar tıklamanı bekler.",
+            "th": "คัดแยก แก้บั๊กตอนกลางคืน CI ไลบรารี รีลีส: ทำงานตอน Mac หลับ PR รอคุณคลิก",
+            "zh-Hant": "分類、夜間修復、CI、相依套件、發布：Mac 休眠時也在工作。PR 等你點擊。",
+            "ko": "이슈 분류, 밤샘 수정, CI, 의존성, 릴리스: Mac이 잠든 사이 일해요. PR은 클릭을 기다려요.",
+            "ja": "トリアージ、夜間修正、CI、依存関係、リリース：Macのスリープ中も働きます。PRはクリック待ち。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.9.0",
       "items": [
         {
