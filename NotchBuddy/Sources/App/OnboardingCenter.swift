@@ -299,7 +299,9 @@ final class OnboardingStore: ObservableObject {
             }
         case .agents:
             stage.placeHero()
-            stage.hero.engine.setState(.searching, force: true)
+            // thinking, not searching: the search state sweeps the eyes from side to side, too far
+            // for a big Mochi (they turn away on its round body); thinking keeps the « … » bubble
+            stage.hero.engine.setState(.thinking, force: true)
             say(String(localized: "onboarding.agents.looking"))
             let list = OnboardingAgents.detect()
             agents = list

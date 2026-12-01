@@ -314,10 +314,7 @@ final class OnboardingStage: ObservableObject {
         let dt = CGFloat(min(0.05, max(0, now - last)))
         last = now
         notchWidth += (notchTarget - notchWidth) * min(1, dt * 5)
-        orbTurn += dt * 0.32
-        for i in orbs.indices where orbs[i].appear < 1 { orbs[i].appear = min(1, orbs[i].appear + dt * 1.8) }
-        orbsFade += ((orbsFadingOut ? 0 : 1) - orbsFade) * min(1, dt * 4)
-        if orbsFade < 0.02 && !orbs.isEmpty && orbsFadingOut { orbs.removeAll() }
+        moveOrbs(dt: dt)
         spotlight += ((selected == nil ? 0 : 1) - spotlight) * min(1, dt * 6)
         for a in [hero] + troupe {
             MochiFrameClock.advance(a.engine)
@@ -473,19 +470,32 @@ final class OnboardingStage: ObservableObject {
         let name: String
         let color: String
         var on: Bool
-        var appear: CGFloat = 0
+        /// Where it sits on the ring (radians), easing to its share of the ring as others arrive.
+        var slot: CGFloat
+        var slotTarget: CGFloat
+        /// 0 inside Mochi … 1 on the ring: out on arrival, back in when they leave.
+        var out: CGFloat = 0
+        var outTarget: CGFloat = 1
+        /// How lit it is (dimmed when not watched), eased.
+        var lit: CGFloat = 1
+        /// Its own phase, so no two skies move together.
+        let seed: CGFloat
         let born: Double
     }
 
     private(set) var orbs: [Orb] = []
     private var orbTurn: CGFloat = 0
-    private var orbsFade: CGFloat = 1
+    /// The ring's width, eased: it opens as orbs arrive.
+    private var ringNow: CGFloat = 0
 
-    /// An agent found: its orb comes out of Mochi onto the ring.
+    /// An agent found: its orb swirls out of Mochi onto the ring; the others make room.
     func addOrb(id: String, name: String, color: String, on: Bool) {
-        orbsFadingOut = false
-        orbsFade = 1
-        orbs.append(Orb(id: id, name: name, color: color, on: on, born: CACurrentMediaTime()))
+        let n = CGFloat(orbs.count + 1)
+        for i in orbs.indices { orbs[i].slotTarget = CGFloat(i) * 2 * .pi / n }
+        let slot = CGFloat(orbs.count) * 2 * .pi / n
+        orbs.append(Orb(id: id, name: name, color: color, on: on, slot: slot, slotTarget: slot,
+                        seed: CGFloat.random(in: 0...(2 * .pi)), born: CACurrentMediaTime()))
+        hero.engine.squash()
     }
 
     func setOrb(_ id: String, on: Bool) {
@@ -493,72 +503,128 @@ final class OnboardingStage: ObservableObject {
         orbs[i].on = on
     }
 
-    private var orbsFadingOut = false
-    func clearOrbs() { orbsFadingOut = true }
-    func removeOrbs() { orbs.removeAll(); orbsFadingOut = false }
+    /// Leaving the screen: the orbs swirl back into Mochi one after the other.
+    func clearOrbs() {
+        let list = orbs.map(\.id)
+        Task { @MainActor in
+            for id in list.reversed() {
+                if let i = orbs.firstIndex(where: { $0.id == id }) { orbs[i].outTarget = 0 }
+                try? await Task.sleep(for: .milliseconds(110))
+            }
+            try? await Task.sleep(for: .milliseconds(450))
+            hero.engine.squash()
+            SoundEngine.shared.play("gulp")
+        }
+    }
+
+    func removeOrbs() { orbs.removeAll(); ringNow = 0 }
 
     /// The ring grows with the number of orbs: two turn close together, nine on a wide circle.
-    private var ringRadius: CGFloat { orbs.isEmpty ? 0 : 118 + CGFloat(orbs.count - 1) * 24 }
+    private var ringTarget: CGFloat { orbs.isEmpty ? 0 : 118 + CGFloat(orbs.count - 1) * 24 }
     private var ringCenter: CGPoint { CGPoint(x: area.width / 2, y: heroFeet - Self.heroSize * 0.45) }
+
+    private func moveOrbs(dt: CGFloat) {
+        guard !orbs.isEmpty else { return }
+        orbTurn += dt * 0.3
+        ringNow += (ringTarget - ringNow) * min(1, dt * 3)
+        for i in orbs.indices {
+            orbs[i].slot += (orbs[i].slotTarget - orbs[i].slot) * min(1, dt * 3.2)
+            // out a little slower than in: a swirl you can follow, a quick swallow back
+            let speed: CGFloat = orbs[i].outTarget > orbs[i].out ? 1.25 : 2.2
+            if orbs[i].out < orbs[i].outTarget { orbs[i].out = min(orbs[i].outTarget, orbs[i].out + dt * speed) }
+            if orbs[i].out > orbs[i].outTarget { orbs[i].out = max(orbs[i].outTarget, orbs[i].out - dt * speed) }
+            orbs[i].lit += ((orbs[i].on ? 1 : 0.35) - orbs[i].lit) * min(1, dt * 6)
+        }
+        if orbs.allSatisfy({ $0.outTarget == 0 && $0.out <= 0 }) { removeOrbs() }
+    }
 
     struct OrbPlace { let orb: Orb; let at: CGPoint; let radius: CGFloat; let depth: CGFloat }
 
-    /// Where each orb is now: on a tilted ring around Mochi, smaller and dimmer at the back.
+    /// Where each orb is now: on a tilted ring around Mochi, smaller and dimmer at the back;
+    /// on its way out (or back in) it swirls along a spiral from Mochi's middle.
     private func orbPlaces() -> [OrbPlace] {
-        guard !orbs.isEmpty, orbsFade > 0.01 else { return [] }
-        let n = CGFloat(orbs.count)
-        let rx = ringRadius, ry = ringRadius * 0.24
+        guard !orbs.isEmpty else { return [] }
+        let rx = ringNow, ry = ringNow * 0.24
         let c = ringCenter
-        return orbs.enumerated().map { i, o in
-            let a = orbTurn + CGFloat(i) * 2 * .pi / n
-            // out of Mochi and onto the ring as it appears
-            let k = 1 - pow(1 - o.appear, 3)
-            let x = c.x + cos(a) * rx * k
-            let y = c.y + sin(a) * ry * k
+        return orbs.map { o in
+            let k = o.out
+            let path = k * k * (3 - 2 * k)                       // smooth along the spiral
+            let a = orbTurn + o.slot - (1 - path) * .pi * 1.1    // the swirl
+            let x = c.x + cos(a) * rx * path
+            let y = c.y + sin(a) * ry * path - sin(path * .pi) * 26   // a little arc up on the way
             let depth = (sin(a) + 1) / 2
-            return OrbPlace(orb: o, at: CGPoint(x: x, y: y), radius: 23 * (0.72 + 0.28 * depth) * k, depth: depth)
+            // grows with a soft overshoot, like a bubble finding its size
+            let grow = k >= 1 ? 1 : max(0, 1 + 2.2 * pow(k - 1, 3) + 1.2 * pow(k - 1, 2))
+            return OrbPlace(orb: o, at: CGPoint(x: x, y: y), radius: 23 * (0.74 + 0.26 * depth) * grow, depth: depth)
         }
     }
 
     /// The orb under a click, if any (front ones first).
     func orbID(at p: CGPoint) -> String? {
-        orbPlaces().sorted { $0.depth > $1.depth }.first { hypot($0.at.x - p.x, $0.at.y - p.y) < $0.radius * 1.2 }?.orb.id
+        orbPlaces().filter { $0.orb.out > 0.9 }.sorted { $0.depth > $1.depth }
+            .first { hypot($0.at.x - p.x, $0.at.y - p.y) < $0.radius * 1.25 }?.orb.id
     }
 
-    /// An AI orb: a glow, a lit sphere of the agent's colour with soft clouds drifting inside.
+    /// An orb like a voice assistant's: a small sky of the agent's colour, deep at the top, a band
+    /// of white cloud across the middle, pale below, the band drifting and tilting slowly.
     private func drawOrb(_ o: OrbPlace, _ context: inout GraphicsContext) {
         let r = o.radius
-        guard r > 1 else { return }
+        guard r > 0.8 else { return }
         let c = o.at
         let t = CGFloat(CACurrentMediaTime() - o.orb.born)
+        let seed = o.orb.seed
         var ctx = context
-        ctx.opacity = Double(orbsFade * (o.orb.on ? 1 : 0.32) * (0.55 + 0.45 * o.depth))
-        let base = Color(hex: o.orb.color)
+        ctx.opacity = Double(o.orb.lit * (0.6 + 0.4 * o.depth) * min(1, o.orb.out * 3))
         let rect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
-        // glow
-        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -r * 0.7, dy: -r * 0.7)),
-                 with: .radialGradient(Gradient(colors: [base.opacity(o.orb.on ? 0.42 : 0.12), base.opacity(0)]),
-                                       center: c, startRadius: r * 0.5, endRadius: r * 1.7))
         let sphere = Path(ellipseIn: rect)
+        let deep = Self.tint(o.orb.color, -0.18), mid = Self.tint(o.orb.color, 0.12), pale = Self.tint(o.orb.color, 0.62)
+        // a faint glow of its colour
+        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -r * 0.55, dy: -r * 0.55)),
+                 with: .radialGradient(Gradient(colors: [Color(hex: o.orb.color).opacity(0.28), .clear]),
+                                       center: c, startRadius: r * 0.8, endRadius: r * 1.55))
         ctx.drawLayer { l in
             l.clip(to: sphere)
-            l.fill(sphere, with: .radialGradient(Gradient(colors: [Self.tint(o.orb.color, 0.55), base, Self.tint(o.orb.color, -0.45)]),
-                                                 center: CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.45),
-                                                 startRadius: 0, endRadius: r * 2.1))
-            l.addFilter(.blur(radius: r * 0.3))
-            for k in 0..<3 {
-                let ph = t * (0.5 + CGFloat(k) * 0.17) + CGFloat(k) * 2.1
-                let bc = CGPoint(x: c.x + cos(ph) * r * 0.42, y: c.y + sin(ph * 1.3) * r * 0.36)
-                l.fill(Path(ellipseIn: CGRect(x: bc.x - r * 0.58, y: bc.y - r * 0.36, width: r * 1.16, height: r * 0.72)),
-                       with: .color(.white.opacity(k == 0 ? 0.6 : 0.35)))
+            // the sky turns a little: the band tilts and rises and falls
+            l.translateBy(x: c.x, y: c.y)
+            l.rotate(by: .radians(Double(0.22 * sin(t * 0.42 + seed))))
+            l.translateBy(x: -c.x, y: -c.y)
+            let band = c.y - r * 0.08 + r * 0.16 * sin(t * 0.31 + seed * 1.7)
+            let big = rect.insetBy(dx: -r * 0.5, dy: -r * 0.5)
+            l.fill(Path(big), with: .linearGradient(
+                Gradient(stops: [.init(color: deep, location: 0), .init(color: mid, location: 0.3),
+                                 .init(color: .white, location: 0.5), .init(color: Color.white.opacity(0.92), location: 0.56),
+                                 .init(color: pale, location: 0.78), .init(color: pale, location: 1)]),
+                startPoint: CGPoint(x: c.x, y: band - r * 1.25), endPoint: CGPoint(x: c.x, y: band + r * 1.25)))
+            // wisps on the top of the cloud band, drifting sideways and coming round again
+            var w = l
+            w.addFilter(.blur(radius: max(0.6, r * 0.1)))
+            for k in 0..<7 {
+                let kk = CGFloat(k)
+                let span = r * 3
+                let x = c.x - r * 1.5 + ((kk * span / 7 + t * r * (0.16 + 0.03 * kk)).truncatingRemainder(dividingBy: span))
+                let y = band - r * (0.18 + 0.1 * sin(kk * 1.9 + seed)) + r * 0.05 * sin(t * 0.8 + kk)
+                let ww = r * (0.5 + 0.18 * sin(kk * 2.3 + seed)), hh = r * (0.16 + 0.06 * cos(kk * 1.3))
+                w.fill(Path(ellipseIn: CGRect(x: x - ww / 2, y: y - hh / 2, width: ww, height: hh)), with: .color(.white.opacity(0.75)))
             }
+            // a few streaks of deeper colour high in the sky
+            for k in 0..<3 {
+                let kk = CGFloat(k)
+                let span = r * 3
+                let x = c.x - r * 1.5 + ((kk * span / 3 + t * r * 0.1).truncatingRemainder(dividingBy: span))
+                let y = band - r * (0.62 + 0.14 * kk)
+                w.fill(Path(ellipseIn: CGRect(x: x - r * 0.45, y: y - r * 0.08, width: r * 0.9, height: r * 0.16)),
+                       with: .color(deep.opacity(0.5)))
+            }
+            // the light underneath the band
+            w.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.8, y: band + r * 0.05, width: r * 1.6, height: r * 0.4)),
+                   with: .color(.white.opacity(0.35)))
         }
-        ctx.stroke(sphere, with: .color(.white.opacity(0.16)), lineWidth: 1)
-        // its name under it
-        if r > 12 {
+        ctx.stroke(sphere, with: .color(.white.opacity(0.12)), lineWidth: 0.8)
+        // its name under it, once it is out
+        if o.orb.out > 0.85 {
             ctx.draw(Text(verbatim: o.orb.name)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(o.orb.on ? 0.85 : 0.45)),
+                        .foregroundColor(.white.opacity(0.85)),
                      at: CGPoint(x: c.x, y: c.y + r + 11))
         }
     }
