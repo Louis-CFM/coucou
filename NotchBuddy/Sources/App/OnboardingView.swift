@@ -1384,6 +1384,7 @@ struct OnboardingView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut("[", modifiers: .command)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(HubTheme.secondary)
                 .padding(.trailing, 14)
