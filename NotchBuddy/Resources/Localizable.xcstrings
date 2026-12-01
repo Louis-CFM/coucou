@@ -144737,6 +144737,208 @@
           }
         }
       }
+    },
+    "onboarding.editors.main" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر Mochi الرئيسي، الخاص بالمحرر الذي تبرمج فيه. انقر عليه لتلبسه."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তোমার প্রধান Mochi বেছে নাও, যে এডিটরে তুমি কোড করো তার। সাজাতে ওর ওপর ক্লিক করো।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deinen Haupt-Mochi, für den Editor, in dem du programmierst. Klick ihn an, um ihn anzuziehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick your main Mochi, for the editor you code in. Click it to dress it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tu Mochi principal, el del editor en el que programas. Haz clic en él para vestirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis ton Mochi principal, celui de l'éditeur où tu codes. Clique dessus pour l'habiller."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपना मुख्य Mochi चुनो, उस एडिटर का जिसमें तुम कोड करते हो। उसे सजाने के लिए उस पर क्लिक करो।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih Mochi utamamu, untuk editor tempat kamu ngoding. Klik untuk mendandaninya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メインのMochiを選んでね。コードを書くエディタの子だよ。クリックして着せ替えよう。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메인 Mochi를 골라 주세요. 코딩하는 에디터의 Mochi예요. 클릭해서 꾸며 보세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha seu Mochi principal, o do editor em que você programa. Clique nele para vesti-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбери главного Mochi — для редактора, в котором ты пишешь код. Нажми на него, чтобы его нарядить."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือก Mochi หลักของคุณ สำหรับเอดิเตอร์ที่คุณเขียนโค้ด คลิกเพื่อแต่งตัวให้มัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Mochi'ni seç, kod yazdığın editörünki. Giydirmek için üstüne tıkla."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择你的主 Mochi，也就是你写代码用的编辑器。点击它来打扮它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇你的主 Mochi，也就是你寫程式用的編輯器。點擊它來打扮它。"
+          }
+        }
+      }
+    },
+    "onboarding.editors.chosen %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذن %@! هذا Mochi الرئيسي، على يسار النوتش."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তাহলে %@! তোমার প্রধান Mochi, নচের বাঁ দিকে।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ also! Dein Haupt-Mochi, links in der Notch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ it is! Your main Mochi, on the left of the notch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡%@, entonces! Tu Mochi principal, a la izquierda del notch."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Va pour %@ ! C'est ton Mochi principal, à gauche du notch."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तो %@ ही सही! तुम्हारा मुख्य Mochi, नॉच के बाईं ओर।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ jadinya! Mochi utamamu, di kiri notch."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に決定！ノッチの左にいるメインのMochiだよ。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(으)로 결정! 노치 왼쪽에 있는 메인 Mochi예요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, então! Seu Mochi principal, à esquerda do notch."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значит, %@! Твой главный Mochi, слева в вырезе."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เอา %@ นะ! Mochi หลักของคุณ อยู่ทางซ้ายของรอยบาก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ olsun! Ana Mochi'n, çentiğin solunda."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就是 %@ 了！你的主 Mochi，在刘海左侧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就是 %@ 了！你的主 Mochi，在瀏海左側。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
