@@ -41,33 +41,33 @@ enum OnboardingAgents {
             }
         }
         func command(_ name: String) -> Bool { bins.contains { fm.isExecutableFile(atPath: $0 + name) } }
-        // Only what the agent itself leaves: its command, its app, its login or history. Never the
-        // folders Coucou's own hooks create (~/.copilot/hooks, ~/.codex/hooks.json…), so hooks left
-        // from an old test don't make an agent you never installed look installed.
+        // Only the agent itself: its command or its app. Never a folder or a login file: Coucou's own
+        // hooks create ~/.copilot and ~/.codex, a Google sign-in (Antigravity) leaves ~/.gemini
+        // logins, VS Code's Copilot leaves ~/.copilot/config.json, none of which mean the CLI is there.
         let list: [OnboardingAgent] = [
             .init(id: "claude", name: "Claude Code", color: "#D97757", file: "~/.claude/settings.json",
                   found: command("claude") || exists(".claude.json") || exists(".claude/projects"),
                   hooked: HookServer.claudeHooksInstalled()),
             .init(id: "codex", name: "Codex", color: "#2DD4BF", file: "~/.codex/hooks.json",
-                  found: command("codex") || exists("/Applications/Codex.app") || exists(".codex/auth.json") || exists(".codex/sessions"),
+                  found: command("codex") || exists("/Applications/Codex.app"),
                   hooked: HookServer.codexHooksInstalled()),
             .init(id: "gemini", name: "Gemini CLI", color: "#8AB4F8", file: "~/.gemini/settings.json",
-                  found: command("gemini") || exists(".gemini/oauth_creds.json") || exists(".gemini/google_accounts.json"),
+                  found: command("gemini"),
                   hooked: HookServer.geminiHooksInstalled()),
             .init(id: "antigravity", name: "Antigravity", color: "#E879F9", file: "~/.gemini/config/hooks.json",
                   found: exists("/Applications/Antigravity.app") || exists("Applications/Antigravity.app"),
                   hooked: HookServer.agyHooksInstalled()),
             .init(id: "copilot", name: "Copilot CLI", color: "#818CF8", file: "~/.copilot/hooks/coucou.json",
-                  found: command("copilot") || exists(".copilot/config.json") || exists(".copilot/session-state"),
+                  found: command("copilot"),
                   hooked: HookServer.copilotHooksInstalled()),
             .init(id: "muse", name: "Muse Code", color: "#38BDF8", file: "~/.config/muse/settings.json",
                   found: command("muse"),
                   hooked: HookServer.museHooksInstalled()),
             .init(id: "opencode", name: "OpenCode", color: "#4ADE80", file: "~/.config/opencode/plugins/coucou.js",
-                  found: command("opencode") || exists(".local/share/opencode"),
+                  found: command("opencode"),
                   hooked: HookServer.openCodePluginInstalled()),
             .init(id: "amp", name: "Amp", color: "#F59E0B", file: "~/.config/amp/plugins/coucou.ts",
-                  found: command("amp") || exists(".local/share/amp"),
+                  found: command("amp"),
                   hooked: HookServer.ampPluginInstalled()),
             .init(id: "hermes", name: "Hermes", color: "#C084FC", file: "~/.hermes/plugins/coucou/__init__.py",
                   found: command("hermes"),
