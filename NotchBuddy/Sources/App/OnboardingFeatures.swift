@@ -28,8 +28,6 @@ struct OnboardingFeature: Identifiable, Equatable {
                   detail: "onboarding.f.notetaker.detail", color: "#3B9EFF", symbol: "record.circle"),
             .init(id: "voice", title: "OK Coucou", localizedTitle: false, card: "onboarding.f.voice.card",
                   detail: "onboarding.f.voice.detail", color: "#F97316", symbol: "waveform"),
-            .init(id: "mail", title: "Mail", localizedTitle: false, card: "onboarding.f.mail.card",
-                  detail: "onboarding.f.mail.detail", color: "#2F8CFF", symbol: "tray"),
             .init(id: "memory", title: "hub.section.memory", localizedTitle: true, card: "onboarding.f.memory.card",
                   detail: "onboarding.f.memory.detail", color: "#22D3EE", symbol: "brain"),
             .init(id: "mochis", title: "Mochis", localizedTitle: false, card: "onboarding.f.mochis.card",

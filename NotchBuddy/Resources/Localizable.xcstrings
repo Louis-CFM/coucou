@@ -144636,6 +144636,107 @@
           }
         }
       }
+    },
+    "onboarding.pills.intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر حتى أربع حبوب لجهة يمين النوتش. يمكنك تغييرها متى شئت."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নচের ডান পাশের জন্য সর্বোচ্চ চারটি পিল বেছে নাও। যখন খুশি বদলাতে পারবে।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle bis zu vier Pillen für die rechte Seite der Notch. Du kannst sie jederzeit ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick up to four pills for the right of the notch. You can change them anytime."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige hasta cuatro píldoras para la derecha del notch. Puedes cambiarlas cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis jusqu'à quatre pilules pour la droite du notch. Tu pourras les changer quand tu veux."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नॉच के दाईं ओर के लिए चार तक पिल चुनो। इन्हें कभी भी बदल सकते हो।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih hingga empat pil untuk sisi kanan notch. Kamu bisa menggantinya kapan saja."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノッチの右側に置くピルを4つまで選んでね。いつでも変更できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노치 오른쪽에 둘 필을 최대 4개까지 골라 주세요. 언제든 바꿀 수 있어요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha até quatro pílulas para a direita do notch. Você pode trocá-las quando quiser."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбери до четырёх пилюль справа от выреза. Их можно поменять в любой момент."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกได้สูงสุดสี่เม็ดสำหรับด้านขวาของรอยบาก เปลี่ยนได้ทุกเมื่อ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çentiğin sağı için en fazla dört hap seç. İstediğin zaman değiştirebilirsin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为刘海右侧选择最多四个胶囊。你可以随时更改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為瀏海右側選擇最多四個膠囊。你可以隨時更改。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -264,7 +264,7 @@ final class OnboardingStage: ObservableObject {
 
     /// Everyone goes home: the notch widens into the island, Mochi flies up to its place on the
     /// left, and the four hop up one after the other into their square on the right.
-    func goHome(then done: @escaping @MainActor () -> Void) {
+    func goHome(square: [String], then done: @escaping @MainActor () -> Void) {
         notchTarget = Self.homeWidth
         let home = CGRect(x: area.width / 2 - Self.homeWidth / 2, y: -14, width: Self.homeWidth, height: 48)
         let floorY = home.maxY - 3
@@ -276,19 +276,24 @@ final class OnboardingStage: ObservableObject {
         // the square: two columns, two rows, like the pills in the island
         let spots = [CGPoint(x: home.maxX - 58, y: floorY - 14), CGPoint(x: home.maxX - 36, y: floorY - 14),
                      CGPoint(x: home.maxX - 58, y: floorY), CGPoint(x: home.maxX - 36, y: floorY)]
-        // the editors' Mochis first: they take the island's square
-        let isEditor: (Figure) -> Bool = { OnboardingStore.editorIds.contains($0.tag ?? "") }
-        let minis = troupe.filter(isEditor) + troupe.filter { !isEditor($0) }
+        // the four pills' Mochis take the island's square, in the island's order
+        let inSquare: (Figure) -> Bool = { square.contains($0.tag ?? "") }
+        let present = troupe.filter { !$0.leaving }
+        let minis = present.filter(inSquare).sorted { (square.firstIndex(of: $0.tag ?? "") ?? 0) < (square.firstIndex(of: $1.tag ?? "") ?? 0) }
+            + present.filter { !inSquare($0) }
+        let squareCount = present.filter(inSquare).count
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(420))
             for (i, a) in minis.enumerated() {
-                // the four editors take the square; the others slip in behind them
-                let spot = i < spots.count ? spots[i] : CGPoint(x: home.maxX - 47, y: floorY)
+                // the four pills take the square; the others jump into the middle of the notch,
+                // the island itself
+                let inIt = i < squareCount && i < spots.count
+                let spot = inIt ? spots[i] : CGPoint(x: home.midX, y: floorY)
                 // a little hop to take off, then up into the island
                 a.engine.squash()
                 try? await Task.sleep(for: .milliseconds(110))
                 self.jump(a, to: spot, scale: Self.homeMini / a.size)
-                if i >= spots.count { a.leaving = true }
+                if !inIt { a.leaving = true }
                 SoundEngine.shared.play("pop")
                 try? await Task.sleep(for: .milliseconds(240))
             }
@@ -801,6 +806,7 @@ struct OnboardingView: View {
     @State private var showingPreview = false
     @State private var pointingAtOrb = false
     @State private var flowTry = ""
+    @State private var editingKey = false
     @FocusState private var flowFocused: Bool
     /// Where the buttons' foot sits: above the heads of the troupe on the stage.
     static let actionsBottom: CGFloat = OnboardingStore.height - 112 - 100
@@ -814,7 +820,7 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 topBar
                 // on screen 3 the orbs' ring turns around Mochi: the sentence moves down to make room
-                Spacer().frame(height: OnboardingStore.height * (store.step == .features || store.step == .feature ? 0.27 : 0.38)
+                Spacer().frame(height: OnboardingStore.height * (store.step == .pills || store.step == .feature ? 0.27 : 0.38)
                                - 10 + (store.step == .agents ? 46 : 0))
                     .animation(.spring(response: 0.5, dampingFraction: 0.85), value: store.step)
                 OnboardingLine(text: store.line)
@@ -885,7 +891,7 @@ struct OnboardingView: View {
         case .editors: return Color(hex: "#38BDF8")
         case .agents:  return Color(hex: "#3B9EFF")
         case .hooks:   return Color(hex: "#F7B32B")
-        case .features: return Color(hex: "#F472B6")
+        case .pills:    return Color(hex: "#A78BFA")
         case .feature:  return Color(hex: store.currentFeature?.color ?? "#F472B6")
         case .troupe:  return Color(hex: "#34D399")
         }
@@ -925,37 +931,35 @@ struct OnboardingView: View {
         .transition(.opacity)
     }
 
-    /// A feature's card: its Mochi in its outfit, its name, one line; ticked, it lights up.
-    private func featureCard(_ f: OnboardingFeature) -> some View {
-        let on = store.chosenFeatures.contains(f.id)
-        return Button { store.toggleFeature(f.id) } label: {
-            HStack(alignment: .center, spacing: 10) {
-                HubLiveMochi(color: f.color, size: 26, state: .idle,
-                             outfit: OnboardingFeature.outfit(for: f.id), wearsOutfit: true)
-                    .opacity(on ? 1 : 0.55)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: f.name)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(on ? HubTheme.text : Color(hex: "#C7CAD0"))
-                    Text(String(localized: String.LocalizationValue(f.card)))
-                        .font(.system(size: 10.5))
-                        .foregroundColor(HubTheme.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+    /// A pill on screen 5: its colour, its name; chosen, it lights up (four at most).
+    private func pillChip(_ id: String) -> some View {
+        let def = PillCatalog.definition(for: id)
+        let color = def?.color ?? "#F5F6F8"
+        let on = store.chosenPills.contains(id)
+        let full = store.chosenPills.count >= 4 && !on
+        return Button { store.togglePill(id) } label: {
+            HStack(spacing: 7) {
+                Circle().fill(Color(hex: color)).frame(width: 9, height: 9)
+                Text(verbatim: def?.name ?? id)
+                    .font(.system(size: 12, weight: on ? .semibold : .regular))
+                    .foregroundColor(on ? HubTheme.text : Color(hex: "#C7CAD0"))
+                    .lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(on ? Color(hex: f.color) : HubTheme.muted)
+                if on {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(Color(hex: color))
+                }
             }
             .padding(.horizontal, 10)
-            .frame(width: 196, height: 58)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(on ? Color(hex: f.color).opacity(0.12) : HubTheme.card))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(on ? Color(hex: f.color).opacity(0.55) : Color.white.opacity(0.07)))
+            .frame(width: 130, height: 30)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(on ? Color(hex: color).opacity(0.14) : HubTheme.card))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(on ? Color(hex: color).opacity(0.6) : Color.white.opacity(0.07)))
+            .opacity(full ? 0.45 : 1)
             .contentShape(Rectangle())
-            .animation(.easeOut(duration: 0.18), value: on)
+            .animation(.easeOut(duration: 0.16), value: on)
         }
         .buttonStyle(.plain)
     }
@@ -968,6 +972,29 @@ struct OnboardingView: View {
             switch f.id {
             case "flow":
                 permissionRow(String(localized: "onboarding.f.accessibility"), granted: OnboardingPermissions.accessibility)
+                // the key to hold (fn may not work on every keyboard): chosen right here
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "keyboard")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(HubTheme.secondary)
+                        Text(String(localized: "hub.settings.hold"))
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer(minLength: 16)
+                        FlowKeyPicker(editing: $editingKey)
+                    }
+                    .frame(height: 50)
+                    if editingKey {
+                        FlowShortcutEditor(active: editingKey) { _ in
+                            withAnimation(FlowMotion.fold) { editingKey = false }
+                            flowFocused = true
+                        }
+                        .padding(.bottom, 12)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .frame(width: 420)
+                .onboardingField(cornerRadius: 12)
                 TextField(String(format: String(localized: "onboarding.f.flow.try %@"), FlowDictation.shared.key.label),
                           text: $flowTry)
                     .textFieldStyle(.plain)
@@ -992,7 +1019,17 @@ struct OnboardingView: View {
                 EmptyView()
             }
         }
-        .onAppear { flowTry = ""; store.recheckPermissions() }
+        .onAppear {
+            flowTry = ""
+            store.recheckPermissions()
+            // the cursor already in the field: hold the key, speak, and it lands here
+            if f.id == "flow" {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(1000))
+                    flowFocused = true
+                }
+            }
+        }
         // back from System Settings: read the permissions again
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             store.recheckPermissions()
@@ -1093,8 +1130,8 @@ struct OnboardingView: View {
                 .buttonStyle(HubButtonStyle(primary: store.hookPhase == .done))
                 .keyboardShortcut(.defaultAction)
             }
-        case .features:
-            primary(String(localized: "onboarding.next")) { store.confirmFeatures() }
+        case .pills:
+            primary(String(localized: "onboarding.next")) { store.confirmPills() }
         case .feature:
             primary(String(localized: "onboarding.next")) { store.nextFeature() }
         case .troupe:
@@ -1231,11 +1268,11 @@ struct OnboardingView: View {
                     }
                 }
             }
-        case .features:
-            // a card per feature, each with its Mochi in its outfit; ticked, the Mochi joins the stage
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(196), spacing: 10), count: 4), spacing: 10) {
-                ForEach(OnboardingFeature.all) { f in
-                    featureCard(f)
+        case .pills:
+            // every pill you can put on the right of the notch; four at most
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(130), spacing: 8), count: 6), spacing: 8) {
+                ForEach(OnboardingStore.pillOrder, id: \.self) { id in
+                    pillChip(id)
                 }
             }
         case .feature:
