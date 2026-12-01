@@ -401,6 +401,8 @@ private struct HubSidebar: View {
                     .offset(y: -4)
                 Text(verbatim: "Coucou")
                     .font(.system(size: 18, weight: .bold))
+                    .lineLimit(1)
+                    .fixedSize()
                 #if !APPSTORE
                 Spacer(minLength: 6)
                 HubPlansButton(router: router)
