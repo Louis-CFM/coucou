@@ -266,7 +266,21 @@ final class OnboardingStore: ObservableObject {
         }
     }
 
-    func go(_ next: Step) {
+    /// The pages seen, to come back to them (with the feature page that was on screen).
+    private var history: [(step: Step, feature: Int)] = []
+
+    /// « Back »: from screen 3 on, once the page is ready (not in the middle of a transition).
+    var canGoBack: Bool { ready && !history.isEmpty && step != .wake && step != .editors }
+
+    func back() {
+        guard canGoBack, let last = history.popLast() else { return }
+        SoundEngine.shared.play("blip")
+        featureIndex = last.feature
+        go(last.step, remember: false)
+    }
+
+    func go(_ next: Step, remember: Bool = true) {
+        if remember { history.append((step, featureIndex)) }
         // whatever page we leave, and however (Next or Skip), its things go: the pretend card, the
         // spotlight of screen 2, the orbs of screen 3; the page's timers stop
         epoch += 1
@@ -354,6 +368,19 @@ final class OnboardingStore: ObservableObject {
             }
         case .editors:
             stage.placeHero()
+            stage.leadGap = false
+            if !stage.troupe.isEmpty {
+                // back here: the four editors again, in their order, spread out to be dressed
+                for a in stage.troupe where !a.leaving {
+                    if let tag = a.tag, !Self.editorIds.contains(tag) { stage.leave(tag: tag) }
+                }
+                for (i, id) in Self.editorIds.enumerated() where !stage.troupe.contains(where: { $0.tag == id && !$0.leaving }) {
+                    stage.join(color: editorColors[i], slot: i, of: Self.editorIds.count,
+                               gap: OnboardingStage.editorsGap, outfit: editorOutfits[i], tag: id)
+                }
+                stage.order(by: Self.editorIds)
+                stage.regroup(gap: OnboardingStage.editorsGap)
+            }
             say(String(localized: "onboarding.editors.main"))
             let e = epoch
             Task { @MainActor in
@@ -366,10 +393,14 @@ final class OnboardingStore: ObservableObject {
                                    gap: OnboardingStage.editorsGap, outfit: editorOutfits[i], tag: Self.editorIds[i])
                     }
                     try? await Task.sleep(for: .milliseconds(1900))
+                } else {
+                    // back here: the others come down again first
+                    try? await Task.sleep(for: .milliseconds(1400))
                 }
                 guard epoch == e else { return }
-                selectedEditor = 0
-                stage.select(0)
+                // the main one picked last time, under the light
+                selectedEditor = Self.editorIds.firstIndex(of: AppState.shared.mainPillId) ?? 0
+                stage.select(selectedEditor)
                 ready = true
             }
         case .agents:

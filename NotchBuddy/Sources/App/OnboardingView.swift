@@ -182,21 +182,31 @@ final class OnboardingStage: ObservableObject {
     func select(_ i: Int?) {
         selected = i
         if i == nil { spotlight = min(spotlight, 0.6) }
-        guard let i, troupe.indices.contains(i) else { return }
-        hopInPlace(troupe[i])
+        let on = staying
+        guard let i, on.indices.contains(i) else { return }
+        hopInPlace(on[i])
     }
 
     /// A colour or an outfit picked for a Mochi of the troupe: it changes, and is happy about it.
     func dress(_ i: Int, color: String? = nil, outfit: Outfit? = nil) {
-        guard troupe.indices.contains(i) else { return }
-        let e = troupe[i].engine
+        let on = staying
+        guard on.indices.contains(i) else { return }
+        let e = on[i].engine
         if let color { e.bodyColor = cgColorFromHex(color) }
         if let outfit {
             if outfit != .none { e.miniWearsOutfit = true }
             e.setOutfit(outfit, animated: true)
         }
         if let outfit, outfit != .none { e.triggerEmote(.love, duration: 1.2, silent: true) }
-        hopInPlace(troupe[i])
+        hopInPlace(on[i])
+    }
+
+    /// The troupe on the stage, without the ones going back up into the notch.
+    var staying: [Figure] { troupe.filter { !$0.leaving } }
+
+    /// The troupe in this order (the editors' on screen 2, when you come back to it).
+    func order(by ids: [String]) {
+        troupe.sort { (ids.firstIndex(of: $0.tag ?? "") ?? ids.count) < (ids.firstIndex(of: $1.tag ?? "") ?? ids.count) }
     }
 
     private func hopInPlace(_ a: Figure) {
@@ -233,10 +243,10 @@ final class OnboardingStage: ObservableObject {
 
     /// Everyone still on the stage walks (in little hops) to its place in a row that fits them
     /// all, or `total` of them when more are about to come down.
-    func regroup(of total: Int? = nil) {
+    func regroup(of total: Int? = nil, gap: CGFloat? = nil) {
         let staying = troupe.filter { !$0.leaving }
         for (i, a) in staying.enumerated() {
-            let to = slotX(i, of: max(total ?? 0, staying.count))
+            let to = slotX(i, of: max(total ?? 0, staying.count), gap: gap)
             switch a.mode {
             case .resting, .walking: a.walkTo = to; a.mode = .walking
             case .falling, .strolling: a.landX = to
@@ -255,8 +265,9 @@ final class OnboardingStage: ObservableObject {
 
     /// The Mochi of the troupe under a click, if any.
     func troupeIndex(at p: CGPoint) -> Int? {
-        troupe.indices.first { i in
-            let a = troupe[i]
+        let on = staying
+        return on.indices.first { i in
+            let a = on[i]
             let cy = a.y - a.size * 0.45 * a.scale
             return hypot(p.x - a.x, p.y - cy) < a.size * 0.6 * a.scale
         }
@@ -512,7 +523,7 @@ final class OnboardingStage: ObservableObject {
         context.fill(notchPath, with: .color(.black))
         context.stroke(notchPath, with: .color(.white.opacity(0.06)), lineWidth: 1)
 
-        if let i = selected, troupe.indices.contains(i) { drawSpotlight(on: troupe[i], &context) }
+        if let i = selected, staying.indices.contains(i) { drawSpotlight(on: staying[i], &context) }
         for a in troupe.sorted(by: { $0.y < $1.y }) { draw(a, &context) }
         // the agents' orbs turn around Mochi: the ones behind first, then Mochi, then the front
         let placed = orbPlaces()
@@ -1213,6 +1224,18 @@ struct OnboardingView: View {
                     .animation(.spring(response: 0.35, dampingFraction: 0.8), value: store.step)
             }
             Spacer()
+            if store.canGoBack {
+                Button { store.back() } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                        Text("Back")
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(HubTheme.secondary)
+                .padding(.trailing, 14)
+            }
             if store.step != .troupe {
                 Button(String(localized: "onboarding.skip")) { store.skip() }
                     .buttonStyle(.plain)
