@@ -287,10 +287,16 @@ final class OnboardingStore: ObservableObject {
         if step == .hooks && next != .hooks { OnboardingCenter.shared.clearPretendApproval() }
         if next != .editors { stage.select(nil) }
         if next != .agents { stage.clearOrbs() }
-        // the night of the Cloud page ends; the clouds stay under its Mochis if you want it
+        // the sky of the Mochis pages: the sun out on « Tes Mochis », the night on the Cloud page;
+        // anywhere else, both gone and everyone awake
         if step == .cloud && next != .cloud {
             stage.wakeAll()
-            if !wantsCloud { stage.cloudTags = [] }
+            stage.spotTags = []
+            night = false
+        }
+        if next != .mochis && next != .cloud {
+            stage.sunTarget = 0
+            stage.moonTarget = 0
         }
         // the screens with more in them need room: Mochi moves up and gets a little smaller there
         let layout = Self.heroLayout(next)
@@ -530,6 +536,10 @@ final class OnboardingStore: ObservableObject {
         case .mochis:
             stage.placeHero()
             say(String(localized: "onboarding.mochis.intro"))
+            // a sunny day: the sun comes out from behind the notch and goes to the right
+            night = false
+            stage.moonTarget = 0
+            stage.sunTarget = 1
             let e = epoch
             Task { @MainActor in
                 // the ready-made Mochis come from brain; without it (Memory not set up), no page
@@ -541,18 +551,50 @@ final class OnboardingStore: ObservableObject {
             }
         case .cloud:
             stage.placeHero()
-            say(String(localized: "onboarding.cloud.intro"))
-            // night falls: the troupe sleeps, except the Mochis hired here, on their cloud
-            let cloudy = Set(hired.map { "mochi:" + $0 })
-            stage.cloudTags = cloudy
-            stage.sleep(except: cloudy)
+            say("")
+            planReveal = 0
+            cloudChoice = "free"
+            let awake = Set(hired.map { "mochi:" + $0 })
             let e = epoch
+            // the offers, while night falls
             Task { @MainActor in
                 let st = try? await BrainRunner.shared.run(["cloud", "status", "--json"], as: BrainCloudStatus.self)
                 guard epoch == e else { return }
                 cloudPlans = st?.plans ?? []
                 cloudPlan = st?.plan?.plan ?? "free"
+            }
+            Task { @MainActor in
+                // the sun goes back into the notch, the sky darkens
+                stage.sunTarget = 0
+                night = true
+                try? await Task.sleep(for: .milliseconds(700))
+                guard epoch == e else { return }
+                // Mochi dozes off, then the troupe, one by one: all but the Mochis just hired
+                stage.hero.engine.setState(.sleeping, force: true)
+                try? await Task.sleep(for: .milliseconds(600))
+                guard epoch == e else { return }
+                stage.doze(except: awake)
+                try? await Task.sleep(for: .milliseconds(900))
+                guard epoch == e else { return }
+                // the moon rises on the left; the ones still awake get their light
+                stage.moonTarget = 1
+                try? await Task.sleep(for: .milliseconds(800))
+                guard epoch == e else { return }
+                stage.spotTags = awake
+                say(String(localized: "onboarding.cloud.intro"))
+                try? await Task.sleep(for: .milliseconds(700))
+                // then the offers, one card after the other
+                for _ in 0..<40 where cloudPlans.isEmpty {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard epoch == e else { return }
+                }
                 ready = true
+                for i in 1...max(1, cloudPlans.count) {
+                    guard epoch == e else { return }
+                    planReveal = i
+                    SoundEngine.shared.play("tick")
+                    try? await Task.sleep(for: .milliseconds(130))
+                }
             }
         case .troupe:
             stage.placeHero()
@@ -1014,6 +1056,12 @@ final class OnboardingStore: ObservableObject {
 
     @Published private(set) var cloudPlans: [BrainCloudPlan] = []
     @Published private(set) var cloudPlan = "free"
+    /// The offer picked on the page (Free first).
+    @Published var cloudChoice = "free"
+    /// How many offers are on screen (they come in one after the other).
+    @Published private(set) var planReveal = 0
+    /// Night on the Cloud page: the window's sky goes from the day's yellow to violet.
+    @Published private(set) var night = false
     /// « Set up the Cloud »: its page opens once the onboarding is over.
     private(set) var wantsCloud = false
 
@@ -1021,6 +1069,8 @@ final class OnboardingStore: ObservableObject {
     func chooseCloud(_ yes: Bool) {
         guard ready, step == .cloud else { return }
         wantsCloud = yes
+        // Mochi wakes up to answer
+        stage.hero.engine.setState(.idle, force: true)
         stage.hero.engine.squash()
         stage.hero.engine.triggerEmote(.love, duration: 1.2, silent: true)
         SoundEngine.shared.play(yes ? "proud" : "love")

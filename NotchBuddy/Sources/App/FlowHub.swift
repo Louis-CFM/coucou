@@ -10,6 +10,8 @@ enum HubPage: String, CaseIterable, Identifiable {
     case mailOverview
     case memorySearch, memoryGraph, memoryRecurrences, memoryUsage
     case mochisTeam, mochisResults, mochisCloud
+    /// The offers, compared (the lit button at the top of the sidebar).
+    case plans
     // Settings
     case app, general, pills, shortcuts, voice, privacy, devices
     /// Flow's dictation settings (the key, the AI, the permission, the recognition).
@@ -128,6 +130,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return String(localized: "hub.page.mochis-team")
         case .mochisResults:     return String(localized: "hub.page.mochis-results")
         case .mochisCloud:       return String(localized: "hub.page.mochis-cloud")
+        case .plans:             return String(localized: "hub.page.plans")
         case .memoryUsage:       return String(localized: "hub.page.memory-usage")
         case .memorySettings:    return String(localized: "hub.page.memory-settings")
         }
@@ -165,6 +168,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
         case .mochisResults:     return "tray.full"
         case .mochisCloud:       return "cloud"
+        case .plans:             return "sparkles"
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
         }
@@ -349,6 +353,7 @@ struct FlowHubView: View {
         case .mochisTeam:        HubMochisTeamPage(router: router)
         case .mochisResults:     HubMochisResultsPage()
         case .mochisCloud:       HubMochisCloudPage(router: router)
+        case .plans:             HubPlansPage(router: router)
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()
         #endif
@@ -396,6 +401,10 @@ private struct HubSidebar: View {
                     .offset(y: -4)
                 Text(verbatim: "Coucou")
                     .font(.system(size: 18, weight: .bold))
+                #if !APPSTORE
+                Spacer(minLength: 6)
+                HubPlansButton(router: router)
+                #endif
             }
             .padding(.horizontal, 8)
             // Halfway between the window's buttons and "FLOW".
