@@ -183,7 +183,7 @@ final class OnboardingStore: ObservableObject {
 
     /// In the plan's order. The next steps join this list as they are built.
     enum Step: String, CaseIterable {
-        case wake, editors, agents, hooks, features, feature, troupe
+        case wake, editors, agents, hooks, pills, feature, troupe
     }
 
     /// Screen 4's moments: what to plug in, the « try it » card, done.
@@ -208,7 +208,9 @@ final class OnboardingStore: ObservableObject {
     @Published var chosenAgents: Set<String> = []
     /// Screen 4.
     @Published private(set) var hookPhase: HookPhase = .choose
-    /// Screens 5 and 6: the features picked, in the cards' order, and the one on screen.
+    /// Screen 5: the four pills on the right of the notch.
+    @Published private(set) var chosenPills: [String] = []
+    /// Screen 6: a page per feature, and the one on screen.
     @Published private(set) var chosenFeatures: [String] = []
     @Published private(set) var featureIndex = 0
     /// Screen 6's live try: something happened (a dictation typed, Mochi on the desktop…).
@@ -254,7 +256,7 @@ final class OnboardingStore: ObservableObject {
         if step == .hooks && next != .hooks { OnboardingCenter.shared.clearPretendApproval() }
         if step == .agents && next != .agents { stage.clearOrbs() }
         // the features screens need room: Mochi moves up and gets a little smaller there
-        let roomy = next == .features || next == .feature
+        let roomy = next == .pills || next == .feature
         stage.heroRatio = roomy ? 0.27 : 0.38
         stage.heroRestScale = roomy ? 0.7 : 1
         ready = false
@@ -373,28 +375,42 @@ final class OnboardingStore: ObservableObject {
                     ready = true
                 }
             }
-        case .features:
+        case .pills:
             stage.placeHero()
-            say(String(localized: "onboarding.features.intro"))
-            if chosenFeatures.isEmpty {
-                // seen again: what is already in use comes ticked, its Mochi on the stage
-                let on = OnboardingFeature.all.filter { $0.isOn }
-                chosenFeatures = on.map(\.id)
-                for f in on where !stage.troupe.contains(where: { $0.tag == f.id }) {
-                    stage.join(color: f.color, slot: stage.troupe.count, of: stage.troupe.count + 1,
-                               outfit: OnboardingFeature.outfit(for: f.id), tag: f.id)
+            say(String(localized: "onboarding.pills.intro"))
+            if chosenPills.isEmpty {
+                if replay {
+                    // seen again: the pills in the notch now
+                    chosenPills = Self.pillOrder.filter { AppState.shared.activeIntegrations.contains($0) }
+                } else {
+                    // a first launch: the agents watched on screen 3, then the editors dressed on
+                    // screen 2, up to four
+                    let main = AppState.shared.mainPillId
+                    let fromAgents = agents.filter { chosenAgents.contains($0.id) }.map(\.pillId)
+                    var pick: [String] = []
+                    for id in fromAgents + Self.editorIds where id != main && !pick.contains(id)
+                        && Self.pillOrder.contains(id) && pick.count < 4 {
+                        pick.append(id)
+                    }
+                    chosenPills = pick
                 }
-                stage.regroup()
             }
+            syncPillMochis()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(700))
-                guard step == .features else { return }
+                guard step == .pills else { return }
                 ready = true
             }
         case .feature:
             stage.placeHero()
             featureTried = false
             guard let f = currentFeature else { go(.troupe); return }
+            // its Mochi comes down onto the stage, in its outfit
+            if !stage.troupe.contains(where: { $0.tag == f.id }) {
+                stage.join(color: f.color, slot: stage.troupe.count, of: stage.troupe.count + 1,
+                           outfit: OnboardingFeature.outfit(for: f.id), tag: f.id)
+                stage.regroup()
+            }
             let line = f.id == "flow"
                 ? String(format: String(localized: String.LocalizationValue(f.detail)), FlowDictation.shared.key.label)
                 : String(localized: String.LocalizationValue(f.detail))
@@ -501,7 +517,7 @@ final class OnboardingStore: ObservableObject {
         guard ready, step == .agents else { return }
         // nothing to plug in and nothing plugged in: no « try it » to show
         let watched = agents.filter { chosenAgents.contains($0.id) }
-        go(watched.isEmpty ? .features : .hooks)
+        go(watched.isEmpty ? .pills : .hooks)
     }
 
     // MARK: Screen 4: plug them in, then try it
@@ -544,7 +560,7 @@ final class OnboardingStore: ObservableObject {
 
     func plugLater() {
         guard step == .hooks else { return }
-        go(.features)
+        go(.pills)
     }
 
     /// Plugged in: Mochi puts its crown on, and a request comes down from the real notch.
@@ -587,34 +603,58 @@ final class OnboardingStore: ObservableObject {
 
     func leaveHooks() {
         guard step == .hooks else { return }
-        go(.features)
+        go(.pills)
     }
 
-    // MARK: Screen 5: what you want from Coucou
+    // MARK: Screen 5: the four pills on the right of the notch
 
-    func toggleFeature(_ id: String) {
-        guard ready, step == .features, let f = OnboardingFeature.all.first(where: { $0.id == id }) else { return }
-        if let i = chosenFeatures.firstIndex(of: id) {
-            // unticked: its Mochi hops back up into the notch
-            chosenFeatures.remove(at: i)
-            stage.leave(tag: id)
+    /// The pills you can put there, in the catalog's order (the main one stays on the left).
+    static var pillOrder: [String] {
+        PillCatalog.available.filter { !$0.comingSoon }.map(\.id)
+    }
+
+    func togglePill(_ id: String) {
+        guard ready, step == .pills else { return }
+        if let i = chosenPills.firstIndex(of: id) {
+            chosenPills.remove(at: i)
             stage.hero.engine.triggerEmote(.surprised, duration: 0.5, silent: true)
         } else {
-            // ticked: its Mochi comes down onto the stage, in its outfit
-            let order = OnboardingFeature.all.map(\.id)
-            chosenFeatures.append(id)
-            chosenFeatures.sort { (order.firstIndex(of: $0) ?? 0) < (order.firstIndex(of: $1) ?? 0) }
-            stage.join(color: f.color, slot: stage.troupe.count, of: stage.troupe.count + 1,
-                       outfit: OnboardingFeature.outfit(for: id), tag: id)
-            stage.regroup()
+            guard chosenPills.count < 4 else {
+                // full: Mochi shakes its head
+                stage.hero.engine.triggerEmote(.annoyed, duration: 0.8, silent: true)
+                return
+            }
+            chosenPills.append(id)
+            chosenPills.sort { (Self.pillOrder.firstIndex(of: $0) ?? 0) < (Self.pillOrder.firstIndex(of: $1) ?? 0) }
             stage.hero.engine.squash()
         }
+        syncPillMochis()
     }
 
-    func confirmFeatures() {
-        guard ready, step == .features else { return }
+    /// The stage shows the pills chosen: the others hop back up, the new ones come down.
+    private func syncPillMochis() {
+        // the main pill (on the left of the notch) is never one of the four: its Mochi stays
+        let pillIds = Set(PillCatalog.all.map(\.id)).subtracting([AppState.shared.mainPillId])
+        for a in stage.troupe where !a.leaving {
+            if let tag = a.tag, pillIds.contains(tag), !chosenPills.contains(tag) { stage.leave(tag: tag) }
+        }
+        for id in chosenPills where !stage.troupe.contains(where: { $0.tag == id && !$0.leaving }) {
+            let color = PillCatalog.definition(for: id)?.color ?? "#F5F6F8"
+            stage.join(color: color, slot: stage.troupe.count, of: stage.troupe.count + 1,
+                       outfit: AppState.shared.pillOutfit(for: id), tag: id)
+        }
+        stage.regroup()
+    }
+
+    func confirmPills() {
+        guard ready, step == .pills else { return }
+        let state = AppState.shared
+        for id in state.activeIntegrations where !chosenPills.contains(id) { state.toggleIntegration(id) }
+        for id in chosenPills where !state.activeIntegrations.contains(id) { state.toggleIntegration(id) }
+        // then a page for each feature, one after the other
+        chosenFeatures = OnboardingFeature.all.map(\.id)
         featureIndex = 0
-        if chosenFeatures.isEmpty { go(.troupe) } else { go(.feature) }
+        go(chosenFeatures.isEmpty ? .troupe : .feature)
     }
 
     // MARK: Screen 6: one short screen per feature picked
@@ -725,7 +765,7 @@ final class OnboardingStore: ObservableObject {
             try? await Task.sleep(for: .milliseconds(650))
             SoundEngine.shared.play("close")
             // everyone goes home to the island, then the window closes
-            stage.goHome { [weak self] in
+            stage.goHome(square: chosenPills.isEmpty ? Self.pillOrder.filter { AppState.shared.activeIntegrations.contains($0) } : chosenPills) { [weak self] in
                 self?.onClose()
             }
         }
