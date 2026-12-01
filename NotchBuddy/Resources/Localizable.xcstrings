@@ -140603,97 +140603,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تم الربط! جرّب: انقر على «السماح» في النوتش."
+            "value" : "تم الربط! هكذا يبدو الأمر عندما يطلب منك وكيل شيئًا. جرّب: انقر على «السماح» في النوتش."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "যুক্ত হয়েছে! চেষ্টা করুন: নচে «অনুমতি দিন»-এ ক্লিক করুন।"
+            "value" : "যুক্ত হয়েছে! কোনো এজেন্ট কিছু চাইলে এমন দেখায়। চেষ্টা করুন: নচে «অনুমতি দিন»-এ ক্লিক করুন।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verbunden! Probier's aus: Klick im Notch auf Zulassen."
+            "value" : "Verbunden! So sieht es aus, wenn ein Agent dich etwas fragt. Probier's aus: Klick im Notch auf Zulassen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plugged in! Try it: click Allow in the notch."
+            "value" : "Plugged in! Here's what it looks like when an agent asks you something. Try it: click Allow in the notch."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Conectado! Pruébalo: haz clic en Permitir en el notch."
+            "value" : "¡Conectado! Así se ve cuando un agente te pide algo. Pruébalo: haz clic en Permitir en el notch."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Branché ! Essaie : clique sur Autoriser dans le notch."
+            "value" : "Branché ! Voilà à quoi ça ressemble quand un agent te demande quelque chose. Essaie : clique sur Autoriser dans le notch."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "जुड़ गया! आज़माइए: नॉच में «अनुमति दें» पर क्लिक करें।"
+            "value" : "जुड़ गया! जब कोई एजेंट कुछ पूछता है तो ऐसा दिखता है। आज़माइए: नॉच में «अनुमति दें» पर क्लिक करें।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Terhubung! Coba: klik Izinkan di notch."
+            "value" : "Terhubung! Beginilah tampilannya saat agen meminta sesuatu. Coba: klik Izinkan di notch."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "つながったよ！試してみて：ノッチで「許可」をクリック。"
+            "value" : "つながったよ！エージェントが何か聞いてくるとこんな感じ。試してみて：ノッチで「許可」をクリック。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "연결됐어! 해 봐: 노치에서 허용을 눌러."
+            "value" : "연결됐어! 에이전트가 뭔가 물으면 이렇게 보여. 해 봐: 노치에서 허용을 눌러."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conectado! Experimente: clique em Permitir no notch."
+            "value" : "Conectado! É assim que fica quando um agente te pede algo. Experimente: clique em Permitir no notch."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Подключено! Попробуй: нажми «Разрешить» в вырезе."
+            "value" : "Подключено! Вот как это выглядит, когда агент что-то спрашивает. Попробуй: нажми «Разрешить» в вырезе."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เชื่อมต่อแล้ว! ลองดู: คลิกอนุญาตที่รอยบาก"
+            "value" : "เชื่อมต่อแล้ว! นี่คือหน้าตาเวลาเอเจนต์ขออะไรคุณ ลองดู: คลิกอนุญาตที่รอยบาก"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bağlandı! Dene: çentikte İzin ver'e tıkla."
+            "value" : "Bağlandı! Bir ajan senden bir şey istediğinde böyle görünür. Dene: çentikte İzin ver'e tıkla."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接好了！试试：在刘海里点「允许」。"
+            "value" : "接好了！代理向你请求时就是这样。试试：在刘海里点「允许」。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接好了！試試：在瀏海裡點「允許」。"
+            "value" : "接好了！代理向你請求時就是這樣。試試：在瀏海裡點「允許」。"
           }
         }
       }
@@ -140704,97 +140704,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هذا هو Coucou: وكلاؤك يسألون، وأنت تجيب من هنا."
+            "value" : "ممتاز. في المرة القادمة سيكون طلبًا حقيقيًا من وكيلك، هنا بالضبط."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এটাই Coucou: তোমার এজেন্টরা জিজ্ঞেস করে, তুমি এখান থেকে উত্তর দাও।"
+            "value" : "দারুণ। পরের বার এটা তোমার এজেন্টের আসল অনুরোধ হবে, ঠিক এখানে।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das ist Coucou: Deine Agenten fragen, du antwortest von hier."
+            "value" : "Perfekt. Nächstes Mal ist es eine echte Anfrage deines Agenten, genau hier."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That's Coucou: your agents ask, you answer from here."
+            "value" : "Perfect. Next time it'll be a real request from your agent, right here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eso es Coucou: tus agentes preguntan, tú respondes desde aquí."
+            "value" : "Perfecto. La próxima vez será una petición real de tu agente, justo aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C'est ça, Coucou : tes agents demandent, tu réponds d'ici."
+            "value" : "Parfait. La prochaine fois, ce sera une vraie demande de ton agent, juste ici."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यही है Coucou: आपके एजेंट पूछते हैं, आप यहीं से जवाब देते हैं।"
+            "value" : "बढ़िया। अगली बार यह आपके एजेंट का असली अनुरोध होगा, यहीं।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Itulah Coucou: agenmu bertanya, kamu menjawab dari sini."
+            "value" : "Sempurna. Lain kali itu permintaan asli dari agenmu, tepat di sini."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これが Coucou：エージェントが聞いて、きみはここから答える。"
+            "value" : "完璧。次はきみのエージェントからの本物のリクエストが、ここに来るよ。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이게 Coucou야: 에이전트가 묻고, 너는 여기서 답해."
+            "value" : "완벽해. 다음엔 네 에이전트의 진짜 요청이 바로 여기 올 거야."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isso é o Coucou: seus agentes perguntam, você responde daqui."
+            "value" : "Perfeito. Da próxima vez será um pedido real do seu agente, bem aqui."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вот это и есть Coucou: агенты спрашивают, ты отвечаешь отсюда."
+            "value" : "Отлично. В следующий раз это будет настоящий запрос от твоего агента, прямо здесь."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "นี่แหละ Coucou: เอเจนต์ถาม คุณตอบจากตรงนี้"
+            "value" : "เยี่ยม ครั้งหน้าจะเป็นคำขอจริงจากเอเจนต์ของคุณ ตรงนี้เลย"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İşte Coucou: ajanların sorar, sen buradan cevaplarsın."
+            "value" : "Mükemmel. Bir dahaki sefere ajanından gerçek bir istek olacak, tam burada."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这就是 Coucou：代理来问，你在这里回答。"
+            "value" : "完美。下次就是你的代理发来的真实请求，就在这里。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這就是 Coucou：代理來問，你在這裡回答。"
+            "value" : "完美。下次就是你的代理發來的真實請求，就在這裡。"
           }
         }
       }
@@ -141108,97 +141108,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مربوطة بالفعل: %@. جرّب: انقر على «السماح» في النوتش."
+            "value" : "مربوطة بالفعل: %@. هكذا يبدو الأمر عندما يطلب أحدها شيئًا. جرّب: انقر على «السماح» في النوتش."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আগেই যুক্ত: %@। চেষ্টা করুন: নচে «অনুমতি দিন»-এ ক্লিক করুন।"
+            "value" : "আগেই যুক্ত: %@। এদের কেউ কিছু চাইলে এমন দেখায়। চেষ্টা করুন: নচে «অনুমতি দিন»-এ ক্লিক করুন।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schon verbunden: %@. Probier's aus: Klick im Notch auf Zulassen."
+            "value" : "Schon verbunden: %@. So sieht es aus, wenn einer dich etwas fragt. Probier's aus: Klick im Notch auf Zulassen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Already plugged in: %@. Try it: click Allow in the notch."
+            "value" : "Already plugged in: %@. Here's what it looks like when one asks you something. Try it: click Allow in the notch."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya conectados: %@. Pruébalo: haz clic en Permitir en el notch."
+            "value" : "Ya conectados: %@. Así se ve cuando uno te pide algo. Pruébalo: haz clic en Permitir en el notch."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déjà branchés : %@. Essaie : clique sur Autoriser dans le notch."
+            "value" : "Déjà branchés : %@. Voilà à quoi ça ressemble quand l'un d'eux te demande quelque chose. Essaie : clique sur Autoriser dans le notch."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "पहले से जुड़े हैं: %@। आज़माइए: नॉच में «अनुमति दें» पर क्लिक करें।"
+            "value" : "पहले से जुड़े हैं: %@। जब इनमें से कोई कुछ पूछता है तो ऐसा दिखता है। आज़माइए: नॉच में «अनुमति दें» पर क्लिक करें।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sudah terhubung: %@. Coba: klik Izinkan di notch."
+            "value" : "Sudah terhubung: %@. Beginilah tampilannya saat salah satunya meminta sesuatu. Coba: klik Izinkan di notch."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "もうつながってるよ：%@。試してみて：ノッチで「許可」をクリック。"
+            "value" : "もうつながってるよ：%@。何か聞いてくるとこんな感じ。試してみて：ノッチで「許可」をクリック。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이미 연결됨: %@. 해 봐: 노치에서 허용을 눌러."
+            "value" : "이미 연결됨: %@. 뭔가 물으면 이렇게 보여. 해 봐: 노치에서 허용을 눌러."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Já conectados: %@. Experimente: clique em Permitir no notch."
+            "value" : "Já conectados: %@. É assim que fica quando um deles te pede algo. Experimente: clique em Permitir no notch."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Уже подключены: %@. Попробуй: нажми «Разрешить» в вырезе."
+            "value" : "Уже подключены: %@. Вот как это выглядит, когда один из них что-то спрашивает. Попробуй: нажми «Разрешить» в вырезе."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เชื่อมต่ออยู่แล้ว: %@ ลองดู: คลิกอนุญาตที่รอยบาก"
+            "value" : "เชื่อมต่ออยู่แล้ว: %@ นี่คือหน้าตาเวลามีตัวไหนขออะไรคุณ ลองดู: คลิกอนุญาตที่รอยบาก"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zaten bağlı: %@. Dene: çentikte İzin ver'e tıkla."
+            "value" : "Zaten bağlı: %@. Biri senden bir şey istediğinde böyle görünür. Dene: çentikte İzin ver'e tıkla."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已经接好了：%@。试试：在刘海里点「允许」。"
+            "value" : "已经接好了：%@。它们向你请求时就是这样。试试：在刘海里点「允许」。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已經接好了：%@。試試：在瀏海裡點「允許」。"
+            "value" : "已經接好了：%@。它們向你請求時就是這樣。試試：在瀏海裡點「允許」。"
           }
         }
       }
@@ -141401,6 +141401,612 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未接入"
+          }
+        }
+      }
+    },
+    "onboarding.agents.absent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير مثبّت"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ইনস্টল নেই"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht installiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not installed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no instalado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pas installé"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इंस्टॉल नहीं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "belum terpasang"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未インストール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설치 안 됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não instalado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не установлен"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ติดตั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kurulu değil"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未安装"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未安裝"
+          }
+        }
+      }
+    },
+    "onboarding.agents.ready-for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ليس على جهاز Mac لديك بعد. سأستعد له: بمجرد تثبيته سيظهر في النوتش."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ এখনও তোমার Mac-এ নেই। আমি তৈরি থাকছি: ইনস্টল করলেই এটা নচে দেখা যাবে।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist noch nicht auf deinem Mac. Ich mache mich bereit: Sobald du es installierst, erscheint es im Notch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ isn't on your Mac yet. I'll get ready for it: once you install it, it shows up in the notch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aún no está en tu Mac. Me preparo: en cuanto lo instales, aparecerá en el notch."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'est pas encore sur ton Mac. Je me prépare pour lui : dès que tu l'installes, il apparaît dans le notch."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ अभी आपके Mac पर नहीं है। मैं तैयार हो जाता हूँ: इंस्टॉल करते ही यह नॉच में दिखेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ belum ada di Mac-mu. Aku bersiap: begitu kamu memasangnya, ia muncul di notch."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はまだ Mac にないよ。準備しておくね：インストールしたらノッチに出てくるよ。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@은(는) 아직 네 Mac에 없어. 준비해 둘게: 설치하면 바로 노치에 나타나."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ainda não está no seu Mac. Vou me preparar: assim que você instalar, ele aparece no notch."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ещё нет на твоём Mac. Я подготовлюсь: как только установишь, он появится в вырезе."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ยังไม่มีใน Mac ของคุณ ฉันจะเตรียมไว้: พอติดตั้งแล้วจะขึ้นที่รอยบาก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ henüz Mac'inde yok. Hazırlanıyorum: kurduğun anda çentikte görünür."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 还没装在你的 Mac 上。我先准备好：一装好它就会出现在刘海里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 還沒裝在你的 Mac 上。我先準備好：一裝好它就會出現在瀏海裡。"
+          }
+        }
+      }
+    },
+    "onboarding.hooks.now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل الآن"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এখনই কাজ করবে"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "funktioniert sofort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "works now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "funciona ya"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "marche tout de suite"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी काम करेगा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "langsung jalan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すぐ使える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바로 작동"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "funciona agora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "работает сразу"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้ได้ทันที"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hemen çalışır"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "马上可用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "馬上可用"
+          }
+        }
+      }
+    },
+    "onboarding.hooks.when-installed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد التثبيت"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ইনস্টল হলে"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sobald installiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "once installed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una vez instalado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "une fois installé"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इंस्टॉल होने पर"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "setelah terpasang"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール後"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설치 후"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "quando instalado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "после установки"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อติดตั้งแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kurulunca"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝後"
+          }
+        }
+      }
+    },
+    "onboarding.hooks.explain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لكل واحد، يضيف Coucou ملفًا صغيرًا إلى إعداداته. يخبر Coucou فقط بما يفعله الوكيل: لا يلمس شيفرتك أبدًا ولا يرسل شيئًا إلى الإنترنت. يمكنك إزالته متى شئت من الإعدادات › الوكلاء."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতিটির জন্য Coucou তার সেটিংসে একটা ছোট ফাইল যোগ করে। এটা শুধু Coucou-কে জানায় এজেন্ট কী করছে: তোমার কোড কখনো ছোঁয় না, ইন্টারনেটে কিছু পাঠায় না। যেকোনো সময় সেটিংস › এজেন্ট থেকে সরাতে পারবে।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für jeden fügt Coucou eine kleine Datei zu seinen Einstellungen hinzu. Sie sagt Coucou nur, was der Agent tut: Sie fasst deinen Code nie an und sendet nichts ins Internet. Du kannst sie jederzeit in Einstellungen › Agenten entfernen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For each one, Coucou adds a small file to its settings. It only tells Coucou what the agent is doing: it never touches your code and sends nothing online. You can remove it anytime in Settings › Agents."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cada uno, Coucou añade un pequeño archivo a sus ajustes. Solo le dice a Coucou qué hace el agente: nunca toca tu código ni envía nada a Internet. Puedes quitarlo cuando quieras en Ajustes › Agentes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour chacun, Coucou ajoute un petit fichier à ses réglages. Il dit juste à Coucou ce que fait l'agent : il ne touche jamais à ton code et n'envoie rien sur Internet. Tu peux l'enlever quand tu veux dans Réglages › Agents."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर एक के लिए, Coucou उसकी सेटिंग्स में एक छोटी फ़ाइल जोड़ता है। यह सिर्फ़ Coucou को बताती है कि एजेंट क्या कर रहा है: यह आपके कोड को कभी नहीं छूती और इंटरनेट पर कुछ नहीं भेजती। इसे कभी भी सेटिंग्स › एजेंट में हटा सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untuk tiap agen, Coucou menambahkan file kecil ke pengaturannya. File itu hanya memberi tahu Coucou apa yang dilakukan agen: tidak pernah menyentuh kodemu dan tidak mengirim apa pun ke internet. Kamu bisa menghapusnya kapan saja di Pengaturan › Agen."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それぞれの設定に、Coucou が小さなファイルを足すよ。エージェントが何をしているかを Coucou に伝えるだけ：コードには触れないし、ネットには何も送らない。設定 › エージェントからいつでも外せるよ。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "각각의 설정에 Coucou가 작은 파일을 하나 추가해. 에이전트가 뭘 하는지 Coucou에 알려 줄 뿐이야: 네 코드는 절대 건드리지 않고 인터넷으로 아무것도 보내지 않아. 설정 › 에이전트에서 언제든 지울 수 있어."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cada um, o Coucou adiciona um pequeno arquivo às configurações dele. Ele só diz ao Coucou o que o agente está fazendo: nunca mexe no seu código e não envia nada para a internet. Você pode removê-lo quando quiser em Ajustes › Agentes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для каждого Coucou добавляет небольшой файл в его настройки. Он только сообщает Coucou, что делает агент: никогда не трогает твой код и ничего не отправляет в интернет. Убрать его можно в любой момент в Настройках › Агенты."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สำหรับแต่ละตัว Coucou จะเพิ่มไฟล์เล็กๆ ในการตั้งค่าของมัน ไฟล์นี้แค่บอก Coucou ว่าเอเจนต์ทำอะไรอยู่ ไม่แตะโค้ดของคุณและไม่ส่งอะไรออนไลน์ ลบได้ทุกเมื่อที่การตั้งค่า › เอเจนต์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her biri için Coucou ayarlarına küçük bir dosya ekler. Yalnızca ajanın ne yaptığını Coucou'ya söyler: kodunuza asla dokunmaz ve internete hiçbir şey göndermez. İstediğin zaman Ayarlar › Ajanlar'dan kaldırabilirsin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对每一个，Coucou 都会在它的设置里加一个小文件。它只告诉 Coucou 代理在做什么：从不碰你的代码，也不向网上发送任何东西。随时可以在设置 › 代理中移除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對每一個，Coucou 都會在它的設定裡加一個小檔案。它只告訴 Coucou 代理在做什麼：從不碰你的程式碼，也不向網路傳送任何東西。隨時可以在設定 › 代理中移除。"
+          }
+        }
+      }
+    },
+    "onboarding.hooks.code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الشيفرة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কোড দেখুন"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See the code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver el código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir le code"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोड देखें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lihat kodenya"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードを見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver o código"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Посмотреть код"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูโค้ด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodu gör"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看代码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看程式碼"
           }
         }
       }
