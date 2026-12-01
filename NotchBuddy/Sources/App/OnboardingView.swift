@@ -597,10 +597,18 @@ final class OnboardingStage: ObservableObject {
         let sphere = Path(ellipseIn: rect)
         let deep = Self.tint(o.orb.color, -0.18), mid = Self.tint(o.orb.color, 0.12), pale = Self.tint(o.orb.color, 0.62)
         // a faint glow of its colour
-        // a faint glow of its colour, brighter and wider under the pointer
-        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -r * (0.55 + 0.45 * h), dy: -r * (0.55 + 0.45 * h))),
-                 with: .radialGradient(Gradient(colors: [Color(hex: o.orb.color).opacity(0.28 + 0.4 * h), .clear]),
-                                       center: c, startRadius: r * 0.8, endRadius: r * (1.55 + 0.45 * h)))
+        // a soft glow of its colour that fades out slowly (no edge), a little stronger under the pointer
+        let glow = Color(hex: o.orb.color)
+        let peak = 0.2 + 0.16 * h
+        var g = ctx
+        g.addFilter(.blur(radius: r * 0.22))
+        g.fill(Path(ellipseIn: rect.insetBy(dx: -r * 0.9, dy: -r * 0.9)),
+               with: .radialGradient(Gradient(stops: [
+                    .init(color: glow.opacity(peak), location: 0.48),
+                    .init(color: glow.opacity(peak * 0.55), location: 0.62),
+                    .init(color: glow.opacity(peak * 0.2), location: 0.8),
+                    .init(color: glow.opacity(0), location: 1)]),
+                                     center: c, startRadius: 0, endRadius: r * 1.9))
         ctx.drawLayer { l in
             l.clip(to: sphere)
             // the sky turns a little: the band tilts and rises and falls
