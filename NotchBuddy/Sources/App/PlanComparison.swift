@@ -353,8 +353,10 @@ struct PlansPageContent: View {
     private var faq: some View {
         VStack(spacing: 8) {
             ForEach(1...5, id: \.self) { i in
-                PlanQuestion(question: String(localized: String.LocalizationValue("plans.q\(i)")),
-                             answer: String(localized: String.LocalizationValue("plans.a\(i)")))
+                // the key is built as a plain String: an interpolation inside LocalizationValue
+                // becomes the format key "plans.q%lld", which isn't in the catalog
+                PlanQuestion(question: String(localized: String.LocalizationValue("plans.q" + String(i))),
+                             answer: String(localized: String.LocalizationValue("plans.a" + String(i))))
             }
         }
     }
