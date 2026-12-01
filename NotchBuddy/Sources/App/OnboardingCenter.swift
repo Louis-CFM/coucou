@@ -183,7 +183,7 @@ final class OnboardingStore: ObservableObject {
 
     /// In the plan's order. The next steps join this list as they are built.
     enum Step: String, CaseIterable {
-        case wake, editors, agents, hooks, pills, feature, troupe
+        case wake, editors, agents, hooks, pills, services, feature, troupe
     }
 
     /// Screen 4's moments: what to plug in, the « try it » card, done.
@@ -260,7 +260,7 @@ final class OnboardingStore: ObservableObject {
         switch step {
         case .pills:   return (0.24, 0.62)
         // the feature pages: a mockup beside what to do, so Mochi waits small at the top
-        case .feature: return (0.19, 0.48)
+        case .feature, .services: return (0.19, 0.48)
         case .hooks:           return (0.32, 0.85)
         default:               return (0.38, 1)
         }
@@ -304,6 +304,8 @@ final class OnboardingStore: ObservableObject {
         case .pills:
             // the pills stay as they are in the notch
             chosenPills = Self.pillOrder.filter { AppState.shared.activeIntegrations.contains($0) }
+            afterPills()
+        case .services:
             startFeatures()
         case .feature:
             advanceFeature()
@@ -462,6 +464,14 @@ final class OnboardingStore: ObservableObject {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(900))
                 guard step == .pills else { return }
+                ready = true
+            }
+        case .services:
+            stage.placeHero()
+            say(String(localized: "onboarding.services.intro"))
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                guard step == .services else { return }
                 ready = true
             }
         case .feature:
@@ -704,6 +714,92 @@ final class OnboardingStore: ObservableObject {
         let state = AppState.shared
         for id in state.activeIntegrations where !chosenPills.contains(id) { state.toggleIntegration(id) }
         for id in chosenPills where !state.activeIntegrations.contains(id) { state.toggleIntegration(id) }
+        afterPills()
+    }
+
+    /// The pills chosen that need a key get their page; otherwise straight to the features.
+    private func afterPills() {
+        servicesToConnect.isEmpty ? startFeatures() : go(.services)
+    }
+
+    // MARK: Screen 5b: connect the pills that need a key
+
+    /// A pill that needs a key (or two) to work: where they go in the Keychain, and where to get them.
+    struct Service {
+        struct Field { let key: String; let placeholder: String; let secure: Bool }
+        let pill: String
+        let fields: [Field]
+        let url: String?
+    }
+
+    nonisolated static let services: [String: Service] = {
+        func one(_ pill: String, _ key: String, _ placeholder: String, _ url: String?) -> Service {
+            Service(pill: pill, fields: [.init(key: key, placeholder: placeholder, secure: true)], url: url)
+        }
+        let list: [Service] = [
+            one("integration_github", "github-token", "Personal Access Token", "https://github.com/settings/tokens"),
+            one("integration_vercel", "vercel-token", "Token", "https://vercel.com/account/tokens"),
+            one("integration_stripe", "stripe-api-key", "Secret key  (sk_live_… or sk_test_…)", "https://dashboard.stripe.com/apikeys"),
+            one("integration_notion", "notion-api-key", "Integration token  (secret_…)", "https://www.notion.so/my-integrations"),
+            one("integration_calcom", "calcom-api-key", "API key  (cal_live_…)", "https://app.cal.com/settings/developer/api-keys"),
+            Service(pill: "integration_resend", fields: [
+                .init(key: "resend-api-key", placeholder: "API key  (re_…)", secure: true),
+                .init(key: "resend-from", placeholder: "From address  (you@yourdomain.com)", secure: false),
+            ], url: "https://resend.com/api-keys"),
+            Service(pill: "integration_n8n", fields: [
+                .init(key: "n8n-url", placeholder: "Instance URL  (https://…)", secure: false),
+                .init(key: "n8n-api-key", placeholder: "API key", secure: true),
+            ], url: nil),
+            one("ai_anthropic", "anthropic-api-key", "API key", "https://console.anthropic.com/settings/keys"),
+            one("ai_openai", "openai-api-key", "API key", "https://platform.openai.com/api-keys"),
+            one("ai_google", "google-api-key", "API key", "https://aistudio.google.com/apikey"),
+        ]
+        return Dictionary(uniqueKeysWithValues: list.map { ($0.pill, $0) })
+    }()
+
+    /// The pills chosen on screen 5 that need a key, in their order.
+    var servicesToConnect: [Service] { chosenPills.compactMap { Self.services[$0] } }
+
+    /// What is typed in the fields, until « Connect ».
+    @Published var serviceDrafts: [String: String] = [:]
+    /// Read again after a key is saved.
+    @Published private(set) var serviceTick = 0
+
+    func isConnected(_ s: Service) -> Bool {
+        _ = serviceTick
+        return s.fields.allSatisfy { !(KeychainStore.shared.get($0.key) ?? "").isEmpty }
+    }
+
+    /// « Connect »: the keys go to the Keychain, the pill's Mochi is happy.
+    func connect(_ s: Service) {
+        guard step == .services else { return }
+        let values = s.fields.map { (serviceDrafts[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard !values.contains(where: \.isEmpty) else {
+            stage.hero.engine.triggerEmote(.annoyed, duration: 0.8, silent: true)
+            SoundEngine.shared.play("error")
+            return
+        }
+        for (f, v) in zip(s.fields, values) {
+            KeychainStore.shared.set(f.key, value: v)
+            serviceDrafts[f.key] = nil
+        }
+        if s.pill == "integration_github" {
+            // as Settings does when the token changes
+            AppState.shared.githubPulse = nil
+            AppState.shared.githubActivity = nil
+            GithubPoller.shared.triggerPulseNow()
+            GithubPoller.shared.refreshActivityIfStale()
+        }
+        serviceTick += 1
+        stage.celebrate(tag: s.pill)
+        stage.hero.engine.triggerEmote(.proud, duration: 1.4, silent: true)
+        SoundEngine.shared.play("proud")
+        let name = PillCatalog.definition(for: s.pill)?.name ?? s.pill
+        say(String(format: String(localized: "onboarding.services.done %@"), name))
+    }
+
+    func leaveServices() {
+        guard ready, step == .services else { return }
         startFeatures()
     }
 
