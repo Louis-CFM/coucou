@@ -30,30 +30,48 @@ enum OnboardingAgents {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser.path
         func exists(_ path: String) -> Bool { fm.fileExists(atPath: path.hasPrefix("/") ? path : home + "/" + path) }
-        /// A command in one of the places installers put them (a Mac app does not see the shell's PATH).
-        func command(_ name: String) -> Bool {
-            ["/opt/homebrew/bin/", "/usr/local/bin/", home + "/.local/bin/", home + "/.npm-global/bin/", home + "/.bun/bin/"]
-                .contains { fm.isExecutableFile(atPath: $0 + name) }
+        // A command in one of the places installers put them (a Mac app does not see the shell's
+        // PATH), node version managers included.
+        var bins = ["/opt/homebrew/bin/", "/usr/local/bin/", home + "/.local/bin/", home + "/.npm-global/bin/",
+                    home + "/.bun/bin/", home + "/.volta/bin/", home + "/.claude/local/"]
+        for manager in [".nvm/versions/node", ".fnm/node-versions"] {
+            let root = home + "/" + manager
+            for v in (try? fm.contentsOfDirectory(atPath: root)) ?? [] {
+                bins.append(root + "/" + v + (manager.hasPrefix(".fnm") ? "/installation/bin/" : "/bin/"))
+            }
         }
+        func command(_ name: String) -> Bool { bins.contains { fm.isExecutableFile(atPath: $0 + name) } }
+        // Only what the agent itself leaves: its command, its app, its login or history. Never the
+        // folders Coucou's own hooks create (~/.copilot/hooks, ~/.codex/hooks.json…), so hooks left
+        // from an old test don't make an agent you never installed look installed.
         let list: [OnboardingAgent] = [
             .init(id: "claude", name: "Claude Code", color: "#D97757", file: "~/.claude/settings.json",
-                  found: exists(".claude") || command("claude"), hooked: HookServer.claudeHooksInstalled()),
+                  found: command("claude") || exists(".claude.json") || exists(".claude/projects"),
+                  hooked: HookServer.claudeHooksInstalled()),
             .init(id: "codex", name: "Codex", color: "#2DD4BF", file: "~/.codex/hooks.json",
-                  found: exists(".codex") || command("codex"), hooked: HookServer.codexHooksInstalled()),
+                  found: command("codex") || exists("/Applications/Codex.app") || exists(".codex/auth.json") || exists(".codex/sessions"),
+                  hooked: HookServer.codexHooksInstalled()),
             .init(id: "gemini", name: "Gemini CLI", color: "#8AB4F8", file: "~/.gemini/settings.json",
-                  found: exists(".gemini/settings.json") || command("gemini"), hooked: HookServer.geminiHooksInstalled()),
+                  found: command("gemini") || exists(".gemini/oauth_creds.json") || exists(".gemini/google_accounts.json"),
+                  hooked: HookServer.geminiHooksInstalled()),
             .init(id: "antigravity", name: "Antigravity", color: "#E879F9", file: "~/.gemini/config/hooks.json",
-                  found: exists("/Applications/Antigravity.app") || exists(".gemini/antigravity"), hooked: HookServer.agyHooksInstalled()),
+                  found: exists("/Applications/Antigravity.app") || exists("Applications/Antigravity.app"),
+                  hooked: HookServer.agyHooksInstalled()),
             .init(id: "copilot", name: "Copilot CLI", color: "#818CF8", file: "~/.copilot/hooks/coucou.json",
-                  found: exists(".copilot") || command("copilot"), hooked: HookServer.copilotHooksInstalled()),
+                  found: command("copilot") || exists(".copilot/config.json") || exists(".copilot/session-state"),
+                  hooked: HookServer.copilotHooksInstalled()),
             .init(id: "muse", name: "Muse Code", color: "#38BDF8", file: "~/.config/muse/settings.json",
-                  found: exists(".config/muse") || command("muse"), hooked: HookServer.museHooksInstalled()),
+                  found: command("muse"),
+                  hooked: HookServer.museHooksInstalled()),
             .init(id: "opencode", name: "OpenCode", color: "#4ADE80", file: "~/.config/opencode/plugins/coucou.js",
-                  found: exists(".config/opencode") || command("opencode"), hooked: HookServer.openCodePluginInstalled()),
+                  found: command("opencode") || exists(".local/share/opencode"),
+                  hooked: HookServer.openCodePluginInstalled()),
             .init(id: "amp", name: "Amp", color: "#F59E0B", file: "~/.config/amp/plugins/coucou.ts",
-                  found: exists(".config/amp") || command("amp"), hooked: HookServer.ampPluginInstalled()),
+                  found: command("amp") || exists(".local/share/amp"),
+                  hooked: HookServer.ampPluginInstalled()),
             .init(id: "hermes", name: "Hermes", color: "#C084FC", file: "~/.hermes/plugins/coucou/__init__.py",
-                  found: exists(".hermes") || command("hermes"), hooked: HookServer.hermesPluginInstalled()),
+                  found: command("hermes"),
+                  hooked: HookServer.hermesPluginInstalled()),
         ]
         // found first, in this order; the others after
         return list.filter(\.found) + list.filter { !$0.found }
