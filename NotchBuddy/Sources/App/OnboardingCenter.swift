@@ -240,6 +240,7 @@ final class OnboardingStore: ObservableObject {
 
     func go(_ next: Step) {
         if step == .hooks && next != .hooks { OnboardingCenter.shared.clearPretendApproval() }
+        if step == .agents && next != .agents { stage.clearOrbs() }
         ready = false
         step = next
         UserDefaults.standard.set(next.rawValue, forKey: OnboardingCenter.stepKey)
@@ -304,12 +305,14 @@ final class OnboardingStore: ObservableObject {
             agents = list
             revealed = 0
             chosenAgents = Set(list.filter(\.found).map(\.id))
+            stage.removeOrbs()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1400))
-                // the ones found appear one by one, and Mochi is surprised by each
+                // the ones found come out of Mochi one by one, as orbs that turn around it
                 for agent in list where agent.found {
                     guard step == .agents else { return }
                     revealed += 1
+                    stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: true)
                     stage.hero.engine.triggerEmote(.surprised, duration: 0.45, silent: true)
                     SoundEngine.shared.play("pop")
                     try? await Task.sleep(for: .milliseconds(420))
@@ -318,7 +321,8 @@ final class OnboardingStore: ObservableObject {
                 revealed = list.count
                 stage.hero.engine.setState(.idle, force: true)
                 if list.contains(where: \.found) {
-                    stage.hero.engine.triggerEmote(.happy, duration: 1.4, silent: true)
+                    stage.hero.engine.squash()
+                    stage.hero.engine.triggerEmote(.wink, duration: 1.2, silent: true)
                     say(String(localized: "onboarding.agents.found"))
                 } else {
                     stage.hero.engine.setState(.dizzy, force: true)
@@ -421,11 +425,13 @@ final class OnboardingStore: ObservableObject {
         guard ready, step == .agents, agents.first(where: { $0.id == id })?.found == true else { return }
         if chosenAgents.contains(id) {
             chosenAgents.remove(id)
+            stage.setOrb(id, on: false)
             stage.hero.engine.triggerEmote(.surprised, duration: 0.6, silent: true)
             SoundEngine.shared.play("blip")
         } else {
             chosenAgents.insert(id)
-            stage.hero.engine.triggerEmote(.happy, duration: 1.0, silent: true)
+            stage.setOrb(id, on: true)
+            stage.hero.engine.squash()
             SoundEngine.shared.play("pop")
         }
     }

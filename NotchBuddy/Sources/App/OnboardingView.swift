@@ -119,7 +119,6 @@ final class OnboardingStage: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(1100))
                 self.hero.engine.setState(.idle, force: true)
                 self.hero.engine.squash()
-                self.hero.engine.triggerEmote(.happy, duration: 1.2, silent: true)
                 landed()
             }
         }
@@ -168,8 +167,9 @@ final class OnboardingStage: ObservableObject {
         a.pauseUntil = CACurrentMediaTime() + 0.15
     }
 
-    /// The one you are dressing: a ring on the floor under it.
+    /// The one you are dressing: a stage light on it.
     private(set) var selected: Int?
+    private var spotlight: CGFloat = 0
 
     func select(_ i: Int?) {
         selected = i
@@ -186,7 +186,7 @@ final class OnboardingStage: ObservableObject {
             if outfit != .none { e.miniWearsOutfit = true }
             e.setOutfit(outfit, animated: true)
         }
-        e.triggerEmote(outfit != nil && outfit != Outfit.none ? .love : .happy, duration: 1.2, silent: true)
+        if let outfit, outfit != .none { e.triggerEmote(.love, duration: 1.2, silent: true) }
         hopInPlace(troupe[i])
     }
 
@@ -222,7 +222,6 @@ final class OnboardingStage: ObservableObject {
         Task { @MainActor in
             for a in all {
                 a.engine.squash()
-                if a === hero { a.engine.triggerEmote(.happy, duration: 1.4, silent: true) }
                 if a.mode == .resting {
                     a.mode = .falling
                     a.bounced = true
@@ -315,6 +314,11 @@ final class OnboardingStage: ObservableObject {
         let dt = CGFloat(min(0.05, max(0, now - last)))
         last = now
         notchWidth += (notchTarget - notchWidth) * min(1, dt * 5)
+        orbTurn += dt * 0.32
+        for i in orbs.indices where orbs[i].appear < 1 { orbs[i].appear = min(1, orbs[i].appear + dt * 1.8) }
+        orbsFade += ((orbsFadingOut ? 0 : 1) - orbsFade) * min(1, dt * 4)
+        if orbsFade < 0.02 && !orbs.isEmpty && orbsFadingOut { orbs.removeAll() }
+        spotlight += ((selected == nil ? 0 : 1) - spotlight) * min(1, dt * 6)
         for a in [hero] + troupe {
             MochiFrameClock.advance(a.engine)
             move(a, dt: dt, now: now)
@@ -431,14 +435,141 @@ final class OnboardingStage: ObservableObject {
         context.fill(notchPath, with: .color(.black))
         context.stroke(notchPath, with: .color(.white.opacity(0.06)), lineWidth: 1)
 
-        if let i = selected, troupe.indices.contains(i) {
-            let a = troupe[i]
-            let ring = CGRect(x: a.x - a.size * 0.5, y: floor - a.size * 0.13, width: a.size, height: a.size * 0.2)
-            context.fill(Path(ellipseIn: ring), with: .color(.white.opacity(0.1)))
-            context.stroke(Path(ellipseIn: ring), with: .color(.white.opacity(0.45)), lineWidth: 1.5)
-        }
+        if let i = selected, troupe.indices.contains(i) { drawSpotlight(on: troupe[i], &context) }
         for a in troupe.sorted(by: { $0.y < $1.y }) { draw(a, &context) }
+        // the agents' orbs turn around Mochi: the ones behind first, then Mochi, then the front
+        let placed = orbPlaces()
+        for o in placed where o.depth < 0.5 { drawOrb(o, &context) }
         draw(hero, &context)
+        for o in placed where o.depth >= 0.5 { drawOrb(o, &context) }
+    }
+
+    /// The one you are dressing: a stage light from above, its pool of light on the floor.
+    private func drawSpotlight(on a: Figure, _ context: inout GraphicsContext) {
+        let k = spotlight
+        guard k > 0.01 else { return }
+        let poolW = a.size * 1.5, poolH = a.size * 0.32
+        let top = floor - 230
+        var beam = Path()
+        beam.move(to: CGPoint(x: a.x - 12, y: top))
+        beam.addLine(to: CGPoint(x: a.x + 12, y: top))
+        beam.addLine(to: CGPoint(x: a.x + poolW / 2, y: floor))
+        beam.addLine(to: CGPoint(x: a.x - poolW / 2, y: floor))
+        beam.closeSubpath()
+        var l = context
+        l.addFilter(.blur(radius: 6))
+        l.fill(beam, with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(0.16 * k)]),
+                                           startPoint: CGPoint(x: a.x, y: top), endPoint: CGPoint(x: a.x, y: floor)))
+        let pool = CGRect(x: a.x - poolW / 2, y: floor - poolH / 2 - 2, width: poolW, height: poolH)
+        l.fill(Path(ellipseIn: pool), with: .radialGradient(Gradient(colors: [.white.opacity(0.42 * k), .white.opacity(0.12 * k), .white.opacity(0)]),
+                                                            center: CGPoint(x: pool.midX, y: pool.midY),
+                                                            startRadius: 0, endRadius: poolW / 2))
+    }
+
+    // MARK: The agents' orbs (screen 3)
+
+    struct Orb {
+        let id: String
+        let name: String
+        let color: String
+        var on: Bool
+        var appear: CGFloat = 0
+        let born: Double
+    }
+
+    private(set) var orbs: [Orb] = []
+    private var orbTurn: CGFloat = 0
+    private var orbsFade: CGFloat = 1
+
+    /// An agent found: its orb comes out of Mochi onto the ring.
+    func addOrb(id: String, name: String, color: String, on: Bool) {
+        orbsFadingOut = false
+        orbsFade = 1
+        orbs.append(Orb(id: id, name: name, color: color, on: on, born: CACurrentMediaTime()))
+    }
+
+    func setOrb(_ id: String, on: Bool) {
+        guard let i = orbs.firstIndex(where: { $0.id == id }) else { return }
+        orbs[i].on = on
+    }
+
+    private var orbsFadingOut = false
+    func clearOrbs() { orbsFadingOut = true }
+    func removeOrbs() { orbs.removeAll(); orbsFadingOut = false }
+
+    /// The ring grows with the number of orbs: two turn close together, nine on a wide circle.
+    private var ringRadius: CGFloat { orbs.isEmpty ? 0 : 118 + CGFloat(orbs.count - 1) * 24 }
+    private var ringCenter: CGPoint { CGPoint(x: area.width / 2, y: heroFeet - Self.heroSize * 0.45) }
+
+    struct OrbPlace { let orb: Orb; let at: CGPoint; let radius: CGFloat; let depth: CGFloat }
+
+    /// Where each orb is now: on a tilted ring around Mochi, smaller and dimmer at the back.
+    private func orbPlaces() -> [OrbPlace] {
+        guard !orbs.isEmpty, orbsFade > 0.01 else { return [] }
+        let n = CGFloat(orbs.count)
+        let rx = ringRadius, ry = ringRadius * 0.24
+        let c = ringCenter
+        return orbs.enumerated().map { i, o in
+            let a = orbTurn + CGFloat(i) * 2 * .pi / n
+            // out of Mochi and onto the ring as it appears
+            let k = 1 - pow(1 - o.appear, 3)
+            let x = c.x + cos(a) * rx * k
+            let y = c.y + sin(a) * ry * k
+            let depth = (sin(a) + 1) / 2
+            return OrbPlace(orb: o, at: CGPoint(x: x, y: y), radius: 23 * (0.72 + 0.28 * depth) * k, depth: depth)
+        }
+    }
+
+    /// The orb under a click, if any (front ones first).
+    func orbID(at p: CGPoint) -> String? {
+        orbPlaces().sorted { $0.depth > $1.depth }.first { hypot($0.at.x - p.x, $0.at.y - p.y) < $0.radius * 1.2 }?.orb.id
+    }
+
+    /// An AI orb: a glow, a lit sphere of the agent's colour with soft clouds drifting inside.
+    private func drawOrb(_ o: OrbPlace, _ context: inout GraphicsContext) {
+        let r = o.radius
+        guard r > 1 else { return }
+        let c = o.at
+        let t = CGFloat(CACurrentMediaTime() - o.orb.born)
+        var ctx = context
+        ctx.opacity = Double(orbsFade * (o.orb.on ? 1 : 0.32) * (0.55 + 0.45 * o.depth))
+        let base = Color(hex: o.orb.color)
+        let rect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+        // glow
+        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -r * 0.7, dy: -r * 0.7)),
+                 with: .radialGradient(Gradient(colors: [base.opacity(o.orb.on ? 0.42 : 0.12), base.opacity(0)]),
+                                       center: c, startRadius: r * 0.5, endRadius: r * 1.7))
+        let sphere = Path(ellipseIn: rect)
+        ctx.drawLayer { l in
+            l.clip(to: sphere)
+            l.fill(sphere, with: .radialGradient(Gradient(colors: [Self.tint(o.orb.color, 0.55), base, Self.tint(o.orb.color, -0.45)]),
+                                                 center: CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.45),
+                                                 startRadius: 0, endRadius: r * 2.1))
+            l.addFilter(.blur(radius: r * 0.3))
+            for k in 0..<3 {
+                let ph = t * (0.5 + CGFloat(k) * 0.17) + CGFloat(k) * 2.1
+                let bc = CGPoint(x: c.x + cos(ph) * r * 0.42, y: c.y + sin(ph * 1.3) * r * 0.36)
+                l.fill(Path(ellipseIn: CGRect(x: bc.x - r * 0.58, y: bc.y - r * 0.36, width: r * 1.16, height: r * 0.72)),
+                       with: .color(.white.opacity(k == 0 ? 0.6 : 0.35)))
+            }
+        }
+        ctx.stroke(sphere, with: .color(.white.opacity(0.16)), lineWidth: 1)
+        // its name under it
+        if r > 12 {
+            ctx.draw(Text(verbatim: o.orb.name)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white.opacity(o.orb.on ? 0.85 : 0.45)),
+                     at: CGPoint(x: c.x, y: c.y + r + 11))
+        }
+    }
+
+    /// A colour lighter (k > 0) or darker (k < 0).
+    private static func tint(_ hex: String, _ k: CGFloat) -> Color {
+        var v: UInt64 = 0
+        Scanner(string: hex.replacingOccurrences(of: "#", with: "")).scanHexInt64(&v)
+        let comp = [CGFloat((v >> 16) & 0xFF), CGFloat((v >> 8) & 0xFF), CGFloat(v & 0xFF)].map { $0 / 255 }
+        let mixed = comp.map { k >= 0 ? $0 + (1 - $0) * k : $0 * (1 + k) }
+        return Color(red: Double(mixed[0]), green: Double(mixed[1]), blue: Double(mixed[2]))
     }
 
     private func draw(_ a: Figure, _ context: inout GraphicsContext) {
@@ -458,13 +589,20 @@ final class OnboardingStage: ObservableObject {
         c.translateBy(x: a.x - w / 2, y: a.y - w * 0.92 - lift)
         let box = CGSize(width: w, height: w)
         let e = a.engine
-        if e.outfit != .none && (e.miniWearsOutfit || !e.isMini) {
-            e.drawOutfitBehind(context: c, size: box)
-            e.draw(context: c, size: box)
-            e.drawOutfitFront(context: c, size: box)
-        } else {
-            e.draw(context: c, size: box)
+        // as in the notch: hands, outfit, body, and the badge and particles on top (the
+        // searching dots, the hearts, the stars)
+        var body = c
+        if e.outfit != .none && e.outfitPresence > 0.05 && abs(e.roll) > 0.001 {
+            let center = e.bodyCenter(size: box)
+            body.translateBy(x: center.x, y: center.y)
+            body.rotate(by: .radians(e.roll))
+            body.translateBy(x: -center.x, y: -center.y)
         }
+        e.drawHandsBehind(context: body, size: box)
+        if e.outfit != .none && (e.miniWearsOutfit || !e.isMini) { e.drawOutfitBehind(context: body, size: box) }
+        e.draw(context: body, size: box)
+        if e.outfit != .none && (e.miniWearsOutfit || !e.isMini) { e.drawOutfitFront(context: body, size: box) }
+        e.drawHandsAndExtras(context: c, size: box)
     }
 }
 
@@ -498,9 +636,12 @@ struct OnboardingView: View {
             HubHeroBackdrop(color: accent, light: light, cornerRadius: 0)
             OnboardingStageCanvas(stage: store.stage)
             if store.step == .editors && store.ready { editorNames }
+            if showingPreview { previewPanel }
             VStack(spacing: 0) {
                 topBar
-                Spacer().frame(height: OnboardingStore.height * 0.38 - 10)
+                // on screen 3 the orbs' ring turns around Mochi: the sentence moves down to make room
+                Spacer().frame(height: OnboardingStore.height * 0.38 - 10 + (store.step == .agents ? 46 : 0))
+                    .animation(.spring(response: 0.5, dampingFraction: 0.85), value: store.step)
                 OnboardingLine(text: store.line)
                     .frame(maxWidth: 560)
                     .frame(height: 64, alignment: .top)
@@ -530,6 +671,8 @@ struct OnboardingView: View {
         .simultaneousGesture(SpatialTapGesture().onEnded { tap in
             if store.step == .editors, store.ready, let i = store.stage.troupeIndex(at: tap.location) {
                 store.selectEditor(i)
+            } else if store.step == .agents, store.ready, let id = store.stage.orbID(at: tap.location) {
+                store.toggleAgent(id)
             } else {
                 _ = store.stage.poke(at: tap.location)
             }
@@ -547,27 +690,38 @@ struct OnboardingView: View {
         }
     }
 
-    /// An agent found on the Mac: its colour, its name, and whether Mochi watches it.
-    private func agentChip(_ agent: OnboardingAgent) -> some View {
-        let on = store.chosenAgents.contains(agent.id)
-        return Button { store.toggleAgent(agent.id) } label: {
-            HStack(spacing: 9) {
-                Circle().fill(Color(hex: agent.color)).frame(width: 9, height: 9)
-                Text(verbatim: agent.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(on ? HubTheme.text : HubTheme.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(on ? HubTheme.accent : HubTheme.muted)
+    /// « See exactly what changes »: every file as it will be written, in Coucou's dark card.
+    private var previewPanel: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+                .onTapGesture { showingPreview = false }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text(String(localized: "onboarding.hooks.see"))
+                        .font(.system(size: 14, weight: .semibold))
+                    Spacer()
+                    Button(String(localized: "Close")) { showingPreview = false }
+                        .buttonStyle(HubButtonStyle())
+                        .keyboardShortcut(.cancelAction)
+                }
+                ScrollView {
+                    Text(verbatim: previewText.isEmpty ? "—" : previewText)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(HubTheme.body)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                }
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(HubTheme.window))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.07)))
             }
-            .padding(.horizontal, 12)
-            .frame(width: 178, height: 38)
-            .onboardingField(cornerRadius: 10, focused: on)
-            .contentShape(Rectangle())
+            .padding(18)
+            .frame(width: 640, height: 440)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(HubTheme.card))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
         }
-        .buttonStyle(.plain)
+        .frame(width: OnboardingStore.width, height: OnboardingStore.height)
+        .transition(.opacity)
     }
 
     /// The editors' names under their Mochis: a click picks the one you dress.
@@ -692,17 +846,12 @@ struct OnboardingView: View {
             }
         case .agents:
             VStack(spacing: 14) {
-                let found = store.agents.filter(\.found)
                 let missing = store.agents.filter { !$0.found }
-                // the ones found, as they appear: a chip each, ticked to be watched
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(178), spacing: 10), count: min(4, max(1, found.count))),
-                          spacing: 10) {
-                    ForEach(Array(found.prefix(store.revealed).enumerated()), id: \.element.id) { _, agent in
-                        agentChip(agent)
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
-                    }
+                if store.revealed > 0 && store.ready {
+                    Text(String(localized: "onboarding.agents.tap"))
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.secondary)
                 }
-                .animation(.spring(response: 0.4, dampingFraction: 0.75), value: store.revealed)
                 if !missing.isEmpty {
                     Text(String(localized: "onboarding.agents.missing") + " · " + missing.map(\.name).joined(separator: ", "))
                         .font(.system(size: 11.5))
@@ -748,16 +897,6 @@ struct OnboardingView: View {
                     .buttonStyle(.plain)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(HubTheme.accent)
-                    .popover(isPresented: $showingPreview, arrowEdge: .bottom) {
-                        ScrollView {
-                            Text(verbatim: previewText)
-                                .font(.system(size: 11, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(14)
-                        }
-                        .frame(width: 560, height: 360)
-                    }
                     HStack(spacing: 10) {
                         Button {
                             store.plugLater()
