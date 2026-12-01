@@ -223,6 +223,8 @@ final class OnboardingStore: ObservableObject {
         return OnboardingFeature.all.first { $0.id == chosenFeatures[featureIndex] }
     }
     @Published private(set) var hookError: String?
+    /// Goes up at every page change: a page's timers check it, so none acts on the next page.
+    private var epoch = 0
     let stage = OnboardingStage()
     let resumed: Bool
     let replay: Bool
@@ -263,8 +265,12 @@ final class OnboardingStore: ObservableObject {
     }
 
     func go(_ next: Step) {
+        // whatever page we leave, and however (Next or Skip), its things go: the pretend card, the
+        // spotlight of screen 2, the orbs of screen 3; the page's timers stop
+        epoch += 1
         if step == .hooks && next != .hooks { OnboardingCenter.shared.clearPretendApproval() }
-        if step == .agents && next != .agents { stage.clearOrbs() }
+        if next != .editors { stage.select(nil) }
+        if next != .agents { stage.clearOrbs() }
         // the screens with more in them need room: Mochi moves up and gets a little smaller there
         let layout = Self.heroLayout(next)
         stage.heroRatio = layout.ratio
@@ -345,18 +351,19 @@ final class OnboardingStore: ObservableObject {
         case .editors:
             stage.placeHero()
             say(String(localized: "onboarding.editors.main"))
+            let e = epoch
             Task { @MainActor in
                 // one after the other, from the right of the notch, spread out to be dressed
                 if stage.troupe.isEmpty {
                     for i in Self.editorIds.indices {
                         try? await Task.sleep(for: .milliseconds(i == 0 ? 600 : 620))
-                        guard step == .editors else { return }
+                        guard epoch == e else { return }
                         stage.join(color: editorColors[i], slot: i, of: Self.editorIds.count,
                                    gap: OnboardingStage.editorsGap, outfit: editorOutfits[i], tag: Self.editorIds[i])
                     }
                     try? await Task.sleep(for: .milliseconds(1900))
                 }
-                guard step == .editors else { return }
+                guard epoch == e else { return }
                 selectedEditor = 0
                 stage.select(0)
                 ready = true
@@ -375,12 +382,13 @@ final class OnboardingStore: ObservableObject {
             // off, for you to pick
             chosenAgents = Set(list.filter { $0.found && $0.hooked }.map(\.id))
             stage.removeOrbs()
+            let e = epoch
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1400))
                 // every agent comes out of Mochi, one by one, as an orb that turns around it: lit if
                 // Coucou is plugged into it, misty otherwise
                 for agent in list {
-                    guard step == .agents else { return }
+                    guard epoch == e else { return }
                     revealed += 1
                     stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: agent.hooked && agent.found,
                                  plugged: agent.hooked, installed: agent.found)
@@ -388,7 +396,7 @@ final class OnboardingStore: ObservableObject {
                     SoundEngine.shared.play(agent.hooked ? "pop" : "tick")
                     try? await Task.sleep(for: .milliseconds(300))
                 }
-                guard step == .agents else { return }
+                guard epoch == e else { return }
                 revealed = list.count
                 stage.hero.engine.setState(.idle, force: true)
                 if list.contains(where: \.found) {

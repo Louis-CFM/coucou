@@ -181,6 +181,7 @@ final class OnboardingStage: ObservableObject {
 
     func select(_ i: Int?) {
         selected = i
+        if i == nil { spotlight = min(spotlight, 0.6) }
         guard let i, troupe.indices.contains(i) else { return }
         hopInPlace(troupe[i])
     }
@@ -595,6 +596,8 @@ final class OnboardingStage: ObservableObject {
     /// Leaving the screen: the orbs swirl back into Mochi one after the other.
     func clearOrbs() {
         let list = orbs.map(\.id)
+        guard !list.isEmpty else { return }
+        hoveredOrb = nil
         Task { @MainActor in
             for id in list.reversed() {
                 if let i = orbs.firstIndex(where: { $0.id == id }) { orbs[i].outTarget = 0 }
@@ -603,6 +606,9 @@ final class OnboardingStage: ObservableObject {
             try? await Task.sleep(for: .milliseconds(450))
             hero.engine.squash()
             SoundEngine.shared.play("gulp")
+            // back inside Mochi: gone for good, and the ring with them
+            orbs.removeAll { list.contains($0.id) }
+            if orbs.isEmpty { ringNow = 0 }
         }
     }
 
