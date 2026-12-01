@@ -33,12 +33,12 @@ final class OnboardingCenter: NSObject, NSWindowDelegate {
 
     /// Shows it in the island, like a real request. False if a real one is on screen.
     @discardableResult
-    func showPretendApproval() -> Bool {
+    func showPretendApproval(pill: String? = nil) -> Bool {
         let s = AppState.shared
         guard !HookServer.shared.hasRealPendingApproval, s.pendingApproval == nil else { return false }
         SoundEngine.shared.play("approval")
         s.pendingApproval = ApprovalInfo(sessionId: Self.pretendSession, tool: "Bash", command: "echo \"Coucou!\"",
-                                         inputKey: #"{"command":"echo \"Coucou!\""}"#, pillId: s.mainPillId,
+                                         inputKey: #"{"command":"echo \"Coucou!\""}"#, pillId: pill ?? s.mainPillId,
                                          projectName: "Coucou")
         s.isPinned = true
         NotificationCenter.default.post(name: .hookExpand, object: IslandView.approval)
@@ -314,7 +314,7 @@ final class OnboardingStore: ObservableObject {
                 for agent in list where agent.found {
                     guard step == .agents else { return }
                     revealed += 1
-                    stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: true)
+                    stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: true, plugged: agent.hooked)
                     stage.hero.engine.triggerEmote(.surprised, duration: 0.45, silent: true)
                     SoundEngine.shared.play("pop")
                     try? await Task.sleep(for: .milliseconds(420))
@@ -340,7 +340,10 @@ final class OnboardingStore: ObservableObject {
             hookError = nil
             if agentsToPlug.isEmpty {
                 // already plugged in: straight to the « try it »
-                crownAndTry(String(localized: "onboarding.hooks.already"))
+                // say which: the user may not remember plugging them in
+                let names = agents.filter { chosenAgents.contains($0.id) }.map(\.name)
+                crownAndTry(String(format: String(localized: "onboarding.hooks.already %@"),
+                                   ListFormatter.localizedString(byJoining: names)))
             } else {
                 hookPhase = .choose
                 say(String(localized: "onboarding.hooks.intro"))
@@ -499,7 +502,9 @@ final class OnboardingStore: ObservableObject {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1300))
             guard step == .hooks else { return }
-            if !OnboardingCenter.shared.showPretendApproval() {
+            // the card comes from the first agent chosen, under its own pill
+            let first = agents.first { chosenAgents.contains($0.id) && $0.hooked }
+            if !OnboardingCenter.shared.showPretendApproval(pill: first.flatMap { $0.id == "claude" ? nil : $0.pillId }) {
                 // a real request is on screen: no pretend one on top of it
                 hookPhase = .done
                 say(String(localized: "onboarding.hooks.done"))

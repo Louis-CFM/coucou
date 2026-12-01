@@ -225,7 +225,7 @@ final class OnboardingStage: ObservableObject {
                 if a.mode == .resting {
                     a.mode = .falling
                     a.bounced = true
-                    a.vy = -520
+                    a.vy = -400
                 }
                 try? await Task.sleep(for: .milliseconds(70))
             }
@@ -470,6 +470,8 @@ final class OnboardingStage: ObservableObject {
         let name: String
         let color: String
         var on: Bool
+        /// Coucou is already plugged into it (said under its name).
+        var plugged = false
         /// Where it sits on the ring (radians), easing to its share of the ring as others arrive.
         var slot: CGFloat
         var slotTarget: CGFloat
@@ -502,11 +504,11 @@ final class OnboardingStage: ObservableObject {
     private var ringNow: CGFloat = 0
 
     /// An agent found: its orb swirls out of Mochi onto the ring; the others make room.
-    func addOrb(id: String, name: String, color: String, on: Bool) {
+    func addOrb(id: String, name: String, color: String, on: Bool, plugged: Bool = false) {
         let n = CGFloat(orbs.count + 1)
         for i in orbs.indices { orbs[i].slotTarget = CGFloat(i) * 2 * .pi / n }
         let slot = CGFloat(orbs.count) * 2 * .pi / n
-        orbs.append(Orb(id: id, name: name, color: color, on: on, slot: slot, slotTarget: slot,
+        orbs.append(Orb(id: id, name: name, color: color, on: on, plugged: plugged, slot: slot, slotTarget: slot,
                         seed: CGFloat.random(in: 0...(2 * .pi)), born: CACurrentMediaTime()))
         hero.engine.squash()
     }
@@ -653,6 +655,12 @@ final class OnboardingStage: ObservableObject {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.white.opacity(0.85)),
                      at: CGPoint(x: c.x, y: c.y + r + 11))
+            if o.orb.plugged {
+                ctx.draw(Text(String(localized: "onboarding.agents.plugged"))
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundColor(Color(hex: "#34D399").opacity(0.9)),
+                         at: CGPoint(x: c.x, y: c.y + r + 24))
+            }
         }
     }
 
@@ -724,7 +732,7 @@ struct OnboardingView: View {
     @State private var showingPreview = false
     @State private var pointingAtOrb = false
     /// Where the buttons' foot sits: above the heads of the troupe on the stage.
-    static let actionsBottom: CGFloat = OnboardingStore.height - 112 - 70
+    static let actionsBottom: CGFloat = OnboardingStore.height - 112 - 100
     @State private var previewText = ""
 
     var body: some View {
@@ -745,15 +753,17 @@ struct OnboardingView: View {
                     .opacity(store.ready ? 1 : 0)
                     .offset(y: store.ready ? 0 : 8)
                     .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
-                Spacer(minLength: 20)
-                // the buttons, low, just above the troupe on the stage
-                actions
-                    .opacity(store.ready ? 1 : 0)
-                    .offset(y: store.ready ? 0 : 8)
-                    .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
-                    .padding(.bottom, OnboardingStore.height - Self.actionsBottom)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 32)
+            .frame(width: OnboardingStore.width, height: OnboardingStore.height, alignment: .top)
+            // the buttons, at a fixed height just above the troupe: what appears above them never
+            // moves the page
+            actions
+                .opacity(store.ready ? 1 : 0)
+                .offset(y: store.ready ? 0 : 8)
+                .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
+                .position(x: OnboardingStore.width / 2, y: Self.actionsBottom - 18)
             // on top of everything, the sentence and the buttons included
             if showingPreview { previewPanel }
         }
@@ -996,11 +1006,10 @@ struct OnboardingView: View {
         case .agents:
             VStack(spacing: 14) {
                 let missing = store.agents.filter { !$0.found }
-                if store.revealed > 0 && store.ready {
-                    Text(String(localized: "onboarding.agents.tap"))
-                        .font(.system(size: 12))
-                        .foregroundColor(HubTheme.secondary)
-                }
+                Text(String(localized: "onboarding.agents.tap"))
+                    .font(.system(size: 12))
+                    .foregroundColor(HubTheme.secondary)
+                    .opacity(store.revealed > 0 ? 1 : 0)
                 if !missing.isEmpty {
                     Text(String(localized: "onboarding.agents.missing") + " · " + missing.map(\.name).joined(separator: ", "))
                         .font(.system(size: 11.5))

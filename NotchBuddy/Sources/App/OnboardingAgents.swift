@@ -13,6 +13,10 @@ struct OnboardingAgent: Identifiable, Equatable {
     let color: String
     /// The file Coucou writes, as shown to you.
     let file: String
+    /// Its pill in the island (the « try it » card comes under it).
+    var pillId: String {
+        id == "claude" ? "integration_claude" : "agent_" + id
+    }
     /// Somewhere on this Mac (its folder, its app or its command).
     var found: Bool
     /// Coucou is already plugged in.
