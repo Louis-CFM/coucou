@@ -252,13 +252,23 @@ final class OnboardingStore: ObservableObject {
 
     var steps: [Step] { Step.allCases }
 
+    /// Where Mochi stands (a share of the window's height) and how big, screen by screen: higher
+    /// and smaller where there is more under it, so the buttons stay clear of the troupe.
+    nonisolated static func heroLayout(_ step: Step) -> (ratio: CGFloat, scale: CGFloat) {
+        switch step {
+        case .pills, .feature: return (0.24, 0.62)
+        case .hooks:           return (0.32, 0.85)
+        default:               return (0.38, 1)
+        }
+    }
+
     func go(_ next: Step) {
         if step == .hooks && next != .hooks { OnboardingCenter.shared.clearPretendApproval() }
         if step == .agents && next != .agents { stage.clearOrbs() }
-        // the features screens need room: Mochi moves up and gets a little smaller there
-        let roomy = next == .pills || next == .feature
-        stage.heroRatio = roomy ? 0.27 : 0.38
-        stage.heroRestScale = roomy ? 0.7 : 1
+        // the screens with more in them need room: Mochi moves up and gets a little smaller there
+        let layout = Self.heroLayout(next)
+        stage.heroRatio = layout.ratio
+        stage.heroRestScale = layout.scale
         ready = false
         step = next
         UserDefaults.standard.set(next.rawValue, forKey: OnboardingCenter.stepKey)
@@ -270,9 +280,45 @@ final class OnboardingStore: ObservableObject {
         enter(step)
     }
 
+    /// « Skip »: this page only, on to the next one (nothing on it is saved).
     func skip() {
         SoundEngine.shared.play("blip")
-        go(.troupe)
+        switch step {
+        case .wake:
+            go(.editors)
+        case .editors:
+            stage.select(nil)
+            go(.agents)
+        case .agents:
+            go(agents.contains { chosenAgents.contains($0.id) } ? .hooks : .pills)
+        case .hooks:
+            go(.pills)
+        case .pills:
+            // the pills stay as they are in the notch
+            chosenPills = Self.pillOrder.filter { AppState.shared.activeIntegrations.contains($0) }
+            startFeatures()
+        case .feature:
+            advanceFeature()
+        case .troupe:
+            finish()
+        }
+    }
+
+    /// On the stage, only the main Mochi of the editors: the others hop back up into the notch,
+    /// and it comes down if it is not there yet (a page skipped, a resume). It stands first.
+    private func settleMain() {
+        let main = AppState.shared.mainPillId
+        for a in stage.troupe where !a.leaving {
+            if let tag = a.tag, Self.editorIds.contains(tag), tag != main { stage.leave(tag: tag) }
+        }
+        if !stage.troupe.contains(where: { $0.tag == main && !$0.leaving }) {
+            let i = Self.editorIds.firstIndex(of: main)
+            let color = i.map { editorColors[$0] } ?? PillCatalog.definition(for: main)?.color ?? "#F5F6F8"
+            let outfit = i.map { editorOutfits[$0] } ?? AppState.shared.pillOutfit(for: main)
+            stage.join(color: color, slot: 0, of: 1, outfit: outfit, tag: main)
+        }
+        stage.bringToFront(tag: main)
+        stage.regroup()
     }
 
     private func enter(_ step: Step) {
@@ -298,7 +344,7 @@ final class OnboardingStore: ObservableObject {
             }
         case .editors:
             stage.placeHero()
-            say(String(localized: "onboarding.editors.intro"))
+            say(String(localized: "onboarding.editors.main"))
             Task { @MainActor in
                 // one after the other, from the right of the notch, spread out to be dressed
                 if stage.troupe.isEmpty {
@@ -317,6 +363,7 @@ final class OnboardingStore: ObservableObject {
             }
         case .agents:
             stage.placeHero()
+            settleMain()
             // thinking, not searching: the search state sweeps the eyes from side to side, too far
             // for a big Mochi (they turn away on its round body); thinking keeps the « … » bubble
             stage.hero.engine.setState(.thinking, force: true)
@@ -359,6 +406,7 @@ final class OnboardingStore: ObservableObject {
             }
         case .hooks:
             stage.placeHero()
+            settleMain()
             hookError = nil
             if agentsToPlug.isEmpty {
                 // already plugged in: straight to the « try it »
@@ -378,26 +426,31 @@ final class OnboardingStore: ObservableObject {
         case .pills:
             stage.placeHero()
             say(String(localized: "onboarding.pills.intro"))
+            // the pills in the notch now, ticked
             if chosenPills.isEmpty {
-                if replay {
-                    // seen again: the pills in the notch now
-                    chosenPills = Self.pillOrder.filter { AppState.shared.activeIntegrations.contains($0) }
-                } else {
-                    // a first launch: the agents watched on screen 3, then the editors dressed on
-                    // screen 2, up to four
-                    let main = AppState.shared.mainPillId
-                    let fromAgents = agents.filter { chosenAgents.contains($0.id) }.map(\.pillId)
-                    var pick: [String] = []
-                    for id in fromAgents + Self.editorIds where id != main && !pick.contains(id)
-                        && Self.pillOrder.contains(id) && pick.count < 4 {
-                        pick.append(id)
-                    }
-                    chosenPills = pick
-                }
+                chosenPills = Self.pillOrder.filter { AppState.shared.activeIntegrations.contains($0) }
             }
-            syncPillMochis()
+            settleMain()
+            // the main Mochi hops to the left of the row (like the main pill in the island), then
+            // the four come down from the notch one after the other, the way the editors came
+            stage.leadGap = true
+            let coming = chosenPills.filter { id in !stage.troupe.contains { $0.tag == id && !$0.leaving } }
+            let total = stage.troupe.filter { !$0.leaving }.count + coming.count
+            stage.regroup(of: total)
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(700))
+                for (k, id) in coming.enumerated() {
+                    if k > 0 { try? await Task.sleep(for: .milliseconds(620)) }
+                    guard step == .pills, chosenPills.contains(id),
+                          !stage.troupe.contains(where: { $0.tag == id && !$0.leaving }) else { continue }
+                    let staying = stage.troupe.filter { !$0.leaving }.count
+                    stage.join(color: PillCatalog.definition(for: id)?.color ?? "#F5F6F8",
+                               slot: staying, of: max(total, staying + 1),
+                               outfit: AppState.shared.pillOutfit(for: id), tag: id)
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
                 guard step == .pills else { return }
                 ready = true
             }
@@ -424,19 +477,9 @@ final class OnboardingStore: ObservableObject {
         case .troupe:
             stage.placeHero()
             say(String(format: String(localized: "onboarding.troupe.ready %@"), callName))
+            settleMain()
             Task { @MainActor in
-                // the editors not there yet (screen 2 skipped) come as they are dressed, then
-                // everyone gathers into one row
-                let missing = Self.editorIds.filter { id in !stage.troupe.contains { $0.tag == id } }
-                stage.regroup()
-                for (n, id) in missing.enumerated() {
-                    try? await Task.sleep(for: .milliseconds(n == 0 ? 500 : 620))
-                    let color = PillCatalog.definition(for: id)?.color ?? "#F5F6F8"
-                    stage.join(color: color, slot: stage.troupe.count, of: stage.troupe.count + 1,
-                               outfit: AppState.shared.pillOutfit(for: id), tag: id)
-                    stage.regroup()
-                }
-                try? await Task.sleep(for: .milliseconds(missing.isEmpty ? 1100 : 1900))
+                try? await Task.sleep(for: .milliseconds(1100))
                 stage.cheer()
                 ready = true
             }
@@ -608,9 +651,13 @@ final class OnboardingStore: ObservableObject {
 
     // MARK: Screen 5: the four pills on the right of the notch
 
-    /// The pills you can put there, in the catalog's order (the main one stays on the left).
+    /// The pills you can put there, in the catalog's order. Not the editors: they are main
+    /// pills (on the left of the notch), and nobody codes in two of them at once.
     static var pillOrder: [String] {
-        PillCatalog.available.filter { !$0.comingSoon }.map(\.id)
+        let main = AppState.shared.mainPillId
+        return PillCatalog.available
+            .filter { !$0.comingSoon && !editorIds.contains($0.id) && $0.id != main }
+            .map(\.id)
     }
 
     func togglePill(_ id: String) {
@@ -631,7 +678,8 @@ final class OnboardingStore: ObservableObject {
         syncPillMochis()
     }
 
-    /// The stage shows the pills chosen: the others hop back up, the new ones come down.
+    /// The stage shows the pills chosen: one unticked hops back up, one ticked comes down; the
+    /// others stay where they are.
     private func syncPillMochis() {
         // the main pill (on the left of the notch) is never one of the four: its Mochi stays
         let pillIds = Set(PillCatalog.all.map(\.id)).subtracting([AppState.shared.mainPillId])
@@ -651,7 +699,11 @@ final class OnboardingStore: ObservableObject {
         let state = AppState.shared
         for id in state.activeIntegrations where !chosenPills.contains(id) { state.toggleIntegration(id) }
         for id in chosenPills where !state.activeIntegrations.contains(id) { state.toggleIntegration(id) }
-        // then a page for each feature, one after the other
+        startFeatures()
+    }
+
+    /// Then a page for each feature, one after the other.
+    private func startFeatures() {
         chosenFeatures = OnboardingFeature.all.map(\.id)
         featureIndex = 0
         go(chosenFeatures.isEmpty ? .troupe : .feature)
@@ -728,6 +780,10 @@ final class OnboardingStore: ObservableObject {
 
     func nextFeature() {
         guard ready, step == .feature else { return }
+        advanceFeature()
+    }
+
+    private func advanceFeature() {
         if featureIndex + 1 < chosenFeatures.count {
             featureIndex += 1
             go(.feature)
@@ -736,7 +792,9 @@ final class OnboardingStore: ObservableObject {
         }
     }
 
-    /// Their colours and outfits become the pills' (Settings › Active pills changes them later).
+    /// The one picked becomes the main Mochi (the main pill, on the left of the notch); the others
+    /// hop back up into the notch and it goes to the middle. Their colours and outfits become the
+    /// pills' (Settings › Active pills changes them later).
     func confirmEditors() {
         guard ready, step == .editors else { return }
         let state = AppState.shared
@@ -744,13 +802,17 @@ final class OnboardingStore: ObservableObject {
             state.setPillColor(id, editorColors[i])
             state.setPillOutfit(id, editorOutfits[i])
         }
+        let main = Self.editorIds[selectedEditor]
+        state.setMainPill(main)
         ready = false
         stage.select(nil)
+        settleMain()
         stage.hero.engine.triggerEmote(.proud, duration: 1.6, silent: true)
         SoundEngine.shared.play("proud")
-        say(String(localized: "onboarding.editors.done"))
+        say(String(format: String(localized: "onboarding.editors.chosen %@"),
+                   PillCatalog.definition(for: main)?.name ?? main))
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1500))
+            try? await Task.sleep(for: .milliseconds(1800))
             go(.agents)
         }
     }

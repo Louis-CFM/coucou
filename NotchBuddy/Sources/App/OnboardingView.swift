@@ -77,8 +77,8 @@ final class OnboardingStage: ObservableObject {
     /// little smaller on the screens that need room (the features). It eases there on its own.
     var heroRatio: CGFloat = 0.38
     var heroRestScale: CGFloat = 1
-    /// Where the troupe lands: under the step's controls, centred.
-    var floor: CGFloat { area.height - 112 }
+    /// Where the troupe lands: low in the window, well under the step's buttons, centred.
+    var floor: CGFloat { area.height - 58 }
     static let heroSize: CGFloat = 150
     static let troupeSize: CGFloat = 58
     /// How big they are inside the notch.
@@ -211,16 +211,24 @@ final class OnboardingStage: ObservableObject {
     func leave(tag: String) {
         guard let a = troupe.first(where: { $0.tag == tag && !$0.leaving }) else { return }
         a.leaving = true
+        // silent: going back up needs no sound
         jump(a, to: CGPoint(x: notch.maxX - 40, y: notchFloor), scale: Self.inNotch / a.size)
-        SoundEngine.shared.play("blip")
         regroup()
     }
 
-    /// Everyone still on the stage walks to its place in a row that fits them all.
-    func regroup() {
+    /// The main Mochi first in the row, so it stands on the left (like in the island).
+    func bringToFront(tag: String) {
+        guard let i = troupe.firstIndex(where: { $0.tag == tag && !$0.leaving }), i > 0 else { return }
+        let a = troupe.remove(at: i)
+        troupe.insert(a, at: 0)
+    }
+
+    /// Everyone still on the stage walks (in little hops) to its place in a row that fits them
+    /// all, or `total` of them when more are about to come down.
+    func regroup(of total: Int? = nil) {
         let staying = troupe.filter { !$0.leaving }
         for (i, a) in staying.enumerated() {
-            let to = slotX(i, of: staying.count)
+            let to = slotX(i, of: max(total ?? 0, staying.count))
             switch a.mode {
             case .resting, .walking: a.walkTo = to; a.mode = .walking
             case .falling, .strolling: a.landX = to
@@ -319,10 +327,16 @@ final class OnboardingStage: ObservableObject {
     /// The row's spacing: close together, tighter as the troupe grows so it stays in the window.
     func autoGap(_ n: Int) -> CGFloat { n <= 1 ? 0 : min(Self.troupeGap, 700 / CGFloat(n - 1)) }
 
+    /// From the pills screen on, the main Mochi stands a little apart on the left of the row,
+    /// like the main pill on the left of the island.
+    var leadGap = false
+    static let leadExtra: CGFloat = 40
+
     func slotX(_ i: Int, of n: Int, gap: CGFloat? = nil) -> CGFloat {
+        let extra = leadGap && gap == nil && n > 1 ? Self.leadExtra : 0
         let gap = gap ?? autoGap(n)
-        let total = CGFloat(max(n - 1, 0)) * gap
-        return area.width / 2 - total / 2 + CGFloat(i) * gap
+        let total = CGFloat(max(n - 1, 0)) * gap + extra
+        return area.width / 2 - total / 2 + CGFloat(i) * gap + (i > 0 ? extra : 0)
     }
 
     // MARK: Pointer
@@ -820,7 +834,7 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 topBar
                 // on screen 3 the orbs' ring turns around Mochi: the sentence moves down to make room
-                Spacer().frame(height: OnboardingStore.height * (store.step == .pills || store.step == .feature ? 0.27 : 0.38)
+                Spacer().frame(height: OnboardingStore.height * OnboardingStore.heroLayout(store.step).ratio
                                - 10 + (store.step == .agents ? 46 : 0))
                     .animation(.spring(response: 0.5, dampingFraction: 0.85), value: store.step)
                 OnboardingLine(text: store.line)
@@ -952,7 +966,7 @@ struct OnboardingView: View {
                 }
             }
             .padding(.horizontal, 10)
-            .frame(width: 130, height: 30)
+            .frame(width: 128, height: 28)
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(on ? Color(hex: color).opacity(0.14) : HubTheme.card))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -1270,7 +1284,7 @@ struct OnboardingView: View {
             }
         case .pills:
             // every pill you can put on the right of the notch; four at most
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(130), spacing: 8), count: 6), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(128), spacing: 7), count: 6), spacing: 7) {
                 ForEach(OnboardingStore.pillOrder, id: \.self) { id in
                     pillChip(id)
                 }
