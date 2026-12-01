@@ -105,7 +105,7 @@ With it, a user's Mochis run in the Cloud only with an active subscription, or w
 is in `COMP_LOGINS` (`wrangler.toml`).
 
 The offers live in `src/billing.ts` (`PLANS`); the app shows what `GET /v1/plans` says. Today only
-**Cloud · your key** (9 €/month, the AI on the user's own Anthropic key) can be bought; Solo, Pro and Max
+**Cloud · your key** ($9/month, the AI on the user's own Anthropic key) can be bought; Solo, Pro and Max
 are listed as coming. Stripe direct, under the VAT franchise: no VAT, and every invoice carries
 `INVOICE_FOOTER` (« TVA non applicable, article 293 B du CGI »). `STRIPE_TAX = "1"` turns Stripe Tax on.
 
