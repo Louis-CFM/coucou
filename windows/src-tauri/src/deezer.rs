@@ -143,8 +143,8 @@ mod win {
     use windows::Storage::Streams::DataReader;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::Media::Audio::{
-        eMultimedia, eRender, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume,
-        MMDeviceEnumerator,
+        eRender, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume,
+        MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
     };
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
     use windows::Win32::System::Threading::{
@@ -446,7 +446,7 @@ mod win {
 
     // ── Volume: Deezer in the Windows mixer ───────────────────────────────────
 
-    /// Deezer's audio sessions on the default output.
+    /// Deezer's audio sessions on every active output, as the mixer can route it to any of them.
     fn deezer_audio() -> Vec<ISimpleAudioVolume> {
         com();
         let mut out = Vec::new();
@@ -454,16 +454,19 @@ mod win {
             let Ok(devices) = CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL) else {
                 return out;
             };
-            let Ok(device) = devices.GetDefaultAudioEndpoint(eRender, eMultimedia) else { return out };
-            let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { return out };
-            let Ok(sessions) = manager.GetSessionEnumerator() else { return out };
-            for i in 0..sessions.GetCount().unwrap_or(0) {
-                let Ok(control) = sessions.GetSession(i) else { continue };
-                let Ok(control) = control.cast::<IAudioSessionControl2>() else { continue };
-                let pid = control.GetProcessId().unwrap_or(0);
-                if pid != 0 && is_deezer_process(pid) {
-                    if let Ok(volume) = control.cast::<ISimpleAudioVolume>() {
-                        out.push(volume);
+            let Ok(endpoints) = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else { return out };
+            for d in 0..endpoints.GetCount().unwrap_or(0) {
+                let Ok(device) = endpoints.Item(d) else { continue };
+                let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+                let Ok(sessions) = manager.GetSessionEnumerator() else { continue };
+                for i in 0..sessions.GetCount().unwrap_or(0) {
+                    let Ok(control) = sessions.GetSession(i) else { continue };
+                    let Ok(control) = control.cast::<IAudioSessionControl2>() else { continue };
+                    let pid = control.GetProcessId().unwrap_or(0);
+                    if pid != 0 && is_deezer_process(pid) {
+                        if let Ok(volume) = control.cast::<ISimpleAudioVolume>() {
+                            out.push(volume);
+                        }
                     }
                 }
             }

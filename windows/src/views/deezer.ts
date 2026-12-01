@@ -154,26 +154,45 @@ export function buildDeezerPill(task: AgentTask, onTap: () => void): DeezerPillH
 
 // ── Card (overview left card) ─────────────────────────────────────────────────
 
-/** A grey track whose filled part turns purple and grows a knob under the pointer. */
+/** A grey track whose filled part turns purple and grows a knob under the pointer; a slider for the keyboard and Narrator. */
 class NowPlayingBar {
   readonly el: HTMLElement;
   private fill: HTMLElement;
   private knob: HTMLElement;
   private hovering = false;
+  private focused = false;
   private dragging = false;
   private fraction = 0;
   enabled = true;
 
   private onChange: (f: number) => void;
   private onCommit: (f: number) => void;
+  private a11y: { label: () => string; step: () => number; text: (f: number) => string };
 
-  constructor(onChange: (f: number) => void, onCommit: (f: number) => void) {
+  constructor(
+    onChange: (f: number) => void,
+    onCommit: (f: number) => void,
+    a11y: { label: () => string; step: () => number; text: (f: number) => string },
+  ) {
     this.onChange = onChange;
     this.onCommit = onCommit;
+    this.a11y = a11y;
     this.fill = h("i", { class: "np-fill" });
     this.knob = h("i", { class: "np-knob" });
     this.fill.style.background = GREY;
     this.el = h("div", { class: "np-bar" }, h("i", { class: "np-track" }), this.fill, this.knob);
+    this.el.setAttribute("role", "slider");
+    this.el.setAttribute("aria-valuemin", "0");
+    this.el.setAttribute("aria-valuemax", "100");
+    this.el.addEventListener("focus", () => {
+      this.focused = true;
+      this.paint();
+    });
+    this.el.addEventListener("blur", () => {
+      this.focused = false;
+      this.paint();
+    });
+    this.el.addEventListener("keydown", (e) => this.onKey(e));
     this.el.addEventListener("mouseenter", () => {
       this.hovering = true;
       this.paint();
@@ -212,14 +231,54 @@ class NowPlayingBar {
     return Math.min(1, Math.max(0, (clientX - r.left) / Math.max(1, r.width)));
   }
 
+  private onKey(e: KeyboardEvent) {
+    if (!this.enabled) return;
+    const step = this.a11y.step();
+    let next: number;
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        next = this.fraction + step;
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        next = this.fraction - step;
+        break;
+      case "PageUp":
+        next = this.fraction + step * 10;
+        break;
+      case "PageDown":
+        next = this.fraction - step * 10;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = 1;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    next = Math.min(1, Math.max(0, next));
+    this.onChange(next);
+    this.onCommit(next);
+  }
+
   set(fraction: number) {
     this.fraction = Math.min(1, Math.max(0, fraction));
     this.paint();
   }
 
   private paint() {
-    const active = this.enabled && (this.hovering || this.dragging);
+    const active = this.enabled && (this.hovering || this.dragging || this.focused);
     this.el.classList.toggle("active", active);
+    this.el.setAttribute("aria-label", this.a11y.label());
+    this.el.setAttribute("aria-valuenow", String(Math.round(this.fraction * 100)));
+    this.el.setAttribute("aria-valuetext", this.a11y.text(this.fraction));
+    this.el.setAttribute("aria-disabled", String(!this.enabled));
+    this.el.setAttribute("tabindex", this.enabled ? "0" : "-1");
     const pct = `${this.fraction * 100}%`;
     this.fill.style.width = pct;
     this.fill.style.background = active ? DEEZER_PURPLE : GREY;
@@ -270,6 +329,17 @@ export function buildDeezerCard(): DeezerCardHost {
       dragFraction = null;
       seek(f * d);
     },
+    {
+      label: () => t("Position"),
+      step: () => {
+        const d = Deezer.state.track?.duration ?? 0;
+        return d > 0 ? 5 / d : 0.05;
+      },
+      text: (f) => {
+        const d = Deezer.state.track?.duration ?? 0;
+        return `${formatTime(f * d)} / ${formatTime(d)}`;
+      },
+    },
   );
   const progressRow = h("div", { class: "np-progress" }, elapsed, progress.el, remaining);
 
@@ -279,7 +349,11 @@ export function buildDeezerCard(): DeezerCardHost {
   next.style.color = GREY;
   const play = h("button", { class: "np-play", onclick: togglePlay });
   const volIcon = h("span", { class: "np-vol-icon" });
-  const volume = new NowPlayingBar((f) => setVolume(f * 100), (f) => setVolume(f * 100));
+  const volume = new NowPlayingBar((f) => setVolume(f * 100), (f) => setVolume(f * 100), {
+    label: () => t("Volume"),
+    step: () => 0.05,
+    text: (f) => `${Math.round(f * 100)}%`,
+  });
   const volumeBox = h("div", { class: "np-volume" }, volIcon, volume.el);
   const controls = h("div", { class: "np-controls" },
     h("div", { class: "np-buttons" }, prev, play, next),

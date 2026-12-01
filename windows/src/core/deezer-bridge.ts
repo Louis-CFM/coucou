@@ -20,8 +20,12 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T |
 export const DeezerBridge = {
   refresh: () => call<DeezerState>("deezer_refresh"),
   /** True when Deezer took it. `value`: seconds for seek, 0…100 for volume. */
-  control: (action: DeezerAction, value?: number) =>
-    call<boolean>("deezer_control", { action, value: value ?? null }),
+  control: async (action: DeezerAction, value?: number) => {
+    const accepted = await call<boolean>("deezer_control", { action, value: value ?? null });
+    // A refused request leaves the optimistic card wrong: read the player again (it emits the state).
+    if (!accepted) await call<DeezerState>("deezer_refresh");
+    return accepted;
+  },
   open: () => call<boolean>("deezer_open"),
   installed: () => call<boolean>("deezer_installed"),
 };

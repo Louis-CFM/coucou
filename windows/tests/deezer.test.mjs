@@ -9,6 +9,7 @@ import {
   DEEZER_ID, IDLE_DEEZER, Deezer, currentArtwork, deezerPosition, musicPlaying, withPlaying,
 } from "../src/core/deezer.ts";
 import { registerDeezerHandlers } from "../src/island/deezer.ts";
+import { DeezerBridge } from "../src/core/deezer-bridge.ts";
 import { buildDeezerCard, buildDeezerPill, seek } from "../src/views/deezer.ts";
 import { DEFAULT_SETTINGS, State } from "../src/core/state.ts";
 import { lookup, setLanguage } from "../src/i18n/i18n.ts";
@@ -209,4 +210,39 @@ test("the pill shows play/pause and next on hover, only with a track", () => {
   assert.equal(Deezer.state.playing, false);
   pill.el.fire("mouseleave");
   assert.ok(!pill.el.classList.contains("controls"));
+});
+
+test("a refused request makes the page read the player again", async () => {
+  const before = sent("deezer_refresh").length;
+  await DeezerBridge.control("next");
+  assert.equal(sent("deezer_refresh").length, before + 1);
+});
+
+test("the progress and volume bars are sliders the keyboard can move", () => {
+  const card = buildDeezerCard();
+  Deezer.state = playing({ playing: false });
+  card.sync();
+  const [progress, volume] = [...card.el.walk()].filter((e) => e.classList.contains("np-bar"));
+  assert.equal(progress.getAttribute("role"), "slider");
+  assert.equal(progress.getAttribute("aria-label"), "Position");
+  assert.equal(progress.getAttribute("aria-valuetext"), "0:10 / 3:31");
+  assert.equal(progress.getAttribute("tabindex"), "0");
+  assert.equal(volume.getAttribute("aria-label"), "Volume");
+  assert.equal(volume.getAttribute("aria-valuenow"), "70");
+  assert.equal(volume.getAttribute("aria-valuetext"), "70%");
+
+  const before = sent("deezer_control").length;
+  assert.equal(volume.fire("keydown", { key: "ArrowLeft" }).defaultPrevented, true);
+  assert.equal(Deezer.state.volume, 65);
+  assert.equal(progress.fire("keydown", { key: "ArrowRight" }).defaultPrevented, true);
+  assert.ok(Math.abs(Deezer.state.position - 15) < 1e-6, "five seconds on");
+  assert.equal(progress.fire("keydown", { key: "Home" }).defaultPrevented, true);
+  assert.equal(Deezer.state.position, 0);
+  assert.equal(progress.fire("keydown", { key: "a" }).defaultPrevented, false, "other keys are left alone");
+  assert.deepEqual(sent("deezer_control").slice(before).map((c) => c.action), ["volume", "seek", "seek"]);
+
+  Deezer.state = playing({ track: track({ duration: 0 }) });
+  card.sync();
+  assert.equal(progress.getAttribute("tabindex"), "-1", "nothing to seek: out of the tab order");
+  assert.equal(progress.getAttribute("aria-disabled"), "true");
 });
