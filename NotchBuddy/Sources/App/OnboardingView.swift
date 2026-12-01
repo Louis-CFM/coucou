@@ -217,6 +217,13 @@ final class OnboardingStage: ObservableObject {
         regroup()
     }
 
+    /// A key saved for a pill: its Mochi hops, happy.
+    func celebrate(tag: String) {
+        guard let a = troupe.first(where: { $0.tag == tag && !$0.leaving }) else { return }
+        a.engine.triggerEmote(.love, duration: 1.2, silent: true)
+        hopInPlace(a)
+    }
+
     /// The main Mochi first in the row, so it stands on the left (like in the island).
     func bringToFront(tag: String) {
         guard let i = troupe.firstIndex(where: { $0.tag == tag && !$0.leaving }), i > 0 else { return }
@@ -912,6 +919,7 @@ struct OnboardingView: View {
         case .agents:  return Color(hex: "#3B9EFF")
         case .hooks:   return Color(hex: "#F7B32B")
         case .pills:    return Color(hex: "#A78BFA")
+        case .services: return Color(hex: "#7C5CFF")
         case .feature:  return Color(hex: store.currentFeature?.color ?? "#F472B6")
         case .troupe:  return Color(hex: "#34D399")
         }
@@ -949,6 +957,68 @@ struct OnboardingView: View {
         }
         .frame(width: OnboardingStore.width, height: OnboardingStore.height)
         .transition(.opacity)
+    }
+
+    /// A pill that needs a key: its name, where to get the key, the field(s), « Connect »; once
+    /// connected, a tick.
+    private func serviceCard(_ s: OnboardingStore.Service) -> some View {
+        let def = PillCatalog.definition(for: s.pill)
+        let color = def?.color ?? "#F5F6F8"
+        let on = store.isConnected(s)
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                Circle().fill(Color(hex: color)).frame(width: 9, height: 9)
+                Text(verbatim: def?.name ?? s.pill).font(.system(size: 13, weight: .semibold))
+                Spacer(minLength: 8)
+                if on {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill")
+                        Text(String(localized: "onboarding.services.connected"))
+                    }
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundColor(HubTheme.green)
+                } else if let link = s.url, let url = URL(string: link) {
+                    Button { NSWorkspace.shared.open(url) } label: {
+                        HStack(spacing: 3) {
+                            Text(String(localized: "onboarding.services.get-key"))
+                            Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .semibold))
+                        }
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(Color(hex: color == "#F5F6F8" ? "#A78BFA" : color))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !on {
+                HStack(spacing: 8) {
+                    ForEach(s.fields, id: \.key) { f in
+                        let text = Binding(get: { store.serviceDrafts[f.key] ?? "" },
+                                           set: { store.serviceDrafts[f.key] = $0 })
+                        Group {
+                            if f.secure {
+                                SecureField(LocalizedStringKey(f.placeholder), text: text)
+                            } else {
+                                TextField(LocalizedStringKey(f.placeholder), text: text)
+                            }
+                        }
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 10)
+                        .frame(height: 32)
+                        .onboardingField(cornerRadius: 9)
+                        .onSubmit { store.connect(s) }
+                    }
+                    Button(String(localized: "onboarding.services.connect")) { store.connect(s) }
+                        .buttonStyle(HubButtonStyle(primary: true))
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 370, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(HubTheme.card))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(on ? Color(hex: color).opacity(0.55) : Color.white.opacity(0.07)))
+        .animation(.easeOut(duration: 0.2), value: on)
     }
 
     /// A pill on screen 5: its colour, its name; chosen, it lights up (four at most).
@@ -1183,6 +1253,8 @@ struct OnboardingView: View {
             }
         case .pills:
             primary(String(localized: "onboarding.next")) { store.confirmPills() }
+        case .services:
+            primary(String(localized: "onboarding.next")) { store.leaveServices() }
         case .feature:
             primary(String(localized: "onboarding.next")) { store.nextFeature() }
         case .troupe:
@@ -1325,6 +1397,19 @@ struct OnboardingView: View {
                 ForEach(OnboardingStore.pillOrder, id: \.self) { id in
                     pillChip(id)
                 }
+            }
+        case .services:
+            VStack(spacing: 12) {
+                LazyVGrid(columns: [GridItem(.fixed(370), spacing: 12), GridItem(.fixed(370))], spacing: 12) {
+                    ForEach(store.servicesToConnect, id: \.pill) { s in
+                        serviceCard(s)
+                    }
+                }
+                HStack(spacing: 6) {
+                    Image(systemName: "lock.fill").font(.system(size: 10))
+                    Text(String(localized: "onboarding.services.keychain")).font(.system(size: 11.5))
+                }
+                .foregroundColor(HubTheme.secondary)
             }
         case .feature:
             if let f = store.currentFeature {
