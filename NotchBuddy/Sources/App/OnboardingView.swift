@@ -227,6 +227,28 @@ final class OnboardingStage: ObservableObject {
         regroup()
     }
 
+    /// The Cloud page's night: the troupe sleeps, except the Mochis on a cloud.
+    var cloudTags: Set<String> = []
+
+    func sleep(except tags: Set<String>) {
+        for a in troupe where !a.leaving && !tags.contains(a.tag ?? "") { a.engine.setState(.sleeping, force: true) }
+    }
+
+    func wakeAll() {
+        for a in troupe { a.engine.setState(.idle, force: true) }
+    }
+
+    /// A little cloud under a Mochi that works in the Cloud.
+    private func drawCloud(under a: Figure, _ context: inout GraphicsContext) {
+        let w = a.size * a.scale
+        let y = a.y + 1
+        var cloud = Path()
+        cloud.addEllipse(in: CGRect(x: a.x - w * 0.62, y: y - w * 0.10, width: w * 0.62, height: w * 0.26))
+        cloud.addEllipse(in: CGRect(x: a.x - w * 0.32, y: y - w * 0.16, width: w * 0.64, height: w * 0.32))
+        cloud.addEllipse(in: CGRect(x: a.x, y: y - w * 0.10, width: w * 0.62, height: w * 0.26))
+        context.fill(cloud, with: .color(.white.opacity(0.88)))
+    }
+
     /// A key saved for a pill: its Mochi hops, happy.
     func celebrate(tag: String) {
         guard let a = troupe.first(where: { $0.tag == tag && !$0.leaving }) else { return }
@@ -524,7 +546,10 @@ final class OnboardingStage: ObservableObject {
         context.stroke(notchPath, with: .color(.white.opacity(0.06)), lineWidth: 1)
 
         if let i = selected, staying.indices.contains(i) { drawSpotlight(on: staying[i], &context) }
-        for a in troupe.sorted(by: { $0.y < $1.y }) { draw(a, &context) }
+        for a in troupe.sorted(by: { $0.y < $1.y }) {
+            if let tag = a.tag, cloudTags.contains(tag) { drawCloud(under: a, &context) }
+            draw(a, &context)
+        }
         // the agents' orbs turn around Mochi: the ones behind first, then Mochi, then the front
         let placed = orbPlaces()
         for o in placed where o.depth < 0.5 { drawOrb(o, &context) }
@@ -921,6 +946,13 @@ struct OnboardingView: View {
             }
         })
         .onAppear { store.begin() }
+        // Prod Watch's addresses, before it is hired
+        .sheet(item: $store.askingURLs) { p in
+            MochiURLsSheet(preset: p) { urls in
+                store.askingURLs = nil
+                if let urls { store.hire(p, urls: urls) }
+            }
+        }
     }
 
     private var accent: Color {
@@ -931,6 +963,8 @@ struct OnboardingView: View {
         case .hooks:   return Color(hex: "#F7B32B")
         case .pills:    return Color(hex: "#A78BFA")
         case .services: return Color(hex: "#7C5CFF")
+        case .mochis:   return Color(hex: "#A78BFA")
+        case .cloud:    return Color(hex: "#60A5FA")
         case .feature:  return Color(hex: store.currentFeature?.color ?? "#F472B6")
         case .troupe:  return Color(hex: "#34D399")
         }
@@ -1030,6 +1064,44 @@ struct OnboardingView: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
             .strokeBorder(on ? Color(hex: color).opacity(0.55) : Color.white.opacity(0.07)))
         .animation(.easeOut(duration: 0.2), value: on)
+    }
+
+    /// A ready-made Mochi: in its outfit, its name, what it does, « Hire » (or hired).
+    private func presetCard(_ p: BrainMochiPreset) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            HubLiveMochi(color: p.color, size: 30, state: .idle, outfit: Outfit(rawValue: p.outfit) ?? .none, wearsOutfit: true)
+                .frame(width: 40, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: p.name).font(.system(size: 12.5, weight: .bold)).lineLimit(1)
+                Text(verbatim: p.pitch)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(HubTheme.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            if p.added != nil {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 15))
+                    .foregroundColor(Color(hex: p.color))
+            } else if store.hiring == p.id {
+                ProgressView().controlSize(.small)
+            } else {
+                Button { store.hire(p) } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus").font(.system(size: 9, weight: .bold))
+                        Text(String(localized: "hub.mochis.preset-add"))
+                    }
+                }
+                .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: p.color)))
+                .disabled(store.hiring != nil)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(width: 262, height: 66)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(HubTheme.card))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
+            .strokeBorder(p.added != nil ? Color(hex: p.color).opacity(0.5) : Color.white.opacity(0.07)))
     }
 
     /// A pill on screen 5: its colour, its name; chosen, it lights up (four at most).
@@ -1278,6 +1350,20 @@ struct OnboardingView: View {
             primary(String(localized: "onboarding.next")) { store.confirmPills() }
         case .services:
             primary(String(localized: "onboarding.next")) { store.leaveServices() }
+        case .mochis:
+            primary(String(localized: "onboarding.next")) { store.leaveMochis() }
+        case .cloud:
+            // the same weight for both: no wrong answer
+            HStack(spacing: 12) {
+                Button { store.chooseCloud(false) } label: {
+                    Text(String(localized: "onboarding.cloud.free")).frame(minWidth: 170)
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+                Button { store.chooseCloud(true) } label: {
+                    Text(String(localized: "onboarding.cloud.setup")).frame(minWidth: 170)
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
+            }
         case .feature:
             primary(String(localized: "onboarding.next")) { store.nextFeature() }
         case .troupe:
@@ -1433,6 +1519,33 @@ struct OnboardingView: View {
                     Text(String(localized: "onboarding.services.keychain")).font(.system(size: 11.5))
                 }
                 .foregroundColor(HubTheme.secondary)
+            }
+        case .mochis:
+            VStack(spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(262), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(store.presets) { p in presetCard(p) }
+                }
+                HStack(spacing: 6) {
+                    Image(systemName: "power").font(.system(size: 10, weight: .semibold))
+                    Text(String(localized: "onboarding.mochis.off")).font(.system(size: 11.5))
+                }
+                .foregroundColor(HubTheme.secondary)
+            }
+        case .cloud:
+            VStack(spacing: 12) {
+                if store.cloudPlans.isEmpty {
+                    Text(String(localized: "onboarding.cloud.detail"))
+                        .font(.system(size: 13))
+                        .foregroundColor(HubTheme.body)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 520)
+                } else {
+                    CloudPlansView(plans: store.cloudPlans, current: store.cloudPlan)
+                        .frame(width: 800)
+                    Text(String(localized: "onboarding.cloud.detail"))
+                        .font(.system(size: 11.5))
+                        .foregroundColor(HubTheme.secondary)
+                }
             }
         case .feature:
             if let f = store.currentFeature {
