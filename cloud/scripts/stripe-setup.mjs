@@ -60,19 +60,27 @@ else {
 }
 
 // 2. The customer portal Coucou opens: card, invoices, cancel at the end of the period.
+// Made once, then kept up to date (headline, privacy and terms links).
+const portal = {
+  business_profile: {
+    headline: "Coucou Cloud",
+    privacy_policy_url: "https://louis-cfm.github.io/coucou/privacy.html",
+    terms_of_service_url: "https://louis-cfm.github.io/coucou/terms.html",
+  },
+  features: {
+    invoice_history: { enabled: true },
+    payment_method_update: { enabled: true },
+    customer_update: { enabled: true, allowed_updates: ["email", "address", "name"] },
+    subscription_cancel: { enabled: true, mode: "at_period_end" },
+  },
+};
 const configs = await stripe("GET", "/v1/billing_portal/configurations", { limit: 100 });
-if (configs.data.some(c => c.metadata?.coucou === "cloud" && c.active)) log("✓ customer portal already there");
-else {
-  const c = await stripe("POST", "/v1/billing_portal/configurations", {
-    business_profile: { headline: "Coucou Cloud" },
-    features: {
-      invoice_history: { enabled: true },
-      payment_method_update: { enabled: true },
-      customer_update: { enabled: true, allowed_updates: ["email", "address", "name"] },
-      subscription_cancel: { enabled: true, mode: "at_period_end" },
-    },
-    metadata: { coucou: "cloud" },
-  });
+const existing = configs.data.find(c => c.metadata?.coucou === "cloud" && c.active);
+if (existing) {
+  await stripe("POST", `/v1/billing_portal/configurations/${existing.id}`, portal);
+  log(`✓ customer portal ${existing.id} updated`);
+} else {
+  const c = await stripe("POST", "/v1/billing_portal/configurations", { ...portal, metadata: { coucou: "cloud" } });
   log(`✓ customer portal ${c.id}`);
 }
 
