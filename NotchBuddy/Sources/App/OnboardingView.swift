@@ -723,6 +723,8 @@ struct OnboardingView: View {
     @FocusState private var nameFocused: Bool
     @State private var showingPreview = false
     @State private var pointingAtOrb = false
+    /// Where the buttons' foot sits: above the heads of the troupe on the stage.
+    static let actionsBottom: CGFloat = OnboardingStore.height - 112 - 70
     @State private var previewText = ""
 
     var body: some View {
@@ -730,7 +732,6 @@ struct OnboardingView: View {
             HubHeroBackdrop(color: accent, light: light, cornerRadius: 0)
             OnboardingStageCanvas(stage: store.stage)
             if store.step == .editors && store.ready { editorNames }
-            if showingPreview { previewPanel }
             VStack(spacing: 0) {
                 topBar
                 // on screen 3 the orbs' ring turns around Mochi: the sentence moves down to make room
@@ -740,12 +741,21 @@ struct OnboardingView: View {
                     .frame(maxWidth: 560)
                     .frame(height: 64, alignment: .top)
                 content
+                    .padding(.top, 10)
                     .opacity(store.ready ? 1 : 0)
                     .offset(y: store.ready ? 0 : 8)
                     .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
-                Spacer()
+                Spacer(minLength: 20)
+                // the buttons, low, just above the troupe on the stage
+                actions
+                    .opacity(store.ready ? 1 : 0)
+                    .offset(y: store.ready ? 0 : 8)
+                    .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
+                    .padding(.bottom, OnboardingStore.height - Self.actionsBottom)
             }
             .padding(.horizontal, 32)
+            // on top of everything, the sentence and the buttons included
+            if showingPreview { previewPanel }
         }
         .frame(width: OnboardingStore.width, height: OnboardingStore.height)
         .foregroundColor(HubTheme.text)
@@ -875,6 +885,46 @@ struct OnboardingView: View {
         .padding(.top, 2)
     }
 
+    /// The step's buttons, in one place at the foot of the window, clear of the sentence and of
+    /// what is above them (the name's button stays under its field).
+    @ViewBuilder
+    private var actions: some View {
+        switch store.step {
+        case .wake:
+            EmptyView()
+        case .editors:
+            primary(String(localized: "onboarding.next")) { store.confirmEditors() }
+        case .agents:
+            primary(String(localized: "onboarding.next")) { store.confirmAgents() }
+        case .hooks:
+            if store.hookPhase == .choose {
+                HStack(spacing: 12) {
+                    Button { store.plugLater() } label: {
+                        Text(String(localized: "onboarding.hooks.later")).frame(minWidth: 110)
+                    }
+                    .buttonStyle(HubButtonStyle())
+                    primary(String(localized: "onboarding.hooks.plug")) { store.plugIn() }
+                }
+            } else {
+                Button { store.leaveHooks() } label: {
+                    Text(String(localized: "onboarding.next")).frame(minWidth: 140)
+                }
+                .buttonStyle(HubButtonStyle(primary: store.hookPhase == .done))
+                .keyboardShortcut(.defaultAction)
+            }
+        case .troupe:
+            primary(String(localized: "onboarding.open")) { store.finish() }
+        }
+    }
+
+    private func primary(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).frame(minWidth: 140)
+        }
+        .buttonStyle(HubButtonStyle(primary: true))
+        .keyboardShortcut(.defaultAction)
+    }
+
     @ViewBuilder
     private var content: some View {
         switch store.step {
@@ -942,14 +992,6 @@ struct OnboardingView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 .onboardingField(cornerRadius: 12)
-                Button {
-                    store.confirmEditors()
-                } label: {
-                    Text(String(localized: "onboarding.next"))
-                        .frame(minWidth: 120)
-                }
-                .buttonStyle(HubButtonStyle(primary: true))
-                .keyboardShortcut(.defaultAction)
             }
         case .agents:
             VStack(spacing: 14) {
@@ -966,14 +1008,6 @@ struct OnboardingView: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 620)
                 }
-                Button {
-                    store.confirmAgents()
-                } label: {
-                    Text(String(localized: "onboarding.next"))
-                        .frame(minWidth: 120)
-                }
-                .buttonStyle(HubButtonStyle(primary: true))
-                .keyboardShortcut(.defaultAction)
             }
         case .hooks:
             VStack(spacing: 12) {
@@ -1004,21 +1038,6 @@ struct OnboardingView: View {
                     .buttonStyle(.plain)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(HubTheme.accent)
-                    HStack(spacing: 10) {
-                        Button {
-                            store.plugLater()
-                        } label: {
-                            Text(String(localized: "onboarding.hooks.later")).frame(minWidth: 100)
-                        }
-                        .buttonStyle(HubButtonStyle())
-                        Button {
-                            store.plugIn()
-                        } label: {
-                            Text(String(localized: "onboarding.hooks.plug")).frame(minWidth: 120)
-                        }
-                        .buttonStyle(HubButtonStyle(primary: true))
-                        .keyboardShortcut(.defaultAction)
-                    }
                 case .trying, .done:
                     if let error = store.hookError {
                         Text(verbatim: error)
@@ -1027,13 +1046,6 @@ struct OnboardingView: View {
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: 520)
                     }
-                    Button {
-                        store.leaveHooks()
-                    } label: {
-                        Text(String(localized: "onboarding.next")).frame(minWidth: 120)
-                    }
-                    .buttonStyle(HubButtonStyle(primary: store.hookPhase == .done))
-                    .keyboardShortcut(.defaultAction)
                 }
             }
         case .troupe:
@@ -1043,14 +1055,6 @@ struct OnboardingView: View {
                     .foregroundColor(HubTheme.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 460)
-                Button {
-                    store.finish()
-                } label: {
-                    Text(String(localized: "onboarding.open"))
-                        .frame(minWidth: 140)
-                }
-                .buttonStyle(HubButtonStyle(primary: true))
-                .keyboardShortcut(.defaultAction)
             }
         }
     }
