@@ -172,7 +172,7 @@ export default {
         return json({ ok: true, did: await stripeEvent(env, JSON.parse(body)) });
       }
       if (req.method === "GET" && (url.pathname === "/billing/done" || url.pathname === "/billing/cancel")) return billingPage(url.pathname.endsWith("done"));
-      if (req.method === "GET" && url.pathname === "/v1/plans") return json({ plans: PLANS.map(({ lookup: _l, ...p }) => ({ ...p, currency: "eur" })) });
+      if (req.method === "GET" && url.pathname === "/v1/plans") return json({ plans: PLANS.map(({ lookup: _l, ...p }) => ({ ...p, currency: "usd" })) });
       if (url.pathname.startsWith("/v1/")) return await api(env, req, url);
       return json({ error: "not found" }, 404);
     } catch (e) {

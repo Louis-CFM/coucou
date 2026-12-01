@@ -288,13 +288,14 @@ final class OnboardingStage: ObservableObject {
         }
     }
 
-    /// The moon: it rises on the left, pale, its eyes closed, in a cool glow.
+    /// The moon: out of the notch to the left (and back into it, as the sun), pale, its eyes closed,
+    /// in a cool glow.
     private func drawMoon(_ context: inout GraphicsContext) {
         let k = moonK
         guard k > 0.01 else { return }
-        let from = CGPoint(x: -40, y: 140)
+        let from = CGPoint(x: area.width / 2, y: notch.midY + 6)
         let to = CGPoint(x: area.width * 0.14, y: 74)
-        let c = CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)
+        let c = CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k - sin(k * .pi) * 14)
         let r: CGFloat = 20
         var m = context
         m.opacity = Double(k)
@@ -1432,11 +1433,8 @@ struct OnboardingView: View {
         case .mochis:
             primary(String(localized: "onboarding.next")) { store.leaveMochis() }
         case .cloud:
-            // one button, saying what the card picked means: no wrong answer
-            let cloud = store.cloudChoice != "free"
-            primary(String(localized: cloud ? "onboarding.cloud.setup" : "onboarding.cloud.free")) {
-                store.chooseCloud(cloud)
-            }
+            // the cards have their own buttons (Stay free, Choose): nothing down here
+            EmptyView()
         case .feature:
             primary(String(localized: "onboarding.next")) { store.nextFeature() }
         case .troupe:
@@ -1605,27 +1603,21 @@ struct OnboardingView: View {
                 .foregroundColor(HubTheme.secondary)
             }
         case .cloud:
-            VStack(spacing: 10) {
-                if store.cloudPlans.isEmpty {
-                    Text(String(localized: "onboarding.cloud.detail"))
-                        .font(.system(size: 13))
-                        .foregroundColor(HubTheme.body)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 520)
-                } else {
-                    // the offers side by side, Free first and picked; a click picks another
-                    PlanComparison(plans: store.cloudPlans, current: store.cloudPlan,
-                                   selected: $store.cloudChoice, reveal: store.planReveal)
-                        .frame(width: 816)
-                    HStack(spacing: 18) {
-                        PlanCreditsNote()
-                        Text(String(localized: "onboarding.cloud.detail"))
-                            .font(.system(size: 11.5))
-                            .foregroundColor(HubTheme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(width: 816, alignment: .leading)
+            if store.cloudPlans.isEmpty {
+                Text(String(localized: "onboarding.cloud.detail"))
+                    .font(.system(size: 13))
+                    .foregroundColor(HubTheme.body)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 520)
+            } else {
+                // the whole plans page, as in Coucou › Plans: it scrolls, over the troupe
+                ScrollView {
+                    PlansPageContent(plans: store.cloudPlans, current: store.cloudPlan, checkout: store.checkout,
+                                     reveal: store.planReveal, onboarding: true) { id in store.chooseCloud(id) }
+                        .padding(.bottom, 40)
                 }
+                .scrollIndicators(.automatic)
+                .frame(width: 816, height: OnboardingStore.height * (1 - OnboardingStore.heroLayout(.cloud).ratio) - 92)
             }
         case .feature:
             if let f = store.currentFeature {

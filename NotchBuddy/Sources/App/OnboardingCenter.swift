@@ -553,7 +553,6 @@ final class OnboardingStore: ObservableObject {
             stage.placeHero()
             say("")
             planReveal = 0
-            cloudChoice = "free"
             let awake = Set(hired.map { "mochi:" + $0 })
             let e = epoch
             // the offers, while night falls
@@ -1056,8 +1055,8 @@ final class OnboardingStore: ObservableObject {
 
     @Published private(set) var cloudPlans: [BrainCloudPlan] = []
     @Published private(set) var cloudPlan = "free"
-    /// The offer picked on the page (Free first).
-    @Published var cloudChoice = "free"
+    /// GitHub sign-in if needed, then Stripe, for « Choose » on a card.
+    let checkout = CloudCheckout()
     /// How many offers are on screen (they come in one after the other).
     @Published private(set) var planReveal = 0
     /// Night on the Cloud page: the window's sky goes from the day's yellow to violet.
@@ -1065,19 +1064,39 @@ final class OnboardingStore: ObservableObject {
     /// « Set up the Cloud »: its page opens once the onboarding is over.
     private(set) var wantsCloud = false
 
-    /// Free or the Cloud: Mochi is as happy either way.
-    func chooseCloud(_ yes: Bool) {
-        guard ready, step == .cloud else { return }
-        wantsCloud = yes
+    /// Free, or an offer: Mochi is as happy either way. An offer goes to Stripe (GitHub sign-in
+    /// first if needed, its code shown on the page); the Cloud page opens at the end for the rest
+    /// (the key, the GitHub app).
+    func chooseCloud(_ plan: String) {
+        guard ready, step == .cloud, checkout.working == nil else { return }
         // Mochi wakes up to answer
         stage.hero.engine.setState(.idle, force: true)
         stage.hero.engine.squash()
-        stage.hero.engine.triggerEmote(.love, duration: 1.2, silent: true)
-        SoundEngine.shared.play(yes ? "proud" : "love")
-        ready = false
-        say(String(localized: yes ? "onboarding.cloud.later" : "onboarding.cloud.free-ok"))
+        if plan == "free" {
+            wantsCloud = false
+            stage.hero.engine.triggerEmote(.love, duration: 1.2, silent: true)
+            SoundEngine.shared.play("love")
+            ready = false
+            say(String(localized: "onboarding.cloud.free-ok"))
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1400))
+                guard step == .cloud else { return }
+                go(.troupe)
+            }
+            return
+        }
+        say(String(localized: "onboarding.cloud.stripe"))
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1400))
+            guard await checkout.start(plan: plan), step == .cloud else {
+                stage.hero.engine.setState(.sleeping, force: true)
+                return
+            }
+            wantsCloud = true
+            stage.hero.engine.triggerEmote(.love, duration: 1.2, silent: true)
+            SoundEngine.shared.play("proud")
+            ready = false
+            say(String(localized: "onboarding.cloud.later"))
+            try? await Task.sleep(for: .milliseconds(1800))
             guard step == .cloud else { return }
             go(.troupe)
         }

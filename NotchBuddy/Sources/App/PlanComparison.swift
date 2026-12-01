@@ -2,30 +2,115 @@
 import AppKit
 import SwiftUI
 
-// The offers side by side, to compare them at a glance: the same rows on every card (works while
-// the Mac sleeps, Mochis in the Cloud, AI credits), their names once on the left. A card is picked
-// with a click (the ones coming soon can't be). Used by the onboarding's Cloud page and by
-// Coucou › Plans. The prices come from the Cloud (`brain cloud status`), never from the app.
+// The plans page: the offers as cards (what each is, its price, what you get, a button), then a
+// comparison table, then the questions people ask before they pay. The same page is Coucou › Plans
+// and the onboarding's Cloud page (there it scrolls over the troupe). The prices come from the
+// Cloud (`brain cloud status`), never from the app. Paying goes through Stripe in the browser,
+// after a GitHub sign-in when needed (CloudCheckout).
 
-struct PlanComparison: View {
+// MARK: - Subscribing: GitHub sign-in if needed, then Stripe
+
+/// Takes someone from « Choose » to Stripe's page: signs in with GitHub first when needed (the
+/// code to type is shown on the page), then opens Stripe Checkout in the browser.
+@MainActor
+final class CloudCheckout: ObservableObject {
+    struct DeviceCode: Decodable {
+        let deviceCode: String?
+        let userCode: String?
+        let verificationUri: String?
+        let interval: Int?
+        let expiresIn: Int?
+        let error: String?
+    }
+    private struct Reply: Decodable { let ok: Bool?; let login: String?; let url: String?; let error: String? }
+
+    /// The GitHub code to type, while the sign-in waits for it.
+    @Published private(set) var code: DeviceCode?
+    /// The offer on its way to Stripe.
+    @Published private(set) var working: String?
+    @Published private(set) var notice: String?
+
+    /// True once Stripe's page is open in the browser.
+    func start(plan: String) async -> Bool {
+        guard working == nil else { return false }
+        working = plan
+        notice = nil
+        defer { working = nil; code = nil }
+        let status = try? await BrainRunner.shared.run(["cloud", "status", "--json"], as: BrainCloudStatus.self)
+        if status?.signedIn != true {
+            guard let start = try? await BrainRunner.shared.run(["cloud", "login-start"], as: DeviceCode.self),
+                  let device = start.deviceCode, start.userCode != nil else {
+                notice = String(localized: "hub.cloud.error")
+                return false
+            }
+            code = start
+            let done = try? await BrainRunner.shared.run(["cloud", "login-finish", device,
+                                                          "--interval", String(start.interval ?? 5),
+                                                          "--expires-in", String(start.expiresIn ?? 900)], as: Reply.self)
+            code = nil
+            guard done?.login != nil else {
+                notice = String(format: String(localized: "hub.cloud.signin-failed %@"), done?.error ?? String(localized: "hub.cloud.error"))
+                return false
+            }
+        }
+        let r = try? await BrainRunner.shared.run(["cloud", "subscribe", "--plan", plan, "--json"], as: Reply.self)
+        guard let u = r?.url.flatMap(URL.init(string:)) else {
+            notice = r?.error ?? String(localized: "hub.cloud.error")
+            return false
+        }
+        NSWorkspace.shared.open(u)
+        return true
+    }
+
+    func manage() {
+        Task {
+            let r = try? await BrainRunner.shared.run(["cloud", "billing", "--json"], as: Reply.self)
+            if let u = r?.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
+            else { notice = r?.error ?? String(localized: "hub.cloud.error") }
+        }
+    }
+}
+
+// MARK: - The page
+
+struct PlansPageContent: View {
     let plans: [BrainCloudPlan]
     /// The user's offer ("free" when signed out).
     let current: String
-    @Binding var selected: String
-    /// How many cards are shown, one after the other (the onboarding brings them in); all by default.
+    /// The subscription can be managed on Stripe (cancel, card, invoices).
+    var billing = false
+    @ObservedObject var checkout: CloudCheckout
+    /// How many cards are shown, one after the other (the onboarding brings them in).
     var reveal: Int = .max
-
-    static let headerHeight: CGFloat = 104
-    static let rowHeight: CGFloat = 30
-    static let labelWidth: CGFloat = 104
+    /// The onboarding's page: Free's button says « Stay free ».
+    var onboarding = false
+    /// A card's button: "free" or the offer to subscribe to.
+    var choose: (String) -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            if let c = checkout.code, let userCode = c.userCode { signIn(userCode, c.verificationUri) }
+            if let n = checkout.notice {
+                Text(verbatim: n).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+            }
+            cards
+            Text(String(localized: "hub.plans.step-detail"))
+                .font(.system(size: 11.5))
+                .foregroundColor(HubTheme.secondary)
+                .frame(maxWidth: .infinity)
+            section(String(localized: "plans.compare")) { table }
+            section(String(localized: "plans.questions")) { faq }
+        }
+    }
+
+    // MARK: Cards
+
+    private var cards: some View {
         HStack(alignment: .top, spacing: 10) {
-            labels
             ForEach(Array(plans.enumerated()), id: \.element.id) { i, p in
                 card(p)
                     .opacity(i < reveal ? 1 : 0)
-                    .offset(y: i < reveal ? 0 : 16)
+                    .offset(y: i < reveal ? 0 : 18)
                     .animation(.spring(response: 0.45, dampingFraction: 0.8), value: reveal)
             }
         }
@@ -42,162 +127,288 @@ struct PlanComparison: View {
 
     private func isCurrent(_ p: BrainCloudPlan) -> Bool { p.id == current || (current == "comp" && p.id == "byok") }
 
-    /// The rows' names, once, on the left of the cards.
-    private var labels: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            // the card's top padding, its header and the line under it
-            Color.clear.frame(height: 12 + Self.headerHeight + 13)
-            label("moon.zzz", String(localized: "plans.row.sleep"))
-            label("cloud", String(localized: "plans.row.mochis"))
-            label("sparkles", String(localized: "plans.row.ai"))
-        }
-        .frame(width: Self.labelWidth, alignment: .trailing)
-    }
-
-    private func label(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 5) {
-            Text(text)
-                .font(.system(size: 10.5, weight: .medium))
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-            Image(systemName: symbol).font(.system(size: 9.5, weight: .semibold))
-        }
-        .foregroundColor(HubTheme.secondary)
-        .frame(height: Self.rowHeight, alignment: .trailing)
-    }
-
     private func card(_ p: BrainCloudPlan) -> some View {
         let color = Self.tint(p.id)
-        let on = selected == p.id
-        let current = isCurrent(p)
-        return Button {
-            guard p.available else { return }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { selected = p.id }
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                // the name, what it is, the price
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(verbatim: Self.shortName(p.id))
-                            .font(.system(size: 14, weight: .bold))
-                            .lineLimit(1)
-                        Spacer(minLength: 2)
-                        if current {
-                            MochiTag(text: String(localized: "hub.plans.current"), color: color)
-                        } else if !p.available {
-                            MochiTag(text: String(localized: "hub.cloud.soon"), color: HubTheme.muted)
-                        }
-                    }
-                    Text(Self.kind(p.id))
-                        .font(.system(size: 10.5))
-                        .foregroundColor(HubTheme.secondary)
-                        .lineLimit(1)
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(verbatim: CloudPlanText.money(p.monthly, p.currency))
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundColor(p.available ? color : HubTheme.muted)
-                        if p.monthly > 0 {
-                            Text(String(localized: "hub.plans.per-month"))
-                                .font(.system(size: 10.5))
-                                .foregroundColor(HubTheme.secondary)
-                        }
-                    }
-                    .padding(.top, 4)
-                    Text(verbatim: p.yearly.map { String(format: String(localized: "hub.plans.yearly %@"), CloudPlanText.money($0, p.currency)) } ?? " ")
-                        .font(.system(size: 10))
-                        .foregroundColor(HubTheme.secondary)
-                        .lineLimit(1)
-                }
-                .frame(height: Self.headerHeight, alignment: .top)
-                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.vertical, 6)
-                // the same rows on every card
-                row {
-                    Image(systemName: p.id == "free" ? "xmark" : "checkmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(p.id == "free" ? HubTheme.muted : color)
-                }
-                row {
-                    Text(verbatim: p.id == "free" ? "—" : "\(p.mochis)")
-                        .font(.system(size: 13, weight: .semibold))
-                }
-                row {
-                    Text(verbatim: Self.ai(p))
-                        .font(.system(size: p.credits == nil ? 11 : 13, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+        let mine = isCurrent(p)
+        let lit = mine || (p.id == "byok" && current == "free")
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Text(verbatim: Self.shortName(p.id)).font(.system(size: 15, weight: .bold)).lineLimit(1)
+                Spacer(minLength: 2)
+                if mine {
+                    MochiTag(text: String(localized: "hub.plans.current"), color: color)
+                } else if !p.available {
+                    MochiTag(text: String(localized: "hub.cloud.soon"), color: HubTheme.muted)
                 }
             }
-            .foregroundColor(p.available ? HubTheme.text : HubTheme.muted)
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
-            .padding(.bottom, 6)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(on ? color.opacity(0.13) : Color.white.opacity(0.035))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(on ? color.opacity(0.85) : Color.white.opacity(0.08), lineWidth: on ? 1.5 : 1)
-            )
-            .shadow(color: color.opacity(on ? 0.35 : 0), radius: 14)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Text(String(localized: String.LocalizationValue("plans.sub." + p.id)))
+                .font(.system(size: 11))
+                .foregroundColor(HubTheme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: 30, alignment: .topLeading)
+                .padding(.top, 3)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(verbatim: CloudPlanText.money(p.monthly, p.currency))
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .foregroundColor(p.available ? color : HubTheme.muted)
+                if p.monthly > 0 {
+                    Text(String(localized: "hub.plans.per-month")).font(.system(size: 10.5)).foregroundColor(HubTheme.secondary)
+                }
+            }
+            .padding(.top, 8)
+            Text(verbatim: p.yearly.map { String(format: String(localized: "hub.plans.yearly %@"), CloudPlanText.money($0, p.currency)) } ?? " ")
+                .font(.system(size: 10))
+                .foregroundColor(HubTheme.secondary)
+                .lineLimit(1)
+            Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.vertical, 10)
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(Array(bullets(p).enumerated()), id: \.offset) { _, b in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: b.0).font(.system(size: 9.5, weight: .semibold)).foregroundColor(color)
+                            .frame(width: 12)
+                        Text(verbatim: b.1).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Spacer(minLength: 12)
+            button(p, color: color)
         }
-        .buttonStyle(.plain)
-        .opacity(p.available ? 1 : 0.6)
+        .foregroundColor(p.available ? HubTheme.text : HubTheme.muted)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(lit ? color.opacity(0.11) : Color(hex: "#141518").opacity(0.94)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(lit ? color.opacity(0.7) : Color.white.opacity(0.08), lineWidth: lit ? 1.4 : 1))
+        .shadow(color: color.opacity(lit ? 0.3 : 0), radius: 14)
+        .opacity(p.available ? 1 : 0.7)
     }
 
-    private func row<V: View>(@ViewBuilder _ value: () -> V) -> some View {
-        value().frame(height: Self.rowHeight, alignment: .leading)
+    /// What you get, in three short lines.
+    private func bullets(_ p: BrainCloudPlan) -> [(String, String)] {
+        switch p.id {
+        case "free":
+            return [("rectangle.topthird.inset.filled", String(localized: "plans.b.free1")),
+                    ("brain", String(localized: "plans.b.free2")),
+                    ("chevron.left.forwardslash.chevron.right", String(localized: "plans.b.free3"))]
+        case "byok":
+            return [("cloud", String(format: String(localized: "hub.plans.mochis %lld"), p.mochis)),
+                    ("key", String(localized: "plans.b.own-key")),
+                    ("xmark.circle", String(localized: "plans.b.cancel"))]
+        default:
+            return [("cloud", String(format: String(localized: "hub.plans.mochis %lld"), p.mochis)),
+                    ("sparkles", String(format: String(localized: "plans.b.credits %@"), CloudPlanText.money(p.credits ?? 0, p.currency))),
+                    ("checkmark.seal", String(localized: "plans.b.no-key"))]
+        }
+    }
+
+    @ViewBuilder
+    private func button(_ p: BrainCloudPlan, color: Color) -> some View {
+        let mine = isCurrent(p)
+        Group {
+            if !p.available {
+                Text(String(localized: "hub.cloud.soon"))
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .background(Capsule().fill(Color.white.opacity(0.05)))
+                    .foregroundColor(HubTheme.muted)
+            } else if p.id == "free" {
+                if onboarding && current == "free" {
+                    cta(String(localized: "onboarding.cloud.free"), color: color, filled: false) { choose("free") }
+                } else if mine {
+                    Text(String(localized: "plans.cta.yours"))
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                        .foregroundColor(color)
+                } else if billing {
+                    cta(String(localized: "hub.plans.manage"), color: color, filled: false) { checkout.manage() }
+                }
+            } else if mine {
+                if billing, current != "comp" {
+                    cta(String(localized: "hub.plans.manage"), color: color, filled: false) { checkout.manage() }
+                } else {
+                    Text(String(localized: "plans.cta.yours")).frame(maxWidth: .infinity, minHeight: 30).foregroundColor(color)
+                }
+            } else {
+                cta(String(localized: "plans.cta.choose"), color: color, filled: true, busy: checkout.working == p.id) { choose(p.id) }
+            }
+        }
+        .font(.system(size: 12, weight: .semibold))
+    }
+
+    private func cta(_ title: String, color: Color, filled: Bool, busy: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if busy { ProgressView().controlSize(.mini) }
+                Text(verbatim: title).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .foregroundColor(filled ? .black : color)
+            .background(Capsule().fill(filled ? color : color.opacity(0.12)))
+            .overlay(Capsule().strokeBorder(color.opacity(filled ? 0 : 0.5)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(checkout.working != nil)
+    }
+
+    /// The GitHub code, while the sign-in before Stripe waits for it.
+    private func signIn(_ userCode: String, _ uri: String?) -> some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(String(localized: "plans.signin-title")).font(.system(size: 13, weight: .semibold))
+                Text(String(localized: "hub.cloud.code-detail")).font(.system(size: 11.5)).foregroundColor(HubTheme.secondary)
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: userCode)
+                .font(.system(size: 20, weight: .bold, design: .monospaced))
+                .tracking(2)
+                .textSelection(.enabled)
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(userCode, forType: .string)
+                if let u = uri.flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
+            } label: {
+                Label(String(localized: "hub.cloud.copy-open"), systemImage: "doc.on.doc")
+            }
+            .buttonStyle(HubButtonStyle(primary: true))
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CloudBadge.tint.opacity(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CloudBadge.tint.opacity(0.5)))
+    }
+
+    // MARK: Comparison
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: title).font(.system(size: 16, weight: .bold))
+            content()
+        }
+    }
+
+    private enum Cell { case yes, no, text(String) }
+
+    private var rows: [(String, [Cell])] {
+        let paid: (BrainCloudPlan) -> Bool = { $0.id != "free" }
+        return [
+            (String(localized: "plans.row.mac"), plans.map { _ -> Cell in .yes }),
+            (String(localized: "plans.row.open"), plans.map { _ -> Cell in .yes }),
+            (String(localized: "plans.row.sleep"), plans.map { p -> Cell in paid(p) ? .yes : .no }),
+            (String(localized: "plans.row.mochis"), plans.map { p -> Cell in paid(p) ? .text("\(p.mochis)") : .text("—") }),
+            (String(localized: "plans.row.ai"), plans.map { p -> Cell in
+                if let c = p.credits { return .text(CloudPlanText.money(c, p.currency)) }
+                return p.id == "free" ? .text("—") : .text(String(localized: "plans.ai.own-key"))
+            }),
+            (String(localized: "plans.row.no-key"), plans.map { p -> Cell in p.credits != nil ? .yes : .no }),
+            (String(localized: "plans.row.yearly"), plans.map { p -> Cell in .text(p.yearly.map { CloudPlanText.money($0, p.currency) } ?? "—") }),
+            (String(localized: "plans.row.cancel"), plans.map { p -> Cell in paid(p) ? .yes : .text("—") }),
+        ]
+    }
+
+    private var table: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Color.clear.frame(width: 200, height: 1)
+                ForEach(plans) { p in
+                    Text(verbatim: Self.shortName(p.id))
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(Self.tint(p.id))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.vertical, 10)
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                HStack(spacing: 0) {
+                    Text(verbatim: row.0)
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.body)
+                        .frame(width: 200, alignment: .leading)
+                        .padding(.leading, 12)
+                    ForEach(Array(row.1.enumerated()), id: \.offset) { j, cell in
+                        cellView(cell, color: Self.tint(plans[j].id)).frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(minHeight: 34)
+                .background(i % 2 == 0 ? Color.white.opacity(0.03) : Color.clear)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: "#141518").opacity(0.94)))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+    }
+
+    @ViewBuilder
+    private func cellView(_ c: Cell, color: Color) -> some View {
+        switch c {
+        case .yes:
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundColor(color)
+        case .no:
+            Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundColor(HubTheme.muted)
+        case .text(let t):
+            Text(verbatim: t).font(.system(size: 12, weight: .semibold))
+        }
+    }
+
+    // MARK: Questions
+
+    private var faq: some View {
+        VStack(spacing: 8) {
+            ForEach(1...5, id: \.self) { i in
+                PlanQuestion(question: String(localized: String.LocalizationValue("plans.q\(i)")),
+                             answer: String(localized: String.LocalizationValue("plans.a\(i)")))
+            }
+        }
     }
 
     /// The card's name: « Cloud » for the offer on your own key (its long name doesn't fit).
     static func shortName(_ id: String) -> String {
         id == "byok" ? "Cloud" : CloudPlanText.name(id)
     }
-
-    /// One line under the name: where it runs, whose AI.
-    static func kind(_ id: String) -> String {
-        switch id {
-        case "free": return String(localized: "plans.kind.free")
-        case "byok": return String(localized: "plans.kind.byok")
-        default:     return String(localized: "plans.kind.included")
-        }
-    }
-
-    /// The AI row: the credits included each month, or your own key.
-    static func ai(_ p: BrainCloudPlan) -> String {
-        if let c = p.credits { return CloudPlanText.money(c, p.currency) }
-        return p.id == "free" ? "—" : String(localized: "plans.ai.own-key")
-    }
 }
 
-/// A word on the credits, under the cards.
-struct PlanCreditsNote: View {
+/// A question that opens on its answer.
+private struct PlanQuestion: View {
+    let question: String
+    let answer: String
+    @State private var open = false
+
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "sparkles").font(.system(size: 10, weight: .semibold))
-            Text(String(localized: "plans.credits-note"))
-                .font(.system(size: 11.5))
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open.toggle() }
+            } label: {
+                HStack {
+                    Text(verbatim: question).font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                        .foregroundColor(HubTheme.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if open {
+                Text(verbatim: answer)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(HubTheme.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
         }
-        .foregroundColor(HubTheme.secondary)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: "#141518").opacity(0.94)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
     }
 }
 
 // MARK: - Coucou › Plans
 
-/// The plans page of Coucou: the comparison, and what to do with the one picked (subscribe, manage,
-/// or set up the Cloud first).
 struct HubPlansPage: View {
     @ObservedObject var router: HubRouter
+    @StateObject private var checkout = CloudCheckout()
     @State private var status: BrainCloudStatus?
     @State private var loading = true
-    @State private var selected = "free"
-    @State private var busy = false
-    @State private var notice: String?
-
-    private var current: String { status?.plan?.plan ?? "free" }
+    @State private var waiting = false
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.plans"),
@@ -205,14 +416,14 @@ struct HubPlansPage: View {
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
             } else if let st = status, let plans = st.plans, !plans.isEmpty {
-                PlanComparison(plans: plans, current: current, selected: $selected)
-                PlanCreditsNote()
-                HStack(spacing: 12) {
-                    action(st, plans)
-                    if let notice {
-                        Text(verbatim: notice).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+                if waiting {
+                    HStack(spacing: 7) {
+                        ProgressView().controlSize(.mini)
+                        Text(String(localized: "hub.plans.waiting-stripe")).font(.system(size: 12)).foregroundColor(HubTheme.secondary)
                     }
                 }
+                PlansPageContent(plans: plans, current: st.plan?.plan ?? "free", billing: st.plan?.billing == true,
+                                 checkout: checkout) { id in choose(id) }
             } else {
                 HubEmptyState(text: String(localized: "hub.cloud.error"), state: .sleeping, color: "#60A5FA")
             }
@@ -220,74 +431,23 @@ struct HubPlansPage: View {
         .task { await load() }
     }
 
-    @ViewBuilder
-    private func action(_ st: BrainCloudStatus, _ plans: [BrainCloudPlan]) -> some View {
-        let picked = plans.first { $0.id == selected }
-        let mine = selected == current || (current == "comp" && selected == "byok")
-        if mine || selected == "free" {
-            // your offer (or Free, which a subscription leaves through its management page)
-            if current != "free", current != "comp", st.plan?.billing == true {
-                Button(String(localized: "hub.plans.manage")) { manage() }
-                    .buttonStyle(HubButtonStyle())
-            }
-        } else if picked?.available == true {
-            if st.signedIn {
-                Button {
-                    subscribe(selected)
-                } label: {
-                    HStack(spacing: 6) {
-                        if busy { ProgressView().controlSize(.mini) }
-                        Text(String(localized: "hub.plans.subscribe"))
-                    }
-                    .frame(minWidth: 160)
-                }
-                .buttonStyle(HubButtonStyle(primary: true))
-                .disabled(busy)
-            } else {
-                // signed out: the Cloud's steps first (GitHub, the key, the GitHub app)
-                Button { router.page = .mochisCloud } label: {
-                    Text(String(localized: "onboarding.cloud.setup")).frame(minWidth: 160)
-                }
-                .buttonStyle(HubButtonStyle(primary: true))
-            }
-        }
-    }
-
     private func load() async {
         status = try? await BrainRunner.shared.run(["cloud", "status", "--json"], as: BrainCloudStatus.self)
-        if loading { selected = current == "comp" ? "byok" : current }
         loading = false
     }
 
-    private func subscribe(_ plan: String) {
-        busy = true
-        notice = nil
+    private func choose(_ id: String) {
+        guard id != "free" else { return }
         Task {
-            struct Reply: Decodable { let url: String?; let error: String? }
-            let r = try? await BrainRunner.shared.run(["cloud", "subscribe", "--plan", plan, "--json"], as: Reply.self)
-            guard let u = r?.url.flatMap(URL.init(string:)) else {
-                busy = false
-                notice = r?.error ?? String(localized: "hub.cloud.error")
-                return
-            }
-            NSWorkspace.shared.open(u)
-            // then wait for Stripe's word, as the Cloud page does
+            guard await checkout.start(plan: id) else { await load(); return }
+            // Stripe is open in the browser: wait for its word, as the Cloud page does
+            waiting = true
             for _ in 0..<200 {
                 try? await Task.sleep(for: .seconds(3))
                 await load()
                 if status?.entitled == true { break }
             }
-            busy = false
-        }
-    }
-
-    private func manage() {
-        notice = nil
-        Task {
-            struct Reply: Decodable { let url: String?; let error: String? }
-            let r = try? await BrainRunner.shared.run(["cloud", "billing", "--json"], as: Reply.self)
-            if let u = r?.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
-            else { notice = r?.error ?? String(localized: "hub.cloud.error") }
+            waiting = false
         }
     }
 }
@@ -303,6 +463,8 @@ struct HubPlansButton: View {
             HStack(spacing: 4) {
                 Image(systemName: "sparkles").font(.system(size: 9.5, weight: .bold))
                 Text(String(localized: "hub.page.plans")).font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .foregroundColor(.white)
             .padding(.horizontal, 9)
@@ -314,6 +476,7 @@ struct HubPlansButton: View {
             )
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.22)))
             .shadow(color: Color(hex: "#A78BFA").opacity(on || hover ? 0.6 : 0.35), radius: 8)
+            .fixedSize()
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }

@@ -286,7 +286,7 @@ describe("billing", () => {
   it("lists the offers to anyone, the credit ones not yet open", async () => {
     const { plans } = (await (await call("/v1/plans")).json()) as { plans: any[] };
     expect(plans.map(p => `${p.id}:${p.available}`)).toEqual(["free:true", "byok:true", "solo:false", "pro:false", "max:false"]);
-    expect(plans.find(p => p.id === "byok")).toMatchObject({ monthly: 900, currency: "eur", credits: null });
+    expect(plans.find(p => p.id === "byok")).toMatchObject({ monthly: 900, currency: "usd", credits: null });
     expect(plans[1].lookup).toBeUndefined();
   });
 

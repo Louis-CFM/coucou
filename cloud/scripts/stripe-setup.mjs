@@ -37,21 +37,26 @@ async function stripe(method, path, params = {}) {
 const mode = /^(sk|rk)_live_/.test(key) ? "LIVE" : "test";
 log(`Stripe (${mode}) → ${worker}`);
 
-// 1. The offer that can be bought today: the Cloud with your own Anthropic key, 9 €/month.
+// 1. The offer that can be bought today: the Cloud with your own Anthropic key, $9/month. Prices are
+// in dollars (Coucou's people are all over the world); a price in another currency left under the
+// lookup key by an earlier run is replaced (the key moves to the new price, the old one is archived).
 const LOOKUP = "coucou_cloud_byok_monthly";
 const prices = await stripe("GET", "/v1/prices", { lookup_keys: [LOOKUP], active: true });
-if (prices.data.length) log(`✓ price ${LOOKUP} already there (${prices.data[0].id})`);
+const old = prices.data[0];
+if (old && old.currency === "usd") log(`✓ price ${LOOKUP} already there (${old.id})`);
 else {
-  const product = await stripe("POST", "/v1/products", {
-    name: "Coucou Cloud — with your API key",
-    description: "Your Mochis keep working while your Mac sleeps. The AI runs on your own Anthropic API key.",
-    metadata: { coucou: "cloud", plan: "byok" },
-  });
+  const product = old ? { id: typeof old.product === "string" ? old.product : old.product.id }
+    : await stripe("POST", "/v1/products", {
+        name: "Coucou Cloud — with your API key",
+        description: "Your Mochis keep working while your Mac sleeps. The AI runs on your own Anthropic API key.",
+        metadata: { coucou: "cloud", plan: "byok" },
+      });
   const price = await stripe("POST", "/v1/prices", {
-    product: product.id, currency: "eur", unit_amount: 900, recurring: { interval: "month" },
-    lookup_key: LOOKUP, tax_behavior: "inclusive", metadata: { plan: "byok" },
+    product: product.id, currency: "usd", unit_amount: 900, recurring: { interval: "month" },
+    lookup_key: LOOKUP, transfer_lookup_key: true, tax_behavior: "inclusive", metadata: { plan: "byok" },
   });
-  log(`✓ product ${product.id}, price ${price.id} (9 €/month)`);
+  if (old) await stripe("POST", `/v1/prices/${old.id}`, { active: false });
+  log(`✓ product ${product.id}, price ${price.id} ($9/month)${old ? ` (replaced ${old.id}, ${old.currency})` : ""}`);
 }
 
 // 2. The customer portal Coucou opens: card, invoices, cancel at the end of the period.
