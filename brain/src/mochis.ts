@@ -826,7 +826,8 @@ export function runDue(config: BrainConfig, opts: {
   const out: RunResult[] = [];
   for (const m of loadMochis(config)) {
     const runs = readRuns(config, m.id);
-    if (isDue(m, runs, now)) {
+    // a Mochi in the Cloud runs there, on its schedule too
+    if (!m.cloud && isDue(m, runs, now)) {
       out.push(runMochi(config, m.id, { trigger: "schedule", now, llm: opts.llm, repoRun: opts.repoRun, sh: opts.sh }));
     } else if (m.enabled && !m.cloud && m.kind === "repo" && GITHUB_ON.has(m.on) && m.on !== "issue-label"
       && runsToday(runs, now) < m.budget && !isRunning(config, m.id, now, REPO_LOCK_MINUTES)) {
@@ -842,7 +843,7 @@ export function runDue(config: BrainConfig, opts: {
 export async function runWatches(config: BrainConfig, opts: { now?: Date; fetcher?: Fetcher } = {}): Promise<RunResult[]> {
   const now = opts.now ?? new Date();
   const out: RunResult[] = [];
-  for (const m of loadMochis(config).filter(x => x.enabled && x.kind === "watch" && x.urls.length)) {
+  for (const m of loadMochis(config).filter(x => x.enabled && !x.cloud && x.kind === "watch" && x.urls.length)) {
     const t0 = Date.now();
     const checks = await checkUrls(m.urls, opts.fetcher);
     const report = watchReport(config, m.id, checks, french(config));

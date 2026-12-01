@@ -25,13 +25,14 @@ brain mochi enable pr-reviewer on
 brain mochi list
 ```
 
-Since 0.9, **Coucou Cloud** runs the Mochis that review new pull requests while your Mac sleeps ($9 a month, on your own
-Anthropic key). Set it up in Coucou → Mochis → Cloud, or here:
+Since 0.9, **Coucou Cloud** runs the ready-made Mochis while your Mac sleeps — all but the Memory Gardener, whose memory
+stays on your Mac ($9 a month, on your own Anthropic key). Set it up in Coucou → Mochis → Cloud, or here:
 
 ```bash
 brain cloud login
 brain cloud key
 brain cloud add pr-reviewer
+brain cloud add night-shift
 brain cloud status
 ```
 Your settings live in `~/CoucouBrain/.state/config.json`, so an update keeps them. MIT license.

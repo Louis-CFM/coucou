@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { memoryD1 } from "./d1.js";
 import worker from "../src/index.js";
-import { collectRuns, type Env } from "../src/engine.js";
+import { collectRuns, runWatches, scheduledRuns, type Env } from "../src/engine.js";
+import { dueSlot, localParts, readChanges } from "../../brain/src/cloud-core.js";
 import { appJwt, open, seal, sha256, verifyGitHubSignature } from "../src/crypto.js";
 
 const KEK = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i + 1)));
@@ -62,6 +63,7 @@ beforeEach(async () => {
     [/POST https:\/\/api\.github\.com\/app\/installations\/77\/access_tokens/, () => ({ token: "ghs_inst" })],
     [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/pulls\/1148\/files/, () => [{ filename: "app/Main.kt" }, { filename: "package-lock.json" }]],
     [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/pulls\/1148$/, () => PATCH],
+    [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou$/, () => ({ private: false, default_branch: "main" })],
     [/POST https:\/\/api\.anthropic\.com\/v1\/agents$/, () => ({ id: "agent_1" })],
     [/POST https:\/\/api\.anthropic\.com\/v1\/environments$/, () => ({ id: "env_1" })],
     [/POST https:\/\/api\.anthropic\.com\/v1\/sessions$/, () => ({ id: "sesn_1", status: "running" })],
@@ -343,5 +345,201 @@ describe("billing", () => {
     const r = await call("/billing/done");
     expect(r.headers.get("content-type")).toContain("text/html");
     expect(await r.text()).toContain("Coucou");
+  });
+});
+
+
+describe("every kind of Mochi", () => {
+  const putMochis = (auth: Record<string, string>, mochis: unknown[], tz = "Europe/Paris") =>
+    call("/v1/mochis", { method: "PUT", headers: auth, body: JSON.stringify({ tz, mochis }) });
+  const idleWith = (text: string) => [/GET https:\/\/api\.anthropic\.com\/v1\/sessions\/sesn_1\/events/, () => ({ data: [
+    { type: "span.model_request_end" },
+    { type: "agent.message", content: [{ type: "text", text }] },
+    { type: "session.status_idle", stop_reason: { type: "end_turn" } },
+  ], next_page: null })] as [RegExp, (b: any) => unknown];
+  const swap = (re: RegExp, route: [RegExp, (b: any) => unknown]) => { routes = routes.filter(([r]) => String(r) !== String(re)); routes.unshift(route); };
+  const EVENTS = /GET https:\/\/api\.anthropic\.com\/v1\/sessions\/sesn_1\/events/;
+
+  it("schedules run where the user lives, once per slot", () => {
+    expect(localParts(new Date("2026-12-01T00:40:00Z"), "Europe/Paris")).toMatchObject({ date: "2026-12-01", h: 1, min: 40, dow: 2 });
+    expect(dueSlot("daily 01:30", "Europe/Paris", new Date("2026-12-01T00:20:00Z"))).toBeNull();
+    expect(dueSlot("daily 01:30", "Europe/Paris", new Date("2026-12-01T00:40:00Z"))).toBe("2026-12-01");
+    expect(dueSlot("weekly mon 03:00", "UTC", new Date("2026-12-01T04:00:00Z"))).toBeNull();      // a Tuesday
+    expect(dueSlot("weekly tue 03:00", "UTC", new Date("2026-12-01T04:00:00Z"))).toBe("2026-12-01");
+    expect(dueSlot("weekdays 08:00", "UTC", new Date("2026-12-06T09:00:00Z"))).toBeNull();        // a Sunday
+    expect(dueSlot("manual", "UTC", new Date())).toBeNull();
+    expect(readChanges({ base: "x", files: { "../etc/passwd": null } })).toBeNull();
+    expect(readChanges({ base: "x", files: { ".git/config": null } })).toBeNull();
+    expect(readChanges({ base: "x", files: { "src/a.ts": { mode: "100644", b64: "YQ==" }, "old.txt": null } })).toEqual({ base: "x", files: { "src/a.ts": { mode: "100644", b64: "YQ==" }, "old.txt": null } });
+  });
+
+  it("Issue Triage: a new issue gets a reply that waits for the click, posted as a comment", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    await putMochis(auth, [{ id: "issue-triage", name: "Issue Triage", repo: "Louis-CFM/coucou", trigger: "issue-opened", instructions: "Trie l'issue.", model: "sonnet", enabled: true, kind: "repo", tools: "read" }]);
+    routes.push([/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/commits\/main/, () => ({ sha: "main0000sha" })]);
+    routes.push([/POST https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/issues\/12\/comments/, () => ({ html_url: "https://github.com/Louis-CFM/coucou/issues/12#issuecomment-1" })]);
+    calls = [];
+    const issue = { action: "opened", installation: { id: 77 }, repository: { full_name: "Louis-CFM/coucou", private: false }, issue: { number: 12, title: "Crash at launch", body: "It crashes on macOS 27", html_url: "https://github.com/Louis-CFM/coucou/issues/12" } };
+    expect(await (await hook("issues", issue)).json()).toEqual({ ok: true, runs: 1 });
+    await Promise.all(pending);
+    const session = calls.find(c => c.method === "POST" && c.url.endsWith("/v1/sessions"))!;
+    expect(session.body.resources).toHaveLength(1);       // no pack script: it only reads
+    expect(session.body.resources[0].checkout).toEqual({ type: "commit", sha: "main0000sha" });
+    expect(session.body.initial_events[0].content[0].text).toContain("It crashes on macOS 27");
+    expect(calls.find(c => c.url.endsWith("/access_tokens"))!.body.permissions).toEqual({ contents: "read", issues: "read" });
+
+    swap(EVENTS, idleWith("## Reply to post\nThanks, I can reproduce it.\n\n## Notes for me\nbug, src/x.ts"));
+    expect(await collectRuns(env)).toBe(1);
+    const { runs } = (await (await call("/v1/runs", { headers: auth })).json()) as { runs: any[] };
+    expect(runs[0]).toMatchObject({ item_type: "issue", item_number: 12, item_url: "https://github.com/Louis-CFM/coucou/issues/12", trigger: "github", proposal_state: "waiting" });
+    expect(JSON.parse(runs[0].proposal)).toEqual({ type: "issue-comment", issue: 12, body: "Thanks, I can reproduce it." });
+    calls = [];
+    expect(await (await call(`/v1/runs/${runs[0].id}/apply`, { method: "POST", headers: auth })).json()).toEqual({ url: "https://github.com/Louis-CFM/coucou/issues/12#issuecomment-1" });
+    expect(calls.find(c => c.url.endsWith("/issues/12/comments"))!.body).toEqual({ body: "Thanks, I can reproduce it." });
+    expect(calls.find(c => c.url.endsWith("/access_tokens"))!.body.permissions).toEqual({ issues: "write" });
+  });
+
+  it("Night Shift at night: the oldest labelled issue, its changes packed after the report, a draft PR on the click", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    await putMochis(auth, [{ id: "night-shift", name: "Night Shift", repo: "Louis-CFM/coucou", trigger: "issue-label", label: "mochi", schedule: "daily 01:30", instructions: "Règle l'issue.", model: "opus", enabled: true, kind: "repo", tools: "write" }]);
+    routes.push(
+      [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/issues\?state=open&labels=mochi/, () => [
+        { number: 9, title: "A PR", body: "", html_url: "x", pull_request: {} },
+        { number: 20, title: "Typo in README", body: "teh → the", html_url: "https://github.com/Louis-CFM/coucou/issues/20" },
+      ]],
+      [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/commits\/main/, () => ({ sha: "main0000sha" })],
+      [/POST https:\/\/api\.anthropic\.com\/v1\/files$/, () => ({ id: "file_pack" })],
+      [/GET https:\/\/api\.anthropic\.com\/v1\/files\?scope_id=sesn_1/, () => ({ data: [{ id: "file_out", filename: "changes.json" }] })],
+      [/GET https:\/\/api\.anthropic\.com\/v1\/files\/file_out\/content/, () => ({ base: "main0000sha", files: { "README.md": { mode: "100644", b64: btoa("the\n") }, "old.txt": null } })],
+      [/POST https:\/\/api\.anthropic\.com\/v1\/sessions\/sesn_1\/events/, () => ({})],
+      [/POST https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/git\/blobs/, () => ({ sha: "blob1" })],
+      [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/git\/commits\/main0000sha/, () => ({ tree: { sha: "tree0" } })],
+      [/POST https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/git\/trees/, () => ({ sha: "tree1" })],
+      [/POST https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/git\/commits/, () => ({ sha: "commit1" })],
+      [/POST https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/git\/refs/, () => ({ ref: "x" })],
+      [/POST https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/pulls$/, () => ({ html_url: "https://github.com/Louis-CFM/coucou/pull/21" })],
+    );
+    calls = [];
+    expect(await scheduledRuns(env, Date.parse("2026-12-01T00:20:00Z"))).toBe(0);      // 01:20 in Paris: not yet
+    expect(await scheduledRuns(env, Date.parse("2026-12-01T00:40:00Z"))).toBe(1);
+    expect(await scheduledRuns(env, Date.parse("2026-12-01T00:41:00Z"))).toBe(0);      // once per slot
+    const session = calls.find(c => c.method === "POST" && c.url.endsWith("/v1/sessions"))!;
+    expect(session.body.initial_events[0].content[0].text).toContain("teh → the");
+    expect(session.body.resources[1]).toEqual({ type: "file", file_id: "file_pack", mount_path: "/coucou-pack.py" });
+    expect(calls.find(c => c.url.endsWith("/v1/agents"))!.body.model).toBe("claude-opus-5-5");
+
+    // the report is written: the Cloud asks it to pack its changes
+    swap(EVENTS, idleWith("## What I did\nFixed the typo.\n\n## How I checked it\nRead it.\n\n## Notes for me\nnothing"));
+    calls = [];
+    expect(await collectRuns(env, Date.parse("2026-12-01T00:50:00Z"))).toBe(0);
+    const ask = calls.find(c => c.url.endsWith("/sesn_1/events") && c.method === "POST")!;
+    expect(ask.body.events[0].content[0].text).toContain("python3 /mnt/session/uploads/coucou-pack.py main0000sha");
+    // packed ("ok"): the report stays what it wrote before
+    swap(EVENTS, idleWith("ok"));
+    expect(await collectRuns(env, Date.parse("2026-12-01T00:52:00Z"))).toBe(1);
+    const { runs } = (await (await call("/v1/runs", { headers: auth })).json()) as { runs: any[] };
+    expect(runs[0]).toMatchObject({ status: "done", trigger: "schedule", item_number: 20, proposal_state: "waiting" });
+    expect(runs[0].text).toContain("Fixed the typo.");
+    const p = JSON.parse(runs[0].proposal);
+    expect(p).toMatchObject({ type: "pr", base: "main", title: "Typo in README", files: 2 });
+    expect(p.branch).toMatch(/^mochi\/night-shift\//);
+    expect(p.body).toContain("Closes #20");
+    expect(p.body).not.toContain("Notes for me");
+
+    calls = [];
+    expect(await (await call(`/v1/runs/${runs[0].id}/apply`, { method: "POST", headers: auth })).json()).toEqual({ url: "https://github.com/Louis-CFM/coucou/pull/21" });
+    expect(calls.find(c => c.url.endsWith("/access_tokens"))!.body.permissions).toEqual({ contents: "write", pull_requests: "write" });
+    expect(calls.find(c => c.url.endsWith("/git/trees"))!.body).toEqual({ base_tree: "tree0", tree: [
+      { path: "README.md", mode: "100644", type: "blob", sha: "blob1" }, { path: "old.txt", mode: "100644", type: "blob", sha: null },
+    ] });
+    expect(calls.find(c => c.url.endsWith("/git/commits"))!.body.parents).toEqual(["main0000sha"]);
+    expect(calls.find(c => c.url.endsWith("/git/refs"))!.body.ref).toBe(`refs/heads/${p.branch}`);
+    expect(calls.find(c => c.url.endsWith("/pulls"))!.body).toMatchObject({ head: p.branch, base: "main", draft: true });
+    // the changes aren't kept once the PR is open
+    expect((await env.DB.prepare("SELECT changes FROM runs").first<any>()).changes).toBeNull();
+    // the next night, the same issue isn't taken again
+    calls = [];
+    expect(await scheduledRuns(env, Date.parse("2026-12-02T00:40:00Z"))).toBe(0);
+  });
+
+  it("CI Fixer: a failed run on the default branch, its log in the prompt; elsewhere, nothing", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    await putMochis(auth, [{ id: "ci-fixer", name: "CI Fixer", repo: "Louis-CFM/coucou", trigger: "ci-failed", instructions: "Répare la CI.", model: "sonnet", enabled: true, kind: "repo", tools: "write" }]);
+    routes.push(
+      [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/actions\/runs\/555\/jobs/, () => ({ jobs: [{ id: 1, name: "build", conclusion: "failure" }, { id: 2, name: "lint", conclusion: "success" }] })],
+      [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/actions\/jobs\/1\/logs/, () => "error: cannot find 'Foo' in scope"],
+      [/POST https:\/\/api\.anthropic\.com\/v1\/files$/, () => ({ id: "file_pack" })],
+    );
+    const run = (branch: string, conclusion = "failure") => ({ action: "completed", installation: { id: 77 }, repository: { full_name: "Louis-CFM/coucou", private: false, default_branch: "main" },
+      workflow_run: { id: 555, name: "Build", display_title: "Fix things", head_sha: "ci00sha", head_branch: branch, html_url: "https://github.com/Louis-CFM/coucou/actions/runs/555", conclusion } });
+    expect(await (await hook("workflow_run", run("feature"))).json()).toEqual({ ok: true, runs: 0 });
+    expect(await (await hook("workflow_run", run("main", "success"))).json()).toEqual({ ok: true, runs: 0 });
+    calls = [];
+    expect(await (await hook("workflow_run", run("main"))).json()).toEqual({ ok: true, runs: 1 });
+    await Promise.all(pending);
+    const session = calls.find(c => c.method === "POST" && c.url.endsWith("/v1/sessions"))!;
+    expect(session.body.resources[0].checkout).toEqual({ type: "commit", sha: "ci00sha" });
+    expect(session.body.initial_events[0].content[0].text).toContain("cannot find 'Foo' in scope");
+    expect(calls.find(c => c.url.endsWith("/access_tokens"))!.body.permissions).toEqual({ contents: "read", actions: "read" });
+  });
+
+  it("Release Prep runs on a click; a Mochi that waits for GitHub can't", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    await putMochis(auth, [
+      { id: "release-prep", name: "Release Prep", repo: "Louis-CFM/coucou", trigger: "manual", instructions: "Prépare la release.", model: "sonnet", enabled: true, kind: "repo", tools: "write", per_day: 1 },
+      { id: "pr-reviewer", name: "PR Reviewer", repo: "Louis-CFM/coucou", trigger: "pr-opened", instructions: "Relis.", model: "sonnet", enabled: true },
+    ]);
+    routes.push([/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/commits\/main/, () => ({ sha: "main0000sha" })], [/POST https:\/\/api\.anthropic\.com\/v1\/files$/, () => ({ id: "file_pack" })]);
+    const r = await call("/v1/mochis/release-prep/run", { method: "POST", headers: auth });
+    expect(await r.json()).toMatchObject({ status: "running", item_type: "none", trigger: "manual", base_ref: "main" });
+    // its runs a day
+    expect((await call("/v1/mochis/release-prep/run", { method: "POST", headers: auth })).status).toBe(400);
+    expect((await call("/v1/mochis/pr-reviewer/run", { method: "POST", headers: auth })).status).toBe(400);
+  });
+
+  it("Ship Log writes from the week's commits, and proposes nothing to post", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    await putMochis(auth, [{ id: "ship-log", name: "Ship Log", repo: "Louis-CFM/coucou", trigger: "schedule", schedule: "weekly fri 17:00", instructions: "Écris l'article.", model: "sonnet", enabled: true, kind: "brief", tools: "read" }], "UTC");
+    routes.push(
+      [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/commits\/main/, () => ({ sha: "main0000sha" })],
+      [/GET https:\/\/api\.github\.com\/repos\/Louis-CFM\/coucou\/commits\?since=/, () => [{ sha: "abcdef1234", commit: { message: "Plans: a real plans page\n\nlong", author: { date: "2026-12-01T10:00:00Z" } } }]],
+    );
+    calls = [];
+    expect(await scheduledRuns(env, Date.parse("2026-12-04T17:05:00Z"))).toBe(1);
+    expect(calls.find(c => c.method === "POST" && c.url.endsWith("/v1/sessions"))!.body.initial_events[0].content[0].text).toContain("- Plans: a real plans page (abcdef1, 2026-12-01)");
+    swap(EVENTS, idleWith("Title: Plans\n\n## What shipped\nA plans page."));
+    await collectRuns(env);
+    const { runs } = (await (await call("/v1/runs", { headers: auth })).json()) as { runs: any[] };
+    expect(runs[0]).toMatchObject({ status: "done", proposal: null });
+  });
+
+  it("Prod Watch: no AI, a run only when an address goes down or comes back; it needs no repository", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    const put = await putMochis(auth, [{ id: "prod-watch", name: "Prod Watch", trigger: "watch", instructions: "", model: "sonnet", enabled: true, kind: "watch", urls: ["https://louisraille.fr", "ftp://nope"] }]);
+    expect(await put.json()).toMatchObject({ mochis: 1, refused: [] });
+    let up = false;
+    routes.push([/GET https:\/\/louisraille\.fr/, () => { if (!up) throw new Error("down"); return "ok"; }]);
+    calls = [];
+    expect(await runWatches(env, Date.parse("2026-12-01T10:00:00Z"))).toBe(1);
+    expect(calls.some(c => c.url.includes("anthropic"))).toBe(false);
+    expect(await runWatches(env, Date.parse("2026-12-01T10:15:00Z"))).toBe(0);
+    up = true;
+    expect(await runWatches(env, Date.parse("2026-12-01T10:30:00Z"))).toBe(1);
+    const { runs } = (await (await call("/v1/runs", { headers: auth })).json()) as { runs: any[] };
+    expect(runs.map(r => r.text.split("\n")[0])).toEqual(["## Revenu", "## En panne"]);
+    expect(runs[0]).toMatchObject({ status: "done", trigger: "watch", cost_usd: 0 });
+  });
+
+  it("no more Mochis than the offer allows", async () => {
+    const token = await signIn();
+    const auth = { authorization: `Bearer ${token}` };
+    const ten = Array.from({ length: 10 }, (_, i) => ({ id: `m${i}`, name: `M${i}`, repo: "Louis-CFM/coucou", trigger: "pr-opened", instructions: "x", model: "sonnet", enabled: true }));
+    expect(await (await putMochis(auth, ten)).json()).toMatchObject({ mochis: 9, over: 1, cap: 9 });
   });
 });

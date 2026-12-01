@@ -35,8 +35,21 @@ CREATE TABLE IF NOT EXISTS mochis (
   model TEXT NOT NULL,
   budget_cents INTEGER NOT NULL,
   enabled INTEGER NOT NULL,
-  -- 1: it posts on its own (a review as a comment), no click
+  -- 1: it does it on its own (posts the review or the reply, opens the draft PR), no click
   autonomous INTEGER NOT NULL DEFAULT 0,
+  -- repo (works in a copy of the repo), brief (Ship Log), watch (Prod Watch)
+  kind TEXT NOT NULL DEFAULT 'repo',
+  -- write: its changes become a draft PR · read: it only reads
+  tools TEXT NOT NULL DEFAULT 'read',
+  -- "daily 01:30", "weekly mon 03:00"… or "manual", in tz
+  schedule TEXT NOT NULL DEFAULT 'manual',
+  -- Night Shift: the label of the issues it picks
+  label TEXT NOT NULL DEFAULT 'mochi',
+  -- Prod Watch: its addresses (JSON)
+  urls TEXT NOT NULL DEFAULT '[]',
+  tz TEXT NOT NULL DEFAULT 'UTC',
+  -- runs a day at most
+  per_day INTEGER NOT NULL DEFAULT 10,
   PRIMARY KEY (user_id, id)
 );
 
@@ -69,9 +82,18 @@ CREATE TABLE IF NOT EXISTS runs (
   proposal TEXT,
   proposal_state TEXT,
   proposal_url TEXT,
-  -- 1: posted (or tried to) on its own, by an autonomous Mochi
+  -- 1: done (or tried) on its own, by an autonomous Mochi
   auto INTEGER,
   error TEXT,
+  -- github, schedule, manual, watch
+  trigger TEXT,
+  item_url TEXT,
+  -- the commit it started on and the default branch: a draft PR is made on them
+  base_sha TEXT,
+  base_ref TEXT,
+  -- a Mochi that changes files: the report while it packs, then its changes until the click
+  report TEXT,
+  changes TEXT,
   UNIQUE (user_id, mochi_id, repo, item_number, sha)
 );
 CREATE INDEX IF NOT EXISTS runs_status ON runs (status);

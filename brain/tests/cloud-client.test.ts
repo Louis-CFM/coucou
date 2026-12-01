@@ -5,7 +5,7 @@ import path from "node:path";
 import type { BrainConfig } from "../src/config.js";
 import { addPreset, loadMochi, mochiStatuses, readRuns, runDue, setEnabled } from "../src/mochis.js";
 import type { Sh } from "../src/agents.js";
-import { cloudBilling, cloudDecide, cloudKey, cloudLogin, cloudLoginFinish, cloudLoginStart, cloudMove, cloudRuns, cloudStatus, decideCloudRun, pullCloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
+import { cloudBilling, cloudDecide, cloudRunNow, cloudKey, cloudLogin, cloudLoginFinish, cloudLoginStart, cloudMove, cloudRuns, cloudStatus, decideCloudRun, pullCloudRuns, readCloudConfig, type TokenStore } from "../src/cloud-client.js";
 
 let dir: string;
 let repo: string;
@@ -99,8 +99,9 @@ describe("brain cloud", () => {
 
   it("only takes Mochis the Cloud can run, and keeps the Mac watching when the Cloud says no", async () => {
     await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
-    const night = addPreset(config, "night-shift", { repo });
-    await expect(cloudMove(config, night.id, true, deps())).rejects.toThrow(/nouvelles PR/);
+    // your memory stays on your Mac: a Mochi that writes from it stays there too
+    const gardener = addPreset(config, "memory-gardener", {});
+    await expect(cloudMove(config, gardener.id, true, deps())).rejects.toThrow(/mémoire/);
     const pr = addPreset(config, "pr-reviewer", { repo });
     answers.unshift([/PUT https:\/\/cloud\.test\/v1\/mochis/, () => ({ status: 401, json: { error: "sign in from Coucou first" } })]);
     await expect(cloudMove(config, pr.id, true, deps())).rejects.toThrow(/sign in/);
@@ -109,6 +110,44 @@ describe("brain cloud", () => {
     answers.unshift([/PUT https:\/\/cloud\.test\/v1\/mochis/, () => ({ json: { ok: true, mochis: 0, refused: ["Louis-CFM/coucou"] } })]);
     await expect(cloudMove(config, pr.id, true, deps())).rejects.toThrow(/pas installée pour Louis-CFM\/coucou/);
     expect(loadMochi(config, pr.id)!.cloud).toBe(false);
+  });
+
+  it("every ready-made Mochi but the Memory Gardener goes: what starts it, its schedule and where you live go with it", async () => {
+    await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
+    const night = addPreset(config, "night-shift", { repo });
+    const watch = addPreset(config, "prod-watch", { urls: ["https://louisraille.fr"] });
+    const ship = addPreset(config, "ship-log", { repo });
+    setEnabled(config, night.id, true); setEnabled(config, ship.id, true);
+    await cloudMove(config, night.id, true, deps());
+    await cloudMove(config, watch.id, true, deps());
+    expect(await cloudMove(config, ship.id, true, deps())).toBe(3);
+    const body = calls.filter(c => c.url.endsWith("/v1/mochis")).at(-1)!.body;
+    expect(body.tz).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(body.mochis.find((m: any) => m.id === night.id)).toMatchObject({ repo: "Louis-CFM/coucou", trigger: "issue-label", kind: "repo", tools: "write", schedule: "daily 01:30", label: "mochi", budget_cents: 300, per_day: 1 });
+    expect(body.mochis.find((m: any) => m.id === watch.id)).toMatchObject({ repo: "", kind: "watch", urls: ["https://louisraille.fr"] });
+    expect(body.mochis.find((m: any) => m.id === ship.id)).toMatchObject({ kind: "brief", trigger: "schedule", schedule: "weekly fri 17:00" });
+
+    // the Mac no longer runs them on their schedule
+    let ran = 0;
+    runDue(config, { now: new Date("2026-12-04T18:00:00"), sh, llm: () => { ran++; return "x"; }, repoRun: () => { ran++; return { summary: "", proposal: null }; } });
+    expect(ran).toBe(0);
+
+    // a click runs it in the Cloud
+    answers.unshift([/POST https:\/\/cloud\.test\/v1\/mochis\/night-shift\/run/, () => ({ json: { nothing: true } })]);
+    expect(await cloudRunNow(config, night.id, deps())).toEqual({ started: false });
+  });
+
+  it("an issue run from the Cloud keeps its link and what started it", async () => {
+    await cloudLogin(config, { url: "https://cloud.test", clientId: "Iv1.abc" }, deps());
+    const m = addPreset(config, "night-shift", { repo });
+    answers.unshift([/GET https:\/\/cloud\.test\/v1\/runs/, () => ({ json: { runs: [{
+      id: "r7", mochi_id: m.id, repo: "Louis-CFM/coucou", item_type: "issue", item_number: 20, item_title: "Typo", status: "done", trigger: "schedule",
+      started_at: "2026-12-01T00:40:00.000Z", finished_at: "2026-12-01T00:52:00.000Z", cost_usd: 0.4, turns: 12, text: "## What I did\nFixed.",
+      proposal: JSON.stringify({ type: "pr", branch: "mochi/night-shift/20261201005200", base: "main", title: "Typo", body: "Fixed.\n\nCloses #20", files: 1 }),
+      proposal_state: "waiting", proposal_url: null, error: null,
+    }] } })]);
+    await pullCloudRuns(config, deps());
+    expect(readRuns(config, m.id).at(-1)).toMatchObject({ trigger: "schedule", item: { type: "issue", number: 20, url: "https://github.com/Louis-CFM/coucou/issues/20" }, proposal: { type: "pr", title: "Typo" } });
   });
 
   it("lists the runs and posts one on the click", async () => {
@@ -186,7 +225,9 @@ describe("brain cloud", () => {
     let st = await cloudStatus(config, deps());
     expect(st).toMatchObject({ signedIn: false, reachable: false, url: "https://cloud.test", keyInCloud: false });
     expect(st.mochis.find(x => x.id === m.id)).toMatchObject({ ready: true, cloud: false });
-    expect(st.mochis.find(x => x.id === night.id)).toMatchObject({ ready: false, reason: expect.stringContaining("PR") });
+    expect(st.mochis.find(x => x.id === night.id)).toMatchObject({ ready: true });
+    const gardener = addPreset(config, "memory-gardener", {});
+    expect((await cloudStatus(config, deps())).mochis.find(x => x.id === gardener.id)).toMatchObject({ ready: false, reason: expect.stringContaining("mémoire") });
 
     const code = await cloudLoginStart(config, {}, deps());
     expect(code).toEqual({ deviceCode: "dc", userCode: "ABCD-1234", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 900 });

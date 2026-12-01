@@ -19,7 +19,7 @@ struct BrainCloudStatus: Decodable {
         let on: String?
         let enabled: Bool
         let cloud: Bool
-        /// It can run in the Cloud today (for now: the PR Reviewer)
+        /// It can run in the Cloud (all but those working from the Mac: memory, mails)
         let ready: Bool
         var level: String? = nil
         let reason: String?
@@ -560,7 +560,8 @@ struct HubMochisCloudPage: View {
 
     @ViewBuilder
     private func mochisSection(_ st: BrainCloudStatus) -> some View {
-        let repoMochis = st.mochis.filter { $0.repo != nil }
+        // the repo Mochis, and those that need no repository (Prod Watch)
+        let repoMochis = st.mochis.filter { $0.repo != nil || $0.ready || $0.cloud }
         VStack(alignment: .leading, spacing: 10) {
             HubLabel(String(localized: "hub.cloud.mochis-title"))
             Text(String(localized: "hub.cloud.mochis-detail"))
@@ -599,7 +600,7 @@ struct HubMochisCloudPage: View {
                 Spacer(minLength: 4)
                 if !available {
                     MochiTag(text: String(localized: "hub.cloud.soon"), color: HubTheme.muted)
-                        .help(String(localized: "hub.cloud.soon-detail"))
+                        .help(m.reason ?? String(localized: "hub.cloud.soon-detail"))
                 } else if moving.contains(m.id) {
                     ProgressView().controlSize(.mini)
                 } else {

@@ -132422,97 +132422,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "حاليًا، يعمل PR Reviewer وحده في السحابة. بقية Mochis قادمة."
+            "value" : "يعمل هذا الـ Mochi بما يبقى على جهاز Mac (ذاكرتك، بريدك): لذلك يعمل على Mac."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আপাতত শুধু PR Reviewer ক্লাউডে চলে। বাকি Mochis আসছে।"
+            "value" : "এই Mochi তোমার Mac-এ থাকা জিনিস (তোমার মেমরি, তোমার মেইল) দিয়ে কাজ করে: তাই এটা Mac-এ চলে।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorerst läuft nur der PR Reviewer in der Cloud. Die anderen Mochis folgen."
+            "value" : "Dieser Mochi arbeitet mit dem, was auf deinem Mac bleibt (dein Gedächtnis, deine Mails): Er läuft auf deinem Mac."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For now, only the PR Reviewer runs in the Cloud. The other Mochis are coming."
+            "value" : "This Mochi works from what stays on your Mac (your memory, your mails): it runs on your Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Por ahora, solo el PR Reviewer funciona en la nube. Los demás Mochis están en camino."
+            "value" : "Este Mochi trabaja con lo que se queda en tu Mac (tu memoria, tus correos): funciona en tu Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour l'instant, seul le PR Reviewer tourne dans le Cloud. Les autres Mochis arrivent."
+            "value" : "Ce Mochi travaille à partir de ce qui reste sur ton Mac (ta mémoire, tes mails) : il tourne sur ton Mac."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "फ़िलहाल सिर्फ़ PR Reviewer क्लाउड में चलता है। बाकी Mochis आ रहे हैं।"
+            "value" : "यह Mochi आपके Mac पर रहने वाली चीज़ों (आपकी मेमोरी, आपके मेल) से काम करता है: यह आपके Mac पर चलता है।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Untuk saat ini, hanya PR Reviewer yang berjalan di Cloud. Mochi lain menyusul."
+            "value" : "Mochi ini bekerja dari yang tetap di Mac-mu (memori, email): ia berjalan di Mac-mu."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "現在クラウドで動くのは PR Reviewer だけです。ほかの Mochi も準備中です。"
+            "value" : "このMochiはMacに残るもの（記憶、メール）をもとに動くので、Macで動きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "지금은 PR Reviewer만 클라우드에서 실행돼요. 다른 Mochi도 곧 와요."
+            "value" : "이 Mochi는 Mac에 남는 것(기억, 메일)으로 일해서 Mac에서 실행돼요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Por enquanto, só o PR Reviewer roda na nuvem. Os outros Mochis estão a caminho."
+            "value" : "Este Mochi trabalha com o que fica no seu Mac (sua memória, seus e-mails): ele roda no seu Mac."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пока в облаке работает только PR Reviewer. Остальные Mochi скоро появятся."
+            "value" : "Этот Mochi работает с тем, что остаётся на твоём Mac (память, почта), поэтому работает на Mac."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ตอนนี้มีเพียง PR Reviewer ที่ทำงานบนคลาวด์ Mochi อื่นๆ กำลังตามมา"
+            "value" : "Mochi ตัวนี้ทำงานจากสิ่งที่อยู่บน Mac ของคุณ (ความจำ อีเมล) จึงทำงานบน Mac"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şimdilik bulutta yalnızca PR Reviewer çalışıyor. Diğer Mochi'ler yolda."
+            "value" : "Bu Mochi Mac'inde kalanlarla (hafızan, e-postaların) çalışır: Mac'inde çalışır."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前只有 PR Reviewer 在云端运行，其他 Mochi 即将到来。"
+            "value" : "这个 Mochi 依靠留在你 Mac 上的内容（你的记忆、你的邮件）工作，所以它在 Mac 上运行。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前只有 PR Reviewer 在雲端執行，其他 Mochi 即將到來。"
+            "value" : "這個 Mochi 依靠留在你 Mac 上的內容（你的記憶、你的郵件）工作，所以它在 Mac 上執行。"
           }
         }
       }
@@ -132624,97 +132624,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أضف Mochi من نوع PR Reviewer في الفريق لنقله إلى السحابة."
+            "value" : "أضف Mochi جاهزًا في الفريق (PR Reviewer، Night Shift، CI Fixer، Prod Watch…) لنقله إلى Cloud."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ক্লাউডে নিতে টিমে একটি PR Reviewer Mochi যোগ করুন।"
+            "value" : "Cloud-এ নিতে টিমে একটি তৈরি Mochi যোগ করো (PR Reviewer, Night Shift, CI Fixer, Prod Watch…)।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Füge im Team einen PR-Reviewer-Mochi hinzu, um ihn in die Cloud zu verschieben."
+            "value" : "Füge in Team einen fertigen Mochi hinzu (PR Reviewer, Night Shift, CI Fixer, Prod Watch…), um ihn in die Cloud zu bringen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a PR Reviewer Mochi in Team to move it to the Cloud."
+            "value" : "Add a ready-made Mochi in Team (PR Reviewer, Night Shift, CI Fixer, Prod Watch…) to move it to the Cloud."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añade un Mochi PR Reviewer en Equipo para pasarlo a la nube."
+            "value" : "Añade un Mochi listo para usar en Equipo (PR Reviewer, Night Shift, CI Fixer, Prod Watch…) para pasarlo al Cloud."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajoute un Mochi PR Reviewer dans Équipe pour le passer dans le Cloud."
+            "value" : "Ajoute un Mochi prêt à l'emploi dans Équipe (PR Reviewer, Night Shift, CI Fixer, Prod Watch…) pour le passer dans le Cloud."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "क्लाउड में ले जाने के लिए टीम में PR Reviewer Mochi जोड़ें।"
+            "value" : "Cloud में ले जाने के लिए टीम में एक तैयार Mochi जोड़ें (PR Reviewer, Night Shift, CI Fixer, Prod Watch…)।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tambahkan Mochi PR Reviewer di Tim untuk memindahkannya ke Cloud."
+            "value" : "Tambahkan Mochi siap pakai di Tim (PR Reviewer, Night Shift, CI Fixer, Prod Watch…) untuk memindahkannya ke Cloud."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "チームに PR Reviewer の Mochi を追加すると、クラウドに移せます。"
+            "value" : "チームで既製のMochi（PR Reviewer、Night Shift、CI Fixer、Prod Watch…）を追加すると、Cloudに移せます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "팀에 PR Reviewer Mochi를 추가하면 클라우드로 옮길 수 있어요."
+            "value" : "팀에서 준비된 Mochi(PR Reviewer, Night Shift, CI Fixer, Prod Watch…)를 추가하면 Cloud로 옮길 수 있어요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adicione um Mochi PR Reviewer em Equipe para levá-lo à nuvem."
+            "value" : "Adicione um Mochi pronto em Equipe (PR Reviewer, Night Shift, CI Fixer, Prod Watch…) para levá-lo ao Cloud."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавь Mochi PR Reviewer в «Команде», чтобы перенести его в облако."
+            "value" : "Добавь готового Mochi в «Команде» (PR Reviewer, Night Shift, CI Fixer, Prod Watch…), чтобы перенести его в Cloud."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เพิ่ม Mochi PR Reviewer ในทีม เพื่อย้ายไปบนคลาวด์"
+            "value" : "เพิ่ม Mochi สำเร็จรูปในทีม (PR Reviewer, Night Shift, CI Fixer, Prod Watch…) เพื่อย้ายไปที่ Cloud"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buluta taşımak için Ekip'e bir PR Reviewer Mochi'si ekle."
+            "value" : "Cloud'a taşımak için Ekip'te hazır bir Mochi ekle (PR Reviewer, Night Shift, CI Fixer, Prod Watch…)."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在团队中添加 PR Reviewer Mochi，即可将其移到云端。"
+            "value" : "在“团队”中添加一个现成的 Mochi（PR Reviewer、Night Shift、CI Fixer、Prod Watch…），即可把它移到 Cloud。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在團隊中新增 PR Reviewer Mochi，即可將其移到雲端。"
+            "value" : "在「團隊」中新增一個現成的 Mochi（PR Reviewer、Night Shift、CI Fixer、Prod Watch…），即可把它移到 Cloud。"
           }
         }
       }
