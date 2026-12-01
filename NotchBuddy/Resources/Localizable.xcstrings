@@ -138613,7 +138613,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ok, toi. On y va !"
+            "value" : "OK, toi. On y va !"
           }
         },
         "hi" : {
@@ -138815,7 +138815,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta troupe vit maintenant dans le notch. Tu peux revoir tout ça quand tu veux dans Settings."
+            "value" : "Ta troupe vit maintenant dans le notch. Tu peux revoir tout ça quand tu veux dans Réglages."
           }
         },
         "hi" : {
@@ -141037,7 +141037,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clique sur une orbe pour la surveiller ou non."
+            "value" : "Clique sur un orbe pour le surveiller ou non."
           }
         },
         "hi" : {
