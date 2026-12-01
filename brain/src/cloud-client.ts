@@ -129,25 +129,48 @@ export async function cloudKey(config: BrainConfig, deps: ClientDeps = {}, key =
   await cloudCall(config, deps, "PUT", "/v1/anthropic-key", { key, language: config.language ?? "fr" });
 }
 
-/** What the Cloud can run today: repo Mochis that review new PRs. */
-export function cloudReady(m: Mochi): string | null {
-  if (m.kind !== "repo" || !m.repo) return "ce Mochi ne travaille pas dans un dépôt";
-  if (m.on !== "pr-opened") return "le Cloud ne lance pour l'instant que les Mochis qui relisent les nouvelles PR";
+/**
+ * What the Cloud can run: the repo Mochis (whatever starts them), Ship Log (it writes from the
+ * repository's commits) and Prod Watch. What works from what stays on the Mac — your memory, your
+ * mails — stays there. Null when it can go, else why not.
+ */
+export function cloudReady(m: Mochi, fr = true): string | null {
+  if (m.kind === "mail") return fr ? "ce Mochi répond à tes mails : Mail est sur ton Mac" : "this Mochi answers your mails: Mail is on your Mac";
+  if (m.kind === "watch") return m.urls.length ? null : (fr ? "donne-lui d'abord ses adresses" : "give it its addresses first");
+  if (!m.repo) return m.kind === "brief"
+    ? (fr ? "ce Mochi écrit à partir de ta mémoire, qui reste sur ton Mac" : "this Mochi writes from your memory, which stays on your Mac")
+    : (fr ? "ce Mochi n'a pas de dépôt" : "this Mochi has no repository");
   return null;
 }
+
+/** The user's time zone, for the Mochis that run on a schedule. */
+const timeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 
 /** Send the Cloud the whole list of Cloud Mochis (it replaces what it had). */
 async function pushMochis(config: BrainConfig, deps: ClientDeps): Promise<number> {
   const sh = deps.sh ?? realSh;
   const list = loadMochis(config).filter(m => m.cloud && !cloudReady(m)).map(m => {
-    const repo = githubRepo(sh, m.repo!);
-    if (!repo) throw new Error(`pas de dépôt GitHub pour ${m.repo}`);
-    return { id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, budget_cents: 100, enabled: m.enabled, autonomous: m.level === "autonome" };
+    const repo = m.kind === "watch" ? "" : githubRepo(sh, m.repo!);
+    if (repo === null) throw new Error(`pas de dépôt GitHub pour ${m.repo}`);
+    return {
+      id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, enabled: m.enabled,
+      autonomous: m.level === "autonome", kind: m.kind, tools: m.tools, schedule: m.schedule, label: m.label, urls: m.urls,
+      // a run's spend ceiling: a Mochi that changes files works longer
+      budget_cents: m.tools === "write" ? 300 : 100,
+      per_day: m.budget,
+    };
   });
-  const r = await cloudCall(config, deps, "PUT", "/v1/mochis", { mochis: list });
+  const r = await cloudCall(config, deps, "PUT", "/v1/mochis", { tz: timeZone(), mochis: list });
   const refused: string[] = r.refused ?? [];
   if (refused.length) throw new Error(`l'app GitHub Coucou Cloud n'est pas installée pour ${[...new Set(refused)].join(", ")} : installe-la, puis relance « brain cloud login »`);
+  if (r.over) throw new Error(`ton offre fait tourner ${r.cap} Mochis dans le Cloud au plus`);
   return r.mochis as number;
+}
+
+/** Run a Cloud Mochi now (a click in Coucou): the Cloud starts it, its result comes back like the others. */
+export async function cloudRunNow(config: BrainConfig, id: string, deps: ClientDeps = {}): Promise<{ started: boolean }> {
+  const r = await cloudCall(config, deps, "POST", `/v1/mochis/${encodeURIComponent(id)}/run`);
+  return { started: !r.nothing };
 }
 
 /** A Cloud Mochi was changed on the Mac (its level, its instructions…): the Cloud gets the new list. Nothing when signed out. */
@@ -160,7 +183,7 @@ export async function syncCloudMochis(config: BrainConfig, deps: ClientDeps = {}
 export async function cloudMove(config: BrainConfig, id: string, toCloud: boolean, deps: ClientDeps = {}): Promise<number> {
   const m = loadMochi(config, id);
   if (!m) throw new Error(`Mochi introuvable : ${id}`);
-  if (toCloud) { const why = cloudReady(m); if (why) throw new Error(why); }
+  if (toCloud) { const why = cloudReady(m, (config.language ?? "fr").startsWith("fr")); if (why) throw new Error(why); }
   setCloud(config, id, toCloud);
   try {
     return await pushMochis(config, deps);
@@ -177,7 +200,13 @@ export interface CloudRunRow {
   proposal: string | null; proposal_state: string | null; proposal_url: string | null; error: string | null;
   /** 1: an autonomous Mochi posted (or tried to) on its own */
   auto?: number | null;
+  item_url?: string | null;
+  /** github, schedule, manual, watch */
+  trigger?: string | null;
 }
+
+/** Where a Cloud run's item lives on GitHub, when the Cloud didn't say. */
+const itemUrl = (r: CloudRunRow) => `https://github.com/${r.repo}/${r.item_type === "issue" ? "issues" : r.item_type === "ci" ? "actions/runs" : "pull"}/${r.item_number}`;
 
 export async function cloudRuns(config: BrainConfig, deps: ClientDeps = {}, since?: string): Promise<CloudRunRow[]> {
   return (await cloudCall(config, deps, "GET", `/v1/runs${since ? `?since=${encodeURIComponent(since)}` : ""}`)).runs as CloudRunRow[];
@@ -237,9 +266,10 @@ export async function pullCloudRuns(config: BrainConfig, deps: ClientDeps = {}):
       ? { state: r.proposal_state, ...(r.proposal_url ? { url: r.proposal_url } : {}), ...(r.proposal_state === "failed" && r.error ? { error: r.error } : {}) }
       : undefined;
     const run: MochiRun = {
-      t, trigger: "github", status: r.status === "done" ? "ok" : "error",
+      t, trigger: (["schedule", "manual", "watch"].includes(r.trigger ?? "") ? r.trigger : "github") as MochiRun["trigger"],
+      status: r.status === "done" ? "ok" : "error",
       ms: Math.round((r.active_seconds ?? 0) * 1000),
-      ...(r.item_number ? { item: { type: r.item_type as "pr", number: r.item_number, title: r.item_title ?? "", url: `https://github.com/${r.repo}/pull/${r.item_number}` } } : {}),
+      ...(r.item_number ? { item: { type: r.item_type as "pr" | "issue" | "ci", number: r.item_number, title: r.item_title ?? "", url: r.item_url ?? itemUrl(r) } } : {}),
       ...(proposal ? { proposal } : {}),
       ...(r.text ? { file } : {}),
       ...(r.error ? { error: r.error } : {}),
@@ -343,7 +373,7 @@ export async function cloudStatus(config: BrainConfig, deps: ClientDeps = {}, no
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const all: CloudStatus["recent"] = [];
   for (const m of loadMochis(config)) {
-    const why = cloudReady(m);
+    const why = cloudReady(m, (config.language ?? "fr").startsWith("fr"));
     out.mochis.push({
       id: m.id, name: m.name, color: m.color, outfit: m.outfit, repo: m.repo ? path.basename(m.repo) : null, on: m.on,
       enabled: m.enabled, cloud: m.cloud, ready: !why, level: m.level, ...(why ? { reason: why } : {}),

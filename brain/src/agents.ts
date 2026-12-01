@@ -19,8 +19,8 @@ import { expandHome } from "./utils.js";
 import { maskSecrets } from "./mask.js";
 import { searchFts } from "./fts.js";
 import { buildRepoPrompt, languageRule as languageRuleFor } from "./prompt-core.js";
-import { DIFF_SKIP, looksLikeReport, withoutNotes } from "./cloud-core.js";
-export { DIFF_SKIP, looksLikeReport, withoutNotes };
+import { DIFF_SKIP, looksLikeReport, replyPart, withoutNotes } from "./cloud-core.js";
+export { DIFF_SKIP, looksLikeReport, replyPart, withoutNotes };
 
 // ── Shell (injected in tests) ─────────────────────────────────────────────────
 
@@ -393,12 +393,6 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
   }
 }
 
-
-/** Issue Triage writes "## Reply to post" then its notes: only the reply is posted. */
-export function replyPart(summary: string): string {
-  const m = /^##\s*(Réponse à poster|Reply to post)\s*\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/im.exec(summary);
-  return (m ? m[2]! : summary).trim();
-}
 
 // ── Proposals: what waits for the click ───────────────────────────────────────
 

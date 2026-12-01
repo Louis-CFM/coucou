@@ -1485,7 +1485,25 @@ mochi
   .option("--mail <base64>", "For a mail Mochi: the mail, as JSON in base64 {from, subject, date, text, account, mailbox, messageId}")
   .action(async (id: string, opts: { json?: boolean; scheduled?: boolean; mail?: string }) => {
     const config = loadConfig();
-    const { runMochi } = await import("./mochis.js");
+    const { runMochi, loadMochi } = await import("./mochis.js");
+    // a Mochi in the Cloud runs there: the Cloud starts it, its result comes back like the others
+    const inCloud = loadMochi(config, id);
+    if (inCloud?.cloud && !opts.mail) {
+      const fr = (config.language ?? "fr").startsWith("fr");
+      try {
+        const { cloudRunNow } = await import("./cloud-client.js");
+        const { started } = await cloudRunNow(config, id);
+        const output = started
+          ? (fr ? "Lancé dans le Cloud : son résultat arrive ici quand il a fini." : "Started in the Cloud: its result comes here when it's done.")
+          : (fr ? "Rien à faire pour l'instant dans le Cloud (aucune issue avec son label)." : "Nothing to do in the Cloud for now (no issue with its label).");
+        const r = { t: new Date().toISOString(), trigger: "manual", status: started ? "ok" : "skipped", ms: 0, output };
+        if (opts.json) console.log(JSON.stringify(r)); else console.log(output);
+      } catch (e) {
+        if (opts.json) console.log(JSON.stringify({ status: "error", error: (e as Error).message }));
+        else console.error(`✗ ${(e as Error).message}`);
+      }
+      return;
+    }
     let r;
     try {
       const mail = opts.mail ? JSON.parse(Buffer.from(opts.mail, "base64").toString("utf8")) : undefined;
@@ -1537,6 +1555,12 @@ mochi
     const config = loadConfig();
     const { setEnabled, syncScheduler } = await import("./mochis.js");
     const ok = setEnabled(config, id, state === "on");
+    // a Cloud Mochi turned on or off here: the Cloud too
+    const { loadMochi } = await import("./mochis.js");
+    if (ok && loadMochi(config, id)?.cloud) {
+      const { syncCloudMochis } = await import("./cloud-client.js");
+      await syncCloudMochis(config).catch(() => { /* shown on the Cloud page */ });
+    }
     let scheduler = false, error: string | undefined;
     try { scheduler = syncScheduler(config, cliPath()); } catch (e) { error = (e as Error).message; }
     if (opts.json) { console.log(JSON.stringify({ ok, scheduler, error })); return; }

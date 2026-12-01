@@ -63,3 +63,82 @@ export async function userInstallations(userToken: string): Promise<{ id: number
   const j = (await r.json()) as { installations: { id: number; account: { login: string } }[] };
   return (j.installations ?? []).map(i => ({ id: i.id, account: i.account.login }));
 }
+
+/** A repository's visibility and default branch. */
+export async function repoInfo(token: string, repo: string): Promise<{ private: boolean; defaultBranch: string }> {
+  const r = (await (await github(token, "GET", `/repos/${repo}`)).json()) as { private: boolean; default_branch: string };
+  return { private: !!r.private, defaultBranch: r.default_branch || "main" };
+}
+
+/** The commit a branch points to. */
+export async function branchSha(token: string, repo: string, branch: string): Promise<string> {
+  const r = (await (await github(token, "GET", `/repos/${repo}/commits/${encodeURIComponent(branch)}`)).json()) as { sha: string };
+  return r.sha;
+}
+
+export interface IssueItem { number: number; title: string; body: string; url: string }
+
+/** The open issues carrying a label, oldest first (pull requests left out). */
+export async function labelledIssues(token: string, repo: string, label: string): Promise<IssueItem[]> {
+  const r = await github(token, "GET", `/repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}&sort=created&direction=asc&per_page=30`);
+  const list = (await r.json()) as { number: number; title: string; body: string | null; html_url: string; pull_request?: unknown }[];
+  return list.filter(i => !i.pull_request).map(i => ({ number: i.number, title: i.title, body: i.body ?? "", url: i.html_url }));
+}
+
+/** The end of the failed jobs' logs of a workflow run (what CI Fixer reads). */
+export async function failedLog(token: string, repo: string, runId: number, max = 14_000): Promise<string> {
+  const jobs = (await (await github(token, "GET", `/repos/${repo}/actions/runs/${runId}/jobs?filter=latest&per_page=50`)).json()) as
+    { jobs: { id: number; name: string; conclusion: string | null }[] };
+  const failed = (jobs.jobs ?? []).filter(j => j.conclusion === "failure").slice(0, 3);
+  const parts: string[] = [];
+  for (const j of failed) {
+    try {
+      const log = await (await github(token, "GET", `/repos/${repo}/actions/jobs/${j.id}/logs`, undefined, "application/vnd.github.v3.raw")).text();
+      parts.push(`### ${j.name}\n${log.slice(-Math.floor(max / Math.max(failed.length, 1)))}`);
+    } catch { parts.push(`### ${j.name}\n(journal indisponible)`); }
+  }
+  return parts.join("\n\n") || "(journal indisponible)";
+}
+
+/** The commits of the last days on the default branch, one line each (what Ship Log writes from). */
+export async function commitsSince(token: string, repo: string, since: Date): Promise<string> {
+  const r = await github(token, "GET", `/repos/${repo}/commits?since=${since.toISOString()}&per_page=100`);
+  const list = (await r.json()) as { sha: string; commit: { message: string; author?: { date?: string } } }[];
+  const lines = list.filter(c => !/^Merge /.test(c.commit.message))
+    .map(c => `- ${c.commit.message.split("\n")[0]} (${c.sha.slice(0, 7)}, ${(c.commit.author?.date ?? "").slice(0, 10)})`);
+  return lines.length ? lines.join("\n") : "- aucun";
+}
+
+/** Post a comment on an issue (Issue Triage's reply). */
+export async function postIssueComment(token: string, repo: string, issue: number, body: string): Promise<string> {
+  const r = await github(token, "POST", `/repos/${repo}/issues/${issue}/comments`, { body });
+  return ((await r.json()) as { html_url: string }).html_url;
+}
+
+/**
+ * Open a draft PR from a Mochi's changes, made with GitHub's API: blobs, a tree on the commit it
+ * started from, a commit, a new branch, the PR. Nothing touches the default branch.
+ */
+export async function openChangesPr(token: string, repo: string, input: {
+  baseSha: string; baseRef: string; branch: string; title: string; body: string; message: string;
+  files: Record<string, { mode: string; b64: string } | null>;
+}): Promise<string> {
+  const tree: { path: string; mode: string; type: "blob"; sha: string | null }[] = [];
+  for (const [path, f] of Object.entries(input.files)) {
+    if (!f) { tree.push({ path, mode: "100644", type: "blob", sha: null }); continue; }
+    const b = (await (await github(token, "POST", `/repos/${repo}/git/blobs`, { content: f.b64, encoding: "base64" })).json()) as { sha: string };
+    tree.push({ path, mode: f.mode, type: "blob", sha: b.sha });
+  }
+  const base = (await (await github(token, "GET", `/repos/${repo}/git/commits/${input.baseSha}`)).json()) as { tree: { sha: string } };
+  const t = (await (await github(token, "POST", `/repos/${repo}/git/trees`, { base_tree: base.tree.sha, tree })).json()) as { sha: string };
+  const c = (await (await github(token, "POST", `/repos/${repo}/git/commits`, { message: input.message, tree: t.sha, parents: [input.baseSha] })).json()) as { sha: string };
+  await github(token, "POST", `/repos/${repo}/git/refs`, { ref: `refs/heads/${input.branch}`, sha: c.sha });
+  const pr = { title: input.title, head: input.branch, base: input.baseRef, body: input.body };
+  try {
+    return ((await (await github(token, "POST", `/repos/${repo}/pulls`, { ...pr, draft: true })).json()) as { html_url: string }).html_url;
+  } catch (e) {
+    // draft PRs aren't available on every plan: an ordinary PR then
+    if (!(e instanceof GitHubError) || e.status !== 422 || !/draft/i.test(e.message)) throw e;
+    return ((await (await github(token, "POST", `/repos/${repo}/pulls`, pr)).json()) as { html_url: string }).html_url;
+  }
+}
