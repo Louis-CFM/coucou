@@ -753,17 +753,17 @@ struct OnboardingView: View {
                     .opacity(store.ready ? 1 : 0)
                     .offset(y: store.ready ? 0 : 8)
                     .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
+                // the buttons, a clear gap under what is above them
+                actions
+                    .padding(.top, 30)
+                    .opacity(store.ready ? 1 : 0)
+                    .offset(y: store.ready ? 0 : 8)
+                    .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 32)
+            // pinned to the top: what appears in it never moves the page
             .frame(width: OnboardingStore.width, height: OnboardingStore.height, alignment: .top)
-            // the buttons, at a fixed height just above the troupe: what appears above them never
-            // moves the page
-            actions
-                .opacity(store.ready ? 1 : 0)
-                .offset(y: store.ready ? 0 : 8)
-                .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.ready)
-                .position(x: OnboardingStore.width / 2, y: Self.actionsBottom - 18)
             // on top of everything, the sentence and the buttons included
             if showingPreview { previewPanel }
         }
@@ -965,7 +965,7 @@ struct OnboardingView: View {
                 if ready { nameFocused = true }
             }
         case .editors:
-            VStack(spacing: 14) {
+            HStack(spacing: 12) {
                 // the selected Mochi's colour (the pills' palette: readable on the island's black)
                 HStack(spacing: 9) {
                     ForEach(PillColors.palette, id: \.self) { hex in
