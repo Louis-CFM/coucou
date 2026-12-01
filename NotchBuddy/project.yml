@@ -141,8 +141,8 @@ targets:
         CFBundleName: Coucou
         CFBundleDisplayName: Coucou
         CFBundleIdentifier: fr.louisraille.NotchBuddy
-        CFBundleVersion: "31"
-        CFBundleShortVersionString: "0.9.0"
+        CFBundleVersion: "32"
+        CFBundleShortVersionString: "0.9.1"
         CFBundlePackageType: APPL
         LSUIElement: YES
         NSHighResolutionCapable: YES
