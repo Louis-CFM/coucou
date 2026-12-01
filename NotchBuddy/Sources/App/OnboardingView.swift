@@ -472,6 +472,8 @@ final class OnboardingStage: ObservableObject {
         var on: Bool
         /// Coucou is already plugged into it (said under its name).
         var plugged = false
+        /// The agent is on this Mac (otherwise « not installed » under its name).
+        var installed = true
         /// Where it sits on the ring (radians), easing to its share of the ring as others arrive.
         var slot: CGFloat
         var slotTarget: CGFloat
@@ -504,11 +506,11 @@ final class OnboardingStage: ObservableObject {
     private var ringNow: CGFloat = 0
 
     /// An agent found: its orb swirls out of Mochi onto the ring; the others make room.
-    func addOrb(id: String, name: String, color: String, on: Bool, plugged: Bool = false) {
+    func addOrb(id: String, name: String, color: String, on: Bool, plugged: Bool = false, installed: Bool = true) {
         let n = CGFloat(orbs.count + 1)
         for i in orbs.indices { orbs[i].slotTarget = CGFloat(i) * 2 * .pi / n }
         let slot = CGFloat(orbs.count) * 2 * .pi / n
-        orbs.append(Orb(id: id, name: name, color: color, on: on, plugged: plugged, slot: slot, slotTarget: slot,
+        orbs.append(Orb(id: id, name: name, color: color, on: on, plugged: plugged, installed: installed, slot: slot, slotTarget: slot,
                         seed: CGFloat.random(in: 0...(2 * .pi)), born: CACurrentMediaTime()))
         hero.engine.squash()
     }
@@ -669,9 +671,11 @@ final class OnboardingStage: ObservableObject {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.white.opacity(0.85)),
                      at: CGPoint(x: c.x, y: c.y + r + 11))
-            lc.draw(Text(o.orb.plugged ? String(localized: "onboarding.agents.plugged") : String(localized: "onboarding.agents.unplugged"))
+            let status = !o.orb.installed ? String(localized: "onboarding.agents.absent")
+                : o.orb.plugged ? String(localized: "onboarding.agents.plugged") : String(localized: "onboarding.agents.unplugged")
+            lc.draw(Text(status)
                         .font(.system(size: 9.5, weight: .medium))
-                        .foregroundColor(o.orb.plugged ? Color(hex: "#34D399").opacity(0.9) : Color.white.opacity(0.45)),
+                        .foregroundColor(o.orb.plugged && o.orb.installed ? Color(hex: "#34D399").opacity(0.9) : Color.white.opacity(0.45)),
                      at: CGPoint(x: c.x, y: c.y + r + 24))
         }
     }
@@ -1026,31 +1030,38 @@ struct OnboardingView: View {
             VStack(spacing: 12) {
                 switch store.hookPhase {
                 case .choose:
-                    // file by file, what Coucou writes
-                    VStack(alignment: .leading, spacing: 6) {
+                    // in plain words: who, and what it means
+                    VStack(alignment: .leading, spacing: 10) {
                         ForEach(store.agentsToPlug) { agent in
                             HStack(spacing: 10) {
                                 Circle().fill(Color(hex: agent.color)).frame(width: 8, height: 8)
                                 Text(verbatim: agent.name)
                                     .font(.system(size: 13, weight: .semibold))
                                 Spacer(minLength: 16)
-                                Text(verbatim: agent.file)
-                                    .font(.system(size: 11.5, design: .monospaced))
+                                Text(agent.found ? String(localized: "onboarding.hooks.now")
+                                                 : String(localized: "onboarding.hooks.when-installed"))
+                                    .font(.system(size: 12))
                                     .foregroundColor(HubTheme.secondary)
                             }
                         }
+                        HubDivider()
+                        Text(String(localized: "onboarding.hooks.explain"))
+                            .font(.system(size: 12))
+                            .foregroundColor(HubTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    .frame(width: 480)
+                    .frame(width: 500)
                     .onboardingField(cornerRadius: 12)
-                    Button(String(localized: "onboarding.hooks.see")) {
+                    // the code itself, for the curious
+                    Button(String(localized: "onboarding.hooks.code")) {
                         previewText = store.hookPreview()
                         showingPreview = true
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundColor(HubTheme.accent)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(HubTheme.muted)
                 case .trying, .done:
                     if let error = store.hookError {
                         Text(verbatim: error)

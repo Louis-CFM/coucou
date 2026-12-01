@@ -317,7 +317,8 @@ final class OnboardingStore: ObservableObject {
                 for agent in list {
                     guard step == .agents else { return }
                     revealed += 1
-                    stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: agent.hooked, plugged: agent.hooked)
+                    stage.addOrb(id: agent.id, name: agent.name, color: agent.color, on: agent.hooked && agent.found,
+                                 plugged: agent.hooked, installed: agent.found)
                     if agent.hooked { stage.hero.engine.triggerEmote(.surprised, duration: 0.45, silent: true) }
                     SoundEngine.shared.play(agent.hooked ? "pop" : "tick")
                     try? await Task.sleep(for: .milliseconds(300))
@@ -441,6 +442,10 @@ final class OnboardingStore: ObservableObject {
             stage.setOrb(id, on: true)
             stage.hero.engine.squash()
             SoundEngine.shared.play("pop")
+            // not on this Mac: say what picking it means
+            if let agent = agents.first(where: { $0.id == id }), !agent.found {
+                say(String(format: String(localized: "onboarding.agents.ready-for %@"), agent.name))
+            }
         }
     }
 
