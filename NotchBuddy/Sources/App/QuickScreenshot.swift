@@ -8,7 +8,7 @@ import AppKit
 ///   to put it away. It goes by itself after a few seconds, unless the pointer rests on it.
 ///
 /// The screen is the one the pointer is on. The image stays on the Mac, in Coucou's history of
-/// screenshots (Flow → Screenshots, 30 days).
+/// screenshots (Memory → Screenshots, 30 days).
 @MainActor
 final class QuickScreenshot {
     static let shared = QuickScreenshot()
@@ -16,7 +16,7 @@ final class QuickScreenshot {
     private var running = false
     private var thumbnail: ScreenshotThumbnail? = nil
 
-    /// The same folder as ⌘⇧S's captures: the history (Flow → Screenshots).
+    /// The same folder as ⌘⇧S's captures: the history (Memory → Screenshots).
     private static var folder: URL { CaptureHistory.folder }
 
     private init() {}

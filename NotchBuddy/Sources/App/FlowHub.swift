@@ -27,9 +27,9 @@ enum HubPage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    static let flowPages: [HubPage] = [.dictation, .notes, .captures, .insights, .dictionary, .snippets, .styles]
+    static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles]
     static let mailPages: [HubPage] = [.mailOverview]
-    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .memoryUsage]
+    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .memoryUsage]
     static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud]
 
     static let agentPages: [HubPage] = [.agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
