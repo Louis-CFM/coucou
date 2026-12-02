@@ -100,9 +100,12 @@ fn boot(app: AppHandle, shared: State<Shared>) -> BootInfo {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
-    let (settings, screen_changed, autostart_changed, shortcuts_changed) = {
+    let (settings, screen_changed, edge_changed, from_edge, autostart_changed, shortcuts_changed) = {
         let mut current = shared.settings.lock().unwrap();
         let screen_changed = current.screen != settings.screen;
+        // Another edge on the same display: the island glides there (island::glide_to_edge).
+        let edge_changed = current.island_position != settings.island_position;
+        let from_edge = island::Edge::from_setting(&current.island_position);
         let autostart_changed = current.autostart != settings.autostart;
         let shortcuts_changed = current.shortcuts != settings.shortcuts;
         // Where Mochi sits on the desktop is desktop.rs's to say, not a webview's.
@@ -124,7 +127,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         // Antigravity approvals: only their own switch changes them (agy_approvals.rs).
         settings.agy_approvals_enabled = current.agy_approvals_enabled;
         *current = settings;
-        (current.clone(), screen_changed, autostart_changed, shortcuts_changed)
+        (current.clone(), screen_changed, edge_changed, from_edge, autostart_changed, shortcuts_changed)
     };
     if let Err(err) = settings::save(&settings) {
         log::line(format!("could not save settings: {err}"));
@@ -136,10 +139,24 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
             eprintln!("[coucou] autostart: {err}");
         }
     }
-    if screen_changed {
+    if screen_changed || edge_changed {
         let collapsed = shared.gate.collapsed.load(Ordering::Relaxed);
         let size = *shared.gate.collapsed_size.lock().unwrap();
-        island::apply_geometry(&app, &settings.screen, collapsed.then_some(size));
+        let to_edge = island::edge(&app);
+        if screen_changed || to_edge == from_edge {
+            island::apply_geometry(&app, &settings.screen, collapsed.then_some(size));
+        } else if desktop::can_leap(&app) {
+            // Told before settings-changed below: the island folds into its old
+            // edge instead of gliding (island.ts, edge-jump).
+            // The edge it leaves and the one it goes to: settings-changed
+            // reaches the page after this, so it cannot tell on its own.
+            let name = |e: island::Edge| if e == island::Edge::Bottom { "bottom" } else { "top" };
+            let from = format!("retract:{}:{}", name(from_edge), name(to_edge));
+            let _ = app.emit_to(island::WINDOW_LABEL, "edge-jump", from);
+            desktop::begin_leap(&app, &settings.screen, collapsed.then_some(size));
+        } else {
+            island::glide_to_edge(&app, &settings.screen, collapsed.then_some(size));
+        }
     }
     integrations::settings_saved(&app, &settings.active_integrations);
     spotify::sync(&app, &settings.active_integrations);
@@ -1028,6 +1045,7 @@ pub fn run() {
             desktop::desktop_mochi_drag_end,
             desktop::desktop_mochi_fly_out,
             desktop::desktop_mochi_fly_home,
+            desktop::desktop_mochi_leap,
             desktop::desktop_mochi_set_asleep,
             sounds::custom_sounds,
             sounds::custom_sound,

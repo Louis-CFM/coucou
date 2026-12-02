@@ -64,6 +64,8 @@ async function main() {
   await onEvent<{ x: number; y: number }>("cursor", ({ x, y }) => island.onCursor(x, y));
   await onEvent<boolean>("pointer-inside", (inside) => island.setPointerInside(inside));
   await onEvent<null>("closed-hover", () => island.wakeFromClosed());
+  // Settings → General → Position: Mochi leaps to the new edge (desktop::leap_between_edges).
+  await onEvent<string>("edge-jump", (phase) => island.edgeJumpPhase(phase));
 
   /** Pause has to reach Rust too, or the pollers keep calling out. */
   const setPaused = (on: boolean) => {

@@ -233,12 +233,29 @@ pub struct Desktop {
     inner: Mutex<Inner>,
     /// Bumped by every flight: an older one still running stops moving him.
     flight: AtomicU64,
+    /// Settings → General → Position changed: the leap waiting for the island
+    /// page to say where its Mochi is (desktop_mochi_leap).
+    pending_leap: Mutex<Option<PendingLeap>>,
 }
 
 impl Desktop {
     fn new(mode: DesktopMode) -> Self {
-        Self { mode, gate: PollGate::new(), inner: Mutex::new(Inner::default()), flight: AtomicU64::new(0) }
+        Self {
+            mode,
+            gate: PollGate::new(),
+            inner: Mutex::new(Inner::default()),
+            flight: AtomicU64::new(0),
+            pending_leap: Mutex::new(None),
+        }
     }
+}
+
+/// The island window's move to the new edge, held until the leap does it.
+#[derive(Clone)]
+struct PendingLeap {
+    id: u64,
+    pref: String,
+    collapsed: Option<(f64, f64)>,
 }
 
 #[derive(Serialize, Clone)]
@@ -373,7 +390,10 @@ fn displays(app: &AppHandle, d: &Desktop) -> Vec<Display> {
         .collect()
 }
 
-/// The island's top-centre point and the scale there, in the mode's space.
+/// The island's top-centre point and the scale there, in the mode's space: the
+/// top of the panel-tall band (logic::home_zone) that holds the island. At the
+/// bottom of the screen (Settings → General → Position) that band ends where
+/// the island does, whether the window is the panel or the folded island.
 fn island_anchor(app: &AppHandle, d: &Desktop) -> Option<(f64, f64, f64)> {
     if d.mode == DesktopMode::Layer {
         let (w, _) = d.inner.lock().unwrap().display?;
@@ -383,7 +403,21 @@ fn island_anchor(app: &AppHandle, d: &Desktop) -> Option<(f64, f64, f64)> {
     let pos = win.outer_position().ok()?;
     let size = win.outer_size().ok()?;
     let scale = win.scale_factor().unwrap_or(1.0);
-    Some((pos.x as f64 + size.width as f64 / 2.0, pos.y as f64, scale))
+    let cx = pos.x as f64 + size.width as f64 / 2.0;
+    let top = match island::edge(app) {
+        island::Edge::Top => pos.y as f64,
+        island::Edge::Bottom => pos.y as f64 + size.height as f64 - logic::HOME_ZONE_H * scale,
+    };
+    Some((cx, top, scale))
+}
+
+/// Where Mochi sits in the island, where his flights start and end: under the
+/// top edge, or on the island's bottom edge when it lives at the bottom.
+fn home_spot(app: &AppHandle, d: &Desktop) -> Option<(f64, f64)> {
+    let (cx, top, scale) = island_anchor(app, d)?;
+    let (x, y) = logic::island_spot(cx, top, SIZE, scale);
+    let bottom = d.mode != DesktopMode::Layer && island::edge(app) == island::Edge::Bottom;
+    Some(if bottom { (x, top + (logic::HOME_ZONE_H - SIZE) * scale) } else { (x, y) })
 }
 
 /// The window side in the mode's space.
@@ -552,6 +586,176 @@ async fn fly(app: &AppHandle, d: &Desktop, to: (f64, f64), ms: u64, ease: fn(f64
         let _ = tx.send(d.flight.load(Ordering::SeqCst) == token);
     });
     rx.await.unwrap_or(false)
+}
+
+// ── The leap between edges (Settings → General → Position) ──────────────────
+//
+// The island's own Mochi leaves it: the island page hides him and tells us
+// where he is drawn and how big (desktop_mochi_leap), and the desktop window
+// takes over at exactly that spot and size. He crouches as the island folds
+// into its old edge, springs out growing to his desktop size, flips once on
+// the way across the screen in a sideways arc, the island bursts out of the new
+// edge, and he shrinks back into his place in it. Then the desktop window
+// hides and the island draws him again. Nothing about him is remembered: he
+// never "left" the island.
+
+/// The crouch before the leap, while the island folds away: its window moves
+/// to the new edge only once the fold is over (style.css island-retract, 170 ms,
+/// started before the page asks for the leap).
+const LEAP_CROUCH_MS: u64 = 180;
+/// The leap itself, from one edge to the other.
+const LEAP_MS: u64 = 760;
+/// When in the leap the island bursts out of the new edge, so it is there to
+/// catch him (style.css island-emerge).
+const LEAP_EMERGE_AT: f64 = 0.62;
+/// How far to the side the arc swings at its middle, logical px.
+const LEAP_ARC: f64 = 140.0;
+/// How long the island waits for its page to say where Mochi is before it
+/// moves to the new edge on its own.
+const LEAP_WAIT_MS: u64 = 900;
+/// Mochi's body centre in the desktop window, logical px (desktop/main.ts:
+/// the engine draws him DRAW_W = 96 wide in the 120 px square, his body
+/// centre 0.018 × 96 under its middle).
+const LEAP_BODY: (f64, f64) = (SIZE / 2.0, SIZE / 2.0 + 0.018 * DRAW_W);
+/// The width the desktop page draws him at (DRAW_W): his scale is a width over this.
+const DRAW_W: f64 = SIZE * 0.8;
+
+static LEAP_ID: AtomicU64 = AtomicU64::new(0);
+
+/// Whether Mochi can make the leap: the desktop window exists and he is not
+/// out on the desktop already (then the island glides on its own). Layer
+/// mode is Linux, where the island never leaves the top.
+pub fn can_leap(app: &AppHandle) -> bool {
+    let Some(d) = app.try_state::<Arc<Desktop>>() else { return false };
+    matches!(d.mode, DesktopMode::Poll | DesktopMode::Window)
+        && window(app).is_some()
+        && !d.inner.lock().unwrap().shown
+}
+
+/// The island has been told to fold ("edge-jump" "retract:…", lib.rs) and
+/// its page will call desktop_mochi_leap. Should it not (an old page, a page
+/// busy elsewhere), the island moves to its new edge on its own and comes out.
+pub fn begin_leap(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>) {
+    let Some(d) = app.try_state::<Arc<Desktop>>() else { return };
+    let id = LEAP_ID.fetch_add(1, Ordering::SeqCst) + 1;
+    *d.pending_leap.lock().unwrap() = Some(PendingLeap { id, pref: pref.to_string(), collapsed });
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(LEAP_WAIT_MS));
+        let d = app.state::<Arc<Desktop>>();
+        let pending = {
+            let mut slot = d.pending_leap.lock().unwrap();
+            match slot.as_ref() {
+                Some(p) if p.id == id => slot.take(),
+                _ => None,
+            }
+        };
+        if let Some(p) = pending {
+            island::apply_geometry(&app, &p.pref, p.collapsed);
+            let _ = app.emit_to(island::WINDOW_LABEL, "edge-jump", "emerge");
+            let _ = app.emit_to(island::WINDOW_LABEL, "edge-jump", "land");
+        }
+    });
+}
+
+/// The point of the leap at `t` (0…1): eased along the way, swung `arc` to the
+/// side at its middle.
+fn leap_point(from: (f64, f64), to: (f64, f64), arc: f64, t: f64) -> (f64, f64) {
+    let (x, y) = logic::lerp(from, to, logic::ease_in_out(t));
+    (x + arc * (std::f64::consts::PI * t).sin(), y)
+}
+
+/// Top-left corner of the desktop window that puts his body centre on the
+/// island-window point (x, y), logical, given where the island window is.
+fn leap_origin(island_pos: (f64, f64), scale: f64, x: f64, y: f64) -> (f64, f64) {
+    (island_pos.0 + (x - LEAP_BODY.0) * scale, island_pos.1 + (y - LEAP_BODY.1) * scale)
+}
+
+#[derive(Serialize, Clone)]
+struct LeapPlan {
+    /// His scale at the start and at the end, against his desktop size.
+    from: f64,
+    to: f64,
+    crouch: u64,
+    flight: u64,
+}
+
+/// The island page hid its Mochi to leap: `from` is where his body centre is
+/// drawn now and his width (island-window logical px, old edge), `to` where it
+/// will be once the window is on the new edge. Shows him there, answers, then
+/// runs the leap. False when there is no leap waiting: the page keeps him.
+#[tauri::command]
+pub fn desktop_mochi_leap(app: AppHandle, from: (f64, f64, f64), to: (f64, f64, f64)) -> bool {
+    let d = app.state::<Arc<Desktop>>().inner().clone();
+    let Some(pending) = d.pending_leap.lock().unwrap().take() else { return false };
+    let Some(isl) = island::window(&app) else {
+        island::apply_geometry(&app, &pending.pref, pending.collapsed);
+        return false;
+    };
+    let scale = isl.scale_factor().unwrap_or(1.0);
+    let Ok(pos) = isl.outer_position() else {
+        island::apply_geometry(&app, &pending.pref, pending.collapsed);
+        return false;
+    };
+    let start = leap_origin((pos.x as f64, pos.y as f64), scale, from.0, from.1);
+    let token = d.flight.fetch_add(1, Ordering::SeqCst) + 1;
+    {
+        let mut i = d.inner.lock().unwrap();
+        i.landed = false;
+        i.carry = None;
+        i.asleep = false;
+    }
+    let plan = LeapPlan {
+        from: (from.2 / DRAW_W).clamp(0.05, 2.0),
+        to: (to.2 / DRAW_W).clamp(0.05, 2.0),
+        crouch: LEAP_CROUCH_MS,
+        flight: LEAP_MS,
+    };
+    // The page sizes him before he shows: no frame at his desktop size.
+    let _ = app.emit_to(LABEL, "desktop-leap", plan);
+    show(&app, &d, start);
+
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        let d = app2.state::<Arc<Desktop>>();
+        let ours = || d.flight.load(Ordering::SeqCst) == token;
+        std::thread::sleep(Duration::from_millis(LEAP_CROUCH_MS));
+        // The island is folded away: its window goes to the new edge at once.
+        island::apply_geometry(&app2, &pending.pref, pending.collapsed);
+        let target = island::window(&app2)
+            .and_then(|w| w.outer_position().ok())
+            .map(|p| leap_origin((p.x as f64, p.y as f64), scale, to.0, to.1));
+        let mut emerged = false;
+        if let Some(target) = target {
+            let arc = LEAP_ARC * scale;
+            let steps = (LEAP_MS / TICK_MS).max(1);
+            for k in 1..=steps {
+                if !ours() {
+                    break;
+                }
+                let t = k as f64 / steps as f64;
+                if !emerged && t >= LEAP_EMERGE_AT {
+                    emerged = true;
+                    let _ = app2.emit_to(island::WINDOW_LABEL, "edge-jump", "emerge");
+                }
+                place(&app2, &d, leap_point(start, target, arc, t));
+                std::thread::sleep(Duration::from_millis(TICK_MS));
+            }
+        }
+        // Whatever happened, the island comes out and has its Mochi back.
+        if !emerged {
+            let _ = app2.emit_to(island::WINDOW_LABEL, "edge-jump", "emerge");
+        }
+        let _ = app2.emit_to(island::WINDOW_LABEL, "edge-jump", "land");
+        if ours() {
+            // A frame for the island to draw him again before this one goes.
+            std::thread::sleep(Duration::from_millis(TICK_MS * 2));
+            if ours() {
+                hide(&app2, &d);
+            }
+        }
+    });
+    true
 }
 
 /// Saves what changed about him in the preferences.
@@ -828,8 +1032,7 @@ pub async fn desktop_mochi_fly_out(app: AppHandle, anywhere: Option<bool>) -> bo
         remember(&app, |p| p.on_desktop = false);
         return false;
     };
-    let Some((cx, top, scale)) = island_anchor(&app, &d) else { return false };
-    let start = logic::island_spot(cx, top, SIZE, scale);
+    let Some(start) = home_spot(&app, &d) else { return false };
     {
         let mut i = d.inner.lock().unwrap();
         i.landed = false;
@@ -867,11 +1070,8 @@ pub async fn desktop_mochi_fly_home(app: AppHandle, forget: bool) -> bool {
     }
     refresh(&app, &d);
     let _ = app.emit_to(LABEL, "desktop-flight", "home");
-    let done = match island_anchor(&app, &d) {
-        Some((cx, top, scale)) => {
-            let to = logic::island_spot(cx, top, SIZE, scale);
-            fly(&app, &d, to, FLIGHT_MS, logic::ease_in_out).await
-        }
+    let done = match home_spot(&app, &d) {
+        Some(to) => fly(&app, &d, to, FLIGHT_MS, logic::ease_in_out).await,
         None => true,
     };
     if done {
@@ -900,6 +1100,25 @@ pub fn desktop_mochi_set_asleep(app: AppHandle, desktop: State<Arc<Desktop>>, as
 #[cfg(test)]
 mod tests {
     use super::logic::*;
+
+    #[test]
+    fn the_leap_starts_and_ends_on_the_edges_and_swings_out_in_the_middle() {
+        let (from, to) = ((900.0, 0.0), (900.0, 912.0));
+        assert_eq!(super::leap_point(from, to, 140.0, 0.0), from);
+        let end = super::leap_point(from, to, 140.0, 1.0);
+        // His body centre lands on the island's point: the window is offset by it.
+        let o = super::leap_origin((100.0, 50.0), 1.0, 360.0, 20.0);
+        assert!((o.0 - 400.0).abs() < 1e-9 && (o.1 - 8.272).abs() < 1e-9);
+        // At 150 %, the offset is in physical px too.
+        let o = super::leap_origin((0.0, 0.0), 1.5, 60.0, 61.728);
+        assert!(o.0.abs() < 1e-9 && o.1.abs() < 1e-9);
+        assert!((end.0 - 900.0).abs() < 1e-9 && (end.1 - 912.0).abs() < 1e-9);
+        let mid = super::leap_point(from, to, 140.0, 0.5);
+        assert!((mid.0 - 1040.0).abs() < 1e-9 && (mid.1 - 456.0).abs() < 1e-9);
+        // Upward too: the same arc, the other way.
+        let up = super::leap_point(to, from, 140.0, 0.5);
+        assert!((up.0 - 1040.0).abs() < 1e-9 && (up.1 - 456.0).abs() < 1e-9);
+    }
 
     // Mirrors tests/DesktopMochiTests.swift (isOverBody, clampOrigin), in the
     // y-down coordinates every PC uses.

@@ -15,6 +15,7 @@ import {
 } from "../core/layout";
 import { Sound } from "../core/sound";
 import { State } from "../core/state";
+import { type IslandEdge, type PlacedIsland, islandEdge, placeIsland } from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting } from "../mochi/greeting";
@@ -885,8 +886,10 @@ export class Island {
     const r = this.radius.value;
     this.islandEl.style.width = `${w}px`;
     this.islandEl.style.height = `${hh}px`;
-    this.islandEl.style.borderRadius = `0 0 ${r}px ${r}px`;
-    this.islandEl.style.transform = `translateX(-50%)`;
+    const placed = this.placed(w, hh, r);
+    this.islandEl.style.borderRadius = placed.radius;
+    this.islandEl.style.left = `${placed.x}px`;
+    this.islandEl.style.top = `${placed.y}px`;
     // These follow the island as it resizes, so they belong here rather than in
     // the state-driven DOM sync.
     this.miniGrid.style.left = `${w - 40 - 14.5}px`;
@@ -895,10 +898,10 @@ export class Island {
     this.greetingCanvas.style.left = `${(w - EXPANDED_W) / 2}px`;
     this.uploadCanvas.el.style.left = `${(w - EXPANDED_W) / 2}px`;
 
-    const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    const rect = { x: (viewportW - w) / 2, y: 0, w, h: hh };
+    const rect = { x: placed.x, y: placed.y, w, h: hh };
     const p = this.pushedRect;
-    if (Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
+    const moved = Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.y - rect.y) > 0.5;
+    if (moved || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
       this.pushedRect = rect;
       void Bridge.setIslandRect(rect.x, rect.y, rect.w, rect.h);
     }
@@ -908,8 +911,150 @@ export class Island {
   private islandRect(): { x: number; y: number; w: number; h: number } {
     const w = this.width.value;
     const hh = this.height.value;
-    const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    return { x: (viewportW - w) / 2, y: 0, w, h: hh };
+    const { x, y } = this.placed(w, hh, this.radius.value);
+    return { x, y, w, h: hh };
+  }
+
+  /** How long the CSS glide of `#island.edge-moving` lasts (style.css, GLIDE_MS in island.rs). */
+  private edgeGlide: number | null = null;
+  /** The edge the island is drawn against: the setting's, except during the leap. */
+  private shownEdge: IslandEdge = "top";
+  /** While Mochi leaps to the new edge: the timer that brings the island out if Rust never does. */
+  private edgeJump: number | null = null;
+  /** Mochi is out of the island, leaping (desktop::desktop_mochi_leap): not drawn here. */
+  private leaping = false;
+  /** The edge the island leaps to (edge-jump "retract:from:to"). */
+  private jumpTo: IslandEdge | null = null;
+  /** Hides the folded island once its fold is over (class edge-away). */
+  private edgeAway: number | null = null;
+  /** Mochi is drawn in the island right now (updateBotTargets). */
+  private botShown = false;
+
+  private showEdge(edge: IslandEdge) {
+    this.shownEdge = edge;
+    document.documentElement.dataset.edge = edge;
+  }
+
+  /**
+   * Mochi's leap between edges (desktop::desktop_mochi_leap): "retract" folds
+   * the island into the edge it is on, "emerge" brings it out of the new one
+   * with a bounce. The island stays folded at most a few seconds, whatever
+   * Rust says or does not say.
+   */
+  edgeJumpPhase(phase: string) {
+    if (phase.startsWith("retract")) {
+      // "retract:top:bottom": the edge it leaves and the one it goes to.
+      // settings-changed comes after this, or may have come first.
+      const [, from, to] = phase.split(":");
+      if (from != null) this.showEdge(islandEdge(from));
+      this.jumpTo = to != null ? islandEdge(to) : null;
+      if (this.edgeJump != null) window.clearTimeout(this.edgeJump);
+      this.edgeJump = window.setTimeout(() => {
+        this.edgeJumpPhase("emerge");
+        this.edgeJumpPhase("land");
+      }, 3000);
+      this.islandEl.classList.remove("edge-moving", "edge-emerge", "edge-away");
+      this.applyGeometry();
+      const leap = this.leapPoints();
+      // It folds at once, before Rust moves the window to the new edge
+      // (LEAP_CROUCH_MS), and stays out of sight until it emerges there: never
+      // seen on the old edge's spot in the moved window.
+      this.islandEl.classList.add("edge-retract");
+      if (this.edgeAway != null) window.clearTimeout(this.edgeAway);
+      this.edgeAway = window.setTimeout(() => {
+        this.edgeAway = null;
+        if (this.islandEl.classList.contains("edge-retract")) this.islandEl.classList.add("edge-away");
+      }, 170);
+      void Bridge.desktopLeap(leap.from, leap.to).then((ok) => {
+        // He is out, at his very spot: the island stops drawing him.
+        if (ok && this.edgeJump != null) this.leaping = true;
+        // No leap (Rust could not find the island window): it has moved the
+        // window on its own, and the island comes straight out.
+        if (!ok && this.edgeJump != null) {
+          window.setTimeout(() => {
+            if (this.edgeJump == null) return;
+            this.edgeJumpPhase("emerge");
+            this.edgeJumpPhase("land");
+          }, 200);
+        }
+        this.ensureRunning();
+      });
+      return;
+    }
+    if (phase === "emerge") {
+      if (this.edgeJump == null && !this.islandEl.classList.contains("edge-retract")) return;
+      this.showEdge(this.jumpTo ?? islandEdge(State.settings.islandPosition));
+      this.applyGeometry();
+      if (this.edgeAway != null) window.clearTimeout(this.edgeAway);
+      this.edgeAway = null;
+      this.islandEl.classList.remove("edge-retract", "edge-away");
+      // Restarted even if the class was there: the animation plays from its start.
+      void this.islandEl.offsetWidth;
+      this.islandEl.classList.add("edge-emerge");
+      window.setTimeout(() => this.islandEl.classList.remove("edge-emerge"), 600);
+      this.ensureRunning();
+      return;
+    }
+    if (phase === "land") {
+      if (this.edgeJump != null) window.clearTimeout(this.edgeJump);
+      this.edgeJump = null;
+      this.jumpTo = null;
+      // A settings change that came during the leap.
+      this.showEdge(islandEdge(State.settings.islandPosition));
+      this.applyGeometry();
+      if (!this.leaping) return;
+      this.leaping = false;
+      this.engine.squash();
+      Sound.play("pop");
+      this.ensureRunning();
+    }
+  }
+
+  /**
+   * Where Mochi's body centre is drawn now and where it will be once the window
+   * is on the new edge (island-window logical px), with his width. With no
+   * Mochi in the island, he pops out of the middle of its edge, small.
+   */
+  private leapPoints(): { from: [number, number, number]; to: [number, number, number] } {
+    const w = this.width.value;
+    const hh = this.height.value;
+    const r = this.radius.value;
+    const viewW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
+    const viewH = window.innerHeight > 0 ? window.innerHeight : PANEL_H;
+    const toEdge = this.jumpTo ?? islandEdge(State.settings.islandPosition);
+    const now = placeIsland(this.shownEdge, viewW, viewH, w, hh, r);
+    const next = placeIsland(toEdge, viewW, viewH, w, hh, r);
+    const size = this.botSize.value;
+    if (this.botShown && size > 4) {
+      // The engine draws his body centre 0.018 × his width under the canvas middle.
+      const dy = this.botCy.value + 0.018 * size;
+      return {
+        from: [now.x + this.botCx.value, now.y + dy, size],
+        to: [next.x + this.botCx.value, next.y + dy, size],
+      };
+    }
+    const SMALL = 24;
+    const edgeY = (p: PlacedIsland, e: IslandEdge) => (e === "bottom" ? p.y + hh - SMALL / 2 : p.y + SMALL / 2);
+    return {
+      from: [now.x + w / 2, edgeY(now, this.shownEdge), SMALL],
+      to: [next.x + w / 2, edgeY(next, toEdge), SMALL],
+    };
+  }
+
+  private glideToEdge() {
+    this.islandEl.classList.add("edge-moving");
+    if (this.edgeGlide != null) window.clearTimeout(this.edgeGlide);
+    this.edgeGlide = window.setTimeout(() => {
+      this.edgeGlide = null;
+      this.islandEl.classList.remove("edge-moving");
+    }, 460);
+  }
+
+  /** The island against its screen edge (Settings → General → Position). */
+  private placed(w: number, h: number, r: number): PlacedIsland {
+    const viewW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
+    const viewH = window.innerHeight > 0 ? window.innerHeight : PANEL_H;
+    return placeIsland(this.shownEdge, viewW, viewH, w, h, r);
   }
 
   // ── Window collapse (hidden → tiny wake strip, zero polling) ────────────────
@@ -1185,7 +1330,7 @@ export class Island {
 
   private isBotHit(x: number, y: number): boolean {
     // Out on the desktop, the island's Mochi is invisible: nothing to hit.
-    if (State.mochiOnDesktop) return false;
+    if (State.mochiOnDesktop || this.leaping) return false;
     const rect = this.islandRect();
     const cx = rect.x + this.botCx.value;
     const cy = rect.y + this.botCy.value;
@@ -1339,8 +1484,9 @@ export class Island {
     const greetingActive = State.mode === "expanded" && State.view === "greeting";
     // The drop canvas draws its own Mochi; two of them would overlap. Out on the
     // desktop, he isn't here at all.
-    const away = State.mochiOnDesktop;
-    const visible = p.opacity > 0 && !greetingActive && !this.uploadActive && !away;
+    const away = State.mochiOnDesktop || this.leaping;
+    this.botShown = p.opacity > 0 && !greetingActive && !this.uploadActive && !State.mochiOnDesktop;
+    const visible = this.botShown && !away;
     this.botCanvas.style.opacity = visible ? "1" : "0";
 
     if (State.mode === "expanded" && State.view !== "uploading" && !greetingActive && !this.uploadActive && !away) {
@@ -1448,7 +1594,8 @@ export class Island {
 
   private lookY(): number {
     if (State.mode === "hidden") return this.closedLook.y;
-    return -Math.tanh((State.mouse.y - this.botCy.value) / 200);
+    // In window coordinates: at the bottom of the screen the island is not at the window's top.
+    return -Math.tanh((State.mouse.y - (this.islandRect().y + this.botCy.value)) / 200);
   }
 
   private updateCountdown(nowMs: number) {
@@ -1557,6 +1704,18 @@ export class Island {
 
   /** Applies settings coming from Rust at boot. */
   applySettings() {
+    // The wake strip and the countdown follow the island's edge (style.css).
+    // During Mochi's leap the island stays on its old edge, folded away, until
+    // Rust says it can come out of the new one (edgeJump).
+    const edge = islandEdge(State.settings.islandPosition);
+    if (this.edgeJump == null && edge !== this.shownEdge) {
+      const first = document.documentElement.dataset.edge == null;
+      this.showEdge(edge);
+      // Without the leap (Mochi out on the desktop): the island glides inside
+      // its window while Rust glides the window, on the same curve. Not at boot.
+      if (!first) this.glideToEdge();
+    }
+    this.applyGeometry();
     // The closed island may have changed: what it shows, or whether it shows.
     this.closedKey = "";
     this.updateClosed();

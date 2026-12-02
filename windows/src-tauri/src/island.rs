@@ -5,7 +5,7 @@
 // centre of the main display inside a borderless, transparent, always-on-top
 // window that never takes focus.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
@@ -23,6 +23,44 @@ pub const STRIP_W: f64 = 240.0;
 pub const STRIP_H: f64 = 6.0;
 
 pub const WINDOW_LABEL: &str = "island";
+
+/// Settings → General → Position: the screen edge the island lives on, in its
+/// middle. It opens away from that edge. Same names as upstream #1183, which
+/// adds the left and right edges.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Edge {
+    Top,
+    Bottom,
+}
+
+impl Edge {
+    /// Anything unknown is the top, where the island always was. Linux keeps
+    /// the top: its layer surface is anchored there (platform/linux.rs).
+    pub fn from_setting(value: &str) -> Self {
+        match value {
+            "bottom" if cfg!(windows) => Self::Bottom,
+            _ => Self::Top,
+        }
+    }
+}
+
+/// The edge picked in the settings.
+pub fn edge(app: &AppHandle) -> Edge {
+    app.try_state::<crate::Shared>()
+        .map(|s| Edge::from_setting(&s.settings.lock().unwrap().island_position))
+        .unwrap_or(Edge::Top)
+}
+
+/// Top-left corner of a window of `size` in the middle of `edge` of `area`
+/// (x, y, width, height), all physical px.
+fn edge_origin(edge: Edge, area: (i32, i32, i32, i32), size: (i32, i32)) -> (i32, i32) {
+    let (x, y, w, h) = area;
+    let centre_x = x + (w - size.0) / 2;
+    match edge {
+        Edge::Top => (centre_x, y),
+        Edge::Bottom => (centre_x, y + h - size.1),
+    }
+}
 
 /// Around the window, how far the cursor is still worth telling the page
 /// about (Mochi's eyes follow it), in logical px. Past it the page hears once
@@ -376,14 +414,70 @@ mod zoom_tests {
     }
 
     #[test]
-    fn a_top_taskbar_moves_the_island_down_and_nothing_else_does() {
-        // Taskbar at the bottom (or none): the work area starts at the top.
-        assert_eq!(top_inset_from(0, 0), 0);
+    fn a_taskbar_moves_the_island_in_and_nothing_else_does() {
+        // Taskbar on another edge (or none): the work area starts at the display's.
+        assert_eq!(inset_from(0, 0), 0);
         // A 48 px taskbar at the top of a display placed at y = -1080.
-        assert_eq!(top_inset_from(-1080, -1032), 48);
+        assert_eq!(inset_from(-1080, -1032), 48);
         // Nonsense from the system never pushes the island off the display.
-        assert_eq!(top_inset_from(0, -20), 0);
-        assert_eq!(top_inset_from(0, 900), 0);
+        assert_eq!(inset_from(0, -20), 0);
+        assert_eq!(inset_from(0, 900), 0);
+    }
+
+    #[test]
+    fn the_free_area_leaves_out_a_taskbar_on_any_edge() {
+        // 1920×1080 at (0, 0), no taskbar (or an auto-hidden one).
+        assert_eq!(free_area_from((0, 0, 1920, 1080), (0, 0, 1920, 1080)), (0, 0, 1920, 1080));
+        // A 48 px taskbar at the bottom.
+        assert_eq!(free_area_from((0, 0, 1920, 1080), (0, 0, 1920, 1032)), (0, 0, 1920, 1032));
+        // At the top, on a display placed at y = -1080.
+        assert_eq!(free_area_from((0, -1080, 1920, 1080), (0, -1032, 1920, 1032)), (0, -1032, 1920, 1032));
+        // On the left: the island stays centred on what is left.
+        assert_eq!(free_area_from((0, 0, 1920, 1080), (64, 0, 1856, 1080)), (64, 0, 1856, 1080));
+        // A work area from another display is nonsense: the whole display.
+        assert_eq!(free_area_from((0, 0, 1920, 1080), (1920, 0, 1920, 1080)), (0, 0, 1920, 1080));
+    }
+
+    #[test]
+    fn the_island_sits_in_the_middle_of_its_edge() {
+        // Above a 48 px bottom taskbar on a 1080p display at y = -1080.
+        let area = (100, -1080, 1920, 1032);
+        assert_eq!(edge_origin(Edge::Top, area, (720, 320)), (700, -1080));
+        assert_eq!(edge_origin(Edge::Bottom, area, (720, 320)), (700, -368));
+        // Folded to the 6 px wake strip, it still touches the taskbar.
+        assert_eq!(edge_origin(Edge::Bottom, area, (240, 6)), (940, -54));
+    }
+
+    #[test]
+    fn the_glide_eases_in_and_out_and_ends_where_it_should() {
+        assert_eq!(ease_in_out_cubic(0.0), 0.0);
+        assert_eq!(ease_in_out_cubic(0.5), 0.5);
+        assert_eq!(ease_in_out_cubic(1.0), 1.0);
+        assert!(ease_in_out_cubic(0.1) < 0.1 && ease_in_out_cubic(0.9) > 0.9);
+        assert_eq!(ease_in_out_cubic(2.0), 1.0);
+    }
+
+    #[test]
+    fn an_unknown_position_is_the_top() {
+        assert_eq!(Edge::from_setting("top"), Edge::Top);
+        assert_eq!(Edge::from_setting("left"), Edge::Top);
+        assert_eq!(Edge::from_setting(""), Edge::Top);
+        let bottom = if cfg!(windows) { Edge::Bottom } else { Edge::Top };
+        assert_eq!(Edge::from_setting("bottom"), bottom);
+    }
+
+    #[test]
+    fn the_folded_island_wakes_from_the_side_it_faces() {
+        // A 240×6 strip at the top: the slack is under it, toward the screen.
+        assert!(!on_folded_window(Edge::Top, 10.0, -1.0, (240.0, 6.0)));
+        assert!(on_folded_window(Edge::Top, 10.0, 0.0, (240.0, 6.0)));
+        assert!(on_folded_window(Edge::Top, 10.0, 7.0, (240.0, 6.0)));
+        assert!(!on_folded_window(Edge::Top, 10.0, 9.0, (240.0, 6.0)));
+        // At the bottom the slack is above the strip, toward the screen.
+        assert!(on_folded_window(Edge::Bottom, 10.0, -1.0, (240.0, 6.0)));
+        assert!(!on_folded_window(Edge::Bottom, 10.0, -3.0, (240.0, 6.0)));
+        assert!(!on_folded_window(Edge::Bottom, 10.0, 7.0, (240.0, 6.0)));
+        assert!(!on_folded_window(Edge::Bottom, -1.0, 2.0, (240.0, 6.0)));
     }
 }
 
@@ -406,38 +500,55 @@ pub fn screen_info(app: &AppHandle, pref: &str) -> ScreenInfo {
     }
 }
 
-/// Places and sizes the window: the full panel, or `collapsed` to the size the
-/// closed island needs (the wake strip when it shows nothing).
-/// Windows: how far a taskbar docked at the top of this display (or another
-/// app bar there) pushes the island down, read from the display's work area,
-/// so the island sits under it (#956). An auto-hidden taskbar takes no work
-/// area and moves nothing. Linux anchors the island to the screen edge: 0.
-fn top_inset(m: &tauri::Monitor) -> i32 {
-    if cfg!(windows) {
-        top_inset_from(m.position().y, m.work_area().position.y)
-    } else {
-        0
+/// Windows: the part of the display a taskbar or another app bar leaves free,
+/// read from the display's work area, so the island sits beside it (#956,
+/// above a bottom taskbar #1021). An auto-hidden taskbar takes no work area
+/// and moves nothing. Linux anchors the island to the screen edge: the whole
+/// display.
+fn free_area(m: &tauri::Monitor) -> (i32, i32, i32, i32) {
+    let (p, s) = (m.position(), m.size());
+    let display = (p.x, p.y, s.width as i32, s.height as i32);
+    if !cfg!(windows) {
+        return display;
     }
+    let (wp, ws) = (m.work_area().position, m.work_area().size);
+    free_area_from(display, (wp.x, wp.y, ws.width as i32, ws.height as i32))
 }
 
-fn top_inset_from(monitor_y: i32, work_y: i32) -> i32 {
-    let inset = work_y - monitor_y;
+/// `display` less the bars `work` (both x, y, width, height) leaves out.
+fn free_area_from(display: (i32, i32, i32, i32), work: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    let (x, y, w, h) = display;
+    let (wx, wy, ww, wh) = work;
+    let top = inset_from(y, wy);
+    let left = inset_from(x, wx);
+    let bottom = inset_from(wy + wh, y + h);
+    let right = inset_from(wx + ww, x + w);
+    (x + left, y + top, w - left - right, h - top - bottom)
+}
+
+/// How far a bar pushes the island in from a display edge at `display`, the
+/// work area starting at `work`. Nonsense from the system moves nothing.
+fn inset_from(display: i32, work: i32) -> i32 {
+    let inset = work - display;
     if (0..200).contains(&inset) { inset } else { 0 }
 }
 
+/// Places and sizes the window: the full panel, or `collapsed` to the size the
+/// closed island needs (the wake strip when it shows nothing).
+
 pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>) {
+    // Whatever places the window now has the last word over a glide still running.
+    GEOMETRY_GEN.fetch_add(1, Ordering::SeqCst);
     let Some(win) = window(app) else { return };
     let Some(m) = target_monitor(app, pref) else { return };
 
     let scale = m.scale_factor();
-    let mp = *m.position();
     let ms = *m.size();
 
     let (lw, lh) = collapsed.map(clamp_collapsed).unwrap_or((PANEL_W, PANEL_H));
     let pw = (lw * scale).round().max(1.0) as u32;
     let ph = (lh * scale).round().max(1.0) as u32;
-    let x = mp.x + (ms.width as i32 - pw as i32) / 2;
-    let y = mp.y + top_inset(&m);
+    let (x, y) = edge_origin(edge(app), free_area(&m), (pw as i32, ph as i32));
 
     // GTK never sizes a non-resizable window below its natural size (200 px
     // here), so on Linux the 6 px wake strip would stay a 200 px block. tao
@@ -468,6 +579,56 @@ pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>
     }
 }
 
+/// Bumped by every apply_geometry: a glide that sees it move stops, so a fold,
+/// an open or a display change during the glide is never undone by it.
+static GEOMETRY_GEN: AtomicU64 = AtomicU64::new(0);
+
+/// How long the island takes to glide to its new edge, and how often it moves.
+const GLIDE_MS: u64 = 420;
+const GLIDE_STEP_MS: u64 = 12;
+
+/// Ease in and out (the same curve as style.css's `#island.edge-moving`,
+/// cubic-bezier(0.65, 0, 0.35, 1)): t and the result from 0 to 1.
+fn ease_in_out_cubic(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
+}
+
+/// Settings → General → Position changed: the window glides from where it is
+/// to the new edge instead of jumping there, while the page slides the island
+/// inside it along the same curve. It ends with apply_geometry, which places
+/// it exactly. Off the main thread: it sleeps between steps.
+pub fn glide_to_edge(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>) {
+    let Some(win) = window(app) else { return };
+    let Some(m) = target_monitor(app, pref) else { return };
+    let Ok(from) = win.outer_position() else {
+        apply_geometry(app, pref, collapsed);
+        return;
+    };
+    let scale = m.scale_factor();
+    let (lw, lh) = collapsed.map(clamp_collapsed).unwrap_or((PANEL_W, PANEL_H));
+    let size = ((lw * scale).round().max(1.0) as i32, (lh * scale).round().max(1.0) as i32);
+    let to = edge_origin(edge(app), free_area(&m), size);
+    let gen = GEOMETRY_GEN.load(Ordering::SeqCst);
+    let (app, pref) = (app.clone(), pref.to_string());
+    std::thread::spawn(move || {
+        let steps = GLIDE_MS / GLIDE_STEP_MS;
+        for i in 1..=steps {
+            std::thread::sleep(Duration::from_millis(GLIDE_STEP_MS));
+            if GEOMETRY_GEN.load(Ordering::SeqCst) != gen {
+                return;
+            }
+            let k = ease_in_out_cubic(i as f64 / steps as f64);
+            let x = from.x + ((to.0 - from.x) as f64 * k).round() as i32;
+            let y = from.y + ((to.1 - from.y) as f64 * k).round() as i32;
+            let _ = win.set_position(PhysicalPosition::new(x, y));
+        }
+        if GEOMETRY_GEN.load(Ordering::SeqCst) == gen {
+            apply_geometry(&app, &pref, collapsed);
+        }
+    });
+}
+
 /// A closed island never grows past the panel, and never shrinks below one
 /// pixel (a zero-sized window can't be placed).
 pub fn clamp_collapsed((w, h): (f64, f64)) -> (f64, f64) {
@@ -475,17 +636,17 @@ pub fn clamp_collapsed((w, h): (f64, f64)) -> (f64, f64) {
     (ok(w, PANEL_W), ok(h, PANEL_H))
 }
 
-/// Position, size and scale of the monitor the island lives on. Any change here
-/// means the island has to be placed again.
+/// The free area (less any taskbar) and scale of the monitor the island lives
+/// on. Any change here means the island has to be placed again: a taskbar
+/// moved to another edge, or made taller, moves the island too.
 fn current_screen_key(app: &AppHandle) -> Option<(i32, i32, u32, u32, u64)> {
     let pref = app
         .try_state::<crate::Shared>()
         .map(|s| s.settings.lock().unwrap().screen.clone())
         .unwrap_or_else(|| "primary".into());
     let m = target_monitor(app, &pref)?;
-    let p = m.position();
-    let size = m.size();
-    Some((p.x, p.y + top_inset(&m), size.width, size.height, m.scale_factor().to_bits()))
+    let (x, y, w, h) = free_area(&m);
+    Some((x, y, w.max(0) as u32, h.max(0) as u32, m.scale_factor().to_bits()))
 }
 
 /// Emits `cursor` (window-logical coordinates) at ~60 Hz while the island is
@@ -619,11 +780,22 @@ fn wake_if_hovered(app: &AppHandle, gate: &PollGate) {
     let (Ok(origin), Ok(size), Some((cx, cy))) = (win.outer_position(), win.inner_size(), cursor_physical()) else { return };
     let x = cx - origin.x as f64;
     let y = cy - origin.y as f64;
-    if x >= 0.0 && y >= 0.0 && x <= size.width as f64 && y <= size.height as f64 + 2.0 {
+    if on_folded_window(edge(app), x, y, (size.width as f64, size.height as f64)) {
         gate.ignoring.store(false, Ordering::Relaxed);
         platform::set_click_through(&win, false);
         let _ = win.emit("closed-hover", ());
     }
+}
+
+/// Whether the cursor at window-physical (x, y) is on the folded window of
+/// `size`, with 2 px of slack on the side facing the screen: the island leaves
+/// the screen's edge (or the taskbar's) a little room there.
+fn on_folded_window(edge: Edge, x: f64, y: f64, size: (f64, f64)) -> bool {
+    let (above, below) = match edge {
+        Edge::Top => (0.0, 2.0),
+        Edge::Bottom => (2.0, 0.0),
+    };
+    x >= 0.0 && x <= size.0 && y >= -above && y <= size.1 + below
 }
 
 /// Re-applies click-through after the window or the island changed shape.

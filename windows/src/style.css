@@ -68,16 +68,87 @@ body {
   background: transparent;
 }
 
+/* Settings → General → Position at the bottom (core/position.ts): the strip
+   lies along the bottom edge, and the countdown runs along the island's top,
+   away from the screen's edge. */
+[data-edge="bottom"] #wake-strip {
+  top: auto;
+  bottom: 0;
+}
+
+[data-edge="bottom"] #countdown {
+  bottom: auto;
+  top: 0;
+}
+
 /* ── Island ─────────────────────────────────────────────────────────────── */
 
 #island {
   position: absolute;
   top: 0;
-  left: 50%;
+  left: 0;
   background: #000;
   border-radius: 0 0 14px 14px;
   overflow: visible;
   will-change: width, height, transform;
+}
+
+/* Settings → General → Position changed: the island glides to its new edge of
+   the window as the window glides across the screen (island::glide_to_edge,
+   420 ms on the same ease-in-out curve). */
+#island.edge-moving {
+  transition: top 0.42s cubic-bezier(0.65, 0, 0.35, 1), border-radius 0.42s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Settings → General → Position, Mochi's leap (island.ts edgeJumpPhase): the
+   island folds into its edge, then bursts out of the new one with a bounce.
+   It grows from the edge it sits against. */
+#island {
+  transform-origin: 50% 0;
+}
+
+[data-edge="bottom"] #island {
+  transform-origin: 50% 100%;
+}
+
+#island.edge-retract {
+  animation: island-retract 0.17s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+
+/* Folded, until it emerges on the new edge: hidden whatever its animation does. */
+#island.edge-away {
+  visibility: hidden;
+}
+
+#island.edge-emerge {
+  animation: island-emerge 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes island-retract {
+  to {
+    transform: scale(0.35, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes island-emerge {
+  0% {
+    transform: scale(0.4, 0);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(1.08, 1.2);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(0.96, 0.92);
+  }
+  85% {
+    transform: scale(1.015, 1.03);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
 }
 
 #island-clip {

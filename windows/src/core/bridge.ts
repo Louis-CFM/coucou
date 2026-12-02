@@ -463,6 +463,13 @@ export const Bridge = {
   desktopInfo: () => call<DesktopInfo>("desktop_mochi_info"),
   /** Dragged out of the island: (x, y) is the pointer in island-window coordinates. */
   desktopPickUp: (x: number, y: number) => call<boolean>("desktop_mochi_pick_up", { x, y }),
+  /**
+   * Settings → General → Position: Mochi leaves the island to leap to its new
+   * edge. `from` and `to`: his body centre (island-window logical px, before
+   * and after the window moves) and his width. False: no leap, he stays.
+   */
+  desktopLeap: (from: [number, number, number], to: [number, number, number]) =>
+    call<boolean>("desktop_mochi_leap", { from, to }),
   /** Linux: the pointer moved during that drag (Windows carries him from Rust). */
   desktopCarry: (x: number, y: number) => call<void>("desktop_mochi_carry", { x, y }),
   desktopCarryEnd: (x: number, y: number) => call<void>("desktop_mochi_carry_end", { x, y }),
