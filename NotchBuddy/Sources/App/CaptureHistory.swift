@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Every screenshot Coucou took — ⌘⇧S (a part of the screen) and ⌘⇧2 (the whole screen), and the
-/// annotated ones — kept 30 days on the Mac, in Coucou's folder, and shown in Flow → Screenshots.
+/// annotated ones — kept 30 days on the Mac, in Coucou's folder, and shown in Memory → Screenshots.
 /// They never leave the Mac unless you paste one somewhere or ask Claude about it.
 @MainActor
 final class CaptureHistory: ObservableObject {
@@ -139,7 +139,7 @@ final class CaptureHistory: ObservableObject {
     }
 }
 
-// MARK: - Flow → Screenshots
+// MARK: - Memory → Screenshots
 
 /// Every screenshot you took with Coucou, newest first, day by day. Click one to open it, drag it
 /// where you want it, copy it, find it in the Finder or throw it away.

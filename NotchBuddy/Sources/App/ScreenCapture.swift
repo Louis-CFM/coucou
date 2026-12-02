@@ -11,7 +11,7 @@ import SwiftUI
 /// fix it". When you let go, the image and your words are pasted together where you type.
 ///
 /// The selection is macOS's own (screencapture -i): drag a zone, Space for a window, Esc to
-/// cancel. The image stays on the Mac (in Flow → Screenshots, 30 days); it only goes to Claude when you
+/// cancel. The image stays on the Mac (in Memory → Screenshots, 30 days); it only goes to Claude when you
 /// paste it there or ask Claude about it.
 @MainActor
 final class ScreenCapture: ObservableObject {
@@ -26,7 +26,7 @@ final class ScreenCapture: ObservableObject {
     private var running = false
     private var annotation: NSWindow? = nil
 
-    /// The history's folder: every capture stays 30 days (Flow → Screenshots).
+    /// The history's folder: every capture stays 30 days (Memory → Screenshots).
     private static var folder: URL { CaptureHistory.folder }
 
     private init() {}
