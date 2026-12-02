@@ -140,6 +140,93 @@ pub struct Settings {
     pub companion_name: String,
     /// True once first-run companion naming is completed or skipped (or migrated from an existing install).
     pub companion_setup_completed: bool,
+    /// AI provider for « OK Coucou »: "local", "claude", or "codex".
+    pub voice_provider: String,
+    /// Preferred local runtime for « OK Coucou »: "" (auto), "ollama", "lmstudio", or "custom".
+    pub voice_local_runtime: String,
+    /// Selected model ID for « OK Coucou » in local mode ("" inherits `chat_models[runtime]`).
+    pub voice_local_model: String,
+    /// Enabled capability domains for « OK Coucou » beyond core tools:
+    /// e.g. "files_git", "web_fetch", "browser", "desktop_uia", "office_com".
+    pub voice_capabilities: VoiceCapabilitiesPref,
+    /// User-granted local workspace folders accessible to scoped file/git/Codex voice tools.
+    pub voice_workspace_roots: Vec<String>,
+    /// Allowlisted domain patterns for web fetch / browser sidecar (empty = prompt outside defaults).
+    pub voice_browser_allowed_domains: Vec<String>,
+    /// Explicitly permit Local AI models to invoke web fetch / browser internet tools.
+    pub voice_local_allow_web: bool,
+    /// Optional explicit Python interpreter path for Browser / Desktop MCP sidecars.
+    pub voice_sidecar_python: String,
+    /// Execution mode for « OK Coucou »: "ask", "action", or "autonomous".
+    pub voice_execution_mode: String,
+    /// Explicit Full PC Access master authorization & granular scopes (off by default).
+    pub full_pc_access: FullPcAccessConfig,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct VoiceCapabilitiesPref {
+    pub files_git: bool,
+    pub web_fetch: bool,
+    pub browser: bool,
+    pub desktop_uia: bool,
+    pub office_com: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FullPcCategories {
+    pub drives: bool,
+    pub user_folders: bool,
+    pub projects: bool,
+    pub custom_dirs: bool,
+    pub removable_media: bool,
+    pub apps: bool,
+    pub documents: bool,
+}
+
+impl Default for FullPcCategories {
+    fn default() -> Self {
+        Self {
+            drives: true,
+            user_folders: true,
+            projects: true,
+            custom_dirs: true,
+            removable_media: true,
+            apps: true,
+            documents: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FullPcAccessConfig {
+    pub enabled: bool,
+    /// Authorization lifetime: "session" | "timed_15m" | "timed_1h" | "permanent"
+    pub duration_mode: String,
+    /// Epoch milliseconds when a timed grant expires (`None` for permanent or inactive).
+    pub expires_at_ms: Option<u64>,
+    pub categories: FullPcCategories,
+    pub custom_roots: Vec<String>,
+    pub confirm_external_writes: bool,
+    pub confirm_destructive: bool,
+    pub allow_code_outside_workspace: bool,
+}
+
+impl Default for FullPcAccessConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            duration_mode: "session".into(),
+            expires_at_ms: None,
+            categories: FullPcCategories::default(),
+            custom_roots: Vec::new(),
+            confirm_external_writes: true,
+            confirm_destructive: true,
+            allow_code_outside_workspace: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -226,6 +313,16 @@ impl Default for Settings {
             coudrop_download_dir: String::new(),
             companion_name: String::new(),
             companion_setup_completed: false,
+            voice_provider: "local".into(),
+            voice_local_runtime: String::new(),
+            voice_local_model: String::new(),
+            voice_capabilities: VoiceCapabilitiesPref::default(),
+            voice_workspace_roots: Vec::new(),
+            voice_browser_allowed_domains: Vec::new(),
+            voice_local_allow_web: false,
+            voice_sidecar_python: String::new(),
+            voice_execution_mode: "action".into(),
+            full_pc_access: FullPcAccessConfig::default(),
         }
     }
 }
@@ -410,6 +507,73 @@ impl Settings {
     pub fn needs_companion_onboarding(&self) -> bool {
         !self.companion_setup_completed && sanitize_companion_name(&self.companion_name).is_empty()
     }
+
+    /// Canonical OK Coucou provider ("local", "claude", or "codex"). Unknown
+    /// values fall back to "local".
+    pub fn resolved_voice_provider(&self) -> &'static str {
+        match self.voice_provider.trim() {
+            "claude" => "claude",
+            "codex" => "codex",
+            _ => "local",
+        }
+    }
+
+    /// Canonical preferred local runtime ("", "ollama", "lmstudio", or "custom").
+    pub fn resolved_voice_local_runtime(&self) -> &'static str {
+        match self.voice_local_runtime.trim() {
+            "ollama" => "ollama",
+            "lmstudio" => "lmstudio",
+            "custom" => "custom",
+            _ => "",
+        }
+    }
+
+    pub fn is_full_pc_access_active_at(&self, now_ms: u64) -> bool {
+        if !self.full_pc_access.enabled {
+            return false;
+        }
+        if let Some(exp) = self.full_pc_access.expires_at_ms {
+            if now_ms >= exp {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn is_full_pc_access_active(&self) -> bool {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        self.is_full_pc_access_active_at(now_ms)
+    }
+
+    pub fn revoke_full_pc_access(&mut self) {
+        self.full_pc_access.enabled = false;
+        self.full_pc_access.expires_at_ms = None;
+    }
+
+    pub fn expire_full_pc_access_if_needed(&mut self, now_ms: u64, on_cold_boot: bool) -> bool {
+        if !self.full_pc_access.enabled {
+            return false;
+        }
+        let session_expired = on_cold_boot && self.full_pc_access.duration_mode.trim() == "session";
+        let time_expired = self
+            .full_pc_access
+            .expires_at_ms
+            .is_some_and(|exp| now_ms >= exp);
+        if session_expired || time_expired {
+            self.revoke_full_pc_access();
+            return true;
+        }
+        false
+    }
+}
+
+static VOICE_PROVIDER_EXPLICIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn voice_provider_was_explicit() -> bool {
+    VOICE_PROVIDER_EXPLICIT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub use crate::platform::{config_dir, local_dir};
@@ -423,7 +587,17 @@ fn settings_path() -> PathBuf {
 }
 
 pub fn load() -> Settings {
-    let settings = load_with_migration(&settings_path());
+    let path = settings_path();
+    let explicit = std::fs::read(&path)
+        .ok()
+        .and_then(|bytes| {
+            let text = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
+            serde_json::from_slice::<Value>(text).ok()
+        })
+        .and_then(|v| v.as_object().map(|m| m.contains_key("voiceProvider")))
+        .unwrap_or(false);
+    VOICE_PROVIDER_EXPLICIT.store(explicit, std::sync::atomic::Ordering::Relaxed);
+    let settings = load_with_migration(&path);
     set_active_companion_name(&settings.companion_name);
     settings
 }
@@ -549,6 +723,11 @@ fn load_with_migration(path: &Path) -> Settings {
     let raw_bytes = std::fs::read(path).ok();
     let mut settings = load_from(path);
     settings.companion_name = sanitize_companion_name(&settings.companion_name);
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    settings.expire_full_pc_access_if_needed(now_ms, true);
 
     if let Some(bytes) = raw_bytes {
         let text = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
@@ -757,7 +936,40 @@ mod tests {
   "agyApprovalsEnabled": true,
   "coudropDownloadDir": "D:\\Downloads\\Custom",
   "companionName": "Nova",
-  "companionSetupCompleted": true
+  "companionSetupCompleted": true,
+  "voiceProvider": "claude",
+  "voiceLocalRuntime": "ollama",
+  "voiceLocalModel": "qwen3.5:4b",
+  "voiceCapabilities": {
+    "filesGit": true,
+    "webFetch": true,
+    "browser": true,
+    "desktopUia": true,
+    "officeCom": true
+  },
+  "voiceWorkspaceRoots": ["D:\\Work\\project"],
+  "voiceBrowserAllowedDomains": ["github.com"],
+  "voiceLocalAllowWeb": true,
+  "voiceSidecarPython": "C:\\Python312\\python.exe",
+  "voiceExecutionMode": "autonomous",
+  "fullPcAccess": {
+    "enabled": true,
+    "durationMode": "permanent",
+    "expiresAtMs": 4102444800000,
+    "categories": {
+      "drives": false,
+      "userFolders": false,
+      "projects": false,
+      "customDirs": false,
+      "removableMedia": false,
+      "apps": false,
+      "documents": false
+    },
+    "customRoots": ["D:\\Archive"],
+    "confirmExternalWrites": false,
+    "confirmDestructive": false,
+    "allowCodeOutsideWorkspace": false
+  }
 }"##;
 
     fn custom() -> Value {
@@ -1304,9 +1516,34 @@ mod tests {
                 "coudropDownloadDir",
                 "companionName",
                 "companionSetupCompleted",
+                "voiceProvider",
+                "voiceLocalRuntime",
+                "voiceLocalModel",
+                "voiceCapabilities",
+                "voiceWorkspaceRoots",
+                "voiceBrowserAllowedDomains",
+                "voiceLocalAllowWeb",
+                "voiceSidecarPython",
+                "voiceExecutionMode",
+                "fullPcAccess",
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn full_pc_access_session_and_timed_grants_expire_on_launch() {
+        let mut s = Settings::default();
+        s.full_pc_access.enabled = true;
+        s.full_pc_access.duration_mode = "session".into();
+        assert!(s.expire_full_pc_access_if_needed(1_000_000, true));
+        assert!(!s.full_pc_access.enabled);
+
+        s.full_pc_access.enabled = true;
+        s.full_pc_access.duration_mode = "timed_15m".into();
+        s.full_pc_access.expires_at_ms = Some(500_000);
+        assert!(s.expire_full_pc_access_if_needed(1_000_000, false));
+        assert!(!s.is_full_pc_access_active_at(1_000_000));
     }
 
     #[test]

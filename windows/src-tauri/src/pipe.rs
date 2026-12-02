@@ -251,6 +251,9 @@ async fn handle(app: AppHandle, mut pipe: impl Relay) {
         .to_string();
 
     note_session_window(&pipe, &payload, &event);
+    if let Some(cwd) = payload.get("cwd").and_then(Value::as_str) {
+        session_window::remember_cwd(cwd);
+    }
     crate::herdr::observe(&payload, &event);
     // Counts for the weekly recap — never the command, path or prompt itself.
     crate::recap::observe(&app, &payload);
@@ -490,6 +493,55 @@ fn send(app: &AppHandle, request_id: &str, reply: Reply, keep: bool) {
         }
         None => log::line(format!("reply for id={request_id} — no pending request")),
     }
+}
+
+/// Decision returned when requesting interactive confirmation from the Island UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApprovalOutcome {
+    Allow,
+    Deny,
+    DismissedOrTimeout,
+}
+
+/// Shows Coucou's existing Island confirmation card and blocks until a human
+/// clicks Allow or Deny (click-only, fail-closed on timeout/pause/busy).
+pub async fn request_island_approval(
+    app: &AppHandle,
+    agent_id: &str,
+    session_id: &str,
+    cwd: &str,
+    tool_name: &str,
+    tool_input: Value,
+) -> ApprovalOutcome {
+    let id = format!("voice-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
+    let (tx, mut rx) = mpsc::channel::<Reply>(4);
+    {
+        let pending = app.state::<Pending>();
+        pending.0.lock().unwrap().insert(id.clone(), tx);
+    }
+    let payload = json!({
+        "hook_event_name": "PermissionRequest",
+        "request_id": id,
+        "session_id": session_id,
+        "cwd": cwd,
+        "coucou_agent": agent_id,
+        "coucou_kind": "coucou_voice_approval",
+        "tool_name": tool_name,
+        "tool_input": tool_input,
+    });
+    log::line(format!("voice approval requested id={id} tool={tool_name}"));
+    let _ = app.emit_to(WINDOW_LABEL, "hook", payload);
+
+    let outcome = match wait_for_decision(&id, &mut rx).await.as_deref() {
+        Some("allow") => ApprovalOutcome::Allow,
+        Some("deny") => ApprovalOutcome::Deny,
+        _ => {
+            let _ = app.emit_to(WINDOW_LABEL, "approval-expired", &id);
+            ApprovalOutcome::DismissedOrTimeout
+        }
+    };
+    app.state::<Pending>().0.lock().unwrap().remove(&id);
+    outcome
 }
 
 /// The island has the card on screen; the long wait may begin.

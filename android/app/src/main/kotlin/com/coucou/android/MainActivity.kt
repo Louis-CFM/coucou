@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,6 +125,9 @@ import com.coucou.android.ui.RecapPanel
 import com.coucou.android.ui.WardrobeScreen
 import com.coucou.android.ui.HeroCard
 import com.coucou.android.ui.RecentPanel
+import com.coucou.android.ui.ActivityScreen
+import com.coucou.android.ui.VoiceCommandCard
+import com.coucou.android.ui.VoiceSheet
 import com.coucou.android.ui.BarClearance
 import com.coucou.android.ui.BottomBar
 import com.coucou.android.ui.PairConfirm
@@ -151,7 +155,12 @@ class MainActivity : ComponentActivity() {
     private var questionPill by mutableStateOf<String?>(null)
     /** The "New Claude Code session" sheet is open. */
     private var launchOpen by mutableStateOf(false)
+    /** Interactive Voice Control sheet is open. */
+    private var voiceOpen by mutableStateOf(false)
     private var confirming = false
+    private val micPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && voiceOpen) model.startVoiceCapture()
+    }
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.coucou.android.app.AppLanguage.wrap(newBase))
     }
@@ -174,47 +183,86 @@ class MainActivity : ComponentActivity() {
                     bars.isAppearanceLightNavigationBars = lightPage
                 }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val tabs = Nav.tabs()
+                    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                    val barVisible = Nav.barVisible(screen, keyboardOpen)
+                    BackHandler(enabled = Nav.back(screen) != null) { Nav.back(screen)?.let { screen = it } }
+                    LaunchedEffect(model.coudropOpenVersion) {
+                        if (model.takeCoudropOpen()) screen = Screen.COUDROP
+                    }
                     Box(Modifier.fillMaxSize().windowInsetsPadding(if (screen == Screen.HOME || screen == Screen.SCAN) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else WindowInsets.safeDrawing)) {
-                        val tabs = Nav.tabs()
-                        val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-                        val barVisible = Nav.barVisible(screen, keyboardOpen)
-                        BackHandler(enabled = Nav.back(screen) != null) { Nav.back(screen)?.let { screen = it } }
-                        // Chat keeps its message box above the bar; Home and Settings scroll under it (their own bottom padding).
-                        Box(Modifier.fillMaxSize().padding(bottom = if (barVisible && screen == Screen.CHAT) BarClearance else 0.dp)) {
-                        when (screen) {
-                            Screen.SCAN -> ScanScreen(
-                                onBack = { screen = Screen.HOME },
-                                // True if it was a pairing code: the camera is released and the user is asked to confirm.
-                                onText = { text -> model.requestPairing(text).also { if (it) screen = Screen.HOME } },
-                            )
-                            Screen.CHAT -> ChatScreen(model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS })
-                            Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
-                            Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
-                            Screen.SETTINGS -> SettingsScreen(
-                                model, onHistory = { screen = Screen.HISTORY },
-                                onGallery = { screen = Screen.GALLERY }, onWardrobe = { screen = Screen.WARDROBE }, onOverlay = ::setOverlay,
-                                onDiagnostics = { screen = Screen.DIAGNOSTICS }, onLicences = { screen = Screen.LICENCES },
-                                onCoudrop = { screen = Screen.COUDROP },
-                            )
-                            Screen.LICENCES -> LicencesScreen(onBack = { screen = Screen.SETTINGS })
-                            Screen.WARDROBE -> WardrobeScreen(model, onBack = { screen = Screen.SETTINGS })
-                            Screen.DIAGNOSTICS -> DiagnosticsScreen(model, onBack = { screen = Screen.SETTINGS })
-                            Screen.HISTORY -> HistoryScreen(model, onBack = { screen = Screen.SETTINGS })
-                            Screen.COUDROP -> com.coucou.android.ui.coudrop.CoudropScreen(model, onBack = { screen = Screen.HOME })
-                            Screen.HOME -> if (model.mode == Mode.NONE) PairingScreen(model, onScan = { screen = Screen.SCAN }, onAbout = { screen = Screen.SETTINGS }) else Home(
-                                model, onApprove = ::approve, onOverlay = ::setOverlay,
-                                onSession = { detailPill = it; screen = Screen.SESSION },
-                                onScan = { screen = Screen.SCAN }, onReview = { closedApproval = null }, onQuestion = { questionPill = it },
-                                onHistory = { screen = Screen.HISTORY }, onDiagnostics = { screen = Screen.DIAGNOSTICS },
-                                onCoudrop = { screen = Screen.COUDROP },
-                                onLaunch = { model.launchReset(); launchOpen = true },
-                            )
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                when (screen) {
+                                    Screen.SCAN -> ScanScreen(
+                                        onBack = { screen = Screen.HOME },
+                                        onText = { text -> model.requestPairing(text).also { if (it) screen = Screen.HOME } },
+                                    )
+                                    Screen.CHAT -> ChatScreen(
+                                        model,
+                                        onHome = { screen = Screen.HOME },
+                                        onSettings = { screen = Screen.SETTINGS },
+                                        onOpenVoice = {
+                                            voiceOpen = true
+                                            model.refreshVoiceProviders()
+                                        },
+                                    )
+                                    Screen.ACTIVITY -> ActivityScreen(
+                                        model,
+                                        onOpenVoice = {
+                                            voiceOpen = true
+                                            model.refreshVoiceProviders()
+                                        },
+                                    )
+                                    Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
+                                    Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
+                                    Screen.SETTINGS -> SettingsScreen(
+                                        model, onHistory = { screen = Screen.HISTORY },
+                                        onGallery = { screen = Screen.GALLERY }, onWardrobe = { screen = Screen.WARDROBE }, onOverlay = ::setOverlay,
+                                        onDiagnostics = { screen = Screen.DIAGNOSTICS }, onLicences = { screen = Screen.LICENCES },
+                                        onCoudrop = { screen = Screen.COUDROP },
+                                    )
+                                    Screen.LICENCES -> LicencesScreen(onBack = { screen = Screen.SETTINGS })
+                                    Screen.WARDROBE -> WardrobeScreen(model, onBack = { screen = Screen.SETTINGS })
+                                    Screen.DIAGNOSTICS -> DiagnosticsScreen(model, onBack = { screen = Screen.SETTINGS })
+                                    Screen.HISTORY -> HistoryScreen(model, onBack = { screen = Screen.ACTIVITY })
+                                    Screen.COUDROP -> com.coucou.android.ui.coudrop.CoudropScreen(model, onBack = null)
+                                    Screen.HOME -> if (model.mode == Mode.NONE) PairingScreen(model, onScan = { screen = Screen.SCAN }, onAbout = { screen = Screen.SETTINGS }) else Home(
+                                        model, onApprove = ::approve, onOverlay = ::setOverlay,
+                                        onSession = { detailPill = it; screen = Screen.SESSION },
+                                        onScan = { screen = Screen.SCAN }, onReview = { closedApproval = null }, onQuestion = { questionPill = it },
+                                        onHistory = { screen = Screen.ACTIVITY }, onDiagnostics = { screen = Screen.DIAGNOSTICS },
+                                        onChat = { screen = Screen.CHAT },
+                                        onVoice = {
+                                            voiceOpen = true
+                                            model.refreshVoiceProviders()
+                                            val canAutoStart = !model.voicePhase.isRunning &&
+                                                !model.voiceRecordingState.isActiveCapture &&
+                                                model.voiceRecordingState != com.coucou.android.core.VoiceRecordingState.REVIEWING_TRANSCRIPT &&
+                                                model.settings.voiceCaptureMode != com.coucou.android.core.VoiceCaptureMode.PUSH_TO_TALK &&
+                                                model.voiceMicPermitted()
+                                            if (canAutoStart) model.startVoiceCapture()
+                                        },
+                                        onLaunch = { model.launchReset(); launchOpen = true },
+                                    )
+                                }
+                            }
+                            if (barVisible) {
+                                BottomBar(
+                                    tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
+                                    alert = model.approvals.isNotEmpty(),
+                                )
+                            }
                         }
-                        }
-                        if (barVisible) {
-                            BottomBar(
-                                tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
-                                alert = model.approvals.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                        if (voiceOpen) {
+                            VoiceSheet(
+                                model = model,
+                                onDismiss = {
+                                    voiceOpen = false
+                                    model.stopVoiceSpeaking()
+                                },
+                                onRequestMicPermission = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                onOpenChat = { screen = Screen.CHAT },
                             )
                         }
                         // A request for permission rises over whatever is on screen until it is decided or closed.
@@ -297,10 +345,7 @@ class MainActivity : ComponentActivity() {
         model.launch.takeScreen()?.let { screen = it.screen }
         // Text shared to Coucou from another app (ShareActivity, which only keeps cleaned text): it waits in the model for the chat box.
         if (model.shareDraft.pending()) screen = Screen.CHAT
-        if (i.getStringExtra("screen") == "coudrop") {
-            screen = Screen.COUDROP
-            i.removeExtra("screen")
-        }
+        if (model.takeCoudropOpen()) screen = Screen.COUDROP
         val launch = model.launch.take() ?: return
         val fp = launch.fingerprint
         if (launch.allow) {
@@ -360,10 +405,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Home(
+internal fun Home(
     model: AppModel, onApprove: (ApprovalRequest) -> Unit, onOverlay: (Boolean) -> Unit, onSession: (String) -> Unit,
     onScan: () -> Unit, onHistory: () -> Unit, onReview: () -> Unit, onQuestion: (String) -> Unit, onDiagnostics: () -> Unit,
-    onCoudrop: () -> Unit,
+    onChat: () -> Unit,
+    onVoice: () -> Unit,
     onLaunch: () -> Unit,
 ) {
     val engines = remember { HashMap<String, MochiEngine>() }
@@ -437,6 +483,30 @@ private fun Home(
         }
 
 
+        // Primary AI Command & Voice Center
+        item {
+            Box(Modifier.padding(horizontal = Gutter)) {
+                val activePhaseText = when (model.voicePhase) {
+                    com.coucou.android.core.VoicePhase.LISTENING -> stringResource(R.string.voice_listening)
+                    com.coucou.android.core.VoicePhase.EXECUTING -> stringResource(R.string.voice_executing, model.activeVoiceProvider)
+                    com.coucou.android.core.VoicePhase.PAUSED -> stringResource(R.string.voice_paused)
+                    com.coucou.android.core.VoicePhase.AWAITING_APPROVAL -> stringResource(R.string.voice_awaiting_approval)
+                    com.coucou.android.core.VoicePhase.THINKING -> stringResource(R.string.voice_thinking)
+                    else -> null
+                }
+                VoiceCommandCard(
+                    activeProvider = model.activeVoiceProvider,
+                    providers = model.voiceProviders,
+                    connected = model.linkState == LinkState.CONNECTED,
+                    voicePhaseText = activePhaseText,
+                    onSelectProvider = { model.setVoiceProvider(it) },
+                    onSpeak = onVoice,
+                    onChat = onChat,
+                    onNewSession = if (model.mode == Mode.PAIRED && model.launchOffered) onLaunch else null,
+                )
+            }
+        }
+
         if (others.isNotEmpty()) {
             item {
                 Box(Modifier.padding(horizontal = Gutter)) {
@@ -459,52 +529,9 @@ private fun Home(
             }
         }
 
-        // A paired computer: start a Claude Code session there. The sheet says what is missing when the computer does not offer it.
-        if (model.mode == Mode.PAIRED) item { Box(Modifier.padding(horizontal = Gutter)) { LaunchRow(onLaunch) } }
-
         if (model.recap != null) item { Box(Modifier.padding(horizontal = Gutter)) { RecapPanel(model.recap) } }
         if (model.usage != null) item { Box(Modifier.padding(horizontal = Gutter)) { UsagePanel(model.usage) } }
         if (model.services.isNotEmpty()) item { Box(Modifier.padding(horizontal = Gutter)) { ServicesPanel(model.services) } }
-        if (model.mode == Mode.PAIRED) {
-            item {
-                Box(Modifier.padding(horizontal = Gutter)) {
-                    val t = tokens()
-                    Panel {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onCoudrop)
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(t.panel2.c()),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CoucouIcon(kind = IconKind.SEND, tint = t.primaryButton.c(), size = 18.dp)
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Coudrop", style = TypeScale.BODY.style(t.text.c()), fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        if (model.linkState == LinkState.CONNECTED) "Quick Share with ${model.desktopName ?: "PC"}" else "Share files to your computer",
-                                        style = TypeScale.SECONDARY.style(t.textDim.c()),
-                                    )
-                                }
-                            }
-                            CoucouIcon(kind = IconKind.CHEVRON, tint = t.textDim.c(), size = 14.dp)
-                        }
-                    }
-                }
-            }
-        }
         item { Box(Modifier.padding(horizontal = Gutter)) { RecentPanel(model.decisions, onHistory) } }
 
         // Only when the switch is on but Android still refuses: the one thing Home must say about it.

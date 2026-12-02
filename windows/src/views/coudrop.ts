@@ -5,11 +5,17 @@
 import { h, svg, clear } from "./dom";
 import { ICONS } from "./icons";
 import { State } from "../core/state";
-import { Bridge, IS_TAURI, onEvent, type CoudropReceivedFile } from "../core/bridge";
+import { Bridge, IS_TAURI, onEvent, type CoudropBatchSummary, type CoudropReceivedFile } from "../core/bridge";
 import type { ViewActions, ViewHost } from "./views";
 import { Sound } from "../core/sound";
 import { t, tl, type Msg } from "../i18n/i18n";
-import { getActiveTransfer, subscribeActiveTransfer } from "../components/islandcn/transfer-adapter";
+import {
+  TRANSFER_STATE,
+  cancelTransfer,
+  cancelTransferItem,
+  getActiveTransfer,
+  subscribeActiveTransfer,
+} from "../components/islandcn/transfer-adapter";
 
 /** Format byte size to human readable */
 function formatBytes(bytes: number | null | undefined): string {
@@ -42,10 +48,12 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
   const root = h("div", { class: "view coudrop-root" });
   let listenersBound = false;
   let isSending = false;
-  let sendInFlight = false;
+  let activeSendCount = 0;
   let pickInFlight = false;
   let isCardDragOver = false;
   let cardDragDepth = 0;
+  let lastDropSignature = "";
+  let lastDropTimestamp = 0;
 
   function setCardDragOver(isOver: boolean) {
     isCardDragOver = isOver;
@@ -59,15 +67,21 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
     }
 
     const active = getActiveTransfer();
-    const isTransferActive = active !== null;
+    const isTransferActive = isSending || (active !== null && (active.status === "in_progress" || active.status === "paused"));
     const isPaused = active?.status === "paused";
 
     const titleEl = transmitter.querySelector(".coudrop-title");
     if (titleEl) {
-      if (isTransferActive) {
-        titleEl.textContent = isPaused ? t("Transfer paused") : t("Transfer in progress");
-      } else if (isOver) {
+      if (isOver) {
         titleEl.textContent = t("Release to send files");
+      } else if (isTransferActive) {
+        if (active?.batchTotal && active.batchTotal > 1) {
+          titleEl.textContent = isPaused
+            ? `${active.currentIndex ?? 1}/${active.batchTotal} paused`
+            : `Sending ${active.currentIndex ?? 1} of ${active.batchTotal} files`;
+        } else {
+          titleEl.textContent = isPaused ? t("Transfer paused") : t("Transfer in progress");
+        }
       } else {
         titleEl.textContent = t("Drop files to send");
       }
@@ -134,16 +148,11 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
 
     subscribeActiveTransfer((active) => {
       const activeInFlight = active !== null && (active.status === "in_progress" || active.status === "paused");
-      const currentlyActive = sendInFlight || activeInFlight;
-      if (isSending !== currentlyActive) {
-        isSending = currentlyActive;
-        sync();
-      }
+      isSending = activeSendCount > 0 || activeInFlight;
+      sync();
     });
 
     const recordCompletedFile = (file: CoudropReceivedFile) => {
-      isSending = false;
-      State.coudropProgress = null;
       if (file && file.name && typeof file.size === "number" && Number.isFinite(file.size)) {
         State.coudropHistoryCleared = false;
         const alreadyHead = State.coudropReceivedFiles.find(
@@ -154,6 +163,12 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
         }
         State.coudropLastReceivedFile = file;
       }
+      const active = getActiveTransfer();
+      const batchStillActive = active !== null && (active.status === "in_progress" || active.status === "paused");
+      if (!batchStillActive && activeSendCount === 0) {
+        isSending = false;
+        State.coudropProgress = null;
+      }
       Sound.play("done");
       sync();
     };
@@ -162,15 +177,33 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
 
     void onEvent<CoudropReceivedFile>("coudrop-file-sent", recordCompletedFile);
 
+    void onEvent<CoudropBatchSummary>("coudrop-batch-completed", () => {
+      if (activeSendCount === 0) {
+        isSending = false;
+        State.coudropProgress = null;
+      }
+      sync();
+    });
+
     void onEvent("coudrop-cancel", () => {
-      isSending = false;
-      State.coudropProgress = null;
+      const active = getActiveTransfer();
+      if (!active || (active.status !== "in_progress" && active.status !== "paused")) {
+        if (activeSendCount === 0) {
+          isSending = false;
+          State.coudropProgress = null;
+        }
+      }
       sync();
     });
 
     void onEvent("coudrop-reject", () => {
-      isSending = false;
-      State.coudropProgress = null;
+      const active = getActiveTransfer();
+      if (!active || (active.status !== "in_progress" && active.status !== "paused")) {
+        if (activeSendCount === 0) {
+          isSending = false;
+          State.coudropProgress = null;
+        }
+      }
       sync();
     });
   }
@@ -178,14 +211,20 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
   async function sendFiles(paths: string[]) {
     if (!paths || paths.length === 0) return;
 
-    // Synchronously reject re-entrant calls before async transfer events arrive.
-    if (sendInFlight) return;
-
     // Filter valid path strings
     const validPaths = paths
       .map((p) => (typeof p === "string" ? p.trim() : ""))
       .filter((p) => p.length > 0);
     if (validPaths.length === 0) return;
+
+    // Deduplicate identical back-to-back drop events arriving simultaneously from multiple DOM/native bridges
+    const signature = validPaths.join("\0");
+    const now = Date.now();
+    if (signature === lastDropSignature && now - lastDropTimestamp < 450) {
+      return;
+    }
+    lastDropSignature = signature;
+    lastDropTimestamp = now;
 
     if (!State.coudropConnected) {
       Sound.play("deny");
@@ -193,46 +232,46 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
       return;
     }
 
-    const currentTransfer = getActiveTransfer();
-    if (currentTransfer !== null && (currentTransfer.status === "in_progress" || currentTransfer.status === "paused")) {
-      Sound.play("deny");
-      alert(tl("A file transfer is already in progress."));
-      return;
-    }
-
-    sendInFlight = true;
+    activeSendCount++;
     isSending = true;
     Sound.play("blip");
     sync();
 
     if (!IS_TAURI) {
-      // Browser preview simulated transfer
-      const firstName = validPaths[0].split(/[/\\]/).pop() || "sample_file.png";
-      let pct = 0;
-      const fakeTimer = setInterval(() => {
-        pct += 10;
-        if (pct >= 100) {
-          clearInterval(fakeTimer);
-          sendInFlight = false;
-          isSending = false;
-          State.coudropProgress = null;
-          State.coudropReceivedFiles.unshift({
-            name: firstName,
-            path: validPaths[0],
-            size: 1542890,
-          });
-          Sound.play("done");
-          sync();
-        } else {
-          State.coudropProgress = {
-            name: firstName,
-            bytesRead: Math.floor((1542890 * pct) / 100),
-            totalBytes: 1542890,
-            progress: pct / 100,
-          };
-          sync();
-        }
-      }, 100);
+      // Browser preview simulated multi-file sequential transfer
+      for (const itemPath of validPaths) {
+        const itemName = itemPath.split(/[/\\]/).pop() || "sample_file.png";
+        await new Promise<void>((resolve) => {
+          let pct = 0;
+          const fakeTimer = setInterval(() => {
+            pct += 25;
+            if (pct >= 100) {
+              clearInterval(fakeTimer);
+              State.coudropReceivedFiles.unshift({
+                name: itemName,
+                path: itemPath,
+                size: 1542890,
+              });
+              resolve();
+            } else {
+              State.coudropProgress = {
+                name: itemName,
+                bytesRead: Math.floor((1542890 * pct) / 100),
+                totalBytes: 1542890,
+                progress: pct / 100,
+              };
+              sync();
+            }
+          }, 60);
+        });
+      }
+      activeSendCount = Math.max(0, activeSendCount - 1);
+      if (activeSendCount === 0) {
+        isSending = false;
+        State.coudropProgress = null;
+      }
+      Sound.play("done");
+      sync();
       return;
     }
 
@@ -243,9 +282,11 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
       const msg = err instanceof Error ? err.message : String(err);
       alert(msg || tl("File transfer could not be completed."));
     } finally {
-      sendInFlight = false;
-      isSending = false;
-      State.coudropProgress = null;
+      activeSendCount = Math.max(0, activeSendCount - 1);
+      if (activeSendCount === 0) {
+        isSending = false;
+        State.coudropProgress = null;
+      }
       sync();
     }
   }
@@ -292,31 +333,35 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
     iconSvg.append(arrowLine, arrowHead, baseTray);
 
     const active = getActiveTransfer();
-    const isTransferActive = active !== null;
+    const isTransferActive = isSending || (active !== null && (active.status === "in_progress" || active.status === "paused"));
     const isPaused = active?.status === "paused";
 
     const iconBadge = h("div", { class: `coudrop-upload-icon border-2 border2 ${isTransferActive ? "sending" : ""}` }, iconSvg);
 
     // 2. Primary text: "Drop files to send" or "Release to send files"
-    let titleText: Msg;
-    if (isTransferActive) {
-      titleText = isPaused ? tl("Transfer paused") : tl("Transfer in progress");
-    } else if (isCardDragOver) {
+    let titleText: Msg | string;
+    if (isCardDragOver) {
       titleText = tl("Release to send files");
+    } else if (isTransferActive) {
+      if (active?.batchTotal && active.batchTotal > 1) {
+        titleText = isPaused
+          ? `${active.currentIndex ?? 1}/${active.batchTotal} paused`
+          : `Sending ${active.currentIndex ?? 1} of ${active.batchTotal} files`;
+      } else {
+        titleText = isPaused ? tl("Transfer paused") : tl("Transfer in progress");
+      }
     } else {
       titleText = tl("Drop files to send");
     }
     const title = h("div", { class: "coudrop-title", text: titleText });
 
-    // 3. Secondary clickable text: "or browse files"
+    // 3. Secondary clickable text: "or browse files" (still supports adding more files mid-batch)
     const browseAction = h("span", {
       class: "coudrop-browse-action",
-      text: isTransferActive ? tl("Controlled via Dynamic Island above") : tl("or browse files"),
+      text: tl("or browse files"),
       onclick: (e: Event) => {
         e.stopPropagation();
-        if (!isTransferActive) {
-          void chooseAndSendFiles();
-        }
+        void chooseAndSendFiles();
       },
     });
 
@@ -333,7 +378,7 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
       {
         class: `coudrop-transmitter ${isCardDragOver ? "drag-over" : ""} ${isTransferActive ? "in-progress" : ""}`,
         onclick: () => {
-          if (!isTransferActive) void chooseAndSendFiles();
+          void chooseAndSendFiles();
         },
       },
       dashedFrame(),
@@ -342,8 +387,6 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
 
     // HTML5 drag and drop listeners on transmitter
     card.addEventListener("dragenter", (e: DragEvent) => {
-      const active = getActiveTransfer();
-      if (active !== null) return;
       if (e.dataTransfer && !e.dataTransfer.types.includes("Files")) return;
       e.preventDefault();
       cardDragDepth++;
@@ -352,8 +395,6 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
     });
 
     card.addEventListener("dragover", (e: DragEvent) => {
-      const active = getActiveTransfer();
-      if (active !== null) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
       if (!isCardDragOver) {
@@ -430,6 +471,109 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
     const header = h("div", { class: "coudrop-hub-header" }, leftHeader, folderBtn);
     const divider = h("div", { class: "coudrop-hub-divider" });
 
+    const active = getActiveTransfer();
+    const batchFiles = active?.files && active.files.length > 1 ? active.files : null;
+
+    if (batchFiles) {
+      const doneCount = batchFiles.filter((f) => f.status === TRANSFER_STATE.COMPLETED).length;
+      const failedPaths = batchFiles
+        .filter((f) => f.status === TRANSFER_STATE.FAILED && typeof f.path === "string" && f.path.length > 0)
+        .map((f) => f.path as string);
+      const batchRunning = active?.status === TRANSFER_STATE.IN_PROGRESS || active?.status === TRANSFER_STATE.PAUSED;
+
+      const batchTitle = h("div", {
+        class: "coudrop-hub-section-title",
+        text: `Queue · ${doneCount}/${batchFiles.length}`,
+      });
+
+      const batchActionBtn = batchRunning
+        ? h(
+            "button",
+            {
+              class: "coudrop-clear-btn",
+              type: "button",
+              title: tl("Cancel"),
+              onclick: (e: Event) => {
+                e.stopPropagation();
+                void cancelTransfer(active?.id);
+              },
+            },
+            h("span", { text: tl("Cancel") }),
+          )
+        : active?.direction === "send" && failedPaths.length > 0
+        ? h(
+            "button",
+            {
+              class: "coudrop-clear-btn",
+              type: "button",
+              title: tl("Retry"),
+              onclick: (e: Event) => {
+                e.stopPropagation();
+                void sendFiles(failedPaths);
+              },
+            },
+            h("span", { text: tl("Retry") }),
+          )
+        : null;
+
+      const batchHeader = h("div", { class: "coudrop-history-header" }, batchTitle, batchActionBtn);
+      const list = h("div", { class: "coudrop-history-list" });
+      for (const item of batchFiles) {
+        const pct = item.size > 0
+          ? Math.min(item.status === TRANSFER_STATE.COMPLETED ? 100 : 99, Math.round((item.bytesTransferred / item.size) * 100))
+          : item.status === TRANSFER_STATE.COMPLETED ? 100 : 0;
+        const statusLabel =
+          item.status === TRANSFER_STATE.COMPLETED
+            ? formatBytes(item.size)
+            : item.status === TRANSFER_STATE.FAILED
+            ? t("Failed")
+            : item.status === TRANSFER_STATE.CANCELLED
+            ? t("Cancelled")
+            : item.status === TRANSFER_STATE.QUEUED
+            ? "Queued"
+            : `${pct}%`;
+
+        const canCancelItem =
+          item.status === TRANSFER_STATE.QUEUED ||
+          item.status === TRANSFER_STATE.IN_PROGRESS ||
+          item.status === TRANSFER_STATE.PAUSED;
+        const rowAction = canCancelItem
+          ? h(
+              "button",
+              {
+                class: "coudrop-clear-btn coudrop-item-cancel-btn",
+                type: "button",
+                title: tl("Cancel"),
+                onclick: (e: Event) => {
+                  e.stopPropagation();
+                  void cancelTransferItem(item.transferId);
+                },
+              },
+              h("span", { text: "✕" }),
+            )
+          : h("div", { class: "coudrop-file-action" }, item.status === TRANSFER_STATE.COMPLETED ? svg(ICONS.check, 11) : h("span", { text: "!" }));
+
+        const row = h(
+          "div",
+          {
+            class: `coudrop-file-row coudrop-queue-row status-${item.status}`,
+            title: item.error || item.path || item.name,
+          },
+          h("div", { class: `coudrop-file-icon-badge ${item.status}` },
+            item.status === TRANSFER_STATE.COMPLETED
+              ? svg(ICONS.check, 11)
+              : h("span", { text: item.status === TRANSFER_STATE.QUEUED ? "•" : item.status === TRANSFER_STATE.FAILED ? "!" : item.status === TRANSFER_STATE.CANCELLED ? "✕" : "↑" }),
+          ),
+          h("span", { class: "coudrop-file-name", text: item.name }),
+          h("span", { class: "coudrop-file-size", text: statusLabel }),
+          rowAction,
+        );
+        list.append(row);
+      }
+
+      return h("div", { class: "coudrop-hub" }, header, divider, batchHeader, list);
+    }
+
     // History section with title and Clear action
     const historyTitle = h("div", { class: "coudrop-hub-section-title", text: tl("Recent transfers") });
 
@@ -462,7 +606,7 @@ export function buildCoudrop(_actions: ViewActions): ViewHost {
       );
     } else {
       const list = h("div", { class: "coudrop-history-list" });
-      for (const f of history.slice(0, 8)) {
+      for (const f of history.slice(0, 100)) {
         const row = h(
           "div",
           {

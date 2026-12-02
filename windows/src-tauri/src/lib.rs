@@ -118,11 +118,28 @@ fn boot(app: AppHandle, shared: State<Shared>) -> BootInfo {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
-    let (settings, screen_changed, autostart_changed, shortcuts_changed) = {
+    let (settings, screen_changed, autostart_changed, shortcuts_changed, voice_changed) = {
         let mut current = shared.settings.lock().unwrap();
         let screen_changed = current.screen != settings.screen;
         let autostart_changed = current.autostart != settings.autostart;
         let shortcuts_changed = current.shortcuts != settings.shortcuts;
+        let full_pc_changed = current.full_pc_access != settings.full_pc_access;
+        let voice_changed = current.voice_provider != settings.voice_provider
+            || current.voice_execution_mode != settings.voice_execution_mode
+            || current.voice_local_runtime != settings.voice_local_runtime
+            || current.voice_local_model != settings.voice_local_model
+            || current.ollama_url != settings.ollama_url
+            || current.lmstudio_url != settings.lmstudio_url
+            || current.custom_url != settings.custom_url
+            || current.chat_models != settings.chat_models
+            || current.model != settings.model
+            || current.language != settings.language
+            || current.voice_capabilities != settings.voice_capabilities
+            || current.voice_workspace_roots != settings.voice_workspace_roots
+            || current.voice_browser_allowed_domains != settings.voice_browser_allowed_domains
+            || current.voice_local_allow_web != settings.voice_local_allow_web
+            || current.voice_sidecar_python != settings.voice_sidecar_python
+            || full_pc_changed;
         // Where Mochi sits on the desktop is desktop.rs's to say, not a webview's.
         let mut settings = settings.clone();
         settings.desktop_mochi = current.desktop_mochi.clone();
@@ -145,8 +162,25 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         if !settings.companion_name.is_empty() {
             settings.companion_setup_completed = true;
         }
+        if full_pc_changed {
+            let active = settings.is_full_pc_access_active();
+            voice::path_guard::record_full_pc_audit(
+                if active { "full_pc_enabled" } else { "full_pc_disabled" },
+                &settings.full_pc_access.duration_mode,
+                true,
+                "settings",
+                &format!(
+                    "drives={} user_folders={} projects={} custom_dirs={} removable={}",
+                    settings.full_pc_access.categories.drives,
+                    settings.full_pc_access.categories.user_folders,
+                    settings.full_pc_access.categories.projects,
+                    settings.full_pc_access.categories.custom_dirs,
+                    settings.full_pc_access.categories.removable_media,
+                ),
+            );
+        }
         *current = settings;
-        (current.clone(), screen_changed, autostart_changed, shortcuts_changed)
+        (current.clone(), screen_changed, autostart_changed, shortcuts_changed, voice_changed)
     };
     if let Err(err) = settings::save(&settings) {
         log::line(format!("could not save settings: {err}"));
@@ -172,6 +206,9 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     }
     if let Some(win) = app.get_webview_window(desktop::LABEL) {
         let _ = win.set_title(&settings.resolved_companion_name());
+    }
+    if voice_changed {
+        voice::sync(&app);
     }
     // Keep the other window in step (island ⇄ settings window).
     let _ = app.emit("settings-changed", settings);
@@ -221,7 +258,8 @@ fn set_collapsed(app: AppHandle, shared: State<Shared>, collapsed: bool, width: 
 fn set_island_rect(app: AppHandle, shared: State<Shared>, x: f64, y: f64, width: f64, height: f64) {
     shared.gate.set_rect(island::IslandRect { x, y, w: width, h: height });
     // Without the cursor poll the input region is the click-through: it follows the island.
-    if !platform::CURSOR_POLL {
+    // On Windows, also immediately restore click-through when the visible rect clears.
+    if !platform::CURSOR_POLL || width <= 0.0 {
         island::refresh_click_through(&app, &shared.gate);
     }
 }
@@ -253,7 +291,8 @@ fn island_ready(app: AppHandle, shared: State<Shared>) {
         let collapsed = shared.gate.collapsed.load(Ordering::Relaxed);
         let size = *shared.gate.collapsed_size.lock().unwrap();
         island::apply_geometry(&app, &pref, collapsed.then_some(size));
-        let _ = win.show();
+        island::refresh_click_through(&app, &shared.gate);
+        platform::set_overlay_visible(&win, true);
         log::line("[coucou] island_ready received — native window shown smoothly");
     }
 }
@@ -627,15 +666,19 @@ async fn claude_api_models() -> Result<Vec<ModelInfo>, String> {
 
 /// Settings → Local models → Connect: does the server answer, and with which models?
 #[tauri::command]
-async fn local_connect(provider: String, url: String) -> Result<local_chat::Connected, String> {
-    local_chat::connect(&provider, &url).await
+async fn local_connect(app: AppHandle, provider: String, url: String) -> Result<local_chat::Connected, String> {
+    let connected = local_chat::connect(&provider, &url).await?;
+    voice::sync(&app);
+    Ok(connected)
 }
 
 /// Stores the custom server's key for the address typed next to it; it is only
 /// ever sent to that address.
 #[tauri::command]
-fn local_set_key(url: String, key: String) -> Result<(), String> {
-    local_chat::set_custom_key(&url, &key)
+fn local_set_key(app: AppHandle, url: String, key: String) -> Result<(), String> {
+    local_chat::set_custom_key(&url, &key)?;
+    voice::sync(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1258,6 +1301,14 @@ pub fn run() {
             notes::notes_export,
             voice::voice_done,
             voice::voice_say_native,
+            voice::voice_status,
+            voice::voice_test_connection,
+            voice::voice_local_models,
+            voice::voice_cancel,
+            voice::voice_emergency_stop,
+            voice::voice_capabilities_diagnostics,
+            voice::voice_revoke_full_pc_access,
+            voice::voice_full_pc_audit,
             update::update_status,
             update::update_set_consent,
             update::update_check,
@@ -1281,6 +1332,8 @@ pub fn run() {
             coudrop::coudrop_get_device,
             coudrop::coudrop_send_files,
             coudrop::coudrop_cancel_send,
+            coudrop::coudrop_cancel_batch,
+            coudrop::coudrop_get_active_batch,
             coudrop::coudrop_pause_transfer,
             coudrop::coudrop_resume_transfer,
             coudrop::coudrop_cancel_transfer,
@@ -1355,6 +1408,7 @@ pub fn run() {
                     }
                 });
                 platform::make_non_activating(&win);
+                platform::set_click_through(&win, true);
                 #[cfg(windows)]
                 webview_drop::install(&handle);
                 island::apply_geometry(&handle, &loaded.screen, None);
@@ -1363,11 +1417,17 @@ pub fn run() {
                 // The webview signals `island_ready` once the intro and canvas are painted.
                 // Failsafe: if the renderer does not signal within 4 seconds, reveal anyway.
                 let win_fallback = win.clone();
+                let handle_fallback = handle.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(4000));
                     if let Ok(is_vis) = win_fallback.is_visible() {
                         if !is_vis {
-                            let _ = win_fallback.show();
+                            if let Some(s) = handle_fallback.try_state::<Shared>() {
+                                island::refresh_click_through(&handle_fallback, &s.gate);
+                            } else {
+                                platform::set_click_through(&win_fallback, true);
+                            }
+                            platform::set_overlay_visible(&win_fallback, true);
                             crate::log::line("[coucou] window shown by startup fallback timer");
                         }
                     }
@@ -1376,9 +1436,7 @@ pub fn run() {
             gate.collapsed.store(false, Ordering::Relaxed);
             // Nothing drawn yet, so nothing takes the mouse until the page
             // reports the island's shape.
-            if !platform::CURSOR_POLL {
-                island::refresh_click_through(&handle, &gate);
-            }
+            island::refresh_click_through(&handle, &gate);
             gate.set_active(true);
             island::spawn_cursor_poll(handle.clone(), gate.clone());
 
@@ -1439,6 +1497,7 @@ pub fn run() {
     app.run(|app, event| {
             // Withdraw the phone link's announcement on the local network before the process ends.
             if let tauri::RunEvent::Exit = event {
+                voice::shutdown(app);
                 phone_link::stop_on_exit(app);
                 notes::shutdown(app);
                 // GOWA started by Coucou stops with it; the conversations were only in memory.

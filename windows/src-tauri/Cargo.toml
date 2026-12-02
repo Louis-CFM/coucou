@@ -101,8 +101,12 @@ windows = { version = "0.61", features = [
   "ApplicationModel",
   # WhatsApp Desktop Call Window UI Automation
   "Win32_UI_Accessibility",
-  # Smart notch window and monitor detection
+  # Smart notch window and monitor detection + Voice screen capture & Windows OCR
+  "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  "Win32_Storage_FileSystem",
+  "Graphics_Imaging",
+  "Media_Ocr",
 ] }
 # The clipboard for Flow dictation, kept out of the clipboard history. MIT/Apache-2.0.
 arboard = { version = "3.6", default-features = false }

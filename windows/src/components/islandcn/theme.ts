@@ -33,11 +33,11 @@ export const islandInk = {
   /** Hints and disabled text. */
   tertiary: "rgba(235, 235, 245, 0.36)",
   /** Unfilled part of rings and bars. */
-  track: "rgba(255, 255, 0.16)",
+  track: "rgba(255, 255, 255, 0.16)",
   /** Background of neutral buttons. */
-  fill: "rgba(255, 255, 0.14)",
+  fill: "rgba(255, 255, 255, 0.14)",
   /** Background of neutral buttons while pressed. */
-  fillPressed: "rgba(255, 255, 0.24)",
+  fillPressed: "rgba(255, 255, 255, 0.24)",
 } as const satisfies Record<string, string>;
 
 export const islandSize = {

@@ -127,7 +127,7 @@ class SpokenAlertsTest {
         for (word in listOf("statusText", "command", "steps", "finalLine", "FileChange", "question.", "ApprovalRequest", "QuestionRequest")) {
             assertFalse("the rule must not read $word", code.contains(word))
         }
-        val model = File("src/main/kotlin/com/coucou/android/app/AppModel.kt").readText()
+        val model = File("src/main/kotlin/com/coucou/android/app/AppModel.kt").readText().replace("\r\n", "\n")
         val speak = model.substringAfter("private fun speakAlert(").substringBefore("\n    }\n")
         for (word in listOf("statusText", "command", "steps", "finalLine", "decide(s", "answer", "link?.")) {
             assertFalse("speaking must not touch $word", speak.contains(word))
@@ -145,7 +145,7 @@ class SpokenAlertsTest {
         val gradle = File("build.gradle.kts").readText()
         assertFalse("no speech library", Regex("""implementation\([^)]*(tts|speech)""", RegexOption.IGNORE_CASE).containsMatchIn(gradle))
         val manifest = File("src/main/AndroidManifest.xml").readText()
-        assertFalse("no microphone: this is not dictation", manifest.contains("RECORD_AUDIO"))
+        assertFalse("SpokenAlerts never touches mic permissions", src.contains("RECORD_AUDIO") || src.contains("AudioRecord") || src.contains("MediaRecorder"))
         assertTrue("the engine can be found on Android 11 and later", manifest.contains("android.intent.action.TTS_SERVICE"))
     }
 

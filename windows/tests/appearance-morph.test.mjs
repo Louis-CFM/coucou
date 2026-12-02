@@ -4,7 +4,13 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOSED_ISLAND_H, CLOSED_NOTCH_H } from "../src/core/closed.ts";
+import {
+  CLOSED_ISLAND_H,
+  CLOSED_NOTCH_H,
+  MINIMAL_TUCK_H,
+  MINIMAL_TUCK_W,
+  computeSafeCollapsedWindowSize,
+} from "../src/core/closed.ts";
 
 test("Notch vs Dynamic Island baseline specifications", () => {
   assert.equal(CLOSED_NOTCH_H, 28, "Notch height is 28px");
@@ -39,7 +45,13 @@ test("Morph Envelope growth and shrinkage predicate", () => {
 
   const notchSize = { w: 160, h: 28 };
   const islandSize = { w: 208, h: 65 };
-  const smartTuckedSize = { w: 44, h: 14 };
+  const smartTuckedSize = computeSafeCollapsedWindowSize({
+    contentW: MINIMAL_TUCK_W,
+    contentH: MINIMAL_TUCK_H,
+    shadowPadX: 0,
+    topOffset: 0,
+    shadowPadBottom: 0,
+  });
 
   // 1. Notch -> Island: Window must expand immediately to prevent clipping the growing shape & shadow
   assert.equal(shouldGrowImmediately(islandSize, notchSize), true);
@@ -47,10 +59,10 @@ test("Morph Envelope growth and shrinkage predicate", () => {
   // 2. Island -> Notch: Window must NOT shrink immediately; must wait for curve animation to settle
   assert.equal(shouldGrowImmediately(notchSize, islandSize), false);
 
-  // 3. Notch -> Smart (Tucking): Window must NOT shrink immediately; must wait for width to retract
+  // 3. Notch -> Smart Tucked: Window must NOT shrink immediately; must wait for transition
   assert.equal(shouldGrowImmediately(smartTuckedSize, notchSize), false);
 
-  // 4. Smart -> Notch (Untucking): Window must expand immediately so element has room to grow
+  // 4. Smart Tucked -> Notch (Untucking): Window must expand immediately so element has room to grow
   assert.equal(shouldGrowImmediately(notchSize, smartTuckedSize), true);
 });
 
@@ -127,13 +139,17 @@ test("Smart tucked geometry & immediate transition detection", () => {
   // 4. Non-appearance changes (sound, language, volume) do not trigger appearanceChanged
   assert.equal(checkAppearanceChanged(baseline, baseline), false);
 
-  // 5. Smart tucked geometry attached flush to top edge (targetTop: 0, shadowPad: 0)
-  const isTucked = true;
-  const isIsland = true;
-  const shadowPadX = (!isTucked && isIsland) ? 24 : 0;
-  const targetTop = isTucked ? 0 : (isIsland ? 10 : 0);
-  assert.equal(shadowPadX, 0, "Smart tucked has zero shadow padding");
-  assert.equal(targetTop, 0, "Smart tucked is flush with top edge (0px offset)");
+  // 5. Smart Tucked pull-tab keeps >= 20px height and exact window clearance
+  const win = computeSafeCollapsedWindowSize({
+    contentW: MINIMAL_TUCK_W,
+    contentH: MINIMAL_TUCK_H,
+    shadowPadX: 0,
+    topOffset: 0,
+    shadowPadBottom: 0,
+  });
+  assert.ok(MINIMAL_TUCK_H >= 20, "Smart tucked chevron tab maintains >= 20px height");
+  assert.equal(win.h, MINIMAL_TUCK_H);
+  assert.equal(win.w, MINIMAL_TUCK_W);
 });
 
 test("Resting Notch & Dynamic Island width, centering, and Mochi/battery clearance", () => {

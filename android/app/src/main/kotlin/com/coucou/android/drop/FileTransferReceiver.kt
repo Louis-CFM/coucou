@@ -48,7 +48,7 @@ class FileTransferReceiver(
     private val reliableCancel: ((transferId: String, reason: String) -> Unit)? = null,
     private val isLinkConnected: () -> Boolean = { link() != null },
 ) {
-    private val executor = Executors.newCachedThreadPool()
+    private val executor = Executors.newFixedThreadPool(2)
     private val disconnectExecutor = Executors.newCachedThreadPool { r ->
         Thread(r, "coucou-drop-disconnect").apply { isDaemon = true }
     }
@@ -77,6 +77,7 @@ class FileTransferReceiver(
         val digest: MessageDigest,
         val record: CoudropRecord,
         var bytesReceived: Long = 0L,
+        var nextChunkIndex: Int = 0,
     )
 
     private val activeTransfers = ConcurrentHashMap<String, ActiveTransfer>()
@@ -485,10 +486,23 @@ class FileTransferReceiver(
         if (coordinator.isTerminal(chunk.transferId)) return
 
         try {
+            if (chunk.index < transfer.nextChunkIndex) {
+                // Ignore duplicate chunk cleanly without corrupting stream
+                return
+            }
+            if (chunk.index > transfer.nextChunkIndex) {
+                val reason = "out_of_order_chunks"
+                coordinator.transition(chunk.transferId, TransferPhase.FAILED, reason = reason)
+                cleanup(chunk.transferId, reason)
+                emitReject(chunk.transferId, reason)
+                return
+            }
+
             val bytes = Base64.decode(chunk.data, Base64.DEFAULT)
             transfer.outputStream.write(bytes)
             transfer.digest.update(bytes)
             transfer.bytesReceived += bytes.size
+            transfer.nextChunkIndex += 1
 
             val prog = if (transfer.size > 0) (transfer.bytesReceived.toFloat() / transfer.size).coerceIn(0f, 0.99f) else 0f
             coordinator.updateProgress(chunk.transferId, transfer.bytesReceived, prog)
@@ -556,6 +570,15 @@ class FileTransferReceiver(
             transfer.outputStream.close()
 
             if (!coordinator.transition(transfer.transferId, TransferPhase.VERIFYING)) return
+
+            if (transfer.size > 0L && transfer.bytesReceived != transfer.size) {
+                transfer.tempFile.delete()
+                notifications.dismiss(transfer.transferId)
+                coordinator.transition(transfer.transferId, TransferPhase.FAILED, reason = "incomplete_stream")
+                onTransferFailed?.invoke(transfer.transferId, "incomplete_stream")
+                emitReject(transfer.transferId, "incomplete_stream")
+                return
+            }
 
             val hashBytes = transfer.digest.digest()
             val computedSha256 = hashBytes.joinToString("") { "%02x".format(it) }

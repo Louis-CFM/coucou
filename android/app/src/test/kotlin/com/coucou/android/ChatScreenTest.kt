@@ -34,7 +34,7 @@ class ChatScreenTest {
 
     @Test fun clearAsksFirstAndTellsTheComputerToForget() {
         val ui = src("ui/ChatScreen.kt")
-        assertTrue(ui.contains("AlertDialog"))
+        assertTrue(ui.contains("BottomSheetHost"))
         assertTrue(ui.contains("model.chatClear()"))
         assertTrue(src("app/AppModel.kt").contains("link?.chatReset()"))
     }

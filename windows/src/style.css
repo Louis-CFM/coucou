@@ -304,8 +304,36 @@ body {
   transition: opacity 0.3s ease-out 0.12s;
 }
 
+.closed-measure-host {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+  z-index: -1;
+}
+
+.closed-measure-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-align: center;
+}
+
 /* Unified flex container for mathematically centered icon & text group */
-#island-closed .closed-group {
+#island-closed .closed-group,
+.closed-measure-box .closed-group {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -317,19 +345,23 @@ body {
   box-sizing: border-box;
 }
 
-#island.has-battery #island-closed {
+#island.has-battery #island-closed,
+.closed-measure-host.has-battery .closed-measure-box {
   padding-right: 78px;
 }
 
-#island.has-bot #island-closed {
+#island.has-bot #island-closed,
+.closed-measure-host.has-bot .closed-measure-box {
   padding-left: 36px;
 }
 
-#island.style-island.has-battery #island-closed {
+#island.style-island.has-battery #island-closed,
+.closed-measure-host.style-island.has-battery .closed-measure-box {
   padding-right: 86px;
 }
 
-#island.style-island.has-bot #island-closed {
+#island.style-island.has-bot #island-closed,
+.closed-measure-host.style-island.has-bot .closed-measure-box {
   padding-left: 44px;
 }
 
@@ -343,17 +375,30 @@ body {
 #island.style-island.has-battery #island-closed.notification,
 #island.style-island.has-bot #island-closed.notification,
 #island.style-island.has-battery #island-closed.welcome,
-#island.style-island.has-bot #island-closed.welcome {
+#island.style-island.has-bot #island-closed.welcome,
+.closed-measure-box.notification,
+.closed-measure-box.welcome,
+.closed-measure-host.has-battery .closed-measure-box.notification,
+.closed-measure-host.has-bot .closed-measure-box.notification,
+.closed-measure-host.has-battery .closed-measure-box.welcome,
+.closed-measure-host.has-bot .closed-measure-box.welcome,
+.closed-measure-host.style-island.has-battery .closed-measure-box.notification,
+.closed-measure-host.style-island.has-bot .closed-measure-box.notification,
+.closed-measure-host.style-island.has-battery .closed-measure-box.welcome,
+.closed-measure-host.style-island.has-bot .closed-measure-box.welcome {
   padding: 0 16px !important;
   justify-content: center !important;
 }
 
 #island.style-island #island-closed.notification,
-#island.style-island #island-closed.welcome {
+#island.style-island #island-closed.welcome,
+.closed-measure-host.style-island .closed-measure-box.notification,
+.closed-measure-host.style-island .closed-measure-box.welcome {
   padding: 0 20px !important;
 }
 
-#island-closed .bot-slot {
+#island-closed .bot-slot,
+.closed-measure-box .bot-slot {
   flex: 0 0 auto;
   display: none;
   align-items: center;
@@ -365,7 +410,8 @@ body {
   box-sizing: border-box;
 }
 
-#island-closed .notif-icon {
+#island-closed .notif-icon,
+.closed-measure-box .notif-icon {
   flex: 0 0 auto;
   display: none;
   align-items: center;
@@ -376,13 +422,16 @@ body {
 }
 
 #island-closed .notif-icon svg,
-#island-closed .notif-icon img {
+#island-closed .notif-icon img,
+.closed-measure-box .notif-icon svg,
+.closed-measure-box .notif-icon img {
   width: 14px;
   height: 14px;
   display: block;
 }
 
-#island-closed .text {
+#island-closed .text,
+.closed-measure-box .text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -391,17 +440,53 @@ body {
   text-align: center;
   margin: 0 !important;
   padding: 0;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
+  line-height: 1.25;
+  display: block;
 }
 
-#island-closed .dot {
+#island-closed .dot,
+.closed-measure-box .dot {
   flex: 0 0 auto;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   display: none;
+}
+
+/* Wrapped multiline banners when text exceeds permitted max width */
+#island-closed.multiline,
+#island.has-battery #island-closed.multiline,
+#island.has-bot #island-closed.multiline,
+#island.style-island #island-closed.multiline,
+.closed-measure-box.multiline,
+.closed-measure-host.has-battery .closed-measure-box.multiline,
+.closed-measure-host.has-bot .closed-measure-box.multiline,
+.closed-measure-host.style-island .closed-measure-box.multiline {
+  padding: 10px 20px !important;
+  white-space: normal;
+  align-items: center;
+}
+
+#island.style-notch #island-closed.multiline,
+.closed-measure-host.style-notch .closed-measure-box.multiline {
+  padding: 8px 16px !important;
+}
+
+#island-closed.multiline .text,
+.closed-measure-box.multiline .text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35 !important;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+#island-closed.multiline.with-bot .text,
+#island-closed.multiline.notification .text,
+.closed-measure-box.multiline.with-bot .text,
+.closed-measure-box.multiline.notification .text {
+  text-align: left;
 }
 
 /* ── Dynamic Island Battery Indicator ─────────────────────────────────── */
@@ -534,21 +619,24 @@ body {
   font-size: 12px;
 }
 
-#island-closed.note::before {
+#island-closed.note::before,
+.closed-measure-box.note::before {
   content: "♪";
   flex: 0 0 auto;
   font-size: 11px;
   color: #1ed760;
 }
 
-#island-closed.notification {
+#island-closed.notification,
+.closed-measure-box.notification {
   pointer-events: auto;
   cursor: pointer;
   justify-content: center;
   text-align: center;
 }
 
-#island-closed.with-bot:not(.welcome) {
+#island-closed.with-bot:not(.welcome),
+.closed-measure-box.with-bot:not(.welcome) {
   justify-content: center;
   padding-left: 36px;
   padding-right: 36px;
@@ -557,7 +645,8 @@ body {
   text-align: center;
 }
 
-#island-closed.with-bot .text {
+#island-closed.with-bot .text,
+.closed-measure-box.with-bot .text {
   font-weight: 600;
   letter-spacing: -0.01em;
   color: #f5f6f8;
@@ -566,31 +655,36 @@ body {
 }
 
 /* Dynamic Island (floating pill) perfected padding and typography */
-#island.style-island #island-closed {
+#island.style-island #island-closed,
+.closed-measure-host.style-island .closed-measure-box {
   padding: 0 22px;
-  line-height: 1;
+  line-height: 1.25;
 }
 
-#island.style-island #island-closed .text {
+#island.style-island #island-closed .text,
+.closed-measure-host.style-island .closed-measure-box .text {
   font-size: 12.5px;
   letter-spacing: 0.015em;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.25;
 }
 
-#island.style-island #island-closed.with-bot:not(.welcome) {
+#island.style-island #island-closed.with-bot:not(.welcome),
+.closed-measure-host.style-island .closed-measure-box.with-bot:not(.welcome) {
   padding-left: 44px;
   padding-right: 22px;
 }
 
-#island-closed.welcome {
+#island-closed.welcome,
+.closed-measure-box.welcome {
   pointer-events: auto;
   cursor: pointer;
   justify-content: center !important;
   text-align: center;
 }
 
-#island-closed.welcome .bot-slot {
+#island-closed.welcome .bot-slot,
+.closed-measure-box.welcome .bot-slot {
   display: inline-flex;
 }
 
@@ -637,6 +731,14 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease;
+}
+
+#island.idle-hidden {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 #island.tucked {
@@ -774,13 +876,12 @@ body {
 
 .max-app-window .notch-tucked {
   position: absolute;
-  top: 0;
-  width: 22px;
-  height: 10px;
+  top: 4px;
+  width: 34px;
+  height: 11px;
   background: #000000;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  border-top: none;
-  border-radius: 0 0 4px 4px;
+  border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5607,6 +5708,43 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 .coudrop-file-row:hover .coudrop-file-action {
   opacity: 1;
   color: #FFFFFF;
+}
+
+.coudrop-queue-row .coudrop-file-icon-badge {
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.coudrop-file-icon-badge.queued {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.coudrop-file-icon-badge.in_progress,
+.coudrop-file-icon-badge.paused {
+  background: rgba(96, 165, 250, 0.18);
+  color: #60a5fa;
+}
+
+.coudrop-file-icon-badge.failed {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+.coudrop-file-icon-badge.cancelled {
+  background: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+}
+
+.coudrop-item-cancel-btn {
+  padding: 1px 5px;
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.coudrop-item-cancel-btn:hover {
+  opacity: 1;
+  color: #f87171;
 }
 
 /* In-flight Progress Ring */

@@ -14,7 +14,9 @@
     "test": "node --import ./tests/setup.mjs --test \"tests/**/*.test.mjs\"",
     "icons": "node scripts/gen-icons.mjs",
     "tauri": "tauri",
-    "pack": "npm run build:hook && tauri build && node scripts/pack.mjs"
+    "tauri:build": "tauri build",
+    "pack:stage": "node scripts/pack.mjs",
+    "pack": "node scripts/build-step.mjs build:hook tauri:build pack:stage"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

@@ -211,3 +211,75 @@ test("BotEngine draw handles non-positive or non-finite dimensions safely", () =
     engine.draw(mockCtx, -10, -10);
   });
 });
+
+test("BotEngine draw coordinate placement when transitioning closed -> compact at fixed width", () => {
+  // Verifies the core Issue 1 math invariant: when w=33 stays identical across
+  // hidden (particleOverhang=0, hCss=29) -> compact (particleOverhang=40, hCss=73),
+  // BotEngine translates Mochi vertically to H/2 + overhang/2 (~57px).
+  // Thus bitmap height MUST track hCss (73px) rather than remaining cached at 29px.
+  const prevPath2D = globalThis.Path2D;
+  globalThis.Path2D = class FakePath2D {
+    moveTo() {}
+    lineTo() {}
+    bezierCurveTo() {}
+    quadraticCurveTo() {}
+    arc() {}
+    ellipse() {}
+    closePath() {}
+    addPath() {}
+  };
+  const noopGrad = { addColorStop: () => {} };
+  try {
+    const engine = new BotEngine();
+    const translatedY = [];
+    const mockCtx = {
+      save: () => {},
+      restore: () => {},
+      translate: (_x, y) => {
+        translatedY.push(y);
+      },
+      rotate: () => {},
+      scale: () => {},
+      clip: () => {},
+      beginPath: () => {},
+      closePath: () => {},
+      fill: () => {},
+      stroke: () => {},
+      clearRect: () => {},
+      fillRect: () => {},
+      strokeRect: () => {},
+      arc: () => {},
+      arcTo: () => {},
+      ellipse: () => {},
+      rect: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      bezierCurveTo: () => {},
+      quadraticCurveTo: () => {},
+      setTransform: () => {},
+      createLinearGradient: () => noopGrad,
+      createRadialGradient: () => noopGrad,
+      measureText: () => ({ width: 0 }),
+      fillText: () => {},
+    };
+
+    const w = 33;
+    const closedH = Math.round(w * 0.88); // 29
+    const compactH = w + 40; // 73
+
+    engine.particleOverhang = 0;
+    engine.draw(mockCtx, w, closedH);
+    assert.ok(translatedY.some((y) => y > 0 && y < closedH), "closed draw fits inside closedH=29");
+
+    translatedY.length = 0;
+    engine.particleOverhang = 40;
+    engine.draw(mockCtx, w, compactH);
+    assert.ok(
+      translatedY.some((y) => y > closedH && y < compactH),
+      "compact draw lands at ~57px inside compactH=73, which would be clipped if bitmap remained 29px",
+    );
+  } finally {
+    if (prevPath2D === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = prevPath2D;
+  }
+});

@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Asked only when the user taps "Scan QR code" to read the pairing code; used on that screen only. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Asked only when the user activates Voice Control to speak commands to the paired computer. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- A phone without a camera can still pair by pasting the link. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Optional, asked only when the user turns on the pill that drops from the top of the screen. -->
@@ -22,10 +24,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <!-- Finding Android's offline speech engine (API 30+ package visibility) when Spoken alerts is turned on in Settings. -->
+    <!-- Finding Android's offline speech and voice recognition services (API 30+ package visibility). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
@@ -184,7 +189,7 @@
         <activity
             android:name=".app.CoudropShareActivity"
             android:exported="true"
-            android:label="Coudrop"
+            android:label="@string/coudrop_title"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">

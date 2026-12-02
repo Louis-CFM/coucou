@@ -11,3 +11,9 @@ src-tauri/gen/schemas/
 .env
 .env.*
 !.env.example
+
+# Python sidecar virtualenvs and build artifacts
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/

@@ -60,6 +60,26 @@ interface LinkListener {
     fun onChatDelta(id: String, text: String) {}
     fun onChatDone(id: String, text: String?) {}
     fun onChatError(id: String, reason: String, message: String) {}
+    /** Desktop AI provider availability and selection updated. */
+    fun onVoiceProviders(active: String, providers: List<com.coucou.android.core.VoiceProviderStatus>) {}
+    /** Desktop AI provider availability, execution mode, and selection updated. */
+    fun onVoiceProviders(active: String, providers: List<com.coucou.android.core.VoiceProviderStatus>, executionMode: String) {
+        onVoiceProviders(active, providers)
+    }
+    /** Desktop AI provider availability, execution mode, selection, and Full PC Access policy. */
+    fun onVoiceProviders(
+        active: String,
+        providers: List<com.coucou.android.core.VoiceProviderStatus>,
+        executionMode: String,
+        fullPcEnabled: Boolean,
+        fullPcDuration: String,
+    ) {
+        onVoiceProviders(active, providers, executionMode)
+    }
+    /** Desktop voice execution progress or final verified result. */
+    fun onVoiceTaskUpdate(update: ServerMsg.VoiceTaskUpdate) {}
+    /** Parakeet transcription returned by desktop for recorded mobile audio. */
+    fun onVoiceTranscriptResult(result: ServerMsg.VoiceTranscriptResult) {}
 
     /** Vayli Drop file transfer events */
     fun onDropOffer(offer: ServerMsg.DropOffer) {}
@@ -109,6 +129,18 @@ interface DesktopLink {
     fun chatSend(id: String, model: String, text: String): Boolean = false
     fun chatCancel(id: String) {}
     fun chatReset() {}
+    /** Voice command execution over authenticated desktop link (`cap = voice`). */
+    fun voiceProviders(): Boolean = false
+    fun voiceSetProvider(provider: String): Boolean = false
+    fun voiceSetMode(mode: String): Boolean = false
+    fun voiceSetFullPcAccess(enabled: Boolean, durationMode: String = "session"): Boolean = false
+    fun voiceRun(id: String, text: String, provider: String?, speakReply: Boolean, mode: String? = null): Boolean = false
+    fun voicePause(id: String): Boolean = false
+    fun voiceResume(id: String): Boolean = false
+    fun voiceEmergencyStop(id: String): Boolean = false
+    fun voiceSync(): Boolean = false
+    fun voiceTranscribeChunks(id: String, b64Chunks: List<String>): Boolean = false
+    fun voiceCancel(id: String): Boolean = false
 
     /** Vayli Drop file transfer commands */
     fun dropAccept(transferId: String): Boolean = false
@@ -121,6 +153,8 @@ interface DesktopLink {
     fun dropResume(transferId: String, offset: Long = 0L): Boolean = false
     fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String = "application/octet-stream"): Boolean = false
     fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String = "application/octet-stream", protocolVersion: Int = 1, dataPort: Int = 0, token: String = ""): Boolean = dropOffer(transferId, name, size, sha256, mimeType)
+    fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String = "application/octet-stream", protocolVersion: Int = 1, dataPort: Int = 0, token: String = "", batchId: String = "", batchIndex: Int = 0, batchTotal: Int = 0): Boolean =
+        dropOffer(transferId, name, size, sha256, mimeType, protocolVersion, dataPort, token)
     fun dropChunk(transferId: String, index: Int, total: Int, data: String): Boolean = false
 }
 
@@ -188,6 +222,8 @@ class LinkClient(
     @Volatile private var launchOffered = false
     /** The computer's welcome offered `drop` on this connection. */
     @Volatile private var dropOffered = false
+    /** The computer's welcome offered remote `voice` execution on this connection. */
+    @Volatile private var voiceOffered = false
     @Volatile private var socket: Socket? = null
     /** When the last line arrived (the clock of [clockMs]); a liveness check compares it with the moment it asked. */
     @Volatile private var lastInboundMs = 0L
@@ -294,6 +330,33 @@ class LinkClient(
     override fun chatSend(id: String, model: String, text: String) = queue(ClientMsg.ChatSend(id, model, text))
     override fun chatCancel(id: String) { queue(ClientMsg.ChatCancel(id)) }
     override fun chatReset() { queue(ClientMsg.ChatReset) }
+    override fun voiceProviders(): Boolean = voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceProviders)
+    override fun voiceSetProvider(provider: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSetProvider(provider))
+    override fun voiceSetMode(mode: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSetMode(mode))
+    override fun voiceSetFullPcAccess(enabled: Boolean, durationMode: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSetFullPcAccess(enabled, durationMode))
+    override fun voiceRun(id: String, text: String, provider: String?, speakReply: Boolean, mode: String?): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceRun(id, text, provider, speakReply, mode))
+    override fun voicePause(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoicePause(id))
+    override fun voiceResume(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceResume(id))
+    override fun voiceEmergencyStop(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceEmergencyStop(id))
+    override fun voiceSync(): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSync)
+    override fun voiceTranscribeChunks(id: String, b64Chunks: List<String>): Boolean {
+        if (!voiceOffered || Protocol.CAP_VOICE !in caps || b64Chunks.isEmpty()) return false
+        if (!queue(ClientMsg.VoiceTranscribeStart(id))) return false
+        for (chunk in b64Chunks) {
+            if (!queue(ClientMsg.VoiceTranscribeChunk(id, chunk))) return false
+        }
+        return queue(ClientMsg.VoiceTranscribeFinish(id))
+    }
+    override fun voiceCancel(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceCancel(id))
 
     override val desktopHost: String get() = pairing.host
     override val certSha256: String get() = pairing.certSha256
@@ -310,7 +373,9 @@ class LinkClient(
     override fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String): Boolean =
         dropOffer(transferId, name, size, sha256, mimeType, 1, 0, "")
     override fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String, protocolVersion: Int, dataPort: Int, token: String): Boolean =
-        queue(ClientMsg.DropOffer(transferId, name, size, sha256, mimeType, protocolVersion, dataPort, token))
+        dropOffer(transferId, name, size, sha256, mimeType, protocolVersion, dataPort, token, "", 0, 0)
+    override fun dropOffer(transferId: String, name: String, size: Long, sha256: String, mimeType: String, protocolVersion: Int, dataPort: Int, token: String, batchId: String, batchIndex: Int, batchTotal: Int): Boolean =
+        queue(ClientMsg.DropOffer(transferId, name, size, sha256, mimeType, protocolVersion, dataPort, token, batchId, batchIndex, batchTotal))
     override fun dropChunk(transferId: String, index: Int, total: Int, data: String): Boolean =
         queue(ClientMsg.DropChunk(transferId, index, total, data))
 
@@ -412,11 +477,16 @@ class LinkClient(
                     relayOffered = Protocol.CAP_RELAY in msg.caps
                     launchOffered = Protocol.CAP_LAUNCH in msg.caps
                     dropOffered = Protocol.CAP_DROP in msg.caps
+                    voiceOffered = Protocol.CAP_VOICE in msg.caps
                     listener.onState(LinkState.CONNECTED)
                     listener.onWelcome(msg.desktopName, msg.os)
                     listener.onCaps(msg.caps)
                     // Told what it may use right away, so the Chat screen has its list when it opens.
                     if (Protocol.CAP_CHAT in msg.caps && Protocol.CAP_CHAT in caps) queue(ClientMsg.ChatModels)
+                    if (voiceOffered && Protocol.CAP_VOICE in caps) {
+                        queue(ClientMsg.VoiceProviders)
+                        queue(ClientMsg.VoiceSync)
+                    }
                 }
                 is ServerMsg.Sessions -> listener.onSessions(msg.sessions)
                 is ServerMsg.Approval -> { approvals.add(msg.request); listener.onApproval(msg.request) }
@@ -439,6 +509,9 @@ class LinkClient(
                 is ServerMsg.ChatDelta -> listener.onChatDelta(msg.id, msg.text)
                 is ServerMsg.ChatDone -> listener.onChatDone(msg.id, msg.text)
                 is ServerMsg.ChatError -> listener.onChatError(msg.id, msg.reason, msg.message)
+                is ServerMsg.VoiceProviders -> if (voiceOffered && Protocol.CAP_VOICE in caps) listener.onVoiceProviders(msg.active, msg.providers, msg.executionMode, msg.fullPcEnabled, msg.fullPcDuration)
+                is ServerMsg.VoiceTaskUpdate -> if (voiceOffered && Protocol.CAP_VOICE in caps) listener.onVoiceTaskUpdate(msg)
+                is ServerMsg.VoiceTranscriptResult -> if (voiceOffered && Protocol.CAP_VOICE in caps) listener.onVoiceTranscriptResult(msg)
                 is ServerMsg.DropOffer -> if (dropOffered && Protocol.CAP_DROP in caps) listener.onDropOffer(msg)
                 is ServerMsg.DropChunk -> if (dropOffered && Protocol.CAP_DROP in caps) listener.onDropChunk(msg)
                 is ServerMsg.DropCancel -> if (dropOffered && Protocol.CAP_DROP in caps) listener.onDropCancel(msg)

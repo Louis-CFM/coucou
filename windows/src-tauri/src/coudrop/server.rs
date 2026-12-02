@@ -286,6 +286,13 @@ pub fn purge_stale_temp_files(dir: &Path, max_age: std::time::Duration) {
     }
 }
 
+fn now_epoch_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
 #[derive(Clone)]
 pub struct ActiveDownload {
     pub transfer_id: String,
@@ -294,6 +301,9 @@ pub struct ActiveDownload {
     pub token: String,
     pub size: u64,
     pub completed_sha256: Arc<Mutex<Option<String>>>,
+    pub bytes_sent: Arc<std::sync::atomic::AtomicU64>,
+    pub current_speed: Arc<std::sync::atomic::AtomicU64>,
+    pub last_activity_ms: Arc<std::sync::atomic::AtomicU64>,
     pub is_paused: Arc<std::sync::atomic::AtomicBool>,
     pub is_cancelled: Arc<std::sync::atomic::AtomicBool>,
     pub started: Arc<std::sync::atomic::AtomicBool>,
@@ -311,6 +321,7 @@ pub struct ActiveUpload {
     pub expected_sha256: String,
     pub completed_sha256: Arc<Mutex<Option<String>>>,
     pub bytes_committed: Arc<std::sync::atomic::AtomicU64>,
+    pub current_speed: Arc<std::sync::atomic::AtomicU64>,
     pub writer_finished: Arc<std::sync::atomic::AtomicBool>,
     pub writer_error: Arc<Mutex<Option<String>>>,
     pub writer_done: Arc<tokio::sync::Notify>,
@@ -417,6 +428,9 @@ impl DataServer {
 
     pub async fn register_download(&self, transfer_id: String, name: String, path: PathBuf, token: String, size: u64) -> Arc<Mutex<Option<String>>> {
         let completed_sha256 = Arc::new(Mutex::new(None));
+        let bytes_sent = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let current_speed = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let last_activity_ms = Arc::new(std::sync::atomic::AtomicU64::new(now_epoch_ms()));
         let is_paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let is_cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let started = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -431,6 +445,9 @@ impl DataServer {
                 token,
                 size,
                 completed_sha256: completed_sha256.clone(),
+                bytes_sent,
+                current_speed,
+                last_activity_ms,
                 is_paused,
                 is_cancelled,
                 started,
@@ -450,6 +467,25 @@ impl DataServer {
             .unwrap_or(false)
     }
 
+    pub async fn get_download_progress(&self, transfer_id: &str) -> Option<(u64, u64, u64, bool)> {
+        self.active_downloads.lock().await.get(transfer_id).map(|d| {
+            (
+                d.bytes_sent.load(std::sync::atomic::Ordering::SeqCst),
+                d.size,
+                d.current_speed.load(std::sync::atomic::Ordering::SeqCst),
+                d.is_paused.load(std::sync::atomic::Ordering::SeqCst),
+            )
+        })
+    }
+
+    pub async fn download_last_activity_ms(&self, transfer_id: &str) -> Option<u64> {
+        self.active_downloads
+            .lock()
+            .await
+            .get(transfer_id)
+            .map(|d| d.last_activity_ms.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
     pub async fn register_upload(
         &self,
         transfer_id: String,
@@ -465,6 +501,7 @@ impl DataServer {
         }
         let completed_sha256 = Arc::new(Mutex::new(None));
         let bytes_committed = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let current_speed = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let writer_finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let writer_error = Arc::new(Mutex::new(None));
         let writer_done = Arc::new(tokio::sync::Notify::new());
@@ -484,6 +521,7 @@ impl DataServer {
                 expected_sha256,
                 completed_sha256: completed_sha256.clone(),
                 bytes_committed,
+                current_speed,
                 writer_finished,
                 writer_error,
                 writer_done,
@@ -499,6 +537,17 @@ impl DataServer {
 
     pub async fn get_upload(&self, transfer_id: &str) -> Option<ActiveUpload> {
         self.active_uploads.lock().await.get(transfer_id).cloned()
+    }
+
+    pub async fn get_upload_progress(&self, transfer_id: &str) -> Option<(u64, u64, u64, bool)> {
+        self.active_uploads.lock().await.get(transfer_id).map(|u| {
+            (
+                u.bytes_committed.load(std::sync::atomic::Ordering::SeqCst),
+                u.size,
+                u.current_speed.load(std::sync::atomic::Ordering::SeqCst),
+                u.is_paused.load(std::sync::atomic::Ordering::SeqCst),
+            )
+        })
     }
 
     pub async fn wait_for_upload_writer(&self, upload: &ActiveUpload, timeout: std::time::Duration) {
@@ -1055,6 +1104,7 @@ impl DataServer {
 
         let mut speed_estimator = RollingSpeedEstimator::new(1.5);
         let mut last_progress_emit = std::time::Instant::now();
+        let mut last_emitted_total = offset;
 
         while (total_file_bytes == 0 && content_length.is_none()) || body_bytes_read < target_end_offset {
             if upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
@@ -1092,13 +1142,14 @@ impl DataServer {
             }
 
             let now = std::time::Instant::now();
-            if now.duration_since(last_progress_emit).as_secs_f64() >= 0.25 {
+            if body_bytes_read == offset + (n as u64) || now.duration_since(last_progress_emit).as_secs_f64() >= 0.25 {
                 let is_p = upload.is_paused.load(std::sync::atomic::Ordering::SeqCst);
                 let speed = if is_p { 0 } else { speed_estimator.update(body_bytes_read, now) };
+                upload.current_speed.store(speed, std::sync::atomic::Ordering::SeqCst);
                 let progress = if total_file_bytes > 0 {
                     (body_bytes_read as f64 / total_file_bytes as f64).min(0.99)
                 } else {
-                    0.0
+                    0.99
                 };
                 let eta = if !is_p && speed > 0 && total_file_bytes > body_bytes_read {
                     Some((total_file_bytes - body_bytes_read) / speed)
@@ -1120,6 +1171,7 @@ impl DataServer {
                     });
                 }
                 last_progress_emit = now;
+                last_emitted_total = body_bytes_read;
             }
         }
 
@@ -1127,6 +1179,27 @@ impl DataServer {
 
         let writer_res = writer_handle.await;
         *upload.abort_handle.lock().await = None;
+
+        if !upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst)
+            && (total_file_bytes == 0 || body_bytes_read >= total_file_bytes)
+            && (body_bytes_read > last_emitted_total || total_file_bytes == 0)
+        {
+            let speed = speed_estimator.update(body_bytes_read, std::time::Instant::now());
+            upload.current_speed.store(speed, std::sync::atomic::Ordering::SeqCst);
+            if let Some(ref a) = self.app {
+                let _ = a.emit("coudrop-progress", TransferProgress {
+                    transfer_id: Some(upload.transfer_id.clone()),
+                    name: upload.name.clone(),
+                    bytes_read: body_bytes_read,
+                    total_bytes: total_file_bytes,
+                    progress: 0.99,
+                    speed_bytes_per_sec: Some(speed),
+                    time_remaining_seconds: Some(0),
+                    direction: Some("receive".to_string()),
+                    is_paused: Some(false),
+                });
+            }
+        }
 
         if upload.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
             let _ = tokio::fs::remove_file(&upload.temp_path).await;
@@ -1200,6 +1273,8 @@ impl DataServer {
         }
 
         download.started.store(true, std::sync::atomic::Ordering::SeqCst);
+        download.bytes_sent.store(offset, std::sync::atomic::Ordering::SeqCst);
+        download.last_activity_ms.store(now_epoch_ms(), std::sync::atomic::Ordering::SeqCst);
 
         if download.size > 0 && offset > download.size {
             let _ = stream.write_all(b"HTTP/1.1 416 Range Not Satisfiable\r\nConnection: close\r\n\r\n").await;
@@ -1312,6 +1387,7 @@ impl DataServer {
         let mut bytes_sent = 0u64;
         let mut speed_estimator = RollingSpeedEstimator::new(1.5);
         let mut last_progress_emit = std::time::Instant::now();
+        let mut last_emitted_total = offset;
 
         while let Some(chunk) = rx.recv().await {
             if download.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
@@ -1332,15 +1408,19 @@ impl DataServer {
                 break;
             }
             bytes_sent += n;
+            let total_sent = offset + bytes_sent;
+            download.bytes_sent.store(total_sent, std::sync::atomic::Ordering::SeqCst);
+            download.last_activity_ms.store(now_epoch_ms(), std::sync::atomic::Ordering::SeqCst);
 
             let now = std::time::Instant::now();
-            if now.duration_since(last_progress_emit).as_secs_f64() >= 0.25 {
+            if bytes_sent == n || now.duration_since(last_progress_emit).as_secs_f64() >= 0.25 {
                 let is_p = download.is_paused.load(std::sync::atomic::Ordering::SeqCst);
                 let speed = if is_p { 0 } else { speed_estimator.update(bytes_sent, now) };
+                download.current_speed.store(speed, std::sync::atomic::Ordering::SeqCst);
                 let progress = if download.size > 0 {
-                    ((offset + bytes_sent) as f64 / download.size as f64).min(0.99)
+                    (total_sent as f64 / download.size as f64).min(0.99)
                 } else {
-                    1.0
+                    0.99
                 };
                 let eta = if !is_p && speed > 0 && remaining > bytes_sent {
                     Some((remaining - bytes_sent) / speed)
@@ -1352,7 +1432,7 @@ impl DataServer {
                     let _ = a.emit("coudrop-progress", TransferProgress {
                         transfer_id: Some(download.transfer_id.clone()),
                         name: download.name.clone(),
-                        bytes_read: offset + bytes_sent,
+                        bytes_read: total_sent,
                         total_bytes: download.size,
                         progress,
                         speed_bytes_per_sec: Some(speed),
@@ -1362,6 +1442,7 @@ impl DataServer {
                     });
                 }
                 last_progress_emit = now;
+                last_emitted_total = total_sent;
             }
         }
 
@@ -1372,6 +1453,25 @@ impl DataServer {
         if download.is_cancelled.load(std::sync::atomic::Ordering::SeqCst) {
             let _ = reader_handle.await;
             return;
+        }
+
+        let total_sent = offset + bytes_sent;
+        if (bytes_sent >= remaining) && (total_sent > last_emitted_total || download.size == 0) {
+            let speed = speed_estimator.update(bytes_sent, std::time::Instant::now());
+            download.current_speed.store(speed, std::sync::atomic::Ordering::SeqCst);
+            if let Some(ref a) = self.app {
+                let _ = a.emit("coudrop-progress", TransferProgress {
+                    transfer_id: Some(download.transfer_id.clone()),
+                    name: download.name.clone(),
+                    bytes_read: total_sent,
+                    total_bytes: download.size,
+                    progress: 0.99,
+                    speed_bytes_per_sec: Some(speed),
+                    time_remaining_seconds: Some(0),
+                    direction: Some("send".to_string()),
+                    is_paused: Some(false),
+                });
+            }
         }
 
         let hash_str = reader_handle.await.unwrap_or_default();

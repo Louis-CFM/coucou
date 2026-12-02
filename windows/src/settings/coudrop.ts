@@ -2,12 +2,19 @@
 // Premium macOS-inspired full-width redesign with connection status, preferences,
 // download folder, and recent transfers — all existing functionality preserved.
 
-import { Bridge, type CoudropReceivedFile } from "../core/bridge";
+import {
+  Bridge,
+  IS_TAURI,
+  onEvent,
+  type CoudropBatchSummary,
+  type CoudropReceivedFile,
+} from "../core/bridge";
 import type { Settings } from "../core/state";
 import { State } from "../core/state";
 import { h, svg } from "../views/dom";
 import { ICONS } from "../views/icons";
-import { tl, type Msg } from "../i18n/i18n";
+import { TRANSFER_STATE } from "../components/islandcn/transfer-adapter";
+import { t, tl, type Msg } from "../i18n/i18n";
 
 type Toggle = (on: boolean, onChange: (v: boolean) => void) => HTMLElement;
 type Save = (patch: Partial<Settings>) => Promise<void>;
@@ -75,9 +82,20 @@ export function coudropSettingsSection(
 ): HTMLElement {
   const page = h("section", { class: "coudrop-page" });
   const note = h("div", { class: "hint" });
-  let sendInFlight = false;
+  let pickerOpen = false;
 
-  // Hidden file picker for sending files from settings
+  const triggerSendPaths = (paths: string[]) => {
+    if (paths.length === 0) return;
+    note.textContent =
+      paths.length === 1
+        ? `Sending 1 file to phone...`
+        : `Sending ${paths.length} files to phone...`;
+    void Bridge.coudropSendFiles(paths).catch((err) => {
+      note.textContent = String(err);
+    });
+  };
+
+  // Hidden file picker fallback when running outside Tauri
   const fileInput = h("input", {
     type: "file",
     multiple: "true",
@@ -85,27 +103,13 @@ export function coudropSettingsSection(
   }) as HTMLInputElement;
 
   fileInput.addEventListener("change", () => {
-    if (sendInFlight) {
-      fileInput.value = "";
-      return;
-    }
     if (fileInput.files && fileInput.files.length > 0) {
       const files = Array.from(fileInput.files);
       const paths = files
         .map((f) => (f as unknown as { path?: string }).path || f.name)
         .filter(Boolean);
       fileInput.value = "";
-      if (paths.length > 0) {
-        sendInFlight = true;
-        note.textContent = `Sending ${paths.length} file(s) to phone...`;
-        void Bridge.coudropSendFiles(paths)
-          .catch((err) => {
-            note.textContent = String(err);
-          })
-          .finally(() => {
-            sendInFlight = false;
-          });
-      }
+      triggerSendPaths(paths);
     }
   });
 
@@ -144,8 +148,38 @@ export function coudropSettingsSection(
     class: `cd-btn primary${isOnline ? "" : " disabled"}`,
     text: "Send files to phone…",
     disabled: !isOnline,
-    onclick: () => fileInput.click(),
-  });
+    onclick: async () => {
+      if (IS_TAURI) {
+        if (pickerOpen) return;
+        pickerOpen = true;
+        try {
+          const picked = await Bridge.coudropPickFiles();
+          if (Array.isArray(picked) && picked.length > 0) {
+            triggerSendPaths(picked);
+          }
+        } catch (err) {
+          note.textContent = String(err);
+        } finally {
+          pickerOpen = false;
+        }
+        return;
+      }
+      fileInput.click();
+    },
+  }) as HTMLButtonElement;
+
+  const updateConnectionUi = (connected: boolean, name?: string) => {
+    const labelName = name && name.length > 0 ? name : t("Paired Phone");
+    connPill.className = `cd-status-pill ${connected ? "is-ok" : "is-muted"}`;
+    const pillText = connPill.querySelector(".cd-pill-text");
+    if (pillText) pillText.textContent = connected ? t("Connected") : "Offline";
+    connTitle.textContent = connected ? labelName : t("Phone offline");
+    connSub.textContent = connected
+      ? "Ready to receive files"
+      : "Open Coucou on your phone to connect";
+    sendBtn.className = `cd-btn primary${connected ? "" : " disabled"}`;
+    sendBtn.disabled = !connected;
+  };
 
   const connBody = h("div", { class: "cd-surface cd-conn-surface" },
     h("div", { class: "cd-conn-top" }, connMeta, connPill),
@@ -350,6 +384,61 @@ export function coudropSettingsSection(
   void Bridge.coudropGetHistory().then((history) => {
     renderHistory(history || State.coudropReceivedFiles);
   });
+
+  void Bridge.coudropGetDevice().then((dev) => {
+    if (dev) {
+      State.coudropConnected = dev.connected;
+      State.coudropConnectedDevice = dev.name || "";
+      updateConnectionUi(dev.connected, dev.name);
+    }
+  });
+
+  const refreshHistory = () => {
+    void Bridge.coudropGetHistory().then((history) => {
+      if (history) renderHistory(history);
+    });
+  };
+
+  const renderBatchNote = (batch: CoudropBatchSummary) => {
+    if (!batch) return;
+    if (batch.status === TRANSFER_STATE.ACTIVE) {
+      const done = batch.completedFiles + batch.failedFiles + batch.cancelledFiles;
+      const currentNum = Math.min(done + 1, batch.totalFiles);
+      note.textContent =
+        batch.totalFiles > 1
+          ? `Transferring ${currentNum} of ${batch.totalFiles} files...`
+          : `Transferring ${batch.files[0]?.name || "item"}...`;
+    } else if (batch.status === TRANSFER_STATE.COMPLETED) {
+      note.textContent =
+        batch.totalFiles > 1
+          ? `${batch.completedFiles} of ${batch.totalFiles} files transferred successfully.`
+          : `${batch.files[0]?.name || "Item"} transferred successfully.`;
+      refreshHistory();
+    } else if (batch.status === TRANSFER_STATE.PARTIAL_FAILURE) {
+      note.textContent = `${batch.completedFiles} of ${batch.totalFiles} files transferred successfully. ${batch.failedFiles} file(s) failed.`;
+      refreshHistory();
+    } else if (batch.status === TRANSFER_STATE.FAILED) {
+      note.textContent = `${batch.failedFiles} of ${batch.totalFiles} file(s) failed to transfer.`;
+    } else if (batch.status === TRANSFER_STATE.CANCELLED) {
+      note.textContent = "Transfer cancelled.";
+    }
+  };
+
+  void onEvent<{ name?: string }>("coudrop-phone-connected", (payload) => {
+    updateConnectionUi(true, payload?.name ?? State.coudropConnectedDevice ?? undefined);
+  });
+  void onEvent("coudrop-phone-disconnected", () => {
+    updateConnectionUi(false);
+  });
+  void onEvent("coudrop-file-sent", () => {
+    refreshHistory();
+  });
+  void onEvent("coudrop-file-received", () => {
+    refreshHistory();
+  });
+  void onEvent<CoudropBatchSummary>("coudrop-batch-started", renderBatchNote);
+  void onEvent<CoudropBatchSummary>("coudrop-batch-updated", renderBatchNote);
+  void onEvent<CoudropBatchSummary>("coudrop-batch-completed", renderBatchNote);
 
   const historyGroup = h("section", { class: "cd-group", "data-anchor": "coudrop.transfers" },
     sectionLabel("Recent Transfers"),

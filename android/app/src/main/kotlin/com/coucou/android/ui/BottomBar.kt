@@ -1,8 +1,6 @@
 package com.coucou.android.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,8 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,26 +37,25 @@ import com.coucou.android.core.Spacing
 import com.coucou.android.core.SpokenLabels
 import com.coucou.android.core.Tab
 import com.coucou.android.core.TypeScale
-import com.coucou.android.mochi.BotState
-import com.coucou.android.mochi.MochiConst
 
 private fun Tab.icon() = when (this) {
     Tab.HOME -> IconKind.HOME
-    Tab.CHAT -> IconKind.CHAT
+    Tab.ACTIVITY -> IconKind.ACTIVITY
+    Tab.COUDROP -> IconKind.COUDROP
     Tab.SETTINGS -> IconKind.SLIDERS
 }
 
 private fun Tab.label() = when (this) {
     Tab.HOME -> R.string.tab_home
-    Tab.CHAT -> R.string.tab_chat
+    Tab.ACTIVITY -> R.string.tab_activity
+    Tab.COUDROP -> R.string.tab_coudrop
     Tab.SETTINGS -> R.string.tab_settings
 }
 
 /**
- * The floating bar: a refined Apple-inspired pill with Home, Chat, and Settings tabs.
- * Smooth animated selection pill, crisp icon/label alignment, and comfortable 48dp touch targets.
- * Labels are always shown; the active tab has a subtle elevated pill behind it.
- * [alert] puts the approval amber dot on Home when a request is waiting.
+ * Refined docked Apple iOS-style tab bar: crisp 0.8 dp top hairline separator, clean icon + label
+ * alignment across Home, Activity, CouDrop, and Settings, zero heavy capsule shadows, and 48 dp+ targets.
+ * [alert] puts an understated amber dot on Home when a biometric approval is pending.
  */
 @Composable
 fun BottomBar(tabs: List<Tab>, selected: Tab?, onSelect: (Tab) -> Unit, alert: Boolean, modifier: Modifier = Modifier) {
@@ -68,79 +63,68 @@ fun BottomBar(tabs: List<Tab>, selected: Tab?, onSelect: (Tab) -> Unit, alert: B
     val homeAlert = stringResource(R.string.tab_home_alert)
     val reduced = reducedMotion()
 
-    Row(
-        // At least 64 dp, taller when the font is large, so labels are never cut.
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .height(IntrinsicSize.Min).heightIn(min = 64.dp)
-            .shadow(elevation = if (t.isDark) 12.dp else 8.dp, shape = CircleShape, spotColor = Color.Black.copy(alpha = 0.25f))
-            .clip(CircleShape)
-            .background(t.panel.c())
-            .border(1.dp, t.line.c(), CircleShape)
-            .padding(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        for (tab in tabs) {
-            val on = tab == selected
-            val label = stringResource(tab.label())
+    Column(modifier = modifier.fillMaxWidth().background(t.hero.c())) {
+        Box(Modifier.fillMaxWidth().height(0.8.dp).background(t.line.c()))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min).heightIn(min = 64.dp)
+                .padding(horizontal = BarFit.BAR_SIDE_MARGIN_DP.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (tab in tabs) {
+                val on = tab == selected
+                val label = stringResource(tab.label())
+                val tintTarget = if (on) t.accent.c() else t.textDim.c()
+                val iconTint by animateColorAsState(
+                    targetValue = tintTarget,
+                    animationSpec = if (reduced) tween(0) else tween(160),
+                    label = "tab_icon",
+                )
+                val labelTint by animateColorAsState(
+                    targetValue = tintTarget,
+                    animationSpec = if (reduced) tween(0) else tween(160),
+                    label = "tab_label",
+                )
 
-            val tabBg by animateColorAsState(
-                targetValue = if (on) t.panel2.c() else Color.Transparent,
-                animationSpec = if (reduced) tween(0) else spring(stiffness = Spring.StiffnessMediumLow),
-                label = "tab_bg",
-            )
-            val iconTint by animateColorAsState(
-                targetValue = if (on) t.text.c() else t.textDim.c(),
-                animationSpec = if (reduced) tween(0) else tween(180),
-                label = "tab_icon",
-            )
-            val labelTint by animateColorAsState(
-                targetValue = if (on) t.text.c() else t.textDim.c(),
-                animationSpec = if (reduced) tween(0) else tween(180),
-                label = "tab_label",
-            )
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .heightIn(min = Spacing.MIN_TOUCH.dp)
-                    .clip(CircleShape)
-                    .background(tabBg)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(tab) })
-                    .semantics { contentDescription = SpokenLabels.tab(label, alert && tab == Tab.HOME, homeAlert) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = BarFit.ITEM_SIDE_PADDING_DP.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = Spacing.MIN_TOUCH.dp)
+                        .selectable(selected = on, role = Role.Tab, onClick = { onSelect(tab) })
+                        .semantics { contentDescription = SpokenLabels.tab(label, alert && tab == Tab.HOME, homeAlert) },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    CoucouIcon(tab.icon(), tint = iconTint, size = 22.dp)
-                    Text(
-                        label,
-                        style = TypeScale.LABEL.style(labelTint).copy(
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            letterSpacing = 0.2.sp,
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-
-                if (alert && tab == Tab.HOME) {
-                    val amber = MochiConst.STATES[BotState.APPROVAL]?.color?.let(::rgbColor) ?: Color(0xFFF5A524)
-                    Box(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(start = 22.dp, top = 4.dp)
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(amber)
-                            .border(1.5.dp, t.panel.c(), CircleShape),
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = BarFit.ITEM_SIDE_PADDING_DP.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            CoucouIcon(tab.icon(), tint = iconTint, size = 22.dp)
+                            if (alert && tab == Tab.HOME) {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(t.warning.c())
+                                        .border(1.2.dp, t.hero.c(), CircleShape),
+                                )
+                            }
+                        }
+                        Text(
+                            label,
+                            style = TypeScale.LABEL.style(labelTint).copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                                letterSpacing = 0.1.sp,
+                            ),
+                            maxLines = 1, softWrap = false,
+                        )
+                    }
                 }
             }
         }

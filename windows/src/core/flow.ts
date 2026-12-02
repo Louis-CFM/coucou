@@ -204,6 +204,78 @@ export interface VoiceView {
 
 export type VoiceOutput = "system" | "elevenlabs" | "off";
 
+export type VoiceProviderId = "local" | "claude" | "codex";
+export type VoiceToolSupport = "supported" | "unsupported" | "unknown";
+export type VoiceReadinessState =
+  | "ready"
+  | "connecting"
+  | "loading"
+  | "unavailable"
+  | "missing_auth"
+  | "model_missing"
+  | "unsupported";
+
+export interface VoiceProviderCapabilities {
+  streaming: boolean;
+  toolCalling: VoiceToolSupport;
+  builtInWebSearch: boolean;
+  vision: boolean;
+  thinkingControl: boolean;
+}
+
+export interface VoiceModelInfo {
+  id: string;
+  label: string;
+  runtime: string;
+  isCloudBacked: boolean;
+  toolSupport: VoiceToolSupport;
+  loaded?: boolean | null;
+  thinkingCapable?: boolean | null;
+  contextWindow?: number | null;
+  parameterSize?: string | null;
+  sizeBytes?: number | null;
+}
+
+export interface VoiceReadiness {
+  provider: VoiceProviderId;
+  state: VoiceReadinessState;
+  canActivate: boolean;
+  summary: string;
+  detail?: string | null;
+  runtime?: string | null;
+  runtimeName?: string | null;
+  runtimeUrl?: string | null;
+  model: string;
+  loopback?: boolean | null;
+  isCloudBacked: boolean;
+  latencyMs?: number | null;
+  capabilities: VoiceProviderCapabilities;
+  models: VoiceModelInfo[];
+}
+
+export interface VoiceStatus {
+  listening: boolean;
+  wanted: boolean;
+  speechReady: boolean;
+  mic: string;
+  hasClaudeKey: boolean;
+  readiness: VoiceReadiness;
+}
+
+export interface VoiceCapabilityDiagnostics {
+  pythonPath: string | null;
+  pythonFound: boolean;
+  nodePath?: string | null;
+  nodeFound?: boolean;
+  codexCliFound: boolean;
+  browserSidecarScript: string | null;
+  browserEngine?: string | null;
+  desktopSidecarScript: string | null;
+  nativeDesktopReady?: boolean;
+  browserSidecarDepsReady?: boolean;
+  desktopSidecarDepsReady?: boolean;
+}
+
 export const FlowBridge = {
   status: () => call<FlowStatus>("flow_status"),
   /** The Coucou window is on screen (shown, not minimised); `hub-visible` tells when it changes. */
@@ -245,6 +317,14 @@ export const FlowBridge = {
   voiceDone: (id: number) => call<void>("voice_done", { id, text: null }),
   /** speech-dispatcher or espeak-ng, where the webview has no voice. */
   sayNative: (text: string, lang: string | null) => call<boolean>("voice_say_native", { text, lang }),
+  voiceStatus: (live = true) => call<VoiceStatus>("voice_status", { live }),
+  voiceTestConnection: () => call<VoiceStatus>("voice_test_connection"),
+  voiceLocalModels: () => callOrThrow<VoiceModelInfo[]>("voice_local_models"),
+  voiceCancel: () => call<void>("voice_cancel"),
+  voiceEmergencyStop: () => call<void>("voice_emergency_stop"),
+  voiceCapabilitiesDiagnostics: () => call<VoiceCapabilityDiagnostics>("voice_capabilities_diagnostics"),
+  voiceRevokeFullPcAccess: () => call<{ revoked: boolean; enabled: boolean }>("voice_revoke_full_pc_access"),
+  voiceFullPcAudit: () => call<Array<{ timestampMs: number; action: string; target: string; allowed: boolean; category: string; detail: string }>>("voice_full_pc_audit"),
 };
 
 /** One colour per person in a call: you first, then the others. */

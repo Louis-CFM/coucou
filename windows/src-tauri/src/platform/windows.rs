@@ -47,9 +47,10 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumChildWindows, EnumWindows, GetClassNameW, GetCursorPos,
     GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId,
     IsIconic, IsWindow, IsWindowVisible, MessageBoxW, SetForegroundWindow, SetWindowLongPtrW,
-    ShowWindow, GWL_EXSTYLE, GW_OWNER, IDYES, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
-    MB_YESNO, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW,
+    SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_OWNER, HWND_TOPMOST, IDYES, MB_ICONERROR, MB_OK,
+    MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE, SW_SHOWNORMAL,
+    WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 use super::LocalTime;
@@ -493,7 +494,18 @@ pub fn make_non_activating(win: &WebviewWindow) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let want = overlay_bits(ex | WS_EX_NOACTIVATE.0 as isize);
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+        if want != ex {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
     }
 }
 
@@ -507,7 +519,18 @@ pub fn set_activating(win: &WebviewWindow, activating: bool) {
         } else {
             ex | WS_EX_NOACTIVATE.0 as isize
         });
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+        if want != ex {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
     }
 }
 
@@ -517,20 +540,63 @@ fn overlay_bits(ex: isize) -> isize {
     (ex | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize)
 }
 
-/// Click-through on or off. The windowing layer rebuilds the extended style
-/// from its own flags when it does this, dropping the overlay bits, so they are
-/// put back right after, queued on the UI thread behind that change (the cursor
-/// polls call this from their own threads).
+/// Toggle `WS_EX_TRANSPARENT | WS_EX_LAYERED` directly via Win32 on the UI
+/// thread instead of `win.set_ignore_cursor_events`, because Tao's
+/// `WindowState::apply_diff` rewrites `GWL_EXSTYLE` without `WS_EX_TOOLWINDOW`
+/// (briefly exposing `WS_EX_APPWINDOW` and risking `SW_SHOW` focus changes).
 pub fn set_click_through(win: &WebviewWindow, ignore: bool) {
-    let _ = win.set_ignore_cursor_events(ignore);
     let w = win.clone();
     let _ = win.run_on_main_thread(move || {
         let Some(hwnd) = hwnd_of(&w) else { return };
         unsafe {
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            let want = overlay_bits(ex);
+            let passthrough = (WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0) as isize;
+            let want = overlay_bits(if ignore {
+                ex | passthrough
+            } else {
+                ex & !passthrough
+            });
             if want != ex {
                 SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+        }
+    });
+}
+
+/// Shows or hides an overlay window without stealing focus or clearing tool-window
+/// flags (`ShowWindow(SW_SHOWNOACTIVATE)` / `SW_HIDE`).
+pub fn set_overlay_visible(win: &WebviewWindow, visible: bool) {
+    let w = win.clone();
+    let _ = win.run_on_main_thread(move || {
+        let Some(hwnd) = hwnd_of(&w) else { return };
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let want = overlay_bits(ex | WS_EX_NOACTIVATE.0 as isize);
+            if want != ex {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+            }
+            if visible {
+                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            } else {
+                let _ = ShowWindow(hwnd, SW_HIDE);
             }
         }
     });
@@ -1019,6 +1085,7 @@ pub fn desktop_mode() -> super::DesktopMode {
 /// is created without a taskbar button).
 pub fn prepare_desktop_window(win: &WebviewWindow, _mode: super::DesktopMode) -> bool {
     make_non_activating(win);
+    set_click_through(win, true);
     true
 }
 
@@ -1042,7 +1109,7 @@ pub fn layer_display(_island: &WebviewWindow, _mochi: &WebviewWindow) -> Option<
 
 pub fn prepare_pill_window(win: &WebviewWindow, _mode: super::DesktopMode) -> bool {
     make_non_activating(win);
-    let _ = win.set_ignore_cursor_events(true);
+    set_click_through(win, true);
     true
 }
 

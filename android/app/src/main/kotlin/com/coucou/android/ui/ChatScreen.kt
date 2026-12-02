@@ -17,16 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import com.coucou.android.core.IconKind
-import com.coucou.android.core.Spacing
-import com.coucou.android.core.TypeScale
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,13 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,13 +36,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -67,20 +58,23 @@ import com.coucou.android.R
 import com.coucou.android.app.AppModel
 import com.coucou.android.core.ChatMessage
 import com.coucou.android.core.ChatReasons
-import com.coucou.android.core.ChatTab
-import com.coucou.android.core.ChatTabState
-import com.coucou.android.core.Screen
-import com.coucou.android.core.ShareDraft
-import com.coucou.android.mochi.BotState
-import com.coucou.android.mochi.MochiEngine
-import com.coucou.android.mochi.MochiView
 import com.coucou.android.core.ChatRole
 import com.coucou.android.core.ChatSession
 import com.coucou.android.core.ChatStatus
+import com.coucou.android.core.ChatTab
+import com.coucou.android.core.ChatTabState
+import com.coucou.android.core.IconKind
 import com.coucou.android.core.MarkdownLite
 import com.coucou.android.core.MdBlock
 import com.coucou.android.core.MdSpan
+import com.coucou.android.core.Screen
+import com.coucou.android.core.ShareDraft
+import com.coucou.android.core.Spacing
+import com.coucou.android.core.TypeScale
 import com.coucou.android.link.Protocol
+import com.coucou.android.mochi.BotState
+import com.coucou.android.mochi.MochiEngine
+import com.coucou.android.mochi.MochiView
 
 /** The words for a code the computer (or this app) gives when an answer did not complete. */
 @Composable
@@ -152,15 +146,21 @@ private fun ChatEmpty(state: ChatTabState, onHome: () -> Unit, onSettings: () ->
  * your messages on the right, responses formatted in clean Markdown on the left, and smooth typing pulse.
  */
 @Composable
-fun ChatScreen(model: AppModel, onHome: () -> Unit, onSettings: () -> Unit) {
+fun ChatScreen(
+    model: AppModel,
+    onHome: () -> Unit,
+    onSettings: () -> Unit,
+    onOpenVoice: () -> Unit = {},
+) {
+    val t = tokens()
     var text by rememberSaveable { mutableStateOf("") }
     var refusal by remember { mutableStateOf<ChatSession.Refusal?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var modelPickerOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val messages = model.chatMessages
 
     LaunchedEffect(Unit) { model.chatRefreshModels() }
-    // Follow the answer as it grows.
     val lastLength = messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(messages.size, lastLength) {
         if (messages.isNotEmpty()) listState.scrollToItem(messages.size - 1)
@@ -181,83 +181,115 @@ fun ChatScreen(model: AppModel, onHome: () -> Unit, onSettings: () -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) {
-        ScreenTitle(
-            stringResource(R.string.chat_title), null,
-            trailing = {
-                if (messages.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.chat_clear),
-                        Modifier
-                            .heightIn(min = Spacing.MIN_TOUCH.dp)
-                            .clickable(role = Role.Button) { confirmClear = true }
-                            .padding(horizontal = 12.dp, vertical = 14.dp),
-                        style = TypeScale.LABEL.style(tokens().textDim.c()).copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
-                    )
-                }
-            },
-        )
+    Box(Modifier.fillMaxSize().background(t.bg.c())) {
+        Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) {
+            ScreenTitle(
+                stringResource(R.string.chat_title),
+                onBack = onHome,
+                trailing = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (messages.isNotEmpty()) {
+                            HeaderIconButton(
+                                icon = IconKind.TRASH,
+                                description = stringResource(R.string.chat_clear),
+                                onClick = { confirmClear = true },
+                                tint = t.danger.c(),
+                            )
+                        }
+                        HeaderIconButton(
+                            icon = IconKind.MIC,
+                            description = stringResource(R.string.home_voice_cta),
+                            onClick = onOpenVoice,
+                            tint = t.accent.c(),
+                            enabled = model.chatAvailable,
+                        )
+                    }
+                },
+            )
 
-        // API Key security note chip
-        Row(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
             Text(
                 stringResource(R.string.chat_note),
-                style = TypeScale.SECONDARY.style(tokens().textDim.c()),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                style = TypeScale.SECONDARY.style(t.textDim.c()),
+            )
+
+            if (!model.chatAvailable) {
+                Panel(Modifier.padding(vertical = 4.dp)) {
+                    Column(Modifier.padding(Gutter), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(chatStateTitle(tabState)), style = TypeScale.HEADLINE.style(t.text.c()))
+                        Text(stringResource(chatStateBody(tabState)), style = TypeScale.SECONDARY.style(t.textDim.c()))
+                    }
+                }
+            }
+
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (messages.isEmpty()) {
+                    Text(
+                        stringResource(R.string.chat_empty),
+                        Modifier.align(Alignment.Center).padding(Gutter),
+                        style = TypeScale.BODY.style(t.textDim.c()).copy(textAlign = TextAlign.Center),
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(messages, key = { it.id }) { m -> Bubble(m) }
+                    }
+                }
+            }
+
+            Composer(
+                model,
+                text,
+                refusal,
+                onText = { text = it; refusal = null },
+                onPickModel = { modelPickerOpen = true },
+                onSend = {
+                    val r = model.chatSend(text)
+                    if (r == null) { text = ""; refusal = null } else refusal = r
+                },
             )
         }
 
-        if (!model.chatAvailable) {
-            Panel(Modifier.padding(vertical = 4.dp)) {
-                Column(Modifier.padding(Gutter), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(chatStateTitle(tabState)), style = TypeScale.HEADLINE.style(tokens().text.c()))
-                    Text(stringResource(chatStateBody(tabState)), style = TypeScale.SECONDARY.style(tokens().textDim.c()))
+        if (confirmClear) {
+            BottomSheetHost(onDismiss = { confirmClear = false }, announce = stringResource(R.string.chat_clear_title)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.chat_clear_title), style = TypeScale.TITLE.style(t.heroText.c()))
+                    Text(stringResource(R.string.chat_clear_body), style = TypeScale.BODY.style(t.heroTextDim.c()))
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PillButton(stringResource(R.string.action_cancel), { confirmClear = false }, Modifier.weight(1f), PillKind.SECONDARY, onDark = true)
+                        PillButton(stringResource(R.string.chat_clear), { confirmClear = false; model.chatClear() }, Modifier.weight(1f), PillKind.DANGER, onDark = true)
+                    }
                 }
             }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (messages.isEmpty()) {
-                Text(
-                    stringResource(R.string.chat_empty), Modifier.align(Alignment.Center).padding(Gutter),
-                    style = TypeScale.BODY.style(tokens().textDim.c()).copy(textAlign = TextAlign.Center),
-                )
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(messages, key = { it.id }) { m -> Bubble(m) }
+        if (modelPickerOpen) {
+            BottomSheetHost(onDismiss = { modelPickerOpen = false }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (m in model.chatModels) {
+                        val picked = m.id == model.chatModel
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = Spacing.MIN_TOUCH.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (picked) t.heroButton.c() else androidx.compose.ui.graphics.Color.Transparent)
+                                .clickable(role = Role.Button) { model.chatSelect(m.id); modelPickerOpen = false }
+                                .semantics { selected = picked }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(m.label, Modifier.weight(1f), style = TypeScale.BODY.style(t.heroText.c()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (picked) CoucouIcon(IconKind.CHECK, tint = t.accent.c(), size = 18.dp)
+                        }
+                    }
                 }
             }
         }
-
-        Composer(
-            model, text, refusal,
-            onText = { text = it; refusal = null },
-            onSend = {
-                val r = model.chatSend(text)
-                if (r == null) { text = ""; refusal = null } else refusal = r
-            },
-        )
-    }
-
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.chat_clear_title)) },
-            text = { Text(stringResource(R.string.chat_clear_body)) },
-            confirmButton = {
-                TextButton(onClick = { confirmClear = false; model.chatClear() }) {
-                    Text(stringResource(R.string.chat_clear), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
     }
 }
 
@@ -346,35 +378,40 @@ private fun styled(spans: List<MdSpan>, codeBackground: androidx.compose.ui.grap
 }
 
 @Composable
-private fun Composer(model: AppModel, text: String, refusal: ChatSession.Refusal?, onText: (String) -> Unit, onSend: () -> Unit) {
+private fun Composer(
+    model: AppModel,
+    text: String,
+    refusal: ChatSession.Refusal?,
+    onText: (String) -> Unit,
+    onPickModel: () -> Unit,
+    onSend: () -> Unit,
+) {
     val limit = Protocol.CHAT_MAX_TEXT
     val length = text.trim().length
     val t = tokens()
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ModelChip(model)
+        ModelChip(model, onPickModel)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = text, onValueChange = { onText(it.take(limit + 200)) }, modifier = Modifier.weight(1f),
-                placeholder = { Text(stringResource(R.string.chat_placeholder), color = t.textFaint.c()) },
-                maxLines = 4, shape = RoundedCornerShape(24.dp), enabled = model.chatAvailable,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = t.panel.c(), unfocusedContainerColor = t.panel.c(), disabledContainerColor = t.panel.c(),
-                    focusedBorderColor = t.textDim.c(), unfocusedBorderColor = t.line.c(), disabledBorderColor = t.line.c(),
-                    focusedTextColor = t.text.c(), unfocusedTextColor = t.text.c(), cursorColor = t.text.c(),
-                ),
+            CoucouTextField(
+                value = text,
+                onValueChange = { if (model.chatAvailable) onText(it.take(limit + 200)) },
+                placeholder = stringResource(R.string.chat_placeholder),
+                modifier = Modifier.weight(1f),
+                singleLine = false,
+                maxLines = 4,
             )
             if (model.chatBusy) {
-                PillButton(stringResource(R.string.chat_stop), { model.chatCancel() }, Modifier.height(56.dp))
+                PillButton(stringResource(R.string.chat_stop), { model.chatCancel() }, Modifier.height(52.dp))
             } else {
                 val canSend = model.chatAvailable && length in 1..limit
                 val send = stringResource(R.string.chat_send)
                 Box(
-                    Modifier.alpha(if (canSend) 1f else 0.35f).size(56.dp).clip(CircleShape).background(t.primaryButton.c())
+                    Modifier.alpha(if (canSend) 1f else 0.35f).size(Spacing.MIN_TOUCH.dp).clip(CircleShape).background(t.accent.c())
                         .clickable(enabled = model.chatAvailable && length in 1..limit, role = Role.Button, onClick = onSend)
                         .semantics { contentDescription = send },
                     contentAlignment = Alignment.Center,
-                ) { CoucouIcon(IconKind.SEND, tint = t.onPrimaryButton.c(), size = 22.dp) }
+                ) { CoucouIcon(IconKind.SEND, tint = t.onAccent.c(), size = 20.dp) }
             }
         }
         val note = when {
@@ -386,39 +423,28 @@ private fun Composer(model: AppModel, text: String, refusal: ChatSession.Refusal
         }
         if (note != null) Text(note, style = TypeScale.SECONDARY.style(t.danger.c()))
         else if (length > limit * 9 / 10) {
-            Text(stringResource(R.string.chat_count, length, limit), style = TypeScale.SECONDARY.style(t.textDim.c()))
+            Text(stringResource(R.string.chat_count, length, limit), style = TypeScale.SECONDARY.style(t.textDim.c()).tnum())
         }
     }
 }
 
-/** The model above the box: Apple-style capsule selector. */
+/** Apple-style capsule model selector opening a clean sheet. */
 @Composable
-private fun ModelChip(model: AppModel) {
-    var open by remember { mutableStateOf(false) }
+private fun ModelChip(model: AppModel, onOpen: () -> Unit) {
     val models = model.chatModels
     val current = models.firstOrNull { it.id == model.chatModel }
     val t = tokens()
-    Box {
-        Row(
-            Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clip(CircleShape).background(t.panel2.c())
-                .clickable(enabled = models.size > 1, role = Role.Button) { open = true }.padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.chat_model, current?.label ?: "—"),
-                style = TypeScale.LABEL.style(t.text.c()).copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (models.size > 1) CoucouIcon(IconKind.CHEVRON, tint = t.textDim.c(), size = 16.dp, modifier = Modifier.rotate(90f), mirror = false)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (m in models) {
-                DropdownMenuItem(
-                    text = { Text(m.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    onClick = { model.chatSelect(m.id); open = false },
-                )
-            }
-        }
+    Row(
+        Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clip(CircleShape).background(t.panel2.c())
+            .clickable(enabled = models.size > 1, role = Role.Button, onClick = onOpen).padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.chat_model, current?.label ?: "—"),
+            style = TypeScale.LABEL.style(t.text.c()).copy(fontWeight = FontWeight.Medium),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (models.size > 1) CoucouIcon(IconKind.CHEVRON, tint = t.textDim.c(), size = 16.dp, modifier = Modifier.rotate(90f), mirror = false)
     }
 }

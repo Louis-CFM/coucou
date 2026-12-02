@@ -345,4 +345,166 @@ class CoudropReliabilityTest {
         assertEquals(0, outbox.pendingCount())
         assertEquals(listOf("done:tx_gate:sha1"), delivered.toList())
     }
+
+    @Test
+    fun multiFileWireOffersPreserveDistinctIdsAndBatchMetadata() {
+        val names = listOf("document.pdf", "image.png", "video.mp4", "archive.zip", "notes.txt")
+        val sizes = listOf(1024L, 0L, 4_194_304L, 256_000L, 42L)
+        val batchId = "batch_android_5"
+
+        val encodedOffers = names.mapIndexed { idx, name ->
+            JSONObject(
+                Wire.encode(
+                    ClientMsg.DropOffer(
+                        transferId = "drop_tx_${idx + 1}",
+                        name = name,
+                        size = sizes[idx],
+                        sha256 = "",
+                        mimeType = "application/octet-stream",
+                        protocolVersion = 2,
+                        dataPort = 47822,
+                        token = "tok_$idx",
+                        batchId = batchId,
+                        batchIndex = idx + 1,
+                        batchTotal = names.size,
+                    ),
+                ),
+            )
+        }
+
+        assertEquals(5, encodedOffers.size)
+        val seenIds = encodedOffers.map { it.getString("transferId") }.toSet()
+        assertEquals(5, seenIds.size)
+        encodedOffers.forEachIndexed { idx, obj ->
+            assertEquals(names[idx], obj.getString("name"))
+            assertEquals(sizes[idx], obj.getLong("size"))
+            assertEquals(batchId, obj.getString("batchId"))
+            assertEquals(idx + 1, obj.getInt("batchIndex"))
+            assertEquals(5, obj.getInt("batchTotal"))
+
+            val serverDecoded = Wire.decodeServer(obj.toString()) as? ServerMsg.DropOffer
+            assertNotNull(serverDecoded)
+            assertEquals("drop_tx_${idx + 1}", serverDecoded?.transferId)
+            assertEquals(batchId, serverDecoded?.batchId)
+            assertEquals(idx + 1, serverDecoded?.batchIndex)
+            assertEquals(5, serverDecoded?.batchTotal)
+        }
+    }
+
+    @Test
+    fun coordinatorPreRegistersQueuedBatchAndIsolatesSingleCancelOrFailure() {
+        val coord = TransferCoordinator()
+        val ids = (1..25).map { "batch_tx_$it" }
+
+        // Pre-register all 25 items as QUEUED upfront
+        ids.forEachIndexed { idx, id ->
+            val prev = coord.registerIfAbsent(
+                TransferEntry(
+                    id = id,
+                    direction = TransferDirection.OUTGOING,
+                    owner = TransferOwner.SENDER,
+                    name = if (idx == 0) "photo.jpg" else if (idx == 1) "photo.jpg" else "item_$idx.dat",
+                    size = if (idx == 4) 0L else (idx + 1) * 1024L,
+                    phase = TransferPhase.QUEUED,
+                    sourceKey = "content://media/external/file/$idx",
+                ),
+            )
+            assertNull("Each queued batch file must register cleanly ($id)", prev)
+        }
+
+        // Duplicate submission of one active URI blocked, while different URIs stay unblocked
+        assertTrue(coord.isDuplicateActiveSource("content://media/external/file/0"))
+        assertFalse(coord.isDuplicateActiveSource("content://media/external/file/999"))
+
+        // Cancel item 2 while queued, fail item 3, complete all remaining items
+        assertTrue(coord.transition(ids[1], TransferPhase.CANCELLED, reason = "user_cancelled"))
+        assertTrue(coord.transition(ids[2], TransferPhase.INITIALIZING))
+        assertTrue(coord.transition(ids[2], TransferPhase.FAILED, reason = "insufficient_storage"))
+
+        ids.forEachIndexed { idx, id ->
+            if (idx == 1 || idx == 2) return@forEachIndexed
+            assertTrue(coord.transition(id, TransferPhase.INITIALIZING))
+            assertTrue(coord.transition(id, TransferPhase.CONNECTING))
+            assertTrue(coord.transition(id, TransferPhase.TRANSFERRING))
+            assertTrue(coord.transition(id, TransferPhase.VERIFYING))
+            assertTrue(coord.transition(id, TransferPhase.COMPLETED, sha256 = "sha_$idx"))
+        }
+
+        assertEquals(TransferPhase.CANCELLED, coord.get(ids[1])?.phase)
+        assertEquals(TransferPhase.FAILED, coord.get(ids[2])?.phase)
+        for (idx in ids.indices) {
+            if (idx != 1 && idx != 2) {
+                assertEquals(TransferPhase.COMPLETED, coord.get(ids[idx])?.phase)
+                assertTrue(coord.isCompleted(ids[idx]))
+            }
+        }
+        // After terminal completion, the exact same URI can be resent in a consecutive batch
+        Thread.sleep(5)
+        assertFalse(coord.isDuplicateActiveSource("content://media/external/file/0", nowMs = System.currentTimeMillis() + 5_000L))
+    }
+
+    @Test
+    fun dropOutboxAndHistoryPreserveAllFilesAcrossFiveAndTwentyFiveItemBatches() {
+        val dir = createTempDirectory("coudrop_mf_hist").toFile()
+        try {
+            val store = CoudropHistoryStore(dir)
+            val names = List(25) { i ->
+                when (i % 5) {
+                    0 -> "document.pdf"
+                    1 -> "image.png"
+                    2 -> "video.mp4"
+                    3 -> "archive.zip"
+                    else -> "notes.txt"
+                }
+            }
+            names.forEachIndexed { idx, fname ->
+                store.addRecord(
+                    CoudropRecord(
+                        id = "mf_hist_$idx",
+                        name = fname,
+                        size = if (idx == 4) 0L else (idx + 1) * 512L,
+                        direction = TransferDirection.OUTGOING,
+                        status = TransferStatus.COMPLETED,
+                        timestampMs = 1_700_000_000_000L + idx,
+                        sha256 = "sha256_$idx",
+                    ),
+                )
+            }
+
+            val saved = store.getHistory()
+            assertEquals(25, saved.size)
+            val uniqueSavedIds = saved.map { it.id }.toSet()
+            assertEquals(25, uniqueSavedIds.size)
+
+            // Outbox delivers all 5 control acknowledgements in submission order
+            val delivered = CopyOnWriteArrayList<String>()
+            val mockLink = object : DesktopLink {
+                override val approvals = ApprovalBook(clockMs = { 0L })
+                override fun start() {}
+                override fun checkNow() {}
+                override fun retryNow() {}
+                override fun decide(fingerprint: String, allow: Boolean) = false
+                override fun answer(fingerprint: String, picks: List<List<String>>) = false
+                override fun getDiff(pillId: String, fileId: Long) = false
+                override fun chatModels() {}
+                override fun chatSend(id: String, model: String, text: String) = false
+                override fun chatCancel(id: String) {}
+                override fun chatReset() {}
+                override fun dropDone(transferId: String, sha256: String): Boolean =
+                    delivered.add("$transferId:$sha256")
+                override fun stop() {}
+            }
+
+            val outbox = DropControlOutbox()
+            for (i in 1..5) {
+                assertFalse(outbox.sendOrQueue("done:tx_$i", null) { it.dropDone("tx_$i", "h_$i") })
+            }
+            assertEquals(5, outbox.pendingCount())
+            assertEquals(5, outbox.flush(mockLink))
+            assertEquals(0, outbox.pendingCount())
+            assertEquals(listOf("tx_1:h_1", "tx_2:h_2", "tx_3:h_3", "tx_4:h_4", "tx_5:h_5"), delivered.toList())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

@@ -146,6 +146,7 @@ export const SETTINGS_ENTRIES: SettingsSearchEntry[] = [
   { id: "phone.android", page: "phone", title: "phone.title", terms: ["phone.status", "phone.pairing", "phone.approvals"] },
   { id: "coudrop.transfer", page: "coudrop", title: "Coudrop", terms: ["coudrop", "drop", "quick share", "file transfer", "send files", "downloads", "peer to peer", "airdrop"] },
   { id: "voice.wake", page: "voice", title: "«\u202FOK Coucou\u202F» — voice wake word", terms: ["Enable voice command", "Request permissions"] },
+  { id: "voice.agent", page: "voice", title: "AI agent", terms: ["Local", "Claude", "Codex", "Ollama", "LM Studio", "Capabilities", "Workspace", "Full PC Access", "Computer access", "Drives", "Documents", "Revoke"] },
   { id: "voice.language", page: "voice", title: "Language", terms: ["voice.listen-language", "voice.language"] },
   { id: "voice.tts", page: "voice", title: "voice.tts-engine", terms: ["voice.tts-gender", "voice.tts-test"] },
   { id: "voice.history", page: "voice", title: "voice.history-title", terms: [] },

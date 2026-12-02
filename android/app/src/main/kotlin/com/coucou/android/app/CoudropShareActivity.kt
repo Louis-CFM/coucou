@@ -65,13 +65,13 @@ class CoudropShareActivity : Activity() {
         }
 
         if (uris.isEmpty()) {
-            Toast.makeText(this, "No files selected to share", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(com.coucou.android.R.string.coudrop_share_empty), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
 
         if (model.mode != Mode.PAIRED) {
-            Toast.makeText(this, "Pair your computer first.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(com.coucou.android.R.string.coudrop_share_pair_first), Toast.LENGTH_LONG).show()
             val mainIntent = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             startActivity(mainIntent)
@@ -93,15 +93,16 @@ class CoudropShareActivity : Activity() {
         }
 
         model.coudropManager.sendUris(uris)
+        model.offerCoudropOpen()
+        val computer = model.desktopName ?: getString(com.coucou.android.R.string.app_name)
         val toastText = if (wasConnected) {
-            "Sending to ${model.desktopName ?: "computer"}..."
+            getString(com.coucou.android.R.string.coudrop_share_sending, computer)
         } else {
-            "Connecting to ${model.desktopName ?: "computer"} to send..."
+            getString(com.coucou.android.R.string.coudrop_share_connecting, computer)
         }
         Toast.makeText(this, toastText, Toast.LENGTH_SHORT).show()
 
         val mainIntent = Intent(this, MainActivity::class.java)
-            .putExtra("screen", "coudrop")
             .addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or

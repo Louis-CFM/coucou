@@ -760,6 +760,11 @@ impl Hub {
         self.inner.lock().unwrap().subs.retain(|s| s.id != id);
     }
 
+    /// Sends one protocol JSON line to every connected Phone Link subscriber.
+    pub fn broadcast_line(&self, line: &str) {
+        broadcast(&mut self.inner.lock().unwrap(), line);
+    }
+
     /// The access key was rotated: phones that negotiated `relay` are told the new one, inside the authenticated
     /// channel, so they follow without scanning again. Returns how many were told.
     pub fn send_relay_access(&self, access: &str) -> usize {

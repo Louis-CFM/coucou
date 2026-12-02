@@ -574,10 +574,15 @@ function handleHook(island: Island, payload: HookPayload) {
     }
 
     case "Interrupt":
-      // Codex: the user stopped the turn. Back to idle, nothing to celebrate.
+      // Codex: the user stopped the turn. Back to idle; transient coucou-voice pill cleans up.
       supersedeStop();
-      State.updateTask(agentId, "idle");
-      State.setPillBadge(agentId, null);
+      if (validAgent === "coucou-voice") {
+        if (State.mode !== "expanded") restoreAlertFocus();
+        State.removeTask(agentId);
+      } else {
+        State.updateTask(agentId, "idle");
+        State.setPillBadge(agentId, null);
+      }
       break;
 
     case "StopFailure":
@@ -586,6 +591,17 @@ function handleHook(island: Island, payload: HookPayload) {
       Sound.play("error");
       if (showsAlert(agentId, focused)) surface("error", true);
       else State.setPillBadge(agentId, "error");
+      if (validAgent === "coucou-voice") {
+        cancelStopTimer(agentId);
+        stopTimers.set(
+          agentId,
+          window.setTimeout(() => {
+            stopTimers.delete(agentId);
+            if (State.mode !== "expanded") restoreAlertFocus();
+            State.removeTask(agentId);
+          }, 5200),
+        );
+      }
       break;
 
     case "SessionEnd":
@@ -618,7 +634,7 @@ function handleHook(island: Island, payload: HookPayload) {
       // CLI, Muse Code, and Antigravity's commands when that is turned on — same
       // as the Mac) get a card. Anyone else's request is declined at once, so the
       // agent asks in its own terminal.
-      if (isExternalAgent && !takesCard(validAgent, payload.coucou_kind)) {
+      if (isExternalAgent && payload.coucou_kind !== "coucou_voice_approval" && !takesCard(validAgent, payload.coucou_kind)) {
         if (payload.request_id) void Bridge.approvalDecline(payload.request_id);
         break;
       }

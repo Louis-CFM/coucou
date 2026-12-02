@@ -162,6 +162,17 @@ class CoudropManager(
         if (uris.isEmpty()) return
         sender.sendUris(
             uris = uris,
+            onQueued = { record ->
+                val state = ActiveTransferUiState(
+                    record = record,
+                    progress = 0f,
+                    speedMBps = 0.0,
+                    isPaused = false,
+                )
+                activeMap[record.id] = state
+                _activeTransfers.value = HashMap(activeMap)
+                syncForegroundService()
+            },
             onProgress = { record, progress, speed ->
                 val coordEntry = coordinator.get(record.id)
                 if (coordEntry?.phase?.isTerminal == true) return@sendUris
@@ -258,6 +269,12 @@ class CoudropManager(
     fun pauseAllActive() {
         for (id in activeMap.keys.toList()) {
             pause(id)
+        }
+    }
+
+    fun cancelAllActive() {
+        for (id in activeMap.keys.toList()) {
+            cancel(id)
         }
     }
 

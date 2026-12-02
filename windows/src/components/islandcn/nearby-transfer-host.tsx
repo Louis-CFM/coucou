@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { IslandProvider } from "../../lib/island/index";
 import { NearbyTransferActivity } from "./nearby-transfer-activity";
+import { Bridge } from "../../core/bridge";
 import {
   type ActiveNearbyTransfer,
   cancelTransfer,
@@ -73,13 +74,17 @@ export const NearbyTransferView = React.memo(function NearbyTransferView({ trans
     status: transfer.status,
   });
 
+  const isBatch = typeof transfer.batchTotal === "number" && transfer.batchTotal > 1;
   const accent = paused ? islandAccent.orange : done ? islandAccent.green : islandAccent.blue;
   const speedText = !done && !paused && transfer.speedBytesPerSec ? formatSpeed(transfer.speedBytesPerSec) : "";
   const etaText = !done && !paused && transfer.timeRemainingSeconds ? formatEta(transfer.timeRemainingSeconds) : "";
 
   // ── 1. Completed State (Single Authoritative Success Presentation) ──────────
   if (done) {
-    const successTitle = sending ? "File sent successfully" : "File received successfully";
+    const successTitle = isBatch
+      ? (transfer.batchSummaryMessage || `${transfer.batchCompleted ?? transfer.batchTotal} of ${transfer.batchTotal} files transferred successfully`)
+      : (sending ? "File sent successfully" : "File received successfully");
+    const displaySubName = isBatch ? `${transfer.batchTotal} files` : transfer.itemName;
     return (
       <div className="nearby-transfer-activity-view status-completed">
         {/* Left: Device Glyph in refined green container (single clean device visual, no redundant badge) */}
@@ -94,8 +99,8 @@ export const NearbyTransferView = React.memo(function NearbyTransferView({ trans
           <div className="nearby-transfer-title" title={successTitle}>
             {successTitle}
           </div>
-          <div className="nearby-transfer-subtitle" title={`${transfer.itemName} · ${formatBytes(transfer.totalBytes)} · ${party}`}>
-            <span className="nearby-transfer-filename-done">{transfer.itemName}</span>
+          <div className="nearby-transfer-subtitle" title={`${displaySubName} · ${formatBytes(transfer.totalBytes)} · ${party}`}>
+            <span className="nearby-transfer-filename-done">{displaySubName}</span>
             <span className="nearby-transfer-divider">·</span>
             <span>{formatBytes(transfer.totalBytes)}</span>
             <span className="nearby-transfer-divider">·</span>
@@ -117,10 +122,22 @@ export const NearbyTransferView = React.memo(function NearbyTransferView({ trans
 
   // ── 2. Cancelled or Failed State ───────────────────────────────────────────
   if (cancelled || error) {
-    const statusTitle = cancelled ? "Transfer cancelled" : "Transfer failed";
-    const statusReason = cancelled
+    const retryablePaths = (transfer.files || [])
+      .filter((f) => f.status === "failed" && typeof f.path === "string" && f.path.length > 0)
+      .map((f) => f.path as string);
+    const statusTitle = isBatch && transfer.batchPartialFailure
+      ? `${transfer.batchCompleted ?? 0} of ${transfer.batchTotal} files transferred`
+      : cancelled
+      ? (isBatch ? "Batch cancelled" : "Transfer cancelled")
+      : (isBatch ? "Batch failed" : "Transfer failed");
+    const statusReason = isBatch && transfer.batchSummaryMessage
+      ? transfer.batchSummaryMessage
+      : cancelled
       ? (transfer.errorMessage || (transfer.cancelOrigin === "desktop" ? "Cancelled from PC" : "Cancelled from phone"))
       : (transfer.errorMessage || "Connection interrupted");
+    const subPrefix = isBatch
+      ? `${transfer.batchFailed ?? 0} failed`
+      : transfer.itemName;
     return (
       <div className={`nearby-transfer-activity-view status-${transfer.status}`}>
         {/* Left: Device Glyph with warning/cancel badge */}
@@ -138,28 +155,48 @@ export const NearbyTransferView = React.memo(function NearbyTransferView({ trans
           <div className="nearby-transfer-title" title={statusTitle}>
             {statusTitle}
           </div>
-          <div className="nearby-transfer-subtitle" title={`${transfer.itemName} · ${statusReason}`}>
-            <span className="nearby-transfer-filename-done">{transfer.itemName}</span>
+          <div className="nearby-transfer-subtitle" title={`${subPrefix} · ${statusReason}`}>
+            <span className="nearby-transfer-filename-done">{subPrefix}</span>
             <span className="nearby-transfer-divider">·</span>
             <span>{statusReason}</span>
           </div>
         </div>
 
-        {/* Right: Stopped icon (click to dismiss immediately) */}
+        {/* Right: Retry failed (when applicable) + Dismiss icon */}
         <div className="nearby-transfer-trail">
-          <div
-            className="nearby-transfer-stopped-icon"
-            title="Dismiss"
-            aria-label="Dismiss"
-            onClick={dismissTransfer}
-            role="button"
-            tabIndex={0}
-            style={{ cursor: "pointer" }}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+          <div className="nearby-transfer-controls">
+            {sending && retryablePaths.length > 0 && (
+              <button
+                type="button"
+                className="nearby-ctrl-btn retry-btn"
+                title="Retry failed files"
+                aria-label="Retry failed files"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismissTransfer();
+                  void Bridge.coudropSendFiles(retryablePaths);
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+              </button>
+            )}
+            <div
+              className="nearby-transfer-stopped-icon"
+              title="Dismiss"
+              aria-label="Dismiss"
+              onClick={dismissTransfer}
+              role="button"
+              tabIndex={0}
+              style={{ cursor: "pointer" }}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </div>
           </div>
         </div>
       </div>
@@ -167,6 +204,9 @@ export const NearbyTransferView = React.memo(function NearbyTransferView({ trans
   }
 
   // ── 3. Active Transfer (Receiving / Sending / Paused) ──────────────────────
+  const activeHeaderTitle = isBatch
+    ? `${transfer.currentIndex ?? 1} of ${transfer.batchTotal} · ${transfer.itemName}`
+    : transfer.itemName;
   return (
     <div className={`nearby-transfer-activity-view status-${transfer.status}`}>
       {/* Left: Device Glyph with direction or pause badge */}
@@ -185,8 +225,8 @@ export const NearbyTransferView = React.memo(function NearbyTransferView({ trans
       {/* Center: Filename, Progress track, and Telemetry row */}
       <div className="nearby-transfer-body">
         <div className="nearby-transfer-header-row">
-          <span className="nearby-transfer-filename" title={transfer.itemName}>
-            {transfer.itemName}
+          <span className="nearby-transfer-filename" title={activeHeaderTitle}>
+            {activeHeaderTitle}
           </span>
           <span className={`nearby-transfer-status-tag ${paused ? "paused" : ""}`}>
             {paused ? `Paused · ${percent}%` : `${sending ? "Sending" : "Receiving"} · ${percent}%`}

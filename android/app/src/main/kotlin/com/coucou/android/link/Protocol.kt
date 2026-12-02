@@ -18,8 +18,9 @@ object Protocol {
     /** One message never exceeds this; a longer line is a protocol error. */
     const val MAX_LINE_BYTES = 64 * 1024
     /** Optional features this app understands; the desktop offers back the ones it has switched on. */
-    val CAPABILITIES = listOf("chat", "details", "answers", "prefs", "diffs", "usage", "recap", "services", "relay", "drop", "launch")
+    val CAPABILITIES = listOf("chat", "details", "answers", "prefs", "diffs", "usage", "recap", "services", "relay", "drop", "launch", "voice")
     const val CAP_CHAT = "chat"
+    const val CAP_VOICE = "voice"
     /** Steps, last line, project folder name and colour of each session. */
     const val CAP_DETAILS = "details"
     /** Answering the questions Claude Code asks, from the phone (each answer confirmed with the screen lock). */
@@ -181,6 +182,37 @@ sealed interface ServerMsg {
     data class ChatDone(val id: String, val text: String?) : ServerMsg
     /** [reason] is a fixed code (off, busy, rate, auth...); [message] a fixed sentence written by the computer. */
     data class ChatError(val id: String, val reason: String, val message: String) : ServerMsg
+    /** Snapshot of desktop voice providers (`local` / `claude` / `codex`), active selection, and execution mode. */
+    data class VoiceProviders(
+        val active: String,
+        val providers: List<com.coucou.android.core.VoiceProviderStatus>,
+        val executionMode: String = "action",
+        val fullPcEnabled: Boolean = false,
+        val fullPcDuration: String = "session",
+    ) : ServerMsg
+    /** Streaming milestone or final verified result from desktop voice agent loop. */
+    data class VoiceTaskUpdate(
+        val id: String,
+        val provider: String,
+        val mode: String = "action",
+        val state: String,
+        val stepText: String? = null,
+        val acted: Boolean = false,
+        val spokenText: String? = null,
+        val displayText: String? = null,
+        val generatedPrompt: String? = null,
+        val filesModified: List<String> = emptyList(),
+        val errorReason: String? = null,
+        val steps: List<String> = emptyList(),
+        val planSteps: List<com.coucou.android.core.PlanStepItem> = emptyList(),
+    ) : ServerMsg
+    /** Parakeet transcription response from desktop for uploaded mobile WAV audio. */
+    data class VoiceTranscriptResult(
+        val id: String,
+        val ok: Boolean,
+        val text: String = "",
+        val error: String? = null,
+    ) : ServerMsg
     data class Error(val code: String, val message: String) : ServerMsg
 
     /** Vayli Drop: file offer from desktop. */
@@ -193,6 +225,9 @@ sealed interface ServerMsg {
         val protocolVersion: Int = 1,
         val dataPort: Int = 0,
         val token: String = "",
+        val batchId: String = "",
+        val batchIndex: Int = 0,
+        val batchTotal: Int = 0,
     ) : ServerMsg
     /** Vayli Drop: file chunk data (base64). */
     data class DropChunk(
@@ -251,6 +286,36 @@ sealed interface ClientMsg {
     data object ChatReset : ClientMsg
     /** Start a Claude Code session in [project] (an id of the computer's list, never a path) with [prompt]. */
     data class Launch(val id: String, val project: String, val prompt: String) : ClientMsg
+    /** Request current desktop voice providers and readiness status. */
+    data object VoiceProviders : ClientMsg
+    /** Switch active desktop AI provider (`local`, `claude`, `codex`). */
+    data class VoiceSetProvider(val provider: String) : ClientMsg
+    /** Switch desktop execution autonomy mode (`ask`, `action`, `autonomous`). */
+    data class VoiceSetMode(val mode: String) : ClientMsg
+    /** Request toggling Full PC Access on desktop (enabling requires desktop confirmation). */
+    data class VoiceSetFullPcAccess(val enabled: Boolean, val durationMode: String = "session") : ClientMsg
+    /** Execute a spoken or typed instruction on the desktop agent runtime. */
+    data class VoiceRun(
+        val id: String,
+        val text: String,
+        val provider: String?,
+        val speakReply: Boolean,
+        val mode: String? = null,
+    ) : ClientMsg
+    /** Pause active desktop execution between steps. */
+    data class VoicePause(val id: String) : ClientMsg
+    /** Resume paused desktop execution. */
+    data class VoiceResume(val id: String) : ClientMsg
+    /** Immediately abort active voice execution on desktop. */
+    data class VoiceEmergencyStop(val id: String) : ClientMsg
+    /** Recover current/latest desktop task snapshot across reconnects or reopen. */
+    data object VoiceSync : ClientMsg
+    /** Chunked WAV audio upload for Desktop local Parakeet transcription. */
+    data class VoiceTranscribeStart(val id: String) : ClientMsg
+    data class VoiceTranscribeChunk(val id: String, val data: String) : ClientMsg
+    data class VoiceTranscribeFinish(val id: String) : ClientMsg
+    /** Cancel an active remote voice task by id. */
+    data class VoiceCancel(val id: String) : ClientMsg
 
     /** Vayli Drop: phone accepted the file offer. */
     data class DropAccept(
@@ -282,6 +347,9 @@ sealed interface ClientMsg {
         val protocolVersion: Int = 1,
         val dataPort: Int = 0,
         val token: String = "",
+        val batchId: String = "",
+        val batchIndex: Int = 0,
+        val batchTotal: Int = 0,
     ) : ClientMsg
     /** Vayli Drop: file chunk data (base64) from phone to desktop. */
     data class DropChunk(
@@ -313,6 +381,23 @@ object Wire {
             is ClientMsg.ChatCancel -> o.put("type", "chatCancel").put("id", m.id)
             ClientMsg.ChatReset -> o.put("type", "chatReset")
             is ClientMsg.Launch -> o.put("type", "launch").put("id", m.id).put("project", m.project).put("prompt", m.prompt)
+            ClientMsg.VoiceProviders -> o.put("type", "voiceProviders")
+            is ClientMsg.VoiceSetProvider -> o.put("type", "voiceSetProvider").put("provider", m.provider)
+            is ClientMsg.VoiceSetMode -> o.put("type", "voiceSetMode").put("mode", m.mode)
+            is ClientMsg.VoiceSetFullPcAccess -> o.put("type", "voiceSetFullPcAccess").put("enabled", m.enabled).put("durationMode", m.durationMode)
+            is ClientMsg.VoiceRun -> {
+                o.put("type", "voiceRun").put("id", m.id).put("text", m.text).put("speakReply", m.speakReply)
+                if (!m.provider.isNullOrBlank()) o.put("provider", m.provider)
+                if (!m.mode.isNullOrBlank()) o.put("mode", m.mode)
+            }
+            is ClientMsg.VoicePause -> o.put("type", "voicePause").put("id", m.id)
+            is ClientMsg.VoiceResume -> o.put("type", "voiceResume").put("id", m.id)
+            is ClientMsg.VoiceEmergencyStop -> o.put("type", "voiceEmergencyStop").put("id", m.id)
+            ClientMsg.VoiceSync -> o.put("type", "voiceSync")
+            is ClientMsg.VoiceTranscribeStart -> o.put("type", "voiceTranscribeStart").put("id", m.id)
+            is ClientMsg.VoiceTranscribeChunk -> o.put("type", "voiceTranscribeChunk").put("id", m.id).put("data", m.data)
+            is ClientMsg.VoiceTranscribeFinish -> o.put("type", "voiceTranscribeFinish").put("id", m.id)
+            is ClientMsg.VoiceCancel -> o.put("type", "voiceCancel").put("id", m.id)
 
             is ClientMsg.DropAccept -> {
                 o.put("type", "dropAccept").put("transferId", m.transferId)
@@ -335,6 +420,11 @@ object Wire {
                     o.put("protocolVersion", m.protocolVersion)
                     if (m.dataPort > 0) o.put("dataPort", m.dataPort)
                     if (m.token.isNotEmpty()) o.put("token", m.token)
+                }
+                if (m.batchId.isNotEmpty()) {
+                    o.put("batchId", m.batchId)
+                    if (m.batchIndex > 0) o.put("batchIndex", m.batchIndex)
+                    if (m.batchTotal > 0) o.put("batchTotal", m.batchTotal)
                 }
             }
             is ClientMsg.DropChunk -> o.put("type", "dropChunk").put("transferId", m.transferId).put("index", m.index).put("total", m.total).put("data", m.data)
@@ -376,6 +466,14 @@ object Wire {
                 "chatDelta" -> ServerMsg.ChatDelta(chatId(o), o.getString("text"))
                 "chatDone" -> ServerMsg.ChatDone(chatId(o), if (o.has("text")) o.getString("text") else null)
                 "chatError" -> ServerMsg.ChatError(chatId(o), o.optString("reason", "internal"), o.optString("message", ""))
+                "voiceProviders" -> voiceProvidersMsg(o)
+                "voiceTaskUpdate" -> voiceTaskUpdateMsg(o)
+                "voiceTranscriptResult" -> ServerMsg.VoiceTranscriptResult(
+                    id = chatId(o),
+                    ok = o.optBoolean("ok", false),
+                    text = o.optString("text", "").take(Protocol.CHAT_MAX_TEXT).trim(),
+                    error = o.optString("error", "").let { oneLine(it, Protocol.MAX_STEP_CHARS) }.ifBlank { null },
+                )
                 "error" -> ServerMsg.Error(o.optString("code", ""), o.optString("message", ""))
 
                 "dropOffer" -> ServerMsg.DropOffer(
@@ -387,6 +485,9 @@ object Wire {
                     protocolVersion = o.optInt("protocolVersion", 1),
                     dataPort = o.optInt("dataPort", 0),
                     token = o.optString("token", ""),
+                    batchId = o.optString("batchId", ""),
+                    batchIndex = o.optInt("batchIndex", 0),
+                    batchTotal = o.optInt("batchTotal", 0),
                 )
                 "dropChunk" -> ServerMsg.DropChunk(
                     transferId = o.getString("transferId"),
@@ -626,6 +727,68 @@ object Wire {
     }
 
     private fun chatId(o: JSONObject): String = o.getString("id").also { require(isChatId(it)) }
+
+    private fun voiceProvidersMsg(o: JSONObject): ServerMsg.VoiceProviders {
+        val active = com.coucou.android.core.VoiceProviderId.parse(o.optString("active", "local")).id
+        val execMode = com.coucou.android.core.VoiceExecutionMode.parse(o.optString("executionMode", "action")).id
+        val items = o.optJSONArray("providers")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                val p = arr.optJSONObject(i) ?: return@mapNotNull null
+                val rawId = p.optString("id", "").trim().lowercase()
+                if (rawId !in setOf("local", "claude", "codex")) return@mapNotNull null
+                com.coucou.android.core.VoiceProviderStatus(
+                    id = rawId,
+                    label = oneLine(p.optString("label", rawId), 32),
+                    ready = p.optBoolean("ready", false),
+                    state = oneLine(p.optString("state", ""), 48),
+                    model = oneLine(p.optString("model", ""), 80),
+                    isCloud = p.optBoolean("isCloud", rawId != "local"),
+                )
+            }
+        }.orEmpty()
+        val fpc = o.optJSONObject("fullPcAccess")
+        val fpcEnabled = fpc?.optBoolean("enabled", false) ?: false
+        val fpcDuration = fpc?.optString("durationMode", "session").orEmpty().ifBlank { "session" }
+        return ServerMsg.VoiceProviders(active, items, execMode, fpcEnabled, fpcDuration)
+    }
+
+    private fun voiceTaskUpdateMsg(o: JSONObject): ServerMsg.VoiceTaskUpdate {
+        val id = chatId(o)
+        val provider = com.coucou.android.core.VoiceProviderId.parse(o.optString("provider", "local")).id
+        val mode = com.coucou.android.core.VoiceExecutionMode.parse(o.optString("mode", "action")).id
+        val state = oneLine(o.optString("state", "executing"), 32)
+        val files = stringList(o.optJSONArray("filesModified")).mapNotNull(::fileNameOf).take(Protocol.MAX_FILES)
+        val steps = stringList(o.optJSONArray("steps")).map { oneLine(it, Protocol.MAX_STEP_CHARS) }.filter { it.isNotEmpty() }.take(Protocol.MAX_STEPS)
+        val planSteps = o.optJSONArray("planSteps")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+                val title = oneLine(obj.optString("title", ""), Protocol.MAX_STEP_CHARS)
+                if (title.isEmpty()) return@mapNotNull null
+                com.coucou.android.core.PlanStepItem(
+                    id = oneLine(obj.optString("id", "s${i + 1}"), 24),
+                    title = title,
+                    domain = oneLine(obj.optString("domain", "core"), 24),
+                    status = oneLine(obj.optString("status", "pending"), 24),
+                    detail = obj.optString("detail", "").let { oneLine(it, 140) }.ifBlank { null },
+                )
+            }
+        }.orEmpty()
+        return ServerMsg.VoiceTaskUpdate(
+            id = id,
+            provider = provider,
+            mode = mode,
+            state = state,
+            stepText = o.optString("stepText", "").let { oneLine(it, Protocol.MAX_STEP_CHARS) }.ifBlank { null },
+            acted = o.optBoolean("acted", false),
+            spokenText = o.optString("spokenText", "").take(Protocol.CHAT_MAX_TEXT).trim().ifBlank { null },
+            displayText = o.optString("displayText", "").take(Protocol.CHAT_MAX_TEXT).trim().ifBlank { null },
+            generatedPrompt = o.optString("generatedPrompt", "").take(Protocol.CHAT_MAX_TEXT).trim().ifBlank { null },
+            filesModified = files,
+            errorReason = o.optString("errorReason", "").let { oneLine(it, Protocol.MAX_STEP_CHARS) }.ifBlank { null },
+            steps = steps,
+            planSteps = planSteps,
+        )
+    }
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 

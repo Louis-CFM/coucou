@@ -931,6 +931,15 @@ pub fn set_click_through(win: &WebviewWindow, ignore: bool) {
     let _ = win.set_ignore_cursor_events(ignore);
 }
 
+/// Shows or hides an overlay window cleanly on non-layer-shell targets.
+pub fn set_overlay_visible(win: &WebviewWindow, visible: bool) {
+    if visible {
+        let _ = win.show();
+    } else {
+        let _ = win.hide();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

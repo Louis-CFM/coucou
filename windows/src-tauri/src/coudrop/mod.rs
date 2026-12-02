@@ -183,6 +183,98 @@ pub struct ActiveTransferInfo {
     pub status: String,
 }
 
+#[derive(Clone, Serialize, Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchFileEntry {
+    pub transfer_id: String,
+    pub batch_id: String,
+    pub index: usize,
+    pub total: usize,
+    pub name: String,
+    pub path: String,
+    pub size: u64,
+    pub mime_type: String,
+    pub status: String,
+    pub bytes_transferred: u64,
+    pub error: Option<String>,
+    pub sha256: Option<String>,
+}
+
+#[derive(Clone, Serialize, Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchSummaryPayload {
+    pub batch_id: String,
+    pub direction: String,
+    pub total_files: usize,
+    pub queued_files: usize,
+    pub transferring_files: usize,
+    pub completed_files: usize,
+    pub failed_files: usize,
+    pub cancelled_files: usize,
+    pub total_bytes: u64,
+    pub transferred_bytes: u64,
+    pub status: String,
+    pub files: Vec<BatchFileEntry>,
+}
+
+#[derive(Clone, Debug)]
+pub struct PendingSendItem {
+    pub batch_id: String,
+    pub transfer_id: String,
+    pub name: String,
+    pub path: PathBuf,
+    pub size: u64,
+    pub mime_type: String,
+}
+
+#[derive(Clone)]
+pub struct TransferControl {
+    pub is_paused: Arc<AtomicBool>,
+    pub is_cancelled: Arc<AtomicBool>,
+    pub pause_notify: Arc<Notify>,
+}
+
+impl Default for TransferControl {
+    fn default() -> Self {
+        Self {
+            is_paused: Arc::new(AtomicBool::new(false)),
+            is_cancelled: Arc::new(AtomicBool::new(false)),
+            pause_notify: Arc::new(Notify::new()),
+        }
+    }
+}
+
+pub trait DropTransport: Send + Sync {
+    fn is_connected(&self) -> bool;
+    fn send_drop_async<'a>(
+        &'a self,
+        line: &'a str,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>>;
+}
+
+pub trait DropEventSink: Send + Sync {
+    fn emit_json(&self, event: &str, payload: serde_json::Value);
+}
+
+impl DropTransport for PhoneLink {
+    fn is_connected(&self) -> bool {
+        self.hub.connected_device().is_some()
+    }
+
+    fn send_drop_async<'a>(
+        &'a self,
+        line: &'a str,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move { self.hub.send_drop_async(line).await })
+    }
+}
+
+impl DropEventSink for AppHandle {
+    fn emit_json(&self, event: &str, payload: serde_json::Value) {
+        let _ = self.emit(event, payload);
+    }
+}
+
 #[allow(dead_code)]
 pub struct IncomingTransfer {
     pub transfer_id: String,
@@ -193,6 +285,8 @@ pub struct IncomingTransfer {
     pub file: tokio::fs::File,
     pub digest_ctx: ring::digest::Context,
     pub bytes_received: u64,
+    pub next_chunk_index: u64,
+    pub out_of_order: bool,
     pub is_paused: bool,
     pub start_time: std::time::Instant,
     pub window_start: std::time::Instant,
@@ -203,6 +297,7 @@ pub struct IncomingTransfer {
 pub struct CoudropManager {
     pub send_lock: Arc<Mutex<()>>,
     pub is_sending: Arc<AtomicBool>,
+    pub batch_cancelled: Arc<AtomicBool>,
     pub is_paused: Arc<AtomicBool>,
     pub is_cancelled: Arc<AtomicBool>,
     pub pause_notify: Arc<Notify>,
@@ -212,6 +307,10 @@ pub struct CoudropManager {
     pub current_transfer_direction: Mutex<Option<String>>,
     pub sessions: Mutex<HashMap<String, TransferSession>>,
     pub session_order: Mutex<VecDeque<String>>,
+    pub transfer_controls: Mutex<HashMap<String, TransferControl>>,
+    pub pending_sends: Mutex<VecDeque<PendingSendItem>>,
+    pub active_batch: Mutex<Option<BatchSummaryPayload>>,
+    pub recent_batches: Mutex<HashMap<String, BatchSummaryPayload>>,
     pub incoming: Mutex<HashMap<String, IncomingTransfer>>,
     pub accept_notify: Arc<Notify>,
     pub accept_outcomes: Mutex<HashMap<String, (bool, u64)>>, // transferId -> (accepted, protocolVersion)
@@ -226,6 +325,7 @@ impl Default for CoudropManager {
         Self {
             send_lock: Arc::new(Mutex::new(())),
             is_sending: Arc::new(AtomicBool::new(false)),
+            batch_cancelled: Arc::new(AtomicBool::new(false)),
             is_paused: Arc::new(AtomicBool::new(false)),
             is_cancelled: Arc::new(AtomicBool::new(false)),
             pause_notify: Arc::new(Notify::new()),
@@ -235,6 +335,10 @@ impl Default for CoudropManager {
             current_transfer_direction: Mutex::new(None),
             sessions: Mutex::new(HashMap::new()),
             session_order: Mutex::new(VecDeque::new()),
+            transfer_controls: Mutex::new(HashMap::new()),
+            pending_sends: Mutex::new(VecDeque::new()),
+            active_batch: Mutex::new(None),
+            recent_batches: Mutex::new(HashMap::new()),
             incoming: Mutex::new(HashMap::new()),
             accept_notify: Arc::new(Notify::new()),
             accept_outcomes: Mutex::new(HashMap::new()),
@@ -267,6 +371,111 @@ impl CoudropManager {
     pub async fn get_session(&self, id: &str) -> Option<TransferSession> {
         self.sessions.lock().await.get(id).cloned()
     }
+
+    pub async fn get_or_create_control(&self, id: &str) -> TransferControl {
+        let mut controls = self.transfer_controls.lock().await;
+        if controls.len() > 256 {
+            let sessions = self.sessions.lock().await;
+            controls.retain(|k, _| {
+                sessions.get(k).map(|s| !s.phase.is_terminal()).unwrap_or(false)
+            });
+        }
+        controls.entry(id.to_string()).or_default().clone()
+    }
+
+    pub async fn is_transfer_cancelled(&self, id: &str) -> bool {
+        if self.batch_cancelled.load(Ordering::SeqCst) {
+            if let Some(s) = self.get_session(id).await {
+                if s.direction == "send" {
+                    return true;
+                }
+            }
+        }
+        self.transfer_controls
+            .lock()
+            .await
+            .get(id)
+            .map(|c| c.is_cancelled.load(Ordering::SeqCst))
+            .unwrap_or(false)
+    }
+
+    pub async fn cancel_transfer_control(&self, id: &str) {
+        let ctrl = self.get_or_create_control(id).await;
+        ctrl.is_cancelled.store(true, Ordering::SeqCst);
+        ctrl.is_paused.store(false, Ordering::SeqCst);
+        ctrl.pause_notify.notify_waiters();
+    }
+
+    pub async fn set_transfer_paused(&self, id: &str, paused: bool) {
+        let ctrl = self.get_or_create_control(id).await;
+        ctrl.is_paused.store(paused, Ordering::SeqCst);
+        if !paused {
+            ctrl.pause_notify.notify_waiters();
+        }
+    }
+}
+
+fn recompute_batch_counts(batch: &mut BatchSummaryPayload) {
+    let mut queued = 0usize;
+    let mut transferring = 0usize;
+    let mut completed = 0usize;
+    let mut failed = 0usize;
+    let mut cancelled = 0usize;
+    let mut total_bytes = 0u64;
+    let mut transferred_bytes = 0u64;
+
+    for (idx, f) in batch.files.iter_mut().enumerate() {
+        f.index = idx + 1;
+        f.total = 0; // filled cleanly below
+        total_bytes = total_bytes.saturating_add(f.size);
+        match f.status.as_str() {
+            "queued" => queued += 1,
+            "transferring" | "initializing" | "connecting" | "paused" | "resuming" | "verifying" => {
+                transferring += 1;
+                transferred_bytes = transferred_bytes.saturating_add(f.bytes_transferred.min(f.size));
+            }
+            "completed" => {
+                completed += 1;
+                f.bytes_transferred = f.size;
+                transferred_bytes = transferred_bytes.saturating_add(f.size);
+            }
+            "failed" => {
+                failed += 1;
+                transferred_bytes = transferred_bytes.saturating_add(f.bytes_transferred.min(f.size));
+            }
+            "cancelled" => {
+                cancelled += 1;
+                transferred_bytes = transferred_bytes.saturating_add(f.bytes_transferred.min(f.size));
+            }
+            _ => queued += 1,
+        }
+    }
+    let total_files = batch.files.len();
+    for f in &mut batch.files {
+        f.total = total_files;
+    }
+
+    batch.total_files = total_files;
+    batch.queued_files = queued;
+    batch.transferring_files = transferring;
+    batch.completed_files = completed;
+    batch.failed_files = failed;
+    batch.cancelled_files = cancelled;
+    batch.total_bytes = total_bytes;
+    batch.transferred_bytes = transferred_bytes;
+    batch.status = if queued > 0 || transferring > 0 {
+        "active".to_string()
+    } else if failed > 0 && completed > 0 {
+        "partial_failure".to_string()
+    } else if failed > 0 {
+        "failed".to_string()
+    } else if cancelled > 0 && completed == 0 && failed == 0 {
+        "cancelled".to_string()
+    } else if cancelled > 0 {
+        "partial_failure".to_string()
+    } else {
+        "completed".to_string()
+    };
 }
 
 async fn clear_current_if_matches(manager: &CoudropManager, transfer_id: &str) {
@@ -277,17 +486,29 @@ async fn clear_current_if_matches(manager: &CoudropManager, transfer_id: &str) {
         *manager.current_transfer_size.lock().await = 0;
         *manager.current_transfer_direction.lock().await = None;
         manager.is_paused.store(false, Ordering::SeqCst);
-        manager.is_sending.store(false, Ordering::SeqCst);
     }
 }
 
-async fn finalize_temp_to_coudrop_dir(temp_path: &Path, name: &str) -> Result<PathBuf, &'static str> {
-    let dir = coudrop_dir();
-    let target_path = unique_path(&dir, name);
+static FINALIZE_LOCK: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
+
+fn finalize_lock() -> &'static Mutex<()> {
+    FINALIZE_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+async fn finalize_temp_to_dir(
+    temp_path: &Path,
+    name: &str,
+    dest_dir: &Path,
+) -> Result<PathBuf, &'static str> {
+    if tokio::fs::create_dir_all(dest_dir).await.is_err() {
+        return Err("io_error_dir");
+    }
+    let _guard = finalize_lock().lock().await;
+    let target_path = unique_path(dest_dir, name);
 
     for attempt in 0..10 {
         if attempt > 0 {
-            tokio::time::sleep(Duration::from_millis(40)).await;
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
         if tokio::fs::rename(temp_path, &target_path).await.is_ok() {
             return Ok(target_path);
@@ -318,14 +539,78 @@ pub async fn get_or_init_data_server(app: &AppHandle, manager: &CoudropManager) 
     Ok(srv)
 }
 
+async fn update_batch_entry<F>(
+    manager: &CoudropManager,
+    sink: &dyn DropEventSink,
+    transfer_id: &str,
+    mut update_fn: F,
+) where
+    F: FnMut(&mut BatchFileEntry),
+{
+    let snapshot = {
+        let mut active = manager.active_batch.lock().await;
+        if let Some(ref mut batch) = *active {
+            let mut found = false;
+            for entry in &mut batch.files {
+                if entry.transfer_id == transfer_id {
+                    update_fn(entry);
+                    found = true;
+                    break;
+                }
+            }
+            if found {
+                recompute_batch_counts(batch);
+                Some(batch.clone())
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    };
+    if let Some(summary) = snapshot {
+        if let Ok(val) = serde_json::to_value(&summary) {
+            sink.emit_json("coudrop-batch-updated", val);
+        }
+    }
+}
+
 /// Dispatches an incoming drop protocol message received over the TLS link.
 pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
-    let msg_type = msg["type"].as_str().unwrap_or("");
     let manager = app.state::<CoudropManager>();
     let link = match app.try_state::<PhoneLink>() {
         Some(l) => l,
         None => return,
     };
+    let msg_type = msg["type"].as_str().unwrap_or("");
+    let data_server_res = if matches!(
+        msg_type,
+        "dropOffer" | "dropPause" | "dropResume" | "dropDone" | "dropReject" | "dropCancel"
+    ) {
+        Some(get_or_init_data_server(app, &manager).await)
+    } else {
+        None
+    };
+    process_drop_message_with(
+        &manager,
+        link.inner(),
+        app,
+        data_server_res,
+        &coudrop_dir(),
+        msg,
+    )
+    .await;
+}
+
+pub async fn process_drop_message_with(
+    manager: &CoudropManager,
+    transport: &dyn DropTransport,
+    sink: &dyn DropEventSink,
+    data_server_res: Option<Result<Arc<server::DataServer>, String>>,
+    dest_dir: &Path,
+    msg: &serde_json::Value,
+) {
+    let msg_type = msg["type"].as_str().unwrap_or("");
 
     match msg_type {
         "dropOffer" => {
@@ -360,7 +645,7 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                             "transferId": transfer_id,
                             "sha256": existing.sha256.unwrap_or_default()
                         }).to_string();
-                        let _ = link.hub.send_drop_async(&done_ack).await;
+                        let _ = transport.send_drop_async(&done_ack).await;
                     }
                     TransferPhase::Cancelled => {
                         let cancel_ack = serde_json::json!({
@@ -369,7 +654,7 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                             "reason": existing.error_reason.unwrap_or_else(|| "cancelled_by_user".to_string()),
                             "origin": "windows"
                         }).to_string();
-                        let _ = link.hub.send_drop_async(&cancel_ack).await;
+                        let _ = transport.send_drop_async(&cancel_ack).await;
                     }
                     TransferPhase::Failed => {
                         let reject_ack = serde_json::json!({
@@ -377,12 +662,11 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                             "transferId": transfer_id,
                             "reason": existing.error_reason.unwrap_or_else(|| "failed".to_string())
                         }).to_string();
-                        let _ = link.hub.send_drop_async(&reject_ack).await;
+                        let _ = transport.send_drop_async(&reject_ack).await;
                     }
                     _ => {
-                        // Already active: re-advertise existing V2 upload endpoint + committed offset so sender can resume seamlessly
                         if protocol_version >= 2 {
-                            if let Ok(data_server) = get_or_init_data_server(app, &manager).await {
+                            if let Some(Ok(ref data_server)) = data_server_res {
                                 if let Some(upload) = data_server.get_upload(&transfer_id).await {
                                     let disk_len = tokio::fs::metadata(&upload.temp_path).await.map(|m| m.len()).unwrap_or(0);
                                     let committed = upload.bytes_committed.load(Ordering::SeqCst);
@@ -395,7 +679,7 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                                         "token": upload.token,
                                         "offset": offset
                                     }).to_string();
-                                    let _ = link.hub.send_drop_async(&accept_msg).await;
+                                    let _ = transport.send_drop_async(&accept_msg).await;
                                 }
                             }
                         } else {
@@ -403,37 +687,54 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                                 "type": "dropAccept",
                                 "transferId": transfer_id,
                             }).to_string();
-                            let _ = link.hub.send_drop_async(&accept_msg).await;
+                            let _ = transport.send_drop_async(&accept_msg).await;
                         }
                     }
                 }
                 return;
             }
 
-            let dir = coudrop_dir();
-            let temp_path = dir.join(format!(".coudrop_{}.tmp", &transfer_id));
+            let _ = tokio::fs::create_dir_all(dest_dir).await;
+            let temp_path = dest_dir.join(format!(".coudrop_{}.tmp", &transfer_id));
+            let _ctrl = manager.get_or_create_control(&transfer_id).await;
 
-            *manager.current_transfer_id.lock().await = Some(transfer_id.clone());
-            *manager.current_transfer_name.lock().await = Some(sanitized_name.clone());
-            *manager.current_transfer_size.lock().await = size;
-            *manager.current_transfer_direction.lock().await = Some("receive".to_string());
-            manager.is_paused.store(false, Ordering::SeqCst);
-            manager.is_cancelled.store(false, Ordering::SeqCst);
+            // Only track legacy singleton pointer when idle so concurrent/batched transfers never stomp each other
+            {
+                let mut cur = manager.current_transfer_id.lock().await;
+                if cur.is_none() {
+                    *cur = Some(transfer_id.clone());
+                    *manager.current_transfer_name.lock().await = Some(sanitized_name.clone());
+                    *manager.current_transfer_size.lock().await = size;
+                    *manager.current_transfer_direction.lock().await = Some("receive".to_string());
+                    manager.is_paused.store(false, Ordering::SeqCst);
+                }
+            }
 
             if protocol_version >= 2 {
-                // ── COUDROP PROTOCOL V2: DIRECT HIGH-SPEED BINARY UPLOAD ─────
-                let data_server = match get_or_init_data_server(app, &manager).await {
-                    Ok(s) => s,
-                    Err(e) => {
+                let data_server = match data_server_res {
+                    Some(Ok(s)) => s,
+                    Some(Err(e)) => {
                         let reason = format!("server_init_error: {}", e);
                         let _ = manager.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await;
-                        clear_current_if_matches(&manager, &transfer_id).await;
+                        clear_current_if_matches(manager, &transfer_id).await;
                         let reject_msg = serde_json::json!({
                             "type": "dropReject",
                             "transferId": transfer_id,
                             "reason": reason
                         }).to_string();
-                        let _ = link.hub.send_drop_async(&reject_msg).await;
+                        let _ = transport.send_drop_async(&reject_msg).await;
+                        return;
+                    }
+                    None => {
+                        let reason = "server_init_error: missing data server".to_string();
+                        let _ = manager.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await;
+                        clear_current_if_matches(manager, &transfer_id).await;
+                        let reject_msg = serde_json::json!({
+                            "type": "dropReject",
+                            "transferId": transfer_id,
+                            "reason": reason
+                        }).to_string();
+                        let _ = transport.send_drop_async(&reject_msg).await;
                         return;
                     }
                 };
@@ -451,7 +752,6 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                     .await;
                 let _ = manager.transition_phase(&transfer_id, TransferPhase::Transferring, None, None).await;
 
-                // Send dropAccept back to phone with dataPort and token
                 let accept_msg = serde_json::json!({
                     "type": "dropAccept",
                     "transferId": transfer_id.clone(),
@@ -460,17 +760,19 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                     "token": token,
                     "offset": 0
                 }).to_string();
-                let _ = link.hub.send_drop_async(&accept_msg).await;
+                let _ = transport.send_drop_async(&accept_msg).await;
 
-                // Emit transfer started (receiving)
-                let _ = app.emit("coudrop-transfer-started", serde_json::json!({
+                sink.emit_json("coudrop-transfer-started", serde_json::json!({
                     "transferId": transfer_id.clone(),
                     "name": sanitized_name.clone(),
                     "totalBytes": size,
-                    "direction": "receive"
+                    "direction": "receive",
+                    "batchId": msg.get("batchId").and_then(|v| v.as_str()),
+                    "batchIndex": msg.get("batchIndex").and_then(|v| v.as_u64()),
+                    "batchTotal": msg.get("batchTotal").and_then(|v| v.as_u64()),
                 }));
 
-                let _ = app.emit("coudrop-progress", TransferProgress {
+                if let Ok(v) = serde_json::to_value(TransferProgress {
                     transfer_id: Some(transfer_id.clone()),
                     name: sanitized_name,
                     bytes_read: 0,
@@ -480,7 +782,9 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                     time_remaining_seconds: None,
                     direction: Some("receive".to_string()),
                     is_paused: Some(false),
-                });
+                }) {
+                    sink.emit_json("coudrop-progress", v);
+                }
                 return;
             }
 
@@ -497,6 +801,8 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                         file,
                         digest_ctx: ring::digest::Context::new(&SHA256),
                         bytes_received: 0,
+                        next_chunk_index: 0,
+                        out_of_order: false,
                         is_paused: false,
                         start_time: now,
                         window_start: now,
@@ -510,16 +816,19 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                         "type": "dropAccept",
                         "transferId": transfer_id.clone(),
                     }).to_string();
-                    let _ = link.hub.send_drop_async(&accept_msg).await;
+                    let _ = transport.send_drop_async(&accept_msg).await;
 
-                    let _ = app.emit("coudrop-transfer-started", serde_json::json!({
+                    sink.emit_json("coudrop-transfer-started", serde_json::json!({
                         "transferId": transfer_id.clone(),
                         "name": sanitized_name.clone(),
                         "totalBytes": size,
-                        "direction": "receive"
+                        "direction": "receive",
+                        "batchId": msg.get("batchId").and_then(|v| v.as_str()),
+                        "batchIndex": msg.get("batchIndex").and_then(|v| v.as_u64()),
+                        "batchTotal": msg.get("batchTotal").and_then(|v| v.as_u64()),
                     }));
 
-                    let _ = app.emit("coudrop-progress", TransferProgress {
+                    if let Ok(v) = serde_json::to_value(TransferProgress {
                         transfer_id: Some(transfer_id.clone()),
                         name: sanitized_name,
                         bytes_read: 0,
@@ -529,18 +838,20 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                         time_remaining_seconds: None,
                         direction: Some("receive".to_string()),
                         is_paused: Some(false),
-                    });
+                    }) {
+                        sink.emit_json("coudrop-progress", v);
+                    }
                 }
                 Err(e) => {
                     let reason = format!("io_error: {}", e);
                     let _ = manager.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await;
-                    clear_current_if_matches(&manager, &transfer_id).await;
+                    clear_current_if_matches(manager, &transfer_id).await;
                     let reject_msg = serde_json::json!({
                         "type": "dropReject",
                         "transferId": transfer_id,
                         "reason": reason
                     }).to_string();
-                    let _ = link.hub.send_drop_async(&reject_msg).await;
+                    let _ = transport.send_drop_async(&reject_msg).await;
                 }
             }
         }
@@ -551,55 +862,68 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                     return;
                 }
             }
-            if manager.is_cancelled.load(Ordering::SeqCst) {
+            if manager.is_transfer_cancelled(transfer_id).await {
                 return;
             }
 
-            let transfer_id = msg["transferId"].as_str().unwrap_or("");
             let data_b64 = msg["data"].as_str().unwrap_or("");
+            let chunk_index_opt = msg.get("index").and_then(|v| v.as_u64());
 
             let mut incoming = manager.incoming.lock().await;
             if let Some(transfer) = incoming.get_mut(transfer_id) {
+                if let Some(idx) = chunk_index_opt {
+                    if idx < transfer.next_chunk_index {
+                        return; // duplicate chunk
+                    }
+                    if idx > transfer.next_chunk_index {
+                        transfer.out_of_order = true;
+                        return;
+                    }
+                }
                 if let Ok(bytes) = base64_decode(data_b64) {
                     use tokio::io::AsyncWriteExt;
                     if transfer.file.write_all(&bytes).await.is_ok() {
                         transfer.digest_ctx.update(&bytes);
+                        let is_first = transfer.next_chunk_index == 0;
                         transfer.bytes_received += bytes.len() as u64;
+                        transfer.next_chunk_index += 1;
 
                         let progress = if transfer.size > 0 {
                             (transfer.bytes_received as f64 / transfer.size as f64).min(0.99)
                         } else {
-                            1.0
+                            0.99
                         };
 
                         let now = std::time::Instant::now();
                         let elapsed = (now - transfer.window_start).as_secs_f64();
-                        if elapsed >= 0.25 {
-                            let diff = transfer.bytes_received.saturating_sub(transfer.window_bytes);
-                            transfer.current_speed = (diff as f64 / elapsed) as u64;
-                            transfer.window_start = now;
-                            transfer.window_bytes = transfer.bytes_received;
+                        if is_first || elapsed >= 0.25 {
+                            if elapsed >= 0.25 {
+                                let diff = transfer.bytes_received.saturating_sub(transfer.window_bytes);
+                                transfer.current_speed = (diff as f64 / elapsed) as u64;
+                                transfer.window_start = now;
+                                transfer.window_bytes = transfer.bytes_received;
+                            }
+                            let remaining_bytes = transfer.size.saturating_sub(transfer.bytes_received);
+                            let eta = if transfer.current_speed > 0 && remaining_bytes > 0 {
+                                Some(remaining_bytes / transfer.current_speed)
+                            } else {
+                                None
+                            };
+
+                            if let Ok(v) = serde_json::to_value(TransferProgress {
+                                transfer_id: Some(transfer.transfer_id.clone()),
+                                name: transfer.name.clone(),
+                                bytes_read: transfer.bytes_received,
+                                total_bytes: transfer.size,
+                                progress,
+                                speed_bytes_per_sec: Some(transfer.current_speed),
+                                time_remaining_seconds: eta,
+                                direction: Some("receive".to_string()),
+                                is_paused: Some(transfer.is_paused),
+                            }) {
+                                sink.emit_json("coudrop-progress", v);
+                            }
                         }
-                        let remaining_bytes = transfer.size.saturating_sub(transfer.bytes_received);
-                        let eta = if transfer.current_speed > 0 && remaining_bytes > 0 {
-                            Some(remaining_bytes / transfer.current_speed)
-                        } else {
-                            None
-                        };
-
-                        let is_paused = manager.is_paused.load(Ordering::SeqCst);
-
-                        let _ = app.emit("coudrop-progress", TransferProgress {
-                            transfer_id: Some(transfer.transfer_id.clone()),
-                            name: transfer.name.clone(),
-                            bytes_read: transfer.bytes_received,
-                            total_bytes: transfer.size,
-                            progress,
-                            speed_bytes_per_sec: Some(transfer.current_speed),
-                            time_remaining_seconds: eta,
-                            direction: Some("receive".to_string()),
-                            is_paused: Some(is_paused),
-                        });
                     }
                 }
             }
@@ -610,11 +934,14 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
             if !manager.transition_phase(&transfer_id, TransferPhase::Paused, None, None).await {
                 return;
             }
-            manager.is_paused.store(true, Ordering::SeqCst);
-            if let Ok(data_server) = get_or_init_data_server(app, &manager).await {
+            manager.set_transfer_paused(&transfer_id, true).await;
+            if manager.current_transfer_id.lock().await.as_deref() == Some(&transfer_id) {
+                manager.is_paused.store(true, Ordering::SeqCst);
+            }
+            if let Some(Ok(ref data_server)) = data_server_res {
                 data_server.pause_transfer(&transfer_id).await;
             }
-            let _ = app.emit("coudrop-transfer-paused", serde_json::json!({
+            sink.emit_json("coudrop-transfer-paused", serde_json::json!({
                 "transferId": transfer_id,
                 "origin": origin
             }));
@@ -625,12 +952,15 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
             if !manager.transition_phase(&transfer_id, TransferPhase::Transferring, None, None).await {
                 return;
             }
-            manager.is_paused.store(false, Ordering::SeqCst);
-            manager.pause_notify.notify_waiters();
-            if let Ok(data_server) = get_or_init_data_server(app, &manager).await {
+            manager.set_transfer_paused(&transfer_id, false).await;
+            if manager.current_transfer_id.lock().await.as_deref() == Some(&transfer_id) {
+                manager.is_paused.store(false, Ordering::SeqCst);
+                manager.pause_notify.notify_waiters();
+            }
+            if let Some(Ok(ref data_server)) = data_server_res {
                 data_server.resume_transfer(&transfer_id).await;
             }
-            let _ = app.emit("coudrop-transfer-resumed", serde_json::json!({
+            sink.emit_json("coudrop-transfer-resumed", serde_json::json!({
                 "transferId": transfer_id,
                 "origin": origin
             }));
@@ -639,7 +969,6 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
             let transfer_id = msg["transferId"].as_str().unwrap_or("");
             let reported_sha256 = msg["sha256"].as_str().unwrap_or("");
 
-            // 1. Notify any active outgoing transfer awaiting acknowledgement (Desktop -> Android)
             if let Some(session) = manager.get_session(transfer_id).await {
                 if session.direction == "send" {
                     if !session.phase.is_terminal() {
@@ -649,13 +978,12 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                     return;
                 }
                 if session.phase == TransferPhase::Completed {
-                    // Idempotent re-ack so sleeping peer recovers completion state
                     let done_ack = serde_json::json!({
                         "type": "dropDone",
                         "transferId": transfer_id,
                         "sha256": session.sha256.unwrap_or_default()
                     }).to_string();
-                    let _ = link.hub.send_drop_async(&done_ack).await;
+                    let _ = transport.send_drop_async(&done_ack).await;
                     return;
                 }
                 if session.phase.is_terminal() || session.phase == TransferPhase::Verifying {
@@ -663,12 +991,11 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                 }
             }
 
-            // Transition to Verifying atomically so duplicate dropDone messages cannot race finalization
             let _ = manager.transition_phase(transfer_id, TransferPhase::Verifying, None, None).await;
 
             // 2. Finalize incoming V2 transfer if present
             let mut finalized_v2 = false;
-            if let Ok(data_server) = get_or_init_data_server(app, &manager).await {
+            if let Some(Ok(ref data_server)) = data_server_res {
                 if let Some(upload) = data_server.get_upload(transfer_id).await {
                     finalized_v2 = true;
                     data_server.wait_for_upload_writer(&upload, Duration::from_secs(10)).await;
@@ -678,15 +1005,15 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                     if let Some(err_msg) = writer_err {
                         let _ = tokio::fs::remove_file(&upload.temp_path).await;
                         let _ = manager.transition_phase(transfer_id, TransferPhase::Failed, Some(err_msg.clone()), None).await;
-                        clear_current_if_matches(&manager, transfer_id).await;
+                        clear_current_if_matches(manager, transfer_id).await;
                         data_server.record_final_status(transfer_id, upload.token, "failed", upload.size, 0, None, Some(err_msg.clone())).await;
                         let reject_msg = serde_json::json!({
                             "type": "dropReject",
                             "transferId": transfer_id,
                             "reason": err_msg
                         }).to_string();
-                        let _ = link.hub.send_drop_async(&reject_msg).await;
-                        let _ = app.emit("coudrop-reject", serde_json::json!({
+                        let _ = transport.send_drop_async(&reject_msg).await;
+                        sink.emit_json("coudrop-reject", serde_json::json!({
                             "transferId": transfer_id,
                             "reason": err_msg
                         }));
@@ -701,7 +1028,7 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                     };
 
                     let disk_len = tokio::fs::metadata(&upload.temp_path).await.map(|m| m.len()).unwrap_or(0);
-                    let incomplete = upload.size > 0 && disk_len < upload.size;
+                    let incomplete = upload.size > 0 && disk_len != upload.size;
                     let checksum_mismatch = !expected.is_empty() && !computed_hash.is_empty() && !computed_hash.eq_ignore_ascii_case(expected);
                     let missing_hash = computed_hash.is_empty();
 
@@ -713,25 +1040,24 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                         } else {
                             "io_error_verification"
                         };
-                        eprintln!("[coudrop] Upload verification failed for {}: {} (expected={}, got={}, bytes={}/{})", upload.name, fail_reason, expected, computed_hash, disk_len, upload.size);
                         let _ = tokio::fs::remove_file(&upload.temp_path).await;
                         let _ = manager.transition_phase(transfer_id, TransferPhase::Failed, Some(fail_reason.to_string()), None).await;
-                        clear_current_if_matches(&manager, transfer_id).await;
+                        clear_current_if_matches(manager, transfer_id).await;
                         data_server.record_final_status(transfer_id, upload.token, "failed", upload.size, disk_len, None, Some(fail_reason.to_string())).await;
                         let reject_msg = serde_json::json!({
                             "type": "dropReject",
                             "transferId": transfer_id,
                             "reason": fail_reason
                         }).to_string();
-                        let _ = link.hub.send_drop_async(&reject_msg).await;
-                        let _ = app.emit("coudrop-reject", serde_json::json!({
+                        let _ = transport.send_drop_async(&reject_msg).await;
+                        sink.emit_json("coudrop-reject", serde_json::json!({
                             "transferId": transfer_id,
                             "reason": fail_reason
                         }));
                         return;
                     }
 
-                    match finalize_temp_to_coudrop_dir(&upload.temp_path, &upload.name).await {
+                    match finalize_temp_to_dir(&upload.temp_path, &upload.name, dest_dir).await {
                         Ok(target_path) => {
                             let file_size = tokio::fs::metadata(&target_path).await.map(|m| m.len()).unwrap_or(upload.size);
                             data_server.record_final_status(
@@ -749,14 +1075,14 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                                 None,
                                 Some(computed_hash.clone()),
                             ).await;
-                            clear_current_if_matches(&manager, transfer_id).await;
+                            clear_current_if_matches(manager, transfer_id).await;
 
                             let done_ack = serde_json::json!({
                                 "type": "dropDone",
                                 "transferId": transfer_id,
                                 "sha256": computed_hash
                             }).to_string();
-                            let _ = link.hub.send_drop_async(&done_ack).await;
+                            let _ = transport.send_drop_async(&done_ack).await;
 
                             if transitioned {
                                 let final_name = target_path
@@ -764,27 +1090,28 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                                     .map(|f| f.to_string_lossy().to_string())
                                     .unwrap_or(upload.name);
 
-                                let _ = app.emit("coudrop-file-received", ReceivedFileInfo {
+                                if let Ok(v) = serde_json::to_value(ReceivedFileInfo {
                                     transfer_id: Some(transfer_id.to_string()),
                                     name: final_name,
                                     path: target_path.to_string_lossy().to_string(),
                                     size: file_size,
-                                });
+                                }) {
+                                    sink.emit_json("coudrop-file-received", v);
+                                }
                             }
                         }
                         Err(reason) => {
-                            eprintln!("[coudrop] Failed to save received file {}", upload.name);
                             let _ = tokio::fs::remove_file(&upload.temp_path).await;
                             let _ = manager.transition_phase(transfer_id, TransferPhase::Failed, Some(reason.to_string()), None).await;
-                            clear_current_if_matches(&manager, transfer_id).await;
+                            clear_current_if_matches(manager, transfer_id).await;
                             data_server.record_final_status(transfer_id, upload.token, "failed", upload.size, disk_len, None, Some(reason.to_string())).await;
                             let reject_msg = serde_json::json!({
                                 "type": "dropReject",
                                 "transferId": transfer_id,
                                 "reason": reason
                             }).to_string();
-                            let _ = link.hub.send_drop_async(&reject_msg).await;
-                            let _ = app.emit("coudrop-reject", serde_json::json!({
+                            let _ = transport.send_drop_async(&reject_msg).await;
+                            sink.emit_json("coudrop-reject", serde_json::json!({
                                 "transferId": transfer_id,
                                 "reason": reason
                             }));
@@ -809,25 +1136,58 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                         reported_sha256
                     };
 
+                    if transfer.out_of_order {
+                        let _ = tokio::fs::remove_file(&transfer.temp_path).await;
+                        let _ = manager.transition_phase(transfer_id, TransferPhase::Failed, Some("out_of_order_chunks".to_string()), None).await;
+                        clear_current_if_matches(manager, transfer_id).await;
+                        let reject_msg = serde_json::json!({
+                            "type": "dropReject",
+                            "transferId": transfer_id,
+                            "reason": "out_of_order_chunks"
+                        }).to_string();
+                        let _ = transport.send_drop_async(&reject_msg).await;
+                        sink.emit_json("coudrop-reject", serde_json::json!({
+                            "transferId": transfer_id,
+                            "reason": "out_of_order_chunks"
+                        }));
+                        return;
+                    }
+
+                    if transfer.size > 0 && transfer.bytes_received != transfer.size {
+                        let _ = tokio::fs::remove_file(&transfer.temp_path).await;
+                        let _ = manager.transition_phase(transfer_id, TransferPhase::Failed, Some("incomplete_stream".to_string()), None).await;
+                        clear_current_if_matches(manager, transfer_id).await;
+                        let reject_msg = serde_json::json!({
+                            "type": "dropReject",
+                            "transferId": transfer_id,
+                            "reason": "incomplete_stream"
+                        }).to_string();
+                        let _ = transport.send_drop_async(&reject_msg).await;
+                        sink.emit_json("coudrop-reject", serde_json::json!({
+                            "transferId": transfer_id,
+                            "reason": "incomplete_stream"
+                        }));
+                        return;
+                    }
+
                     if !expected.is_empty() && !computed_hash.eq_ignore_ascii_case(expected) {
-                        eprintln!("[coudrop] Checksum mismatch for {}: expected {}, got {}", transfer.name, expected, computed_hash);
                         let _ = tokio::fs::remove_file(&transfer.temp_path).await;
                         let _ = manager.transition_phase(transfer_id, TransferPhase::Failed, Some("checksum_mismatch".to_string()), None).await;
-                        clear_current_if_matches(&manager, transfer_id).await;
+                        clear_current_if_matches(manager, transfer_id).await;
                         let reject_msg = serde_json::json!({
                             "type": "dropReject",
                             "transferId": transfer_id,
                             "reason": "checksum_mismatch"
                         }).to_string();
-                        let _ = link.hub.send_drop_async(&reject_msg).await;
-                        let _ = app.emit("coudrop-reject", serde_json::json!({
+                        let _ = transport.send_drop_async(&reject_msg).await;
+                        sink.emit_json("coudrop-reject", serde_json::json!({
                             "transferId": transfer_id,
                             "reason": "checksum_mismatch"
                         }));
                         return;
                     }
 
-                    match finalize_temp_to_coudrop_dir(&transfer.temp_path, &transfer.name).await {
+                    match finalize_temp_to_dir(&transfer.temp_path, &transfer.name, dest_dir).await {
                         Ok(target_path) => {
                             let transitioned = manager.transition_phase(
                                 transfer_id,
@@ -835,13 +1195,13 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                                 None,
                                 Some(computed_hash.clone()),
                             ).await;
-                            clear_current_if_matches(&manager, transfer_id).await;
+                            clear_current_if_matches(manager, transfer_id).await;
                             let done_ack = serde_json::json!({
                                 "type": "dropDone",
                                 "transferId": transfer_id,
                                 "sha256": computed_hash
                             }).to_string();
-                            let _ = link.hub.send_drop_async(&done_ack).await;
+                            let _ = transport.send_drop_async(&done_ack).await;
 
                             if transitioned {
                                 let final_name = target_path
@@ -849,26 +1209,27 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                                     .map(|f| f.to_string_lossy().to_string())
                                     .unwrap_or(transfer.name);
 
-                                let _ = app.emit("coudrop-file-received", ReceivedFileInfo {
+                                if let Ok(v) = serde_json::to_value(ReceivedFileInfo {
                                     transfer_id: Some(transfer_id.to_string()),
                                     name: final_name,
                                     path: target_path.to_string_lossy().to_string(),
                                     size: transfer.bytes_received,
-                                });
+                                }) {
+                                    sink.emit_json("coudrop-file-received", v);
+                                }
                             }
                         }
                         Err(reason) => {
-                            eprintln!("[coudrop] Failed to save received file {}", transfer.name);
                             let _ = tokio::fs::remove_file(&transfer.temp_path).await;
                             let _ = manager.transition_phase(transfer_id, TransferPhase::Failed, Some(reason.to_string()), None).await;
-                            clear_current_if_matches(&manager, transfer_id).await;
+                            clear_current_if_matches(manager, transfer_id).await;
                             let reject_msg = serde_json::json!({
                                 "type": "dropReject",
                                 "transferId": transfer_id,
                                 "reason": reason
                             }).to_string();
-                            let _ = link.hub.send_drop_async(&reject_msg).await;
-                            let _ = app.emit("coudrop-reject", serde_json::json!({
+                            let _ = transport.send_drop_async(&reject_msg).await;
+                            sink.emit_json("coudrop-reject", serde_json::json!({
                                 "transferId": transfer_id,
                                 "reason": reason
                             }));
@@ -884,13 +1245,12 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                 manager.accept_outcomes.lock().await.insert(transfer_id.clone(), (true, proto_v));
                 manager.accept_notify.notify_waiters();
             }
-            let _ = app.emit("coudrop-accept", msg);
+            sink.emit_json("coudrop-accept", msg.clone());
         }
         "dropReject" => {
             let transfer_id = msg["transferId"].as_str().unwrap_or("").to_string();
             let reason = msg["reason"].as_str().unwrap_or("rejected").to_string();
             if !manager.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await {
-                // If already Completed/Cancelled/Failed, ignore stale rejection
                 if manager.get_session(&transfer_id).await.map(|s| s.phase.is_terminal()).unwrap_or(false) {
                     return;
                 }
@@ -903,11 +1263,15 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                 drop(transfer.file);
                 let _ = tokio::fs::remove_file(&transfer.temp_path).await;
             }
-            if let Ok(data_server) = get_or_init_data_server(app, &manager).await {
+            if let Some(Ok(ref data_server)) = data_server_res {
                 data_server.cancel_transfer(&transfer_id).await;
             }
-            clear_current_if_matches(&manager, &transfer_id).await;
-            let _ = app.emit("coudrop-reject", serde_json::json!({
+            clear_current_if_matches(manager, &transfer_id).await;
+            update_batch_entry(manager, sink, &transfer_id, |entry| {
+                entry.status = "failed".to_string();
+                entry.error = Some(reason.clone());
+            }).await;
+            sink.emit_json("coudrop-reject", serde_json::json!({
                 "transferId": transfer_id,
                 "reason": reason
             }));
@@ -917,19 +1281,17 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
             if manager.get_session(transfer_id).await.map(|s| s.phase.is_terminal()).unwrap_or(false) {
                 return;
             }
-            let _ = app.emit("coudrop-peer-progress", msg);
+            sink.emit_json("coudrop-peer-progress", msg.clone());
         }
         "dropCancel" => {
             let transfer_id = msg["transferId"].as_str().unwrap_or("").to_string();
             let reason = msg["reason"].as_str().unwrap_or("cancelled_by_user").to_string();
             let origin = msg["origin"].as_str().unwrap_or("phone").to_string();
-            // Terminal-state immutability: completed/cancelled/failed sessions must ignore duplicate or stale cancels
             if manager.get_session(&transfer_id).await.map(|s| s.phase.is_terminal()).unwrap_or(false) {
                 return;
             }
             let _ = manager.transition_phase(&transfer_id, TransferPhase::Cancelled, Some(reason.clone()), None).await;
-            manager.is_cancelled.store(true, Ordering::SeqCst);
-            manager.pause_notify.notify_waiters();
+            manager.cancel_transfer_control(&transfer_id).await;
             manager.reject_outcomes.lock().await.insert(transfer_id.clone(), (true, reason.clone()));
             manager.accept_notify.notify_waiters();
             manager.done_notify.notify_waiters();
@@ -937,11 +1299,15 @@ pub async fn handle_drop_message(app: &AppHandle, msg: &serde_json::Value) {
                 drop(transfer.file);
                 let _ = tokio::fs::remove_file(&transfer.temp_path).await;
             }
-            if let Ok(data_server) = get_or_init_data_server(app, &manager).await {
+            if let Some(Ok(ref data_server)) = data_server_res {
                 data_server.cancel_transfer(&transfer_id).await;
             }
-            clear_current_if_matches(&manager, &transfer_id).await;
-            let _ = app.emit("coudrop-cancel", serde_json::json!({
+            clear_current_if_matches(manager, &transfer_id).await;
+            update_batch_entry(manager, sink, &transfer_id, |entry| {
+                entry.status = "cancelled".to_string();
+                entry.error = Some(reason.clone());
+            }).await;
+            sink.emit_json("coudrop-cancel", serde_json::json!({
                 "transferId": transfer_id,
                 "origin": origin,
                 "reason": reason
@@ -1002,27 +1368,35 @@ fn collect_dir_files(dir: &Path, list: &mut Vec<PathBuf>) {
     }
 }
 
-/// Send one or more files from Desktop to the connected Android device in streaming chunks or direct binary stream.
-#[tauri::command]
-pub async fn coudrop_send_files(
-    app: AppHandle,
-    link: State<'_, PhoneLink>,
-    state: State<'_, CoudropManager>,
-    paths: Vec<String>,
-) -> Result<(), String> {
-    let _dev = link
-        .hub
-        .connected_device()
-        .ok_or_else(|| "No paired phone connected. Make sure your phone is connected on the same Wi-Fi network.".to_string())?;
+#[derive(Clone, Debug)]
+pub struct BatchRunOptions {
+    pub accept_timeout: Duration,
+    pub v2_done_timeout: Duration,
+    pub v1_done_timeout: Duration,
+    pub disconnect_grace: Duration,
+    pub disconnect_poll_interval: Duration,
+}
 
-    // Serialize send batches at the backend boundary so concurrent drop/picker calls cannot race.
-    let Ok(_send_guard) = state.send_lock.try_lock() else {
-        return Err("A file transfer is already in progress.".to_string());
-    };
+impl Default for BatchRunOptions {
+    fn default() -> Self {
+        Self {
+            accept_timeout: Duration::from_secs(12),
+            v2_done_timeout: Duration::from_secs(3600),
+            v1_done_timeout: Duration::from_secs(30),
+            disconnect_grace: Duration::from_secs(20),
+            disconnect_poll_interval: Duration::from_secs(1),
+        }
+    }
+}
 
+fn resolve_send_paths(paths: Vec<String>) -> (Vec<PathBuf>, Vec<String>) {
     let mut resolved_paths: Vec<PathBuf> = Vec::new();
+    let mut missing_paths: Vec<String> = Vec::new();
     for p_str in paths {
         let cleaned = p_str.trim().trim_matches('"');
+        if cleaned.is_empty() {
+            continue;
+        }
         let path = if cleaned.starts_with("file:///") {
             PathBuf::from(&cleaned[8..])
         } else if cleaned.starts_with("file://") {
@@ -1033,6 +1407,7 @@ pub async fn coudrop_send_files(
 
         if !path.exists() {
             crate::log::line(format!("coudrop_send_files: path does not exist: {:?}", path));
+            missing_paths.push(cleaned.to_string());
             continue;
         }
 
@@ -1042,49 +1417,402 @@ pub async fn coudrop_send_files(
             collect_dir_files(&path, &mut resolved_paths);
         }
     }
+    (resolved_paths, missing_paths)
+}
 
+async fn mark_remaining_pending_terminal(
+    state: &CoudropManager,
+    sink: &dyn DropEventSink,
+    cancelled: bool,
+    reason: &str,
+) {
+    let drained: Vec<PendingSendItem> = {
+        let mut q = state.pending_sends.lock().await;
+        q.drain(..).collect()
+    };
+    if drained.is_empty() {
+        return;
+    }
+
+    let phase = if cancelled { TransferPhase::Cancelled } else { TransferPhase::Failed };
+    let status_str = if cancelled { "cancelled" } else { "failed" };
+
+    for item in &drained {
+        let _ = state.transition_phase(&item.transfer_id, phase, Some(reason.to_string()), None).await;
+        if cancelled {
+            sink.emit_json("coudrop-cancel", serde_json::json!({
+                "transferId": item.transfer_id,
+                "origin": "desktop",
+                "reason": reason
+            }));
+        } else {
+            sink.emit_json("coudrop-reject", serde_json::json!({
+                "transferId": item.transfer_id,
+                "reason": reason
+            }));
+        }
+    }
+
+    let snapshot = {
+        let mut active = state.active_batch.lock().await;
+        if let Some(ref mut batch) = *active {
+            for item in &drained {
+                if let Some(entry) = batch.files.iter_mut().find(|f| f.transfer_id == item.transfer_id) {
+                    if entry.status == "queued" {
+                        entry.status = status_str.to_string();
+                        entry.error = Some(reason.to_string());
+                    }
+                }
+            }
+            recompute_batch_counts(batch);
+            Some(batch.clone())
+        } else {
+            None
+        }
+    };
+    if let Some(summary) = snapshot {
+        if let Ok(v) = serde_json::to_value(&summary) {
+            sink.emit_json("coudrop-batch-updated", v);
+        }
+    }
+}
+
+async fn pop_next_pending_send(state: &CoudropManager) -> Option<(PendingSendItem, usize, usize)> {
+    let mut q = state.pending_sends.lock().await;
+    let item = q.pop_front()?;
+    drop(q);
+    let active = state.active_batch.lock().await;
+    let (idx, total) = if let Some(ref batch) = *active {
+        let i = batch
+            .files
+            .iter()
+            .position(|f| f.transfer_id == item.transfer_id)
+            .map(|p| p + 1)
+            .unwrap_or(1);
+        (i, batch.files.len().max(1))
+    } else {
+        (1, 1)
+    };
+    Some((item, idx, total))
+}
+
+async fn update_batch_progress(manager: &CoudropManager, transfer_id: &str, bytes_transferred: u64) {
+    let mut active = manager.active_batch.lock().await;
+    if let Some(ref mut batch) = *active {
+        if let Some(entry) = batch.files.iter_mut().find(|f| f.transfer_id == transfer_id) {
+            entry.bytes_transferred = bytes_transferred.min(entry.size);
+        }
+        recompute_batch_counts(batch);
+    }
+}
+
+/// Core multi-file send orchestrator used by both Tauri commands and loopback integration tests.
+pub async fn execute_send_batch_with(
+    state: &CoudropManager,
+    transport: &dyn DropTransport,
+    sink: &dyn DropEventSink,
+    data_server: Arc<server::DataServer>,
+    paths: Vec<String>,
+    opts: BatchRunOptions,
+) -> Result<BatchSummaryPayload, String> {
+    if !transport.is_connected() {
+        return Err("No paired phone connected. Make sure your phone is connected on the same Wi-Fi network.".to_string());
+    }
+
+    let (resolved_paths, missing_paths) = resolve_send_paths(paths);
     if resolved_paths.is_empty() {
         return Err("No valid files found to send.".to_string());
     }
 
+    // Attempt to start a fresh batch runner; if one is already running and not cancelling, append cleanly to its queue.
+    let send_guard = match state.send_lock.try_lock() {
+        Ok(g) => g,
+        Err(_) => {
+            if !state.batch_cancelled.load(Ordering::SeqCst) {
+                let mut batch_guard = state.active_batch.lock().await;
+                if let Some(ref mut batch) = *batch_guard {
+                    let batch_id = batch.batch_id.clone();
+                    let mut new_items = Vec::new();
+                    for path in resolved_paths {
+                        let file_name = path
+                            .file_name()
+                            .map(|f| f.to_string_lossy().to_string())
+                            .unwrap_or_else(|| "file.bin".to_string());
+                        let total_bytes = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
+                        let mime_type = detect_mime_type(&path).to_string();
+                        let transfer_id = generate_token();
+                        let _ = state
+                            .register_session(TransferSession {
+                                id: transfer_id.clone(),
+                                direction: "send".to_string(),
+                                name: file_name.clone(),
+                                size: total_bytes,
+                                phase: TransferPhase::Queued,
+                                sha256: None,
+                                error_reason: None,
+                            })
+                            .await;
+                        let _ = state.get_or_create_control(&transfer_id).await;
+                        batch.files.push(BatchFileEntry {
+                            transfer_id: transfer_id.clone(),
+                            batch_id: batch_id.clone(),
+                            index: batch.files.len() + 1,
+                            total: 0,
+                            name: file_name.clone(),
+                            path: path.to_string_lossy().to_string(),
+                            size: total_bytes,
+                            mime_type: mime_type.clone(),
+                            status: "queued".to_string(),
+                            bytes_transferred: 0,
+                            error: None,
+                            sha256: None,
+                        });
+                        new_items.push(PendingSendItem {
+                            batch_id: batch_id.clone(),
+                            transfer_id,
+                            name: file_name,
+                            path,
+                            size: total_bytes,
+                            mime_type,
+                        });
+                    }
+                    for missing in missing_paths {
+                        let bad_id = generate_token();
+                        let bad_name = Path::new(&missing)
+                            .file_name()
+                            .map(|f| f.to_string_lossy().to_string())
+                            .unwrap_or_else(|| missing.clone());
+                        let _ = state
+                            .register_session(TransferSession {
+                                id: bad_id.clone(),
+                                direction: "send".to_string(),
+                                name: bad_name.clone(),
+                                size: 0,
+                                phase: TransferPhase::Failed,
+                                sha256: None,
+                                error_reason: Some("File not found".to_string()),
+                            })
+                            .await;
+                        batch.files.push(BatchFileEntry {
+                            transfer_id: bad_id,
+                            batch_id: batch_id.clone(),
+                            index: batch.files.len() + 1,
+                            total: 0,
+                            name: bad_name,
+                            path: missing,
+                            size: 0,
+                            mime_type: "application/octet-stream".to_string(),
+                            status: "failed".to_string(),
+                            bytes_transferred: 0,
+                            error: Some("File not found".to_string()),
+                            sha256: None,
+                        });
+                    }
+                    {
+                        let mut q = state.pending_sends.lock().await;
+                        for it in new_items {
+                            q.push_back(it);
+                        }
+                    }
+                    recompute_batch_counts(batch);
+                    let snap = batch.clone();
+                    drop(batch_guard);
+                    if let Ok(v) = serde_json::to_value(&snap) {
+                        sink.emit_json("coudrop-batch-updated", v);
+                    }
+                    return Ok(snap);
+                }
+            }
+            state.send_lock.lock().await
+        }
+    };
+
     state.is_sending.store(true, Ordering::SeqCst);
+    state.batch_cancelled.store(false, Ordering::SeqCst);
     state.is_cancelled.store(false, Ordering::SeqCst);
     state.is_paused.store(false, Ordering::SeqCst);
+    state.pending_sends.lock().await.clear();
 
-    for path in resolved_paths {
-        if !state.is_sending.load(Ordering::SeqCst) || state.is_cancelled.load(Ordering::SeqCst) {
+    let batch_id = generate_token();
+    let mut initial_entries: Vec<BatchFileEntry> = Vec::with_capacity(resolved_paths.len() + missing_paths.len());
+    {
+        let mut q = state.pending_sends.lock().await;
+        for path in resolved_paths {
+            let file_name = path
+                .file_name()
+                .map(|f| f.to_string_lossy().to_string())
+                .unwrap_or_else(|| "file.bin".to_string());
+            let total_bytes = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
+            let mime_type = detect_mime_type(&path).to_string();
+            let transfer_id = generate_token();
+
+            let _ = state
+                .register_session(TransferSession {
+                    id: transfer_id.clone(),
+                    direction: "send".to_string(),
+                    name: file_name.clone(),
+                    size: total_bytes,
+                    phase: TransferPhase::Queued,
+                    sha256: None,
+                    error_reason: None,
+                })
+                .await;
+            let _ = state.get_or_create_control(&transfer_id).await;
+
+            initial_entries.push(BatchFileEntry {
+                transfer_id: transfer_id.clone(),
+                batch_id: batch_id.clone(),
+                index: initial_entries.len() + 1,
+                total: 0,
+                name: file_name.clone(),
+                path: path.to_string_lossy().to_string(),
+                size: total_bytes,
+                mime_type: mime_type.clone(),
+                status: "queued".to_string(),
+                bytes_transferred: 0,
+                error: None,
+                sha256: None,
+            });
+            q.push_back(PendingSendItem {
+                batch_id: batch_id.clone(),
+                transfer_id,
+                name: file_name,
+                path,
+                size: total_bytes,
+                mime_type,
+            });
+        }
+    }
+
+    let mut last_failure_reason: Option<String> = None;
+    for missing in missing_paths {
+        let bad_id = generate_token();
+        let bad_name = Path::new(&missing)
+            .file_name()
+            .map(|f| f.to_string_lossy().to_string())
+            .unwrap_or_else(|| missing.clone());
+        let msg = "File not found".to_string();
+        last_failure_reason = Some(msg.clone());
+        let _ = state
+            .register_session(TransferSession {
+                id: bad_id.clone(),
+                direction: "send".to_string(),
+                name: bad_name.clone(),
+                size: 0,
+                phase: TransferPhase::Failed,
+                sha256: None,
+                error_reason: Some(msg.clone()),
+            })
+            .await;
+        initial_entries.push(BatchFileEntry {
+            transfer_id: bad_id.clone(),
+            batch_id: batch_id.clone(),
+            index: initial_entries.len() + 1,
+            total: 0,
+            name: bad_name,
+            path: missing,
+            size: 0,
+            mime_type: "application/octet-stream".to_string(),
+            status: "failed".to_string(),
+            bytes_transferred: 0,
+            error: Some(msg.clone()),
+            sha256: None,
+        });
+        sink.emit_json("coudrop-reject", serde_json::json!({
+            "transferId": bad_id,
+            "reason": msg
+        }));
+    }
+
+    let mut batch_summary = BatchSummaryPayload {
+        batch_id: batch_id.clone(),
+        direction: "send".to_string(),
+        total_files: 0,
+        queued_files: 0,
+        transferring_files: 0,
+        completed_files: 0,
+        failed_files: 0,
+        cancelled_files: 0,
+        total_bytes: 0,
+        transferred_bytes: 0,
+        status: "active".to_string(),
+        files: initial_entries,
+    };
+    recompute_batch_counts(&mut batch_summary);
+    *state.active_batch.lock().await = Some(batch_summary.clone());
+    if let Ok(v) = serde_json::to_value(&batch_summary) {
+        sink.emit_json("coudrop-batch-started", v);
+    }
+
+    loop {
+        if state.batch_cancelled.load(Ordering::SeqCst) {
+            mark_remaining_pending_terminal(state, sink, true, "cancelled_by_desktop").await;
             break;
         }
 
-        let file_name = path
-            .file_name()
-            .map(|f| f.to_string_lossy().to_string())
-            .unwrap_or_else(|| "file.bin".to_string());
+        let Some((item, batch_index, batch_total)) = pop_next_pending_send(state).await else {
+            // Double-check queue & active_batch atomically so concurrent appends cannot slip in between
+            let _active = state.active_batch.lock().await;
+            if state.pending_sends.lock().await.is_empty() {
+                break;
+            }
+            drop(_active);
+            continue;
+        };
 
-        let total_bytes = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
-        let mime_type = detect_mime_type(&path);
-        let transfer_id = generate_token();
+        let transfer_id = item.transfer_id.clone();
+        let file_name = item.name.clone();
+        let path = item.path.clone();
+        let total_bytes = item.size;
+        let mime_type = item.mime_type.clone();
+        let ctrl = state.get_or_create_control(&transfer_id).await;
+
+        // Check per-file cancellation before initiating
+        if ctrl.is_cancelled.load(Ordering::SeqCst) {
+            let _ = state
+                .transition_phase(&transfer_id, TransferPhase::Cancelled, Some("cancelled_by_user".to_string()), None)
+                .await;
+            update_batch_entry(state, sink, &transfer_id, |e| {
+                e.status = "cancelled".to_string();
+                e.error = Some("cancelled_by_user".to_string());
+            })
+            .await;
+            continue;
+        }
+
+        if !transport.is_connected() {
+            let reason = "Phone disconnected before transfer".to_string();
+            last_failure_reason = Some(reason.clone());
+            let _ = state
+                .transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None)
+                .await;
+            update_batch_entry(state, sink, &transfer_id, |e| {
+                e.status = "failed".to_string();
+                e.error = Some(reason.clone());
+            })
+            .await;
+            sink.emit_json("coudrop-reject", serde_json::json!({
+                "transferId": transfer_id,
+                "reason": reason
+            }));
+            mark_remaining_pending_terminal(state, sink, false, &reason).await;
+            break;
+        }
+
         let token = generate_token();
-
-        let _ = state.register_session(TransferSession {
-            id: transfer_id.clone(),
-            direction: "send".to_string(),
-            name: file_name.clone(),
-            size: total_bytes,
-            phase: TransferPhase::Initializing,
-            sha256: None,
-            error_reason: None,
-        }).await;
-
+        let _ = state.transition_phase(&transfer_id, TransferPhase::Initializing, None, None).await;
         *state.current_transfer_id.lock().await = Some(transfer_id.clone());
         *state.current_transfer_name.lock().await = Some(file_name.clone());
         *state.current_transfer_size.lock().await = total_bytes;
         *state.current_transfer_direction.lock().await = Some("send".to_string());
         state.is_paused.store(false, Ordering::SeqCst);
-        state.is_cancelled.store(false, Ordering::SeqCst);
 
-        let data_server = get_or_init_data_server(&app, &state).await?;
-        let _completed_hash_handle = data_server
+        update_batch_entry(state, sink, &transfer_id, |e| {
+            e.status = "transferring".to_string();
+        })
+        .await;
+
+        let completed_hash_handle = data_server
             .register_download(
                 transfer_id.clone(),
                 file_name.clone(),
@@ -1094,98 +1822,161 @@ pub async fn coudrop_send_files(
             )
             .await;
 
-        // 1. Send dropOffer to phone advertising Protocol V2
         let offer_msg = serde_json::json!({
             "type": "dropOffer",
             "transferId": transfer_id.clone(),
+            "batchId": item.batch_id.clone(),
+            "batchIndex": batch_index,
+            "batchTotal": batch_total,
             "name": file_name.clone(),
             "size": total_bytes,
-            "sha256": "", // Verified on the fly in single pass
+            "sha256": "",
             "mimeType": mime_type,
             "protocolVersion": 2,
             "dataPort": data_server.port(),
             "token": token
-        }).to_string();
+        })
+        .to_string();
 
-        if let Err(e) = link.hub.send_drop_async(&offer_msg).await {
+        if let Err(e) = transport.send_drop_async(&offer_msg).await {
             let reason = format!("Failed to deliver transfer offer to phone: {}", e);
+            last_failure_reason = Some(reason.clone());
             let _ = state.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await;
             data_server.remove_download(&transfer_id).await;
-            clear_current_if_matches(&state, &transfer_id).await;
-            let _ = app.emit("coudrop-reject", serde_json::json!({
+            clear_current_if_matches(state, &transfer_id).await;
+            update_batch_entry(state, sink, &transfer_id, |e| {
+                e.status = "failed".to_string();
+                e.error = Some(reason.clone());
+            })
+            .await;
+            sink.emit_json("coudrop-reject", serde_json::json!({
                 "transferId": transfer_id,
                 "reason": reason
             }));
-            return Err(reason);
+            if !transport.is_connected() {
+                mark_remaining_pending_terminal(state, sink, false, "Phone disconnected").await;
+                break;
+            }
+            continue;
         }
 
         let _ = state.transition_phase(&transfer_id, TransferPhase::Connecting, None, None).await;
-        let _ = app.emit("coudrop-transfer-started", serde_json::json!({
+        sink.emit_json("coudrop-transfer-started", serde_json::json!({
             "transferId": transfer_id.clone(),
+            "batchId": item.batch_id.clone(),
+            "batchIndex": batch_index,
+            "batchTotal": batch_total,
             "name": file_name.clone(),
             "totalBytes": total_bytes,
             "direction": "send"
         }));
 
-        // 2. Wait for dropAccept (or reject/cancel) keyed strictly to this transfer_id
+        // Wait for dropAccept or rejection/cancel keyed strictly to this transfer_id
         enum AcceptWait {
             Accepted(u64),
             Rejected(String),
             Cancelled,
+            Disconnected(String),
         }
         let accept_fut = async {
+            let mut disconnected_since: Option<tokio::time::Instant> = None;
             loop {
-                if state.is_cancelled.load(Ordering::SeqCst) {
+                if ctrl.is_cancelled.load(Ordering::SeqCst) || state.batch_cancelled.load(Ordering::SeqCst) {
                     return AcceptWait::Cancelled;
                 }
                 if let Some((is_cancel, reason)) = state.reject_outcomes.lock().await.remove(&transfer_id) {
                     return if is_cancel { AcceptWait::Cancelled } else { AcceptWait::Rejected(reason) };
                 }
                 if let Some((accepted, proto_ver)) = state.accept_outcomes.lock().await.remove(&transfer_id) {
-                    if accepted {
-                        return AcceptWait::Accepted(proto_ver);
+                    return if accepted {
+                        AcceptWait::Accepted(proto_ver)
                     } else {
-                        return AcceptWait::Rejected("rejected".to_string());
-                    }
+                        AcceptWait::Rejected("rejected".to_string())
+                    };
                 }
-                state.accept_notify.notified().await;
+                if !transport.is_connected() {
+                    let started_v2 = data_server.has_download_started(&transfer_id).await;
+                    if !started_v2 {
+                        let since = *disconnected_since.get_or_insert_with(tokio::time::Instant::now);
+                        if since.elapsed() >= opts.disconnect_grace {
+                            return AcceptWait::Disconnected("Phone disconnected during transfer setup".to_string());
+                        }
+                    }
+                } else {
+                    disconnected_since = None;
+                }
+                let _ = tokio::time::timeout(opts.disconnect_poll_interval, state.accept_notify.notified()).await;
             }
         };
 
-        let (accepted, peer_proto_ver) = match tokio::time::timeout(Duration::from_secs(12), accept_fut).await {
+        let (accepted, peer_proto_ver) = match tokio::time::timeout(opts.accept_timeout, accept_fut).await {
             Ok(AcceptWait::Accepted(ver)) => (true, ver),
             Ok(AcceptWait::Cancelled) => {
-                let transitioned = state.transition_phase(&transfer_id, TransferPhase::Cancelled, Some("cancelled_by_user".to_string()), None).await;
+                let transitioned = state
+                    .transition_phase(&transfer_id, TransferPhase::Cancelled, Some("cancelled_by_user".to_string()), None)
+                    .await;
                 data_server.remove_download(&transfer_id).await;
-                clear_current_if_matches(&state, &transfer_id).await;
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "cancelled".to_string();
+                    e.error = Some("cancelled_by_desktop".to_string());
+                })
+                .await;
                 if transitioned {
                     let cancel_msg = serde_json::json!({
                         "type": "dropCancel",
                         "transferId": transfer_id.clone(),
                         "reason": "cancelled_by_desktop",
                         "origin": "windows"
-                    }).to_string();
-                    let _ = link.hub.send_drop_async(&cancel_msg).await;
-                    let _ = app.emit("coudrop-cancel", serde_json::json!({
+                    })
+                    .to_string();
+                    let _ = transport.send_drop_async(&cancel_msg).await;
+                    sink.emit_json("coudrop-cancel", serde_json::json!({
                         "transferId": transfer_id,
                         "origin": "desktop",
                         "reason": "cancelled_by_desktop"
                     }));
                 }
-                return Ok(());
+                if state.batch_cancelled.load(Ordering::SeqCst) {
+                    mark_remaining_pending_terminal(state, sink, true, "cancelled_by_desktop").await;
+                    break;
+                }
+                continue;
             }
             Ok(AcceptWait::Rejected(reason)) => {
+                last_failure_reason = Some(reason.clone());
                 let _ = state.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await;
                 data_server.remove_download(&transfer_id).await;
-                clear_current_if_matches(&state, &transfer_id).await;
-                let _ = app.emit("coudrop-reject", serde_json::json!({
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "failed".to_string();
+                    e.error = Some(reason.clone());
+                })
+                .await;
+                sink.emit_json("coudrop-reject", serde_json::json!({
                     "transferId": transfer_id,
                     "reason": reason
                 }));
-                return Err(format!("Phone rejected the file transfer: {reason}"));
+                continue;
+            }
+            Ok(AcceptWait::Disconnected(reason)) => {
+                last_failure_reason = Some(reason.clone());
+                let _ = state.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await;
+                data_server.remove_download(&transfer_id).await;
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "failed".to_string();
+                    e.error = Some(reason.clone());
+                })
+                .await;
+                sink.emit_json("coudrop-reject", serde_json::json!({
+                    "transferId": transfer_id,
+                    "reason": reason
+                }));
+                mark_remaining_pending_terminal(state, sink, false, &reason).await;
+                break;
             }
             Err(_) => {
-                // Only fall back to V1 if V2 HTTP download did not already start while accept frame was delayed
                 if data_server.has_download_started(&transfer_id).await {
                     (true, 2)
                 } else {
@@ -1197,7 +1988,7 @@ pub async fn coudrop_send_files(
         let _ = state.transition_phase(&transfer_id, TransferPhase::Transferring, None, None).await;
 
         enum SendOutcome {
-            Completed,
+            Completed(String),
             CancelledLocal,
             CancelledRemote(String),
             RejectedByPeer(String),
@@ -1205,11 +1996,11 @@ pub async fn coudrop_send_files(
         }
 
         let outcome: SendOutcome = if accepted && peer_proto_ver >= 2 {
-            // ── COUDROP PROTOCOL V2: DIRECT HIGH-SPEED BINARY STREAM ─────────
-            // Phone connects to GET /coudrop/v2/download/{transfer_id}
             let done_fut = async {
+                let mut disconnected_since: Option<tokio::time::Instant> = None;
+                let mut last_activity_seen: Option<u64> = None;
                 loop {
-                    if state.is_cancelled.load(Ordering::SeqCst) {
+                    if ctrl.is_cancelled.load(Ordering::SeqCst) || state.batch_cancelled.load(Ordering::SeqCst) {
                         return SendOutcome::CancelledLocal;
                     }
                     if let Some((is_cancel, reason)) = state.reject_outcomes.lock().await.remove(&transfer_id) {
@@ -1219,21 +2010,41 @@ pub async fn coudrop_send_files(
                             SendOutcome::RejectedByPeer(reason)
                         };
                     }
-                    if let Some(_hash) = state.done_outcomes.lock().await.remove(&transfer_id) {
-                        return SendOutcome::Completed;
+                    if let Some(hash) = state.done_outcomes.lock().await.remove(&transfer_id) {
+                        return SendOutcome::Completed(hash);
                     }
-                    state.done_notify.notified().await;
+
+                    if let Some((bytes_sent, _tot, _spd, _paused)) = data_server.get_download_progress(&transfer_id).await {
+                        update_batch_progress(state, &transfer_id, bytes_sent).await;
+                    }
+
+                    if !transport.is_connected() {
+                        let cur_activity = data_server.download_last_activity_ms(&transfer_id).await.unwrap_or(0);
+                        let progressed = last_activity_seen.map(|prev| cur_activity > prev).unwrap_or(false);
+                        last_activity_seen = Some(cur_activity);
+                        if progressed {
+                            disconnected_since = None;
+                        } else {
+                            let since = *disconnected_since.get_or_insert_with(tokio::time::Instant::now);
+                            if since.elapsed() >= opts.disconnect_grace {
+                                return SendOutcome::FailedLocal("Phone disconnected during transfer".to_string());
+                            }
+                        }
+                    } else {
+                        disconnected_since = None;
+                    }
+
+                    let _ = tokio::time::timeout(opts.disconnect_poll_interval, state.done_notify.notified()).await;
                 }
             };
 
-            let res = match tokio::time::timeout(Duration::from_secs(3600), done_fut).await {
+            let res = match tokio::time::timeout(opts.v2_done_timeout, done_fut).await {
                 Ok(out) => out,
                 Err(_) => SendOutcome::FailedLocal("Transfer timed out waiting for phone completion".to_string()),
             };
             data_server.remove_download(&transfer_id).await;
             res
         } else {
-            // ── FALLBACK: V1 CHUNKED BASE64 TLS FRAMING ───────────────────────
             data_server.remove_download(&transfer_id).await;
 
             const CHUNK_SIZE: usize = 32 * 1024;
@@ -1243,248 +2054,392 @@ pub async fn coudrop_send_files(
                 ((total_bytes + CHUNK_SIZE as u64 - 1) / CHUNK_SIZE as u64) as usize
             };
 
-            let mut file = match tokio::fs::File::open(&path).await {
-                Ok(f) => f,
+            let mut file_opt = match tokio::fs::File::open(&path).await {
+                Ok(f) => Some(f),
                 Err(e) => {
                     let reason = format!("Failed to read file {}: {}", file_name, e);
+                    last_failure_reason = Some(reason.clone());
                     let _ = state.transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None).await;
-                    clear_current_if_matches(&state, &transfer_id).await;
-                    let _ = app.emit("coudrop-reject", serde_json::json!({
+                    clear_current_if_matches(state, &transfer_id).await;
+                    update_batch_entry(state, sink, &transfer_id, |ent| {
+                        ent.status = "failed".to_string();
+                        ent.error = Some(reason.clone());
+                    })
+                    .await;
+                    sink.emit_json("coudrop-reject", serde_json::json!({
                         "transferId": transfer_id,
                         "reason": reason
                     }));
-                    return Err(reason);
+                    None
                 }
             };
 
-            let mut digest_ctx = ring::digest::Context::new(&SHA256);
-            let mut buffer = vec![0u8; CHUNK_SIZE];
-            let mut chunk_index = 0usize;
-            let mut bytes_sent = 0u64;
+            if let Some(ref mut file) = file_opt {
+                let mut digest_ctx = ring::digest::Context::new(&SHA256);
+                let mut buffer = vec![0u8; CHUNK_SIZE];
+                let mut chunk_index = 0usize;
+                let mut bytes_sent = 0u64;
 
-            let start_time = std::time::Instant::now();
-            let mut window_start = start_time;
-            let mut window_bytes = 0u64;
-            let mut current_speed = 0u64;
-            let mut v1_abort: Option<SendOutcome> = None;
+                let start_time = std::time::Instant::now();
+                let mut window_start = start_time;
+                let mut window_bytes = 0u64;
+                let mut current_speed = 0u64;
+                let mut v1_abort: Option<SendOutcome> = None;
 
-            loop {
-                if !state.is_sending.load(Ordering::SeqCst) || state.is_cancelled.load(Ordering::SeqCst) {
-                    v1_abort = Some(SendOutcome::CancelledLocal);
-                    break;
-                }
-
-                while state.is_paused.load(Ordering::SeqCst) {
-                    if !state.is_sending.load(Ordering::SeqCst) || state.is_cancelled.load(Ordering::SeqCst) {
+                loop {
+                    if ctrl.is_cancelled.load(Ordering::SeqCst) || state.batch_cancelled.load(Ordering::SeqCst) {
+                        v1_abort = Some(SendOutcome::CancelledLocal);
                         break;
                     }
-                    state.pause_notify.notified().await;
-                }
 
-                if !state.is_sending.load(Ordering::SeqCst) || state.is_cancelled.load(Ordering::SeqCst) {
-                    v1_abort = Some(SendOutcome::CancelledLocal);
-                    break;
-                }
-
-                if let Some((is_cancel, reason)) = state.reject_outcomes.lock().await.remove(&transfer_id) {
-                    v1_abort = Some(if is_cancel {
-                        SendOutcome::CancelledRemote(reason)
-                    } else {
-                        SendOutcome::RejectedByPeer(reason)
-                    });
-                    break;
-                }
-
-                let n = if total_bytes == 0 {
-                    0
-                } else {
-                    use tokio::io::AsyncReadExt;
-                    match file.read(&mut buffer).await {
-                        Ok(n) => n,
-                        Err(e) => {
-                            v1_abort = Some(SendOutcome::FailedLocal(format!("Read error on {}: {}", file_name, e)));
+                    while ctrl.is_paused.load(Ordering::SeqCst) || state.is_paused.load(Ordering::SeqCst) {
+                        if ctrl.is_cancelled.load(Ordering::SeqCst) || state.batch_cancelled.load(Ordering::SeqCst) {
                             break;
                         }
+                        tokio::select! {
+                            _ = ctrl.pause_notify.notified() => {},
+                            _ = state.pause_notify.notified() => {},
+                        }
                     }
-                };
 
-                if n == 0 && total_bytes > 0 {
-                    break;
+                    if ctrl.is_cancelled.load(Ordering::SeqCst) || state.batch_cancelled.load(Ordering::SeqCst) {
+                        v1_abort = Some(SendOutcome::CancelledLocal);
+                        break;
+                    }
+
+                    if let Some((is_cancel, reason)) = state.reject_outcomes.lock().await.remove(&transfer_id) {
+                        v1_abort = Some(if is_cancel {
+                            SendOutcome::CancelledRemote(reason)
+                        } else {
+                            SendOutcome::RejectedByPeer(reason)
+                        });
+                        break;
+                    }
+
+                    let n = if total_bytes == 0 {
+                        0
+                    } else {
+                        use tokio::io::AsyncReadExt;
+                        match file.read(&mut buffer).await {
+                            Ok(n) => n,
+                            Err(e) => {
+                                v1_abort = Some(SendOutcome::FailedLocal(format!("Read error on {}: {}", file_name, e)));
+                                break;
+                            }
+                        }
+                    };
+
+                    if n == 0 && total_bytes > 0 {
+                        break;
+                    }
+
+                    digest_ctx.update(&buffer[..n]);
+                    let b64 = base64_encode(&buffer[..n]);
+                    let chunk_msg = serde_json::json!({
+                        "type": "dropChunk",
+                        "transferId": transfer_id.clone(),
+                        "index": chunk_index,
+                        "total": total_chunks,
+                        "data": b64
+                    })
+                    .to_string();
+
+                    if let Err(e) = transport.send_drop_async(&chunk_msg).await {
+                        v1_abort = Some(SendOutcome::FailedLocal(format!("Chunk send failed: {}", e)));
+                        break;
+                    }
+
+                    bytes_sent += n as u64;
+                    update_batch_progress(state, &transfer_id, bytes_sent).await;
+                    let progress = if total_bytes > 0 {
+                        (bytes_sent as f64 / total_bytes as f64).min(0.99)
+                    } else {
+                        0.99
+                    };
+
+                    let now = std::time::Instant::now();
+                    let elapsed = (now - window_start).as_secs_f64();
+                    if elapsed >= 0.25 {
+                        let diff = bytes_sent.saturating_sub(window_bytes);
+                        current_speed = (diff as f64 / elapsed) as u64;
+                        window_start = now;
+                        window_bytes = bytes_sent;
+                    }
+                    let remaining_bytes = total_bytes.saturating_sub(bytes_sent);
+                    let eta = if current_speed > 0 && remaining_bytes > 0 {
+                        Some(remaining_bytes / current_speed)
+                    } else {
+                        None
+                    };
+                    let is_paused = ctrl.is_paused.load(Ordering::SeqCst) || state.is_paused.load(Ordering::SeqCst);
+
+                    if let Ok(v) = serde_json::to_value(TransferProgress {
+                        transfer_id: Some(transfer_id.clone()),
+                        name: file_name.clone(),
+                        bytes_read: bytes_sent,
+                        total_bytes,
+                        progress,
+                        speed_bytes_per_sec: Some(current_speed),
+                        time_remaining_seconds: eta,
+                        direction: Some("send".to_string()),
+                        is_paused: Some(is_paused),
+                    }) {
+                        sink.emit_json("coudrop-progress", v);
+                    }
+
+                    chunk_index += 1;
+                    if total_bytes == 0 || bytes_sent >= total_bytes {
+                        break;
+                    }
+
+                    tokio::task::yield_now().await;
                 }
 
-                digest_ctx.update(&buffer[..n]);
-                let b64 = base64_encode(&buffer[..n]);
-                let chunk_msg = serde_json::json!({
-                    "type": "dropChunk",
-                    "transferId": transfer_id.clone(),
-                    "index": chunk_index,
-                    "total": total_chunks,
-                    "data": b64
-                }).to_string();
-
-                if let Err(e) = link.hub.send_drop_async(&chunk_msg).await {
-                    v1_abort = Some(SendOutcome::FailedLocal(format!("Chunk send failed: {}", e)));
-                    break;
-                }
-
-                bytes_sent += n as u64;
-                let progress = if total_bytes > 0 {
-                    (bytes_sent as f64 / total_bytes as f64).min(0.99)
+                if let Some(abort) = v1_abort {
+                    abort
                 } else {
-                    0.99
-                };
+                    let computed_hash = hex_encode(digest_ctx.finish().as_ref());
+                    let done_msg = serde_json::json!({
+                        "type": "dropDone",
+                        "transferId": transfer_id.clone(),
+                        "sha256": computed_hash
+                    })
+                    .to_string();
+                    let _ = transport.send_drop_async(&done_msg).await;
 
-                let now = std::time::Instant::now();
-                let elapsed = (now - window_start).as_secs_f64();
-                if elapsed >= 0.25 {
-                    let diff = bytes_sent.saturating_sub(window_bytes);
-                    current_speed = (diff as f64 / elapsed) as u64;
-                    window_start = now;
-                    window_bytes = bytes_sent;
+                    let done_fut = async {
+                        loop {
+                            if ctrl.is_cancelled.load(Ordering::SeqCst) || state.batch_cancelled.load(Ordering::SeqCst) {
+                                return SendOutcome::CancelledLocal;
+                            }
+                            if let Some((is_cancel, reason)) = state.reject_outcomes.lock().await.remove(&transfer_id) {
+                                return if is_cancel {
+                                    SendOutcome::CancelledRemote(reason)
+                                } else {
+                                    SendOutcome::RejectedByPeer(reason)
+                                };
+                            }
+                            if let Some(hash) = state.done_outcomes.lock().await.remove(&transfer_id) {
+                                let verified_hash = if hash.is_empty() { computed_hash.clone() } else { hash };
+                                return SendOutcome::Completed(verified_hash);
+                            }
+                            let _ = tokio::time::timeout(opts.disconnect_poll_interval, state.done_notify.notified()).await;
+                            if !transport.is_connected() {
+                                return SendOutcome::FailedLocal("Phone disconnected waiting for acknowledgement".to_string());
+                            }
+                        }
+                    };
+                    match tokio::time::timeout(opts.v1_done_timeout, done_fut).await {
+                        Ok(out) => out,
+                        Err(_) => SendOutcome::FailedLocal("Transfer timed out waiting for phone acknowledgement".to_string()),
+                    }
                 }
-                let remaining_bytes = total_bytes.saturating_sub(bytes_sent);
-                let eta = if current_speed > 0 && remaining_bytes > 0 {
-                    Some(remaining_bytes / current_speed)
-                } else {
-                    None
-                };
-                let is_paused = state.is_paused.load(Ordering::SeqCst);
-
-                let _ = app.emit("coudrop-progress", TransferProgress {
-                    transfer_id: Some(transfer_id.clone()),
-                    name: file_name.clone(),
-                    bytes_read: bytes_sent,
-                    total_bytes,
-                    progress,
-                    speed_bytes_per_sec: Some(current_speed),
-                    time_remaining_seconds: eta,
-                    direction: Some("send".to_string()),
-                    is_paused: Some(is_paused),
-                });
-
-                chunk_index += 1;
-                if total_bytes == 0 || bytes_sent >= total_bytes {
-                    break;
-                }
-
-                tokio::task::yield_now().await;
-            }
-
-            if let Some(abort) = v1_abort {
-                abort
             } else {
-                let computed_hash = hex_encode(digest_ctx.finish().as_ref());
-                let done_msg = serde_json::json!({
-                    "type": "dropDone",
-                    "transferId": transfer_id.clone(),
-                    "sha256": computed_hash
-                }).to_string();
-                let _ = link.hub.send_drop_async(&done_msg).await;
-
-                let done_fut = async {
-                    loop {
-                        if state.is_cancelled.load(Ordering::SeqCst) {
-                            return SendOutcome::CancelledLocal;
-                        }
-                        if let Some((is_cancel, reason)) = state.reject_outcomes.lock().await.remove(&transfer_id) {
-                            return if is_cancel {
-                                SendOutcome::CancelledRemote(reason)
-                            } else {
-                                SendOutcome::RejectedByPeer(reason)
-                            };
-                        }
-                        if let Some(_hash) = state.done_outcomes.lock().await.remove(&transfer_id) {
-                            return SendOutcome::Completed;
-                        }
-                        state.done_notify.notified().await;
-                    }
-                };
-                match tokio::time::timeout(Duration::from_secs(30), done_fut).await {
-                    Ok(out) => out,
-                    Err(_) => SendOutcome::FailedLocal("Transfer timed out waiting for phone acknowledgement".to_string()),
-                }
+                continue;
             }
         };
 
         match outcome {
-            SendOutcome::Completed => {
-                let transitioned = state.transition_phase(&transfer_id, TransferPhase::Completed, None, None).await;
-                clear_current_if_matches(&state, &transfer_id).await;
+            SendOutcome::Completed(peer_sha) => {
+                let server_sha = completed_hash_handle.lock().await.clone();
+                let final_sha = if !peer_sha.is_empty() {
+                    Some(peer_sha)
+                } else {
+                    server_sha
+                };
+                let transitioned = state
+                    .transition_phase(&transfer_id, TransferPhase::Completed, None, final_sha.clone())
+                    .await;
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "completed".to_string();
+                    e.bytes_transferred = total_bytes;
+                    e.sha256 = final_sha.clone();
+                })
+                .await;
                 if transitioned {
                     let path_str = path.to_string_lossy().to_string();
-                    let _ = app.emit("coudrop-file-sent", ReceivedFileInfo {
-                        transfer_id: Some(transfer_id.clone()),
-                        name: file_name,
-                        path: path_str,
-                        size: total_bytes,
-                    });
+                    sink.emit_json("coudrop-file-sent", serde_json::json!({
+                        "transferId": transfer_id.clone(),
+                        "batchId": item.batch_id.clone(),
+                        "name": file_name,
+                        "path": path_str,
+                        "size": total_bytes,
+                        "sha256": final_sha,
+                    }));
                 }
             }
             SendOutcome::CancelledLocal => {
                 let transitioned = state
                     .transition_phase(&transfer_id, TransferPhase::Cancelled, Some("cancelled_by_desktop".to_string()), None)
                     .await;
-                clear_current_if_matches(&state, &transfer_id).await;
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "cancelled".to_string();
+                    e.error = Some("cancelled_by_desktop".to_string());
+                })
+                .await;
                 if transitioned {
                     let cancel_msg = serde_json::json!({
                         "type": "dropCancel",
                         "transferId": transfer_id.clone(),
                         "reason": "cancelled_by_desktop",
                         "origin": "windows"
-                    }).to_string();
-                    let _ = link.hub.send_drop_async(&cancel_msg).await;
-                    let _ = app.emit("coudrop-cancel", serde_json::json!({
+                    })
+                    .to_string();
+                    let _ = transport.send_drop_async(&cancel_msg).await;
+                    sink.emit_json("coudrop-cancel", serde_json::json!({
                         "transferId": transfer_id,
                         "origin": "desktop",
                         "reason": "cancelled_by_desktop"
                     }));
                 }
-                return Ok(());
+                if state.batch_cancelled.load(Ordering::SeqCst) {
+                    mark_remaining_pending_terminal(state, sink, true, "cancelled_by_desktop").await;
+                    break;
+                }
             }
-            SendOutcome::CancelledRemote(_reason) => {
-                clear_current_if_matches(&state, &transfer_id).await;
-                return Ok(());
+            SendOutcome::CancelledRemote(reason) => {
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "cancelled".to_string();
+                    e.error = Some(reason.clone());
+                })
+                .await;
             }
             SendOutcome::RejectedByPeer(reason) => {
-                clear_current_if_matches(&state, &transfer_id).await;
-                return Err(format!("Transfer rejected by phone: {reason}"));
+                last_failure_reason = Some(format!("Phone rejected {}: {}", file_name, reason));
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "failed".to_string();
+                    e.error = Some(reason.clone());
+                })
+                .await;
             }
             SendOutcome::FailedLocal(reason) => {
+                last_failure_reason = Some(reason.clone());
                 let transitioned = state
                     .transition_phase(&transfer_id, TransferPhase::Failed, Some(reason.clone()), None)
                     .await;
-                clear_current_if_matches(&state, &transfer_id).await;
+                clear_current_if_matches(state, &transfer_id).await;
+                update_batch_entry(state, sink, &transfer_id, |e| {
+                    e.status = "failed".to_string();
+                    e.error = Some(reason.clone());
+                })
+                .await;
                 if transitioned {
                     let reject_msg = serde_json::json!({
                         "type": "dropReject",
                         "transferId": transfer_id.clone(),
                         "reason": reason
-                    }).to_string();
-                    let _ = link.hub.send_drop_async(&reject_msg).await;
-                    let _ = app.emit("coudrop-reject", serde_json::json!({
+                    })
+                    .to_string();
+                    let _ = transport.send_drop_async(&reject_msg).await;
+                    sink.emit_json("coudrop-reject", serde_json::json!({
                         "transferId": transfer_id,
                         "reason": reason
                     }));
                 }
-                return Err(reason);
+                if !transport.is_connected() {
+                    mark_remaining_pending_terminal(state, sink, false, "Phone disconnected").await;
+                    break;
+                }
             }
         }
     }
 
     state.is_sending.store(false, Ordering::SeqCst);
     *state.current_transfer_id.lock().await = None;
+    *state.current_transfer_name.lock().await = None;
+    *state.current_transfer_size.lock().await = 0;
+    *state.current_transfer_direction.lock().await = None;
 
+    let final_summary = {
+        let mut active = state.active_batch.lock().await;
+        let mut s = active.take().unwrap_or_else(|| batch_summary.clone());
+        recompute_batch_counts(&mut s);
+        s
+    };
+    state
+        .recent_batches
+        .lock()
+        .await
+        .insert(final_summary.batch_id.clone(), final_summary.clone());
+    if let Ok(v) = serde_json::to_value(&final_summary) {
+        sink.emit_json("coudrop-batch-completed", v);
+    }
+
+    drop(send_guard);
+
+    if final_summary.completed_files == 0 && final_summary.failed_files > 0 {
+        return Err(last_failure_reason.unwrap_or_else(|| "File transfer failed.".to_string()));
+    }
+    Ok(final_summary)
+}
+
+/// Send one or more files from Desktop to the connected Android device reliably in sequential queue order.
+#[tauri::command]
+pub async fn coudrop_send_files(
+    app: AppHandle,
+    link: State<'_, PhoneLink>,
+    state: State<'_, CoudropManager>,
+    paths: Vec<String>,
+) -> Result<(), String> {
+    let data_server = get_or_init_data_server(&app, &state).await?;
+    execute_send_batch_with(
+        &state,
+        link.inner(),
+        &app,
+        data_server,
+        paths,
+        BatchRunOptions::default(),
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Returns the active multi-file send batch summary if one is running.
+#[tauri::command]
+pub async fn coudrop_get_active_batch(
+    state: State<'_, CoudropManager>,
+) -> Result<Option<BatchSummaryPayload>, String> {
+    Ok(state.active_batch.lock().await.clone())
+}
+
+/// Cancels the entire active send batch (active item + all remaining queued items).
+#[tauri::command]
+pub async fn coudrop_cancel_batch(
+    app: AppHandle,
+    link: State<'_, PhoneLink>,
+    state: State<'_, CoudropManager>,
+    _batch_id: Option<String>,
+) -> Result<(), String> {
+    state.batch_cancelled.store(true, Ordering::SeqCst);
+    state.is_cancelled.store(true, Ordering::SeqCst);
+    let cur_id = state.current_transfer_id.lock().await.clone();
+    if let Some(id) = cur_id {
+        let _ = coudrop_cancel_transfer(app.clone(), link.clone(), state.clone(), Some(id)).await;
+    }
+    mark_remaining_pending_terminal(&state, &app, true, "cancelled_by_desktop").await;
+    state.pause_notify.notify_waiters();
+    state.accept_notify.notify_waiters();
+    state.done_notify.notify_waiters();
     Ok(())
 }
 
-/// Cancels an ongoing send operation.
+/// Cancels an ongoing send operation (cancels the full batch if a multi-file send batch is active).
 #[tauri::command]
 pub async fn coudrop_cancel_send(
     app: AppHandle,
     link: State<'_, PhoneLink>,
     state: State<'_, CoudropManager>,
 ) -> Result<(), String> {
-    coudrop_cancel_transfer(app, link, state, None).await
+    let has_batch = state.active_batch.lock().await.is_some();
+    if has_batch {
+        coudrop_cancel_batch(app, link, state, None).await
+    } else {
+        coudrop_cancel_transfer(app, link, state, None).await
+    }
 }
 
 /// Pauses an active transfer (either send or receive).
@@ -1505,7 +2460,10 @@ pub async fn coudrop_pause_transfer(
     if !state.transition_phase(&id, TransferPhase::Paused, None, None).await {
         return Ok(());
     }
-    state.is_paused.store(true, Ordering::SeqCst);
+    state.set_transfer_paused(&id, true).await;
+    if state.current_transfer_id.lock().await.as_deref() == Some(&id) {
+        state.is_paused.store(true, Ordering::SeqCst);
+    }
     if let Ok(data_server) = get_or_init_data_server(&app, &state).await {
         data_server.pause_transfer(&id).await;
     }
@@ -1513,7 +2471,8 @@ pub async fn coudrop_pause_transfer(
         "type": "dropPause",
         "transferId": id.clone(),
         "origin": "windows"
-    }).to_string();
+    })
+    .to_string();
     let _ = link.hub.send_drop_async(&pause_msg).await;
     let _ = app.emit("coudrop-transfer-paused", serde_json::json!({ "transferId": id, "origin": "windows" }));
     Ok(())
@@ -1537,8 +2496,11 @@ pub async fn coudrop_resume_transfer(
     if !state.transition_phase(&id, TransferPhase::Transferring, None, None).await {
         return Ok(());
     }
-    state.is_paused.store(false, Ordering::SeqCst);
-    state.pause_notify.notify_waiters();
+    state.set_transfer_paused(&id, false).await;
+    if state.current_transfer_id.lock().await.as_deref() == Some(&id) {
+        state.is_paused.store(false, Ordering::SeqCst);
+        state.pause_notify.notify_waiters();
+    }
     if let Ok(data_server) = get_or_init_data_server(&app, &state).await {
         data_server.resume_transfer(&id).await;
     }
@@ -1546,13 +2508,14 @@ pub async fn coudrop_resume_transfer(
         "type": "dropResume",
         "transferId": id.clone(),
         "origin": "windows"
-    }).to_string();
+    })
+    .to_string();
     let _ = link.hub.send_drop_async(&resume_msg).await;
     let _ = app.emit("coudrop-transfer-resumed", serde_json::json!({ "transferId": id, "origin": "windows" }));
     Ok(())
 }
 
-/// Cancels an ongoing transfer (either send or receive). Idempotent for already-terminal transfers.
+/// Cancels an individual ongoing or queued transfer (either send or receive). Idempotent for terminal transfers.
 #[tauri::command]
 pub async fn coudrop_cancel_transfer(
     app: AppHandle,
@@ -1560,13 +2523,13 @@ pub async fn coudrop_cancel_transfer(
     state: State<'_, CoudropManager>,
     transfer_id: Option<String>,
 ) -> Result<(), String> {
+    let explicit_id = transfer_id.is_some();
     let resolved_id = match transfer_id {
         Some(i) if !i.is_empty() => i,
         _ => state.current_transfer_id.lock().await.clone().unwrap_or_default(),
     };
 
     if resolved_id.is_empty() {
-        // Nothing active; do not re-emit duplicate cancel events or corrupt finished transfers
         let has_incoming = !state.incoming.lock().await.is_empty();
         if !has_incoming {
             return Ok(());
@@ -1579,7 +2542,6 @@ pub async fn coudrop_cancel_transfer(
         return Ok(());
     }
 
-    // Strict terminal-state immutability & duplicate-cancel idempotency
     if let Some(session) = state.get_session(&resolved_id).await {
         if session.phase.is_terminal() {
             return Ok(());
@@ -1589,32 +2551,46 @@ pub async fn coudrop_cancel_transfer(
         .transition_phase(&resolved_id, TransferPhase::Cancelled, Some("cancelled_by_user".to_string()), None)
         .await;
 
-    state.is_sending.store(false, Ordering::SeqCst);
-    state.is_cancelled.store(true, Ordering::SeqCst);
-    state.is_paused.store(false, Ordering::SeqCst);
+    state.cancel_transfer_control(&resolved_id).await;
+    // Remove immediately if still queued in pending_sends so subsequent batch items run uninterrupted
+    {
+        let mut q = state.pending_sends.lock().await;
+        q.retain(|item| item.transfer_id != resolved_id);
+    }
+
+    // Only set global cancel flags if caller explicitly cancelled without targeting a single file
+    if !explicit_id && state.active_batch.lock().await.is_none() {
+        state.is_sending.store(false, Ordering::SeqCst);
+        state.is_cancelled.store(true, Ordering::SeqCst);
+        state.is_paused.store(false, Ordering::SeqCst);
+    }
     state.pause_notify.notify_waiters();
     state.done_notify.notify_waiters();
     state.accept_notify.notify_waiters();
 
-    // Clean up any incoming partial file in manager
     if let Some(transfer) = state.incoming.lock().await.remove(&resolved_id) {
         drop(transfer.file);
         let _ = tokio::fs::remove_file(&transfer.temp_path).await;
     }
 
-    // Clean up DataServer if V2 was used
     if let Ok(data_server) = get_or_init_data_server(&app, &state).await {
         data_server.cancel_transfer(&resolved_id).await;
     }
 
     clear_current_if_matches(&state, &resolved_id).await;
+    update_batch_entry(&state, &app, &resolved_id, |e| {
+        e.status = "cancelled".to_string();
+        e.error = Some("cancelled_by_user".to_string());
+    })
+    .await;
 
     let cancel_msg = serde_json::json!({
         "type": "dropCancel",
         "transferId": resolved_id.clone(),
         "reason": "cancelled_by_user",
         "origin": "windows"
-    }).to_string();
+    })
+    .to_string();
     let _ = link.hub.send_drop_async(&cancel_msg).await;
 
     let _ = app.emit("coudrop-cancel", serde_json::json!({
@@ -1625,19 +2601,30 @@ pub async fn coudrop_cancel_transfer(
     Ok(())
 }
 
-/// Returns the currently active transfer if there is one ongoing.
+/// Returns the currently active transfer if there is one ongoing (supporting both V1 and V2).
 #[tauri::command]
 pub async fn coudrop_get_active_transfer(
     state: State<'_, CoudropManager>,
 ) -> Result<Option<ActiveTransferInfo>, String> {
     let id_opt = state.current_transfer_id.lock().await.clone();
     if let Some(id) = id_opt {
-        let is_paused = state.is_paused.load(Ordering::SeqCst);
-        let direction = state.current_transfer_direction.lock().await.clone().unwrap_or_else(|| "send".to_string());
+        let ctrl_paused = state
+            .transfer_controls
+            .lock()
+            .await
+            .get(&id)
+            .map(|c| c.is_paused.load(Ordering::SeqCst))
+            .unwrap_or(false);
+        let is_paused = ctrl_paused || state.is_paused.load(Ordering::SeqCst);
+        let direction = state
+            .current_transfer_direction
+            .lock()
+            .await
+            .clone()
+            .unwrap_or_else(|| "send".to_string());
 
         if direction == "receive" {
-            let incoming = state.incoming.lock().await;
-            if let Some(t) = incoming.get(&id) {
+            if let Some(t) = state.incoming.lock().await.get(&id) {
                 let progress = if t.size > 0 {
                     (t.bytes_received as f64 / t.size as f64).min(1.0)
                 } else {
@@ -1662,20 +2649,59 @@ pub async fn coudrop_get_active_transfer(
                     status: if is_paused { "paused".to_string() } else { "transferring".to_string() },
                 }));
             }
+            if let Some(srv) = state.data_server.lock().await.clone() {
+                if let Some((bytes_rx, total, speed, srv_paused)) = srv.get_upload_progress(&id).await {
+                    let name = state.current_transfer_name.lock().await.clone().unwrap_or_else(|| "file.bin".to_string());
+                    let paused = is_paused || srv_paused;
+                    let progress = if total > 0 {
+                        (bytes_rx as f64 / total as f64).min(0.99)
+                    } else {
+                        0.0
+                    };
+                    let rem = total.saturating_sub(bytes_rx);
+                    let eta = if !paused && speed > 0 && rem > 0 { Some(rem / speed) } else { None };
+                    return Ok(Some(ActiveTransferInfo {
+                        id,
+                        direction: "receive".to_string(),
+                        name,
+                        total_bytes: total,
+                        bytes_transferred: bytes_rx,
+                        progress,
+                        speed_bytes_per_sec: speed,
+                        time_remaining_seconds: eta,
+                        is_paused: paused,
+                        status: if paused { "paused".to_string() } else { "transferring".to_string() },
+                    }));
+                }
+            }
         } else {
             let name = state.current_transfer_name.lock().await.clone().unwrap_or_else(|| "file.bin".to_string());
             let total = *state.current_transfer_size.lock().await;
+            let (bytes_tx, srv_total, speed, srv_paused) = if let Some(srv) = state.data_server.lock().await.clone() {
+                srv.get_download_progress(&id).await.unwrap_or((0, total, 0, is_paused))
+            } else {
+                (0, total, 0, is_paused)
+            };
+            let paused = is_paused || srv_paused;
+            let eff_total = if srv_total > 0 { srv_total } else { total };
+            let progress = if eff_total > 0 {
+                (bytes_tx as f64 / eff_total as f64).min(0.99)
+            } else {
+                0.0
+            };
+            let rem = eff_total.saturating_sub(bytes_tx);
+            let eta = if !paused && speed > 0 && rem > 0 { Some(rem / speed) } else { None };
             return Ok(Some(ActiveTransferInfo {
                 id,
                 direction: "send".to_string(),
                 name,
-                total_bytes: total,
-                bytes_transferred: 0,
-                progress: 0.0,
-                speed_bytes_per_sec: 0,
-                time_remaining_seconds: None,
-                is_paused,
-                status: if is_paused { "paused".to_string() } else { "transferring".to_string() },
+                total_bytes: eff_total,
+                bytes_transferred: bytes_tx,
+                progress,
+                speed_bytes_per_sec: speed,
+                time_remaining_seconds: eta,
+                is_paused: paused,
+                status: if paused { "paused".to_string() } else { "transferring".to_string() },
             }));
         }
     }
@@ -1872,5 +2898,593 @@ mod tests {
         }
         assert!(sessions.contains_key("active_old"), "active transfer must never be evicted");
         assert!(sessions.len() <= 210, "completed transfers must stay bounded");
+    }
+
+    #[tokio::test]
+    async fn repro_multifile_clear_current_kills_is_sending_after_file_1() {
+        let mgr = CoudropManager::default();
+        mgr.is_sending.store(true, Ordering::SeqCst);
+        *mgr.current_transfer_id.lock().await = Some("tx_1".to_string());
+
+        // Simulates finishing file 1 inside coudrop_send_files loop
+        clear_current_if_matches(&mgr, "tx_1").await;
+
+        // BUG: clear_current_if_matches clears global is_sending = false, causing the loop
+        // guard on iteration 2 (`if !state.is_sending.load(SeqCst) { break; }`) to abort files 2..N!
+        assert!(
+            mgr.is_sending.load(Ordering::SeqCst),
+            "REPRODUCED BUG: clearing file 1 killed batch-level is_sending=false before remaining files ran"
+        );
+    }
+
+    struct LoopbackEventSink {
+        events: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
+        notify: Arc<Notify>,
+    }
+
+    impl LoopbackEventSink {
+        fn new() -> Self {
+            Self {
+                events: Arc::new(Mutex::new(Vec::new())),
+                notify: Arc::new(Notify::new()),
+            }
+        }
+
+        async fn list(&self) -> Vec<(String, serde_json::Value)> {
+            self.events.lock().await.clone()
+        }
+    }
+
+    impl DropEventSink for LoopbackEventSink {
+        fn emit_json(&self, event: &str, payload: serde_json::Value) {
+            let events = self.events.clone();
+            let notify = self.notify.clone();
+            let ev = event.to_string();
+            tokio::spawn(async move {
+                events.lock().await.push((ev, payload));
+                notify.notify_waiters();
+            });
+        }
+    }
+
+    #[derive(Clone)]
+    struct LoopbackTransport {
+        connected: Arc<AtomicBool>,
+        outbound_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
+    }
+
+    impl DropTransport for LoopbackTransport {
+        fn is_connected(&self) -> bool {
+            self.connected.load(Ordering::SeqCst)
+        }
+
+        fn send_drop_async<'a>(
+            &'a self,
+            line: &'a str,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>> {
+            Box::pin(async move {
+                if !self.is_connected() {
+                    return Err("Phone disconnected".to_string());
+                }
+                let val: serde_json::Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
+                self.outbound_tx.send(val).map_err(|e| e.to_string())
+            })
+        }
+    }
+
+    fn sha256_hex(data: &[u8]) -> String {
+        let mut ctx = ring::digest::Context::new(&SHA256);
+        ctx.update(data);
+        hex_encode(ctx.finish().as_ref())
+    }
+
+    async fn http_download_v2(port: u16, transfer_id: &str, token: &str) -> Vec<u8> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .expect("connect DataServer V2");
+        let req = format!(
+            "GET /coudrop/v2/download/{} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Coudrop-Token: {}\r\nConnection: close\r\n\r\n",
+            transfer_id, port, token
+        );
+        stream.write_all(req.as_bytes()).await.unwrap();
+        stream.flush().await.unwrap();
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw).await.unwrap();
+        let marker = b"\r\n\r\n";
+        let hdr_end = raw.windows(marker.len()).position(|w| w == marker).expect("HTTP headers");
+        let hdr = String::from_utf8_lossy(&raw[..hdr_end]);
+        assert!(hdr.contains("200 OK"), "Expected 200 OK, got: {hdr}");
+        raw[hdr_end + marker.len()..].to_vec()
+    }
+
+    fn fast_test_opts() -> BatchRunOptions {
+        BatchRunOptions {
+            accept_timeout: Duration::from_secs(4),
+            v2_done_timeout: Duration::from_secs(10),
+            v1_done_timeout: Duration::from_secs(4),
+            disconnect_grace: Duration::from_millis(80),
+            disconnect_poll_interval: Duration::from_millis(15),
+        }
+    }
+
+    #[tokio::test]
+    async fn multifile_send_v2_loopback_1_2_5_10_25_files_verify_content_and_sha256() {
+        for count in [1usize, 2, 5, 10, 25] {
+            let mgr = Arc::new(CoudropManager::default());
+            let server = server::DataServer::start(None, 0, None).await.expect("start DataServer");
+            let sink = Arc::new(LoopbackEventSink::new());
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let transport = LoopbackTransport {
+                connected: Arc::new(AtomicBool::new(true)),
+                outbound_tx: tx,
+            };
+
+            let test_dir = std::env::temp_dir().join(format!("coudrop_mf_send_{}_{}", count, generate_token()));
+            let sub_a = test_dir.join("dir_a");
+            let sub_b = test_dir.join("dir_b");
+            let dest_dir = test_dir.join("received_on_phone");
+            std::fs::create_dir_all(&sub_a).unwrap();
+            std::fs::create_dir_all(&sub_b).unwrap();
+            std::fs::create_dir_all(&dest_dir).unwrap();
+
+            let sample_names = ["document.pdf", "image.png", "video.mp4", "archive.zip", "notes.txt"];
+            let mut input_paths = Vec::new();
+            let mut expected_by_index = Vec::new();
+            for i in 0..count {
+                // Include duplicate basename across subdirs + zero-byte file when count >= 5
+                let is_dup_doc = i == count - 1 && count >= 10;
+                let dir = if is_dup_doc {
+                    &sub_b
+                } else if i % 2 == 0 {
+                    &sub_a
+                } else {
+                    &sub_b
+                };
+                let fname = if i < sample_names.len() {
+                    sample_names[i].to_string()
+                } else if is_dup_doc {
+                    "document.pdf".to_string()
+                } else {
+                    format!("file_{i:02}.dat")
+                };
+                let content: Vec<u8> = if count >= 5 && i == 1 {
+                    Vec::new() // zero-byte empty file!
+                } else {
+                    (0..(700 + i * 1337)).map(|k| ((k * 31 + i * 17) & 0xff) as u8).collect()
+                };
+                let p = dir.join(&fname);
+                std::fs::write(&p, &content).unwrap();
+                input_paths.push(p.to_string_lossy().to_string());
+                expected_by_index.push((fname, content));
+            }
+
+            let peer_mgr = mgr.clone();
+            let peer_srv = server.clone();
+            let peer_dest = dest_dir.clone();
+            let (peer_reply_tx, _peer_reply_rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let peer_transport = LoopbackTransport {
+                connected: transport.connected.clone(),
+                outbound_tx: peer_reply_tx,
+            };
+            let peer_sink = sink.clone();
+            let peer_received = Arc::new(Mutex::new(Vec::<(String, Vec<u8>)>::new()));
+            let peer_received_ref = peer_received.clone();
+
+            let peer_task = tokio::spawn(async move {
+                while let Some(msg) = rx.recv().await {
+                    if msg["type"] == "dropOffer" {
+                        let tid = msg["transferId"].as_str().unwrap().to_string();
+                        let name = msg["name"].as_str().unwrap().to_string();
+                        let port = msg["dataPort"].as_u64().unwrap() as u16;
+                        let tok = msg["token"].as_str().unwrap().to_string();
+
+                        process_drop_message_with(
+                            &peer_mgr,
+                            &peer_transport,
+                            peer_sink.as_ref(),
+                            Some(Ok(peer_srv.clone())),
+                            &peer_dest,
+                            &serde_json::json!({
+                                "type": "dropAccept",
+                                "transferId": tid,
+                                "protocolVersion": 2
+                            }),
+                        )
+                        .await;
+
+                        let bytes = http_download_v2(port, &tid, &tok).await;
+                        let sha = sha256_hex(&bytes);
+                        peer_received_ref.lock().await.push((name, bytes));
+
+                        process_drop_message_with(
+                            &peer_mgr,
+                            &peer_transport,
+                            peer_sink.as_ref(),
+                            Some(Ok(peer_srv.clone())),
+                            &peer_dest,
+                            &serde_json::json!({
+                                "type": "dropDone",
+                                "transferId": tid,
+                                "sha256": sha
+                            }),
+                        )
+                        .await;
+                    }
+                }
+            });
+
+            let summary = execute_send_batch_with(
+                &mgr,
+                &transport,
+                sink.as_ref(),
+                server.clone(),
+                input_paths,
+                fast_test_opts(),
+            )
+            .await
+            .expect("multi-file send batch must succeed");
+
+            drop(transport);
+            let _ = peer_task.await;
+
+            assert_eq!(summary.total_files, count, "count={count}");
+            assert_eq!(summary.completed_files, count, "all files must complete for count={count}");
+            assert_eq!(summary.failed_files, 0);
+            assert_eq!(summary.cancelled_files, 0);
+            assert_eq!(summary.status, "completed");
+            assert_eq!(summary.total_bytes, summary.transferred_bytes);
+            assert!(!mgr.is_sending.load(Ordering::SeqCst));
+
+            let recv_list = peer_received.lock().await;
+            assert_eq!(recv_list.len(), count);
+            for (idx, (exp_name, exp_bytes)) in expected_by_index.iter().enumerate() {
+                assert_eq!(&recv_list[idx].0, exp_name, "filename order preserved at idx={idx}");
+                assert_eq!(&recv_list[idx].1, exp_bytes, "exact byte content preserved at idx={idx}");
+                assert_eq!(
+                    summary.files[idx].sha256.as_deref(),
+                    Some(sha256_hex(exp_bytes).as_str()),
+                    "SHA-256 recorded cleanly for idx={idx}"
+                );
+            }
+
+            let events = sink.list().await;
+            let sent_events: Vec<_> = events.iter().filter(|(n, _)| n == "coudrop-file-sent").collect();
+            assert_eq!(sent_events.len(), count);
+            assert!(events.iter().any(|(n, _)| n == "coudrop-batch-started"));
+            assert!(events.iter().any(|(n, p)| n == "coudrop-batch-completed" && p["completedFiles"] == count));
+
+            let _ = std::fs::remove_dir_all(&test_dir);
+        }
+    }
+
+    #[tokio::test]
+    async fn multifile_send_isolates_reject_and_individual_cancel_and_disconnect() {
+        let test_dir = std::env::temp_dir().join(format!("coudrop_mf_iso_{}", generate_token()));
+        std::fs::create_dir_all(&test_dir).unwrap();
+        let mut paths = Vec::new();
+        let mut expected = Vec::new();
+        for i in 0..5 {
+            let p = test_dir.join(format!("item_{i}.bin"));
+            let data = vec![(i + 10) as u8; 2048];
+            std::fs::write(&p, &data).unwrap();
+            paths.push(p.to_string_lossy().to_string());
+            expected.push(data);
+        }
+
+        // Case 1: Peer rejects 3rd file -> files 1,2,4,5 complete cleanly (`partial_failure`)
+        {
+            let mgr = Arc::new(CoudropManager::default());
+            let server = server::DataServer::start(None, 0, None).await.unwrap();
+            let sink = Arc::new(LoopbackEventSink::new());
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let transport = LoopbackTransport {
+                connected: Arc::new(AtomicBool::new(true)),
+                outbound_tx: tx,
+            };
+            let peer_mgr = mgr.clone();
+            let peer_srv = server.clone();
+            let peer_dir = test_dir.clone();
+            let (peer_reply_tx, _peer_reply_rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let peer_tr = LoopbackTransport {
+                connected: transport.connected.clone(),
+                outbound_tx: peer_reply_tx,
+            };
+            let peer_sink = sink.clone();
+
+            let peer = tokio::spawn(async move {
+                let mut seen = 0usize;
+                while let Some(msg) = rx.recv().await {
+                    if msg["type"] == "dropOffer" {
+                        seen += 1;
+                        let tid = msg["transferId"].as_str().unwrap().to_string();
+                        if seen == 3 {
+                            process_drop_message_with(
+                                &peer_mgr, &peer_tr, peer_sink.as_ref(), Some(Ok(peer_srv.clone())), &peer_dir,
+                                &serde_json::json!({ "type": "dropReject", "transferId": tid, "reason": "insufficient_storage" }),
+                            ).await;
+                        } else {
+                            let port = msg["dataPort"].as_u64().unwrap() as u16;
+                            let tok = msg["token"].as_str().unwrap().to_string();
+                            process_drop_message_with(
+                                &peer_mgr, &peer_tr, peer_sink.as_ref(), Some(Ok(peer_srv.clone())), &peer_dir,
+                                &serde_json::json!({ "type": "dropAccept", "transferId": tid, "protocolVersion": 2 }),
+                            ).await;
+                            let bytes = http_download_v2(port, &tid, &tok).await;
+                            process_drop_message_with(
+                                &peer_mgr, &peer_tr, peer_sink.as_ref(), Some(Ok(peer_srv.clone())), &peer_dir,
+                                &serde_json::json!({ "type": "dropDone", "transferId": tid, "sha256": sha256_hex(&bytes) }),
+                            ).await;
+                        }
+                    }
+                }
+            });
+
+            let summary = execute_send_batch_with(&mgr, &transport, sink.as_ref(), server, paths.clone(), fast_test_opts())
+                .await
+                .expect("partial batch should complete remaining files cleanly");
+            drop(transport);
+            let _ = peer.await;
+            assert_eq!(summary.completed_files, 4);
+            assert_eq!(summary.failed_files, 1);
+            assert_eq!(summary.status, "partial_failure");
+            assert_eq!(summary.files[2].status, "failed");
+        }
+
+        // Case 2: Cancel queued item 2 while batch runs -> items 1,3,4,5 complete cleanly
+        {
+            let mgr = Arc::new(CoudropManager::default());
+            let server = server::DataServer::start(None, 0, None).await.unwrap();
+            let sink = Arc::new(LoopbackEventSink::new());
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let transport = LoopbackTransport {
+                connected: Arc::new(AtomicBool::new(true)),
+                outbound_tx: tx,
+            };
+            let peer_mgr = mgr.clone();
+            let peer_srv = server.clone();
+            let peer_dir = test_dir.clone();
+            let (peer_reply_tx, _peer_reply_rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let peer_tr = LoopbackTransport {
+                connected: transport.connected.clone(),
+                outbound_tx: peer_reply_tx,
+            };
+            let peer_sink = sink.clone();
+
+            let peer = tokio::spawn(async move {
+                let mut seen = 0usize;
+                while let Some(msg) = rx.recv().await {
+                    if msg["type"] == "dropOffer" {
+                        seen += 1;
+                        if seen == 1 {
+                            // Cancel item #2 while it is still queued!
+                            if let Some(batch) = peer_mgr.active_batch.lock().await.clone() {
+                                let id2 = batch.files[1].transfer_id.clone();
+                                peer_mgr.cancel_transfer_control(&id2).await;
+                                let _ = peer_mgr.transition_phase(&id2, TransferPhase::Cancelled, Some("user".into()), None).await;
+                            }
+                        }
+                        let tid = msg["transferId"].as_str().unwrap().to_string();
+                        let port = msg["dataPort"].as_u64().unwrap() as u16;
+                        let tok = msg["token"].as_str().unwrap().to_string();
+                        process_drop_message_with(
+                            &peer_mgr, &peer_tr, peer_sink.as_ref(), Some(Ok(peer_srv.clone())), &peer_dir,
+                            &serde_json::json!({ "type": "dropAccept", "transferId": tid, "protocolVersion": 2 }),
+                        ).await;
+                        let bytes = http_download_v2(port, &tid, &tok).await;
+                        process_drop_message_with(
+                            &peer_mgr, &peer_tr, peer_sink.as_ref(), Some(Ok(peer_srv.clone())), &peer_dir,
+                            &serde_json::json!({ "type": "dropDone", "transferId": tid, "sha256": sha256_hex(&bytes) }),
+                        ).await;
+                    }
+                }
+            });
+
+            let summary = execute_send_batch_with(&mgr, &transport, sink.as_ref(), server, paths.clone(), fast_test_opts())
+                .await
+                .unwrap();
+            drop(transport);
+            let _ = peer.await;
+            assert_eq!(summary.completed_files, 4);
+            assert_eq!(summary.cancelled_files, 1);
+            assert_eq!(summary.files[1].status, "cancelled");
+        }
+
+        // Case 3: Consecutive second batch + disconnect mid-transfer exits cleanly without hanging 3600s
+        {
+            let mgr = Arc::new(CoudropManager::default());
+            let server = server::DataServer::start(None, 0, None).await.unwrap();
+            let sink = Arc::new(LoopbackEventSink::new());
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let connected = Arc::new(AtomicBool::new(true));
+            let transport = LoopbackTransport {
+                connected: connected.clone(),
+                outbound_tx: tx,
+            };
+            let peer_mgr = mgr.clone();
+            let peer_srv = server.clone();
+            let peer_dir = test_dir.clone();
+            let (peer_reply_tx, _peer_reply_rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+            let peer_tr = LoopbackTransport {
+                connected: connected.clone(),
+                outbound_tx: peer_reply_tx,
+            };
+            let peer_sink = sink.clone();
+            let peer_conn = connected.clone();
+
+            let peer = tokio::spawn(async move {
+                let mut seen = 0usize;
+                while let Some(msg) = rx.recv().await {
+                    if msg["type"] == "dropOffer" {
+                        seen += 1;
+                        let tid = msg["transferId"].as_str().unwrap().to_string();
+                        process_drop_message_with(
+                            &peer_mgr, &peer_tr, peer_sink.as_ref(), Some(Ok(peer_srv.clone())), &peer_dir,
+                            &serde_json::json!({ "type": "dropAccept", "transferId": tid, "protocolVersion": 2 }),
+                        ).await;
+                        if seen == 1 {
+                            let port = msg["dataPort"].as_u64().unwrap() as u16;
+                            let tok = msg["token"].as_str().unwrap().to_string();
+                            let bytes = http_download_v2(port, &tid, &tok).await;
+                            process_drop_message_with(
+                                &peer_mgr, &peer_tr, peer_sink.as_ref(), Some(Ok(peer_srv.clone())), &peer_dir,
+                                &serde_json::json!({ "type": "dropDone", "transferId": tid, "sha256": sha256_hex(&bytes) }),
+                            ).await;
+                        } else {
+                            peer_conn.store(false, Ordering::SeqCst);
+                        }
+                    }
+                }
+            });
+
+            let summary = execute_send_batch_with(&mgr, &transport, sink.as_ref(), server, paths, fast_test_opts())
+                .await
+                .expect("first completed item prevents total failure");
+            drop(transport);
+            let _ = peer.await;
+            assert_eq!(summary.completed_files, 1);
+            assert!(summary.failed_files >= 1);
+            assert_eq!(summary.status, "partial_failure");
+            assert!(!mgr.is_sending.load(Ordering::SeqCst));
+        }
+
+        let _ = std::fs::remove_dir_all(&test_dir);
+    }
+
+    #[tokio::test]
+    async fn multifile_receive_duplicate_names_zero_byte_and_chunk_guards() {
+        let test_dir = std::env::temp_dir().join(format!("coudrop_mf_recv_{}", generate_token()));
+        std::fs::create_dir_all(&test_dir).unwrap();
+        let mgr = Arc::new(CoudropManager::default());
+        let sink = Arc::new(LoopbackEventSink::new());
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+        let transport = LoopbackTransport {
+            connected: Arc::new(AtomicBool::new(true)),
+            outbound_tx: tx,
+        };
+
+        // 1. Concurrent/sequential V1 receive of 3 files with identical filename "photo.jpg" + 0-byte "empty.txt"
+        let payloads = [
+            ("photo.jpg", b"first_photo_payload_1111".to_vec()),
+            ("photo.jpg", b"second_photo_payload_22222".to_vec()),
+            ("photo.jpg", b"third_photo_payload_333333".to_vec()),
+            ("empty.txt", Vec::new()),
+        ];
+
+        for (i, (name, data)) in payloads.iter().enumerate() {
+            let tid = format!("rx_{i}");
+            let sha = sha256_hex(data);
+            process_drop_message_with(
+                &mgr, &transport, sink.as_ref(), None, &test_dir,
+                &serde_json::json!({
+                    "type": "dropOffer",
+                    "transferId": tid,
+                    "name": name,
+                    "size": data.len(),
+                    "sha256": sha,
+                    "protocolVersion": 1
+                }),
+            ).await;
+            process_drop_message_with(
+                &mgr, &transport, sink.as_ref(), None, &test_dir,
+                &serde_json::json!({
+                    "type": "dropChunk",
+                    "transferId": tid,
+                    "index": 0,
+                    "total": 1,
+                    "data": base64_encode(data)
+                }),
+            ).await;
+            // Duplicate chunk index 0 must be ignored idempotently without doubling size
+            process_drop_message_with(
+                &mgr, &transport, sink.as_ref(), None, &test_dir,
+                &serde_json::json!({
+                    "type": "dropChunk",
+                    "transferId": tid,
+                    "index": 0,
+                    "total": 1,
+                    "data": base64_encode(data)
+                }),
+            ).await;
+            process_drop_message_with(
+                &mgr, &transport, sink.as_ref(), None, &test_dir,
+                &serde_json::json!({
+                    "type": "dropDone",
+                    "transferId": tid,
+                    "sha256": sha
+                }),
+            ).await;
+        }
+
+        assert_eq!(std::fs::read(test_dir.join("photo.jpg")).unwrap(), payloads[0].1);
+        assert_eq!(std::fs::read(test_dir.join("photo (1).jpg")).unwrap(), payloads[1].1);
+        assert_eq!(std::fs::read(test_dir.join("photo (2).jpg")).unwrap(), payloads[2].1);
+        assert_eq!(std::fs::read(test_dir.join("empty.txt")).unwrap(), Vec::<u8>::new());
+
+        // 2. Out-of-order chunk guard rejects cleanly without saving corrupt file
+        process_drop_message_with(
+            &mgr, &transport, sink.as_ref(), None, &test_dir,
+            &serde_json::json!({
+                "type": "dropOffer",
+                "transferId": "rx_ooo",
+                "name": "bad_order.bin",
+                "size": 10,
+                "protocolVersion": 1
+            }),
+        ).await;
+        process_drop_message_with(
+            &mgr, &transport, sink.as_ref(), None, &test_dir,
+            &serde_json::json!({
+                "type": "dropChunk",
+                "transferId": "rx_ooo",
+                "index": 1,
+                "total": 2,
+                "data": base64_encode(b"12345")
+            }),
+        ).await;
+        process_drop_message_with(
+            &mgr, &transport, sink.as_ref(), None, &test_dir,
+            &serde_json::json!({
+                "type": "dropDone",
+                "transferId": "rx_ooo",
+                "sha256": ""
+            }),
+        ).await;
+        assert!(!test_dir.join("bad_order.bin").exists());
+        assert_eq!(mgr.get_session("rx_ooo").await.unwrap().phase, TransferPhase::Failed);
+
+        // 3. Incomplete stream length rejected even when sha256 is blank
+        process_drop_message_with(
+            &mgr, &transport, sink.as_ref(), None, &test_dir,
+            &serde_json::json!({
+                "type": "dropOffer",
+                "transferId": "rx_short",
+                "name": "short.bin",
+                "size": 100,
+                "protocolVersion": 1
+            }),
+        ).await;
+        process_drop_message_with(
+            &mgr, &transport, sink.as_ref(), None, &test_dir,
+            &serde_json::json!({
+                "type": "dropChunk",
+                "transferId": "rx_short",
+                "index": 0,
+                "total": 1,
+                "data": base64_encode(b"only10byte")
+            }),
+        ).await;
+        process_drop_message_with(
+            &mgr, &transport, sink.as_ref(), None, &test_dir,
+            &serde_json::json!({
+                "type": "dropDone",
+                "transferId": "rx_short",
+                "sha256": ""
+            }),
+        ).await;
+        assert!(!test_dir.join("short.bin").exists());
+        assert_eq!(mgr.get_session("rx_short").await.unwrap().phase, TransferPhase::Failed);
+
+        let _ = std::fs::remove_dir_all(&test_dir);
     }
 }

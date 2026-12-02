@@ -55,6 +55,9 @@ async function main() {
   Diagnostics.record("boot_bridge_ready");
   if (boot) {
     State.settings = { ...State.settings, ...boot.settings };
+    if (boot.screen?.width > 0) {
+      State.screenWidth = boot.screen.width;
+    }
     if (boot.battery) {
       BatteryMonitor.initialize(boot.battery);
     }

@@ -78,8 +78,8 @@ export default defineConfig({
         manualChunks: (id) => (/[\\/]src[\\/]i18n[\\/][^\\/]+\.json$/.test(id) ? "i18n" : undefined),
       },
     },
-    // That chunk is about 0.8 MB and loaded from disk, never downloaded: the
-    // default 500 kB warning is meant for web pages.
-    chunkSizeWarningLimit: 1200,
+    // That chunk (14 locales + extended voice strings) is loaded from disk, never downloaded:
+    // the default 500 kB warning is meant for web pages.
+    chunkSizeWarningLimit: 2048,
   },
 });

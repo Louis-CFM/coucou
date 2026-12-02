@@ -1,17 +1,18 @@
-# Coucou Windows — Development & Build Guide
+# Coucou — Desktop & Mobile Development and Build Guide
 
-This guide provides instructions on how to run Coucou locally in the browser, run it as a live desktop application in development mode, and package it into a production Windows executable (`.exe`) and native setup installer.
+This guide provides step-by-step commands with inline explanations to develop, test, and build both **Coucou Desktop (Windows `.exe` / `.msi`)** and **Coucou Mobile (Android `.apk`)**.
 
 ---
 
 ## 📋 Table of Contents
 1. [Prerequisites & System Setup](#1-prerequisites--system-setup)
-2. [Running in the Browser (Fast Frontend Dev)](#2-running-in-the-browser-fast-frontend-dev)
-3. [Running as Desktop App in Dev Mode (Tauri Shell)](#3-running-as-desktop-app-in-dev-mode-tauri-shell)
+2. [Running Desktop UI in the Browser (Fast Frontend Dev)](#2-running-in-the-browser-fast-frontend-dev)
+3. [Running Desktop App in Dev Mode (Tauri Shell)](#3-running-as-desktop-app-in-dev-mode-tauri-shell)
 4. [Converting & Packaging into a Windows App (.exe / .msi)](#4-converting--packaging-into-a-windows-app-exe--msi)
 5. [Installation & First Run on Your PC](#5-installation--first-run-on-your-pc)
-6. [Troubleshooting & Pro Tips](#6-troubleshooting--pro-tips)
-7. [Commands Cheatsheet](#7-commands-cheatsheet)
+6. [Building, Testing & Installing Coucou Mobile (Android .apk)](#6-building-testing--installing-coucou-mobile-android-apk)
+7. [Troubleshooting & Pro Tips](#7-troubleshooting--pro-tips)
+8. [Commands Cheatsheet](#8-commands-cheatsheet)
 
 ---
 
@@ -19,12 +20,14 @@ This guide provides instructions on how to run Coucou locally in the browser, ru
 
 Ensure you have the following installed on your Windows PC:
 
-| Requirement | Recommended Version | Verification Command | Notes |
+| Requirement | Target | Verification Command | Notes |
 | :--- | :--- | :--- | :--- |
-| **Node.js & npm** | v20.x or v22.x+ | `node -v`, `npm -v` | JavaScript runtime & package manager |
-| **Rust & Cargo** | Stable (1.80+) | `cargo --version` | Install via [rustup.rs](https://rustup.rs) (x86_64-pc-windows-msvc) |
-| **Visual Studio Build Tools** | 2022 | Visual Studio Installer | Workload: **Desktop development with C++** |
-| **WebView2 Runtime** | Evergreen | Pre-installed | Bundled by default on Windows 10 & 11 |
+| **Node.js & npm** | Windows & Android i18n | `node -v`, `npm -v` | Required for Vite build and `gen-strings.mjs` |
+| **Rust & Cargo** | Windows Desktop | `cargo --version` | Stable 1.80+ via [rustup.rs](https://rustup.rs) (`x86_64-pc-windows-msvc`) |
+| **Visual Studio Build Tools** | Windows Desktop | Visual Studio Installer | Workload: **Desktop development with C++** |
+| **WebView2 Runtime** | Windows Desktop | Pre-installed | Bundled by default on Windows 10 & 11 |
+| **JDK 17** | Android Mobile | `java -version` | Use intact JDK 17 (e.g. `C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17`) |
+| **Android SDK (API 35)** | Android Mobile | Android Studio SDK Manager | Requires `compileSdk = 35` and `buildToolsVersion = "35.0.0"` |
 
 ### Install Dependencies
 Before running or building, install the Node dependencies:
@@ -144,15 +147,19 @@ powershell -Command "(Get-Item 'src-tauri/src/main.rs').LastWriteTime = Get-Date
 
 ### Option A: Complete One-Step Automated Packaging *(Recommended for Installers)*
 
-Run the complete build & pack script to build the app and generate installer bundles (`.exe` setup and `.msi`):
+Run the complete build & pack script to build `coucou-hook.exe`, frontend assets, `coucou.exe`, and installer bundles (`.exe` setup and `.msi`):
 ```powershell
-# From project root
+# From project root (coucou\) — keeps you in root afterward:
+pnpm --dir windows run pack
+# or with npm:
 npm --prefix windows run pack
 ```
-*Or from the `windows/` folder:*
+*Or from inside `windows/`:*
 ```powershell
 cd windows
-npm run pack
+pnpm run pack
+# Return to project root before running Android commands:
+cd ..
 ```
 
 ---
@@ -211,7 +218,92 @@ Stop-Process -Name "coucou" -ErrorAction SilentlyContinue
 
 ---
 
-## 6. Troubleshooting & Pro Tips
+## 6. Building, Testing & Installing Coucou Mobile (Android .apk)
+
+Coucou Mobile (`android/`) is a native Kotlin + Jetpack Compose application (`minSdk = 30`, `targetSdk = 35`) with remote desktop voice control (Local AI, Claude, Codex), CouDrop file transfer, biometric approvals, and interactive Home Screen widgets.
+
+### Step 1: Verify or Regenerate Localized Strings *(only needed if you edit `i18n/`)*
+`strings.xml` and `TextIds.kt` are generated from `android/i18n/app-strings.json` and `android/i18n/translations/*.json`:
+```powershell
+# Run from the project root (coucou\):
+node android/scripts/gen-strings.mjs --check
+
+# Or if your terminal is already inside android\:
+node scripts/gen-strings.mjs --check
+
+# Regenerate res/values*/strings.xml, locales_config.xml, and app/TextIds.kt after editing JSON strings
+node android/scripts/gen-strings.mjs
+```
+
+### ⚡ Step 2: Build Debug APK *(Fastest Installable APK)*
+Compiles the Kotlin sources, Compose resources, and debug manifest into an installable APK:
+```powershell
+# 1. Point JAVA_HOME to the intact JDK 17 installation (once per PowerShell session)
+$env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+
+# 2a. Run from project root (coucou\) — keeps your current directory unchanged:
+.\android\gradlew.bat -p android assembleDebug
+
+# 2b. Or if your terminal is already inside android\:
+.\gradlew.bat assembleDebug
+```
+> **Output APK path**:
+> - `android\app\build\outputs\apk\debug\app-debug.apk`
+
+### Step 3: Run Unit Tests & Build APK Together
+Runs all JVM, source guard, localization, protocol, and Robolectric screenshot tests before packaging the APK:
+```powershell
+# From project root (coucou\):
+$env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+node android/scripts/gen-strings.mjs --check
+.\android\gradlew.bat -p android testDebugUnitTest assembleDebug
+
+# If your terminal is already inside android\:
+node scripts/gen-strings.mjs --check
+.\gradlew.bat testDebugUnitTest assembleDebug
+
+# Optional: run only the Robolectric UI screenshot suite (saves PNGs in android/app/build/screenshots/after/)
+.\android\gradlew.bat -p android testDebugUnitTest --tests com.coucou.android.ui.ScreenshotQaTest
+```
+
+### Step 4: Install Directly to a Connected Android Phone (`adb`)
+Enable **USB Debugging** on your Android phone (Android 11+ / API 30+), connect via USB, and run:
+```powershell
+$env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+
+# From project root (coucou\):
+.\android\gradlew.bat -p android installDebug
+
+# If your terminal is already inside android\:
+.\gradlew.bat installDebug
+```
+> **Switching from an existing upstream/release install on your phone?**
+> Android rejects overwriting an app signed with a different key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstall the previous build first (note: clears saved pairing on the phone), then install:
+> ```powershell
+> # Works without adb in PATH (from coucou\, or drop "-p android" if inside android\):
+> .\android\gradlew.bat -p android uninstallAll installDebug
+> ```
+
+### Step 5: Build Production Release APK (`assembleRelease`)
+Release builds run R8 shrinking/obfuscation (`isMinifyEnabled = true`, `isShrinkResources = true`) and strip debug logs (`verifyReleaseNoLogs`). Keystore credentials are never stored in the repo—pass them via environment variables (or `~/.gradle/gradle.properties`):
+```powershell
+# Set JDK 17 and release keystore signing variables (if omitted, Gradle builds an unsigned APK that cannot install)
+$env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+$env:COUCOU_KEYSTORE_FILE = "C:\path\to\your-release.jks"
+$env:COUCOU_KEYSTORE_PASSWORD = "<store-password>"
+$env:COUCOU_KEY_ALIAS = "<key-alias>"
+$env:COUCOU_KEY_PASSWORD = "<key-password>"
+
+# Run from project root (coucou\) — or remove "-p android" if already inside android\:
+.\android\gradlew.bat -p android assembleRelease verifyReleaseNoLogs
+```
+> **Output Release APK & mapping**:
+> - APK: `android\app\build\outputs\apk\release\`
+> - Keep `android\app\build\outputs\mapping\release\mapping.txt` alongside any release build you distribute.
+
+---
+
+## 7. Troubleshooting & Pro Tips
 
 ### Issue 1: "Command failed with exit code 4294967295" or Dev Crashes
 - **Cause**: Port `1420` is already in use by another instance or a previous background process is still active.
@@ -234,20 +326,60 @@ Stop-Process -Name "coucou" -ErrorAction SilentlyContinue
   Stop-Process -Name "coucou*" -Force -ErrorAction SilentlyContinue
   ```
 
-### Issue 4: Cleaning Stale Build Cache
+### Issue 4: Cleaning Stale Build Cache (Desktop & Mobile)
 If you want to perform a 100% clean rebuild from scratch:
 ```powershell
-# Remove old releases and bundles
+# Desktop: remove old releases/bundles and clean Rust build cache
 Remove-Item -Path "windows/release/*", "windows/target/release/bundle/*" -Recurse -Force -ErrorAction SilentlyContinue
+cd windows; cargo clean
 
-# Clean Rust target cache (optional, if you need full re-compile)
-cd windows
-cargo clean
+# Mobile: clean Gradle build outputs before rebuilding APK
+$env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+cd android; .\gradlew.bat clean assembleDebug
 ```
+
+### Issue 5: Gradle Fails with Missing `jrt-fs.jar` / Java 17 Toolchain Error
+- **Cause**: A partial system JDK 17 install (such as missing `lib\jrt-fs.jar`) prevents Kotlin/Gradle from initializing Java 17 toolchains.
+- **Fix**: Set `$env:JAVA_HOME` to the intact user-local JDK 17 before calling `.\gradlew.bat`:
+  ```powershell
+  $env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+  .\android\gradlew.bat -p android assembleDebug
+  ```
+
+### Issue 6: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (`signatures do not match newer version`)
+- **Cause**: Your connected Android phone already has `com.coucou.android` installed (e.g., an official release APK or a build signed on another machine) whose signing certificate differs from this machine's local debug keystore.
+- **Fix**: Uninstall the old APK from the connected phone first, then install cleanly *(note: uninstalling resets saved phone pairing)*:
+  ```powershell
+  # From project root (coucou\) — works even if adb is not in PATH:
+  $env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+  .\android\gradlew.bat -p android uninstallAll installDebug
+
+  # Or if your terminal is already inside android\:
+  .\gradlew.bat uninstallAll installDebug
+  ```
+
+### Issue 7: `Cannot find path '...\android\android'`, `'...\windows\android'`, or `Cannot find module`
+- **Cause**: Your PowerShell terminal is currently inside a subfolder (`coucou\windows\` or `coucou\android\`) instead of the repo root (`coucou\`), so running `cd android` or `node android/scripts/...` resolves the path twice or looks for `android\` inside `windows\`.
+- **Fix**: Return to the repository root first before running root-relative commands:
+  ```powershell
+  Set-Location "D:\Madhan Kumar\Web Development Projects\coucou"
+  $env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"
+  node android/scripts/gen-strings.mjs --check
+  .\android\gradlew.bat -p android testDebugUnitTest assembleDebug
+  ```
+
+### Issue 8: `'cargo' is not recognized as an internal or external command`
+- **Cause**: Either Rust (`%USERPROFILE%\.cargo\bin`) is not in your current shell's `PATH` (for example after a terminal restart), or Node on Windows received mixed-case `Path` vs `PATH`.
+- **Fix**: `windows/scripts/build-step.mjs` now normalizes `Path`/`PATH` and automatically includes `%USERPROFILE%\.cargo\bin` during `pnpm run pack` / `npm run pack`. If calling `cargo` directly in PowerShell, ensure Cargo is loaded in your session:
+  ```powershell
+  $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+  ```
 
 ---
 
-## 7. Commands Cheatsheet
+## 8. Commands Cheatsheet
+
+### Desktop (Windows)
 
 | Task | Command (from root) | Command (in `windows/`) | Description |
 | :--- | :--- | :--- | :--- |
@@ -258,11 +390,23 @@ cargo clean
 | **Run Native App in Dev Mode** | — | `npm run tauri dev` | Starts desktop app with live Rust backend & HMR |
 | **Convert into Windows App (`.exe`)** | `npm --prefix windows run build; powershell -Command "(Get-Item 'windows/src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path windows/src-tauri/Cargo.toml"` | `npm run build; powershell -Command "(Get-Item 'src-tauri/src/main.rs').LastWriteTime = Get-Date; cargo build --release --manifest-path src-tauri/Cargo.toml"` | **Compiles the standalone `coucou.exe` release binary** |
 | **Run Compiled Windows App** | `.\windows\target\release\coucou.exe` | `.\target\release\coucou.exe` | **Runs the compiled desktop notch application** |
-| **Package Windows Installers (.exe / .msi)** | `npm --prefix windows run pack` | `npm run pack` | Compiles & creates release setup installers in `windows/release/` |
+| **Package Windows Installers (.exe / .msi)** | `pnpm --dir windows run pack` *(or `npm --prefix windows run pack`)* | `pnpm run pack` *(or `npm run pack`)* | Compiles & creates release setup installers in `windows/release/` |
 | **Verify Frontend Build** | `npm --prefix windows run build` | `npm run build` | Typechecks (`tsc`) & builds production JS/CSS |
-| **Verify Rust Code** | — | `cargo check` (in `src-tauri/`) | Checks Rust backend without building |
+| **Verify Rust Code & Tests** | — | `cargo test --lib` (in `src-tauri/`) | Compiles and runs Desktop Rust unit tests |
 | **Kill Running Coucou Instances** | `Stop-Process -Name "coucou*" -Force` | `Stop-Process -Name "coucou*" -Force` | Frees port 1420 & executable locks |
+
+### Mobile (Android) *(set `$env:JAVA_HOME = "C:\Users\Madhan Kumar\.gradle\jdks\ms-jdk-17"` first)*
+
+| Task | Command (from `coucou\` root) | Command (inside `android\`) | Description |
+| :--- | :--- | :--- | :--- |
+| **Build Debug APK** | `.\android\gradlew.bat -p android assembleDebug` | `.\gradlew.bat assembleDebug` | **Builds `app-debug.apk` for testing/sideloading** |
+| **Install on USB Phone** | `.\android\gradlew.bat -p android installDebug` | `.\gradlew.bat installDebug` | Builds & installs debug APK via ADB |
+| **Replace Incompatible APK on Phone** | `.\android\gradlew.bat -p android uninstallAll installDebug` | `.\gradlew.bat uninstallAll installDebug` | **Fixes `INSTALL_FAILED_UPDATE_INCOMPATIBLE` by removing old signature first** |
+| **Run All Android Tests + Build APK** | `.\android\gradlew.bat -p android testDebugUnitTest assembleDebug` | `.\gradlew.bat testDebugUnitTest assembleDebug` | **Runs all unit/UI screenshot tests and packages debug APK** |
+| **Capture UI Screenshots Only** | `.\android\gradlew.bat -p android testDebugUnitTest --tests com.coucou.android.ui.ScreenshotQaTest` | `.\gradlew.bat testDebugUnitTest --tests com.coucou.android.ui.ScreenshotQaTest` | Renders Dark/Light/360dp PNGs to `app/build/screenshots/after/` |
+| **Check Localized Strings** | `node android/scripts/gen-strings.mjs --check` | `node scripts/gen-strings.mjs --check` | Verifies `app-strings.json` and 16 translations |
+| **Build Signed Release APK** | `.\android\gradlew.bat -p android assembleRelease verifyReleaseNoLogs` | `.\gradlew.bat assembleRelease verifyReleaseNoLogs` | **R8-minified production APK (requires `COUCOU_KEYSTORE_*` env vars)** |
 
 ---
 
-*Coucou for Windows — Built with TypeScript, React, Vite, Motion, Rust, and Tauri v2.*
+*Coucou — Desktop (TypeScript, Vite, Rust, Tauri v2) & Mobile (Kotlin, Jetpack Compose, Material 3).*

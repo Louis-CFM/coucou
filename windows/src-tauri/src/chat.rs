@@ -10,9 +10,18 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
+use crate::companion_ai::CancellationToken;
+use crate::local_chat::ToolSupport;
 use crate::settings::Settings;
+use crate::voice::{
+    brain, capabilities, desktop_native,
+    executor::{self, TurnContext, VoiceSession},
+    policy::CapabilityDomain,
+    provider::VoiceProviderId,
+    router::VoiceRouter,
+};
 use crate::{claude, cli_relay, local_chat, openai_compat, secrets};
 
 pub const ANTHROPIC: &str = "anthropic";
@@ -209,6 +218,176 @@ fn is_inside(dir: &std::path::Path, path: &std::path::Path) -> bool {
         && std::fs::symlink_metadata(&file).map(|m| m.is_file()).unwrap_or(false)
 }
 
+async fn try_unified_action_chat(
+    app: &AppHandle,
+    chat: &Chat,
+    settings: &Settings,
+    provider: &str,
+    model: &str,
+    query: &str,
+    context: Option<&ChatContext>,
+) -> Option<Result<ChatReply, String>> {
+    if crate::mail::MAIL_TURN.load(std::sync::atomic::Ordering::Relaxed) {
+        return None;
+    }
+    if matches!(context, Some(ChatContext::File { .. })) {
+        return None;
+    }
+
+    let is_local = local_chat::server(settings, provider).is_some();
+    let is_claude_api = (provider == ANTHROPIC || provider.is_empty())
+        && !cli_relay::uses_subscription(settings, ANTHROPIC)
+        && secrets::present(claude::KEY);
+    let is_codex = provider == "codex";
+
+    if !(is_local || is_claude_api || is_codex) {
+        return None;
+    }
+    if is_local && model.trim().is_empty() {
+        return None;
+    }
+
+    let intent = capabilities::classify_intent(query, settings, is_local);
+    if !intent.is_actionable {
+        return None;
+    }
+
+    let mut action_settings = settings.clone();
+    if is_local {
+        action_settings.voice_provider = "local".into();
+        action_settings.voice_local_runtime = provider.to_string();
+        action_settings.voice_local_model = model.to_string();
+    } else if is_codex {
+        action_settings.voice_provider = "codex".into();
+    } else {
+        action_settings.voice_provider = "claude".into();
+        if !model.trim().is_empty() {
+            action_settings.model = model.to_string();
+        }
+    }
+
+    let provider_id = if is_local {
+        VoiceProviderId::Local
+    } else if is_codex {
+        VoiceProviderId::Codex
+    } else {
+        VoiceProviderId::Claude
+    };
+
+    let router = VoiceRouter::default();
+    let adapter = router.adapter(provider_id);
+
+    let (cache_key, initial_tool_support, context_window_hint, thinking_capable_hint) = if is_local {
+        let Some(server) = local_chat::server(&action_settings, provider) else {
+            return Some(Err("Local runtime not configured.".into()));
+        };
+        let key = format!("chat:{}:{}:{}", server.id, server.url, model);
+        let probe = local_chat::probe_runtime(&server, Some(model)).await;
+        let matched = probe.models.iter().find(|m| m.id == model);
+        let ts = matched
+            .map(|m| m.tool_support)
+            .unwrap_or(ToolSupport::Unknown);
+        (
+            key,
+            ts,
+            matched.and_then(|m| m.context_window),
+            matched.and_then(|m| m.thinking_capable),
+        )
+    } else {
+        (format!("chat:{provider}"), ToolSupport::Supported, None, None)
+    };
+
+    let turn = chat.begin(if provider.is_empty() { ANTHROPIC } else { provider });
+    let mut sess = VoiceSession::default();
+    for msg in &turn.history {
+        let role = msg["role"].as_str().unwrap_or("");
+        let content_str = msg["content"]
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| {
+                msg["content"]
+                    .as_array()
+                    .and_then(|a| claude::response_text(a))
+            })
+            .unwrap_or_default();
+        if content_str.trim().is_empty() {
+            continue;
+        }
+        if role == "user" {
+            sess.prepare_user_turn(provider_id, &content_str, 16_000);
+        } else if role == "assistant" {
+            sess.push_history_text(content_str);
+        }
+    }
+
+    let _active_win = desktop_native::capture_preferred_target();
+    let base_prompt = system_prompt(is_claude_api);
+    let enabled_extra = capabilities::enabled_optional_domains(&action_settings, is_local);
+    let has_web = is_claude_api
+        || is_codex
+        || enabled_extra.contains(&CapabilityDomain::WebFetch)
+        || enabled_extra.contains(&CapabilityDomain::Browser);
+    let env_note = match context {
+        Some(ChatContext::Window { app_name, title, url }) => {
+            window_line(app_name, title, url.as_deref())
+        }
+        _ => String::new(),
+    };
+    let voice_action_prompt = brain::system_prompt_with_env(
+        "",
+        true,
+        has_web,
+        &enabled_extra,
+        &env_note,
+    );
+    let chat_action_prompt = format!(
+        "{base_prompt}\n\n{voice_action_prompt}\nNote: This reply is shown in Coucou's visual Chat pane rather than spoken aloud, so light Markdown and code blocks are allowed."
+    );
+    let chat_only_prompt = system_prompt(false);
+
+    let reply = executor::run_cowork_loop(
+        app,
+        adapter,
+        &mut sess,
+        query,
+        TurnContext {
+            settings: &action_settings,
+            system_prompt_with_tools: &chat_action_prompt,
+            system_prompt_chat_only: &chat_only_prompt,
+            model_cache_key: &cache_key,
+            initial_tool_support,
+            context_window_hint,
+            thinking_capable_hint,
+            cancel: CancellationToken::new(),
+        },
+    )
+    .await;
+
+    if let Some(err) = reply.error {
+        return Some(Err(executor::spoken_error_message(provider_id, &err)));
+    }
+    let answer = if reply.text.trim().is_empty() && reply.acted {
+        crate::i18n::t("Done.")
+    } else if reply.text.trim().is_empty() {
+        return Some(Err(crate::i18n::t("No response text.")));
+    } else {
+        reply.text
+    };
+
+    if is_local {
+        let _ = app.emit_to(crate::island::WINDOW_LABEL, "chat-delta", &answer);
+    }
+    let plain = plain_question(turn.first, context, query);
+    chat.commit(
+        &turn,
+        json!({ "role": "user", "content": plain }),
+        json!({ "role": "assistant", "content": answer }),
+        &plain,
+        &answer,
+    );
+    Some(Ok(ChatReply { text: answer }))
+}
+
 /// One chat turn with the provider chosen in the settings.
 pub async fn send(
     app: &AppHandle,
@@ -220,6 +399,19 @@ pub async fn send(
     let context = context.map(checked_context).transpose()?;
     let provider = settings.chat_provider.as_str();
     let model = model_for(settings, provider);
+    if let Some(res) = try_unified_action_chat(
+        app,
+        chat,
+        settings,
+        provider,
+        &model,
+        &query,
+        context.as_ref(),
+    )
+    .await
+    {
+        return res;
+    }
     if cli_relay::uses_subscription(settings, provider) {
         return cli_relay::send(chat, provider, &model, query, context).await;
     }
@@ -233,6 +425,33 @@ pub async fn send(
         return local_chat::send(app, chat, &server, &model, query, context).await;
     }
     Err(format!("Unknown chat provider: {provider}"))
+}
+
+/// One turn of the phone's conversation with access to `AppHandle`, allowing
+/// actionable prompts to execute through Coucou's unified desktop action loop.
+pub(crate) async fn send_for_phone_with_app(
+    app: &AppHandle,
+    settings: &Settings,
+    chat: &Chat,
+    provider: &str,
+    model: &str,
+    query: String,
+    on_delta: impl FnMut(String),
+) -> Result<ChatReply, String> {
+    if let Some(res) = try_unified_action_chat(
+        app,
+        chat,
+        settings,
+        provider,
+        model,
+        &query,
+        None,
+    )
+    .await
+    {
+        return res;
+    }
+    send_for_phone(settings, chat, provider, model, query, on_delta).await
 }
 
 /// One turn of the phone's conversation (phone_link/chat_backend.rs): the same providers as

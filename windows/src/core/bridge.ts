@@ -110,6 +110,36 @@ export interface ActiveTransferInfo {
   status: string;
 }
 
+export interface CoudropBatchFileEntry {
+  transferId: string;
+  batchId: string;
+  index: number;
+  total: number;
+  name: string;
+  path: string;
+  size: number;
+  mimeType: string;
+  status: "queued" | "transferring" | "initializing" | "connecting" | "paused" | "resuming" | "verifying" | "completed" | "failed" | "cancelled";
+  bytesTransferred: number;
+  error?: string | null;
+  sha256?: string | null;
+}
+
+export interface CoudropBatchSummary {
+  batchId: string;
+  direction: "send" | "receive";
+  totalFiles: number;
+  queuedFiles: number;
+  transferringFiles: number;
+  completedFiles: number;
+  failedFiles: number;
+  cancelledFiles: number;
+  totalBytes: number;
+  transferredBytes: number;
+  status: "active" | "completed" | "partial_failure" | "failed" | "cancelled";
+  files: CoudropBatchFileEntry[];
+}
+
 export interface FileShelfItemInfo {
   path: string;
   name: string;
@@ -539,8 +569,10 @@ export const Bridge = {
 
   // ── Coudrop / Vayli Drop (Zero-QR Local File Transfer) ────────────────────
   coudropGetDevice: () => call<VayliDropDevice>("coudrop_get_device"),
-  coudropSendFiles: (paths: string[]) => call<void>("coudrop_send_files", { paths }),
+  coudropSendFiles: (paths: string[]) => callOrThrow<void>("coudrop_send_files", { paths }),
   coudropCancelSend: () => call<void>("coudrop_cancel_send"),
+  coudropCancelBatch: (batchId?: string) => call<void>("coudrop_cancel_batch", { batchId: batchId ?? null }),
+  coudropGetActiveBatch: () => call<CoudropBatchSummary | null>("coudrop_get_active_batch"),
   coudropPauseTransfer: (transferId?: string) => call<void>("coudrop_pause_transfer", { transferId: transferId ?? null }),
   coudropResumeTransfer: (transferId?: string) => call<void>("coudrop_resume_transfer", { transferId: transferId ?? null }),
   coudropCancelTransfer: (transferId?: string) => call<void>("coudrop_cancel_transfer", { transferId: transferId ?? null }),

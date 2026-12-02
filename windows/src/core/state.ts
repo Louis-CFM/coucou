@@ -261,6 +261,49 @@ export interface Settings {
   companionName?: string;
   /** True once first-run companion naming is completed/skipped or migrated from an existing install. */
   companionSetupCompleted?: boolean;
+  /** AI provider for « OK Coucou »: "local", "claude", or "codex". */
+  voiceProvider?: "local" | "claude" | "codex";
+  /** Preferred local runtime for « OK Coucou »: "" (auto), "ollama", "lmstudio", or "custom". */
+  voiceLocalRuntime?: "" | "ollama" | "lmstudio" | "custom";
+  /** Selected model ID for « OK Coucou » when `voiceProvider` is "local". */
+  voiceLocalModel?: string;
+  /** Opt-in extended capabilities for « OK Coucou ». */
+  voiceCapabilities?: {
+    filesGit: boolean;
+    webFetch: boolean;
+    browser: boolean;
+    desktopUia: boolean;
+    officeCom: boolean;
+  };
+  /** User-granted workspace folder roots for scoped files/git/Codex access. */
+  voiceWorkspaceRoots?: string[];
+  /** Optional allowlisted domains for browser/fetch tools. */
+  voiceBrowserAllowedDomains?: string[];
+  /** Allow Local AI models to use web_fetch / browser tools. */
+  voiceLocalAllowWeb?: boolean;
+  /** Optional explicit Python binary path for MCP sidecars. */
+  voiceSidecarPython?: string;
+  /** Execution mode for « OK Coucou »: "ask", "action", or "autonomous". */
+  voiceExecutionMode?: "ask" | "action" | "autonomous";
+  /** Opt-in Full PC Access consent & category policy for OK Coucou. */
+  fullPcAccess?: {
+    enabled: boolean;
+    durationMode: "session" | "timed_15m" | "timed_1h" | "permanent";
+    expiresAtMs: number | null;
+    categories: {
+      drives: boolean;
+      userFolders: boolean;
+      projects: boolean;
+      customDirs: boolean;
+      removableMedia: boolean;
+      apps: boolean;
+      documents: boolean;
+    };
+    customRoots: string[];
+    confirmExternalWrites: boolean;
+    confirmDestructive: boolean;
+    allowCodeOutsideWorkspace: boolean;
+  };
   /** Mochi on the desktop. Rust owns it: whatever the page sends back is ignored. */
   desktopMochi?: {
     onDesktop: boolean;
@@ -311,6 +354,39 @@ export const DEFAULT_SETTINGS: Settings = {
   coudropDownloadDir: "",
   companionName: "",
   companionSetupCompleted: false,
+  voiceProvider: "local",
+  voiceLocalRuntime: "",
+  voiceLocalModel: "",
+  voiceCapabilities: {
+    filesGit: false,
+    webFetch: false,
+    browser: false,
+    desktopUia: false,
+    officeCom: false,
+  },
+  voiceWorkspaceRoots: [],
+  voiceBrowserAllowedDomains: [],
+  voiceLocalAllowWeb: false,
+  voiceSidecarPython: "",
+  voiceExecutionMode: "action",
+  fullPcAccess: {
+    enabled: false,
+    durationMode: "session",
+    expiresAtMs: null,
+    categories: {
+      drives: true,
+      userFolders: true,
+      projects: true,
+      customDirs: true,
+      removableMedia: true,
+      apps: true,
+      documents: true,
+    },
+    customRoots: [],
+    confirmExternalWrites: true,
+    confirmDestructive: true,
+    allowCodeOutsideWorkspace: true,
+  },
   showTabCoudrop: true,
 };
 
@@ -411,6 +487,8 @@ class AppState {
   /** True when the active foreground application window is maximized / fullscreen. */
   foregroundMaximized = false;
   foregroundApp: string | null = null;
+  /** Target monitor logical width from Rust BootInfo (used for banner wrapping bounds). */
+  screenWidth = 1920;
 
   settings: Settings = { ...DEFAULT_SETTINGS };
 

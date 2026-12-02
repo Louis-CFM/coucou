@@ -25,6 +25,7 @@ pub(crate) mod pairing;
 mod relay_client;
 mod relay_crypto;
 pub(crate) mod server;
+mod voice_bridge;
 #[cfg(test)]
 mod tests;
 
@@ -145,6 +146,8 @@ pub struct PhoneLink {
     pub hub: Arc<Hub>,
     /// Chat from the phone; offered to phones only while the user's switch is on (chat.rs).
     chat: Arc<chat::ChatLink>,
+    /// Remote voice agent bridge across Local AI / Claude / Codex.
+    voice: Arc<voice_bridge::VoiceLink>,
     store: Arc<dyn SecretStore>,
     /// The announcement on the local network (discovery.rs): exists only while the link runs.
     advertiser: discovery::Advertiser,
@@ -166,6 +169,7 @@ impl PhoneLink {
 
         Self {
             chat: chat::ChatLink::new(Arc::new(chat_backend::AppChat::new(app.clone()))),
+            voice: voice_bridge::VoiceLink::new(app.clone()),
             hub: Hub::new(Arc::new(TauriHost {
                 app: app.clone(),
                 drop_tx,
@@ -247,8 +251,13 @@ impl PhoneLink {
         std_listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let port = std_listener.local_addr().map_err(|e| e.to_string())?.port();
         let acceptor = server::tls_acceptor(&identity)?;
-        let shared = server::Shared::with_features(
-            self.hub.clone(), token, pairing::computer_name(), Some(self.chat.clone()), Arc::new(TauriFeatures { app: self.app.clone() }),
+        let shared = server::Shared::with_voice(
+            self.hub.clone(),
+            token,
+            pairing::computer_name(),
+            Some(self.chat.clone()),
+            Some(self.voice.clone()),
+            Arc::new(TauriFeatures { app: self.app.clone() }),
         );
         let handle = {
             let shared = shared.clone();
@@ -265,6 +274,7 @@ impl PhoneLink {
             relay.stop();
         }
         self.advertiser.stop();
+        self.voice.shutdown();
         if let Some(r) = self.running.lock().unwrap().take() {
             r.handle.stop();
             log::line("phone link: stopped");
@@ -284,6 +294,30 @@ impl PhoneLink {
         } else {
             None
         }
+    }
+
+    /// Cancels any active mobile VoiceLink run during a global emergency stop
+    /// and notifies connected Android clients immediately.
+    pub fn cancel_remote_voice(&self) {
+        if let Some(line) = self.voice.cancel_all_emergency() {
+            self.hub.broadcast_line(&line);
+        }
+    }
+
+    /// Broadcasts updated voice provider, execution mode, and Full PC Access
+    /// status to all connected Android clients when desktop settings change.
+    pub fn broadcast_voice_providers(&self) {
+        if self.running.lock().unwrap().is_none() {
+            return;
+        }
+        let voice = self.voice.clone();
+        let hub = self.hub.clone();
+        tauri::async_runtime::spawn(async move {
+            let line = voice.providers_line().await;
+            if line.len() <= server::MAX_LINE {
+                hub.broadcast_line(&line);
+            }
+        });
     }
 }
 

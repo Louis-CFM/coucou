@@ -131,6 +131,16 @@ pub fn setup(app: &AppHandle) {
     if prefs.enabled {
         enable(app, &flow);
     }
+    // Preserve existing Claude voice setups on upgrades where voiceProvider was not set yet.
+    if !crate::settings::voice_provider_was_explicit() && prefs.voice && crate::secrets::present(crate::claude::KEY) {
+        if let Some(shared) = app.try_state::<crate::Shared>() {
+            let mut settings = shared.settings.lock().unwrap();
+            if crate::local_chat::configured_servers(&settings).is_empty() {
+                settings.voice_provider = "claude".into();
+                let _ = crate::settings::save(&settings);
+            }
+        }
+    }
     crate::voice::sync(app);
 }
 

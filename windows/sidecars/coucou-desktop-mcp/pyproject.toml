@@ -1,0 +1,14 @@
+[project]
+name = "coucou-desktop-mcp"
+version = "0.1.0"
+description = "Hardened Windows-only UIA and Office COM stdio MCP sidecar for OK Coucou (extracted and hardened from microsoft/UFO)"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "mcp>=2.3.0",
+    "pywinauto==0.6.8; sys_platform == 'win32'",
+    "uiautomation==2.0.18; sys_platform == 'win32'",
+    "comtypes==1.2.0; sys_platform == 'win32'",
+    "pywin32>=310; sys_platform == 'win32'",
+    "pyautogui==0.9.54; sys_platform == 'win32'",
+]

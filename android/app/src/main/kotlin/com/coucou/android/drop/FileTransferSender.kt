@@ -114,7 +114,46 @@ class FileTransferSender(
             }
         }
 
-        return SendMetadata(name = name, size = size, mimeType = mimeType)
+        if (size < 0L) {
+            size = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { inp ->
+                    val buf = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = inp.read(buf)
+                        if (n <= 0) break
+                        total += n
+                    }
+                    total
+                } ?: 0L
+            }.getOrDefault(0L)
+        }
+
+        return SendMetadata(name = name, size = size.coerceAtLeast(0L), mimeType = mimeType)
+    }
+
+    private fun peekMetadata(uri: Uri): SendMetadata {
+        var name = "file"
+        var size = -1L
+        val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+        runCatching {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (cursor.moveToFirst()) {
+                    if (nameIdx >= 0) name = cursor.getString(nameIdx) ?: "file"
+                    if (sizeIdx >= 0) size = cursor.getLong(sizeIdx)
+                }
+            }
+        }
+        if (size < 0L) {
+            runCatching {
+                context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    size = pfd.statSize
+                }
+            }
+        }
+        return SendMetadata(name = name, size = size.coerceAtLeast(0L), mimeType = mimeType)
     }
 
     private fun awaitActiveLink(transferId: String, maxWaitMs: Long = 25_000L): DesktopLink? {
@@ -228,11 +267,20 @@ class FileTransferSender(
         }
     }
 
+    private data class QueuedSendItem(
+        val uri: Uri,
+        val transferId: String,
+        val batchId: String,
+        val initialMeta: SendMetadata,
+        val record: CoudropRecord,
+    )
+
     fun sendUris(
         uris: List<Uri>,
         onProgress: ((record: CoudropRecord, progress: Float, speedMBps: Double) -> Unit)? = null,
         onComplete: ((record: CoudropRecord) -> Unit)? = null,
         onError: ((transferId: String, error: String) -> Unit)? = null,
+        onQueued: ((record: CoudropRecord) -> Unit)? = null,
     ) {
         if (uris.isEmpty()) return
         if (link() == null && !isLinkConnected()) {
@@ -252,33 +300,60 @@ class FileTransferSender(
         }
         if (uniqueUris.isEmpty()) return
 
-        executor.execute {
-            for (uri in uniqueUris) {
-                val meta = resolveMetadata(uri)
-                val transferId = "drop_${UUID.randomUUID().toString().replace("-", "").take(12)}"
-                val record = CoudropRecord(
+        val batchId = "batch_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+        val queuedItems = mutableListOf<QueuedSendItem>()
+        for (uri in uniqueUris) {
+            val meta = peekMetadata(uri)
+            val transferId = "drop_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+            val record = CoudropRecord(
+                id = transferId,
+                name = meta.name,
+                size = meta.size,
+                direction = TransferDirection.OUTGOING,
+                status = TransferStatus.PENDING,
+                timestampMs = System.currentTimeMillis(),
+                uriString = uri.toString(),
+                mimeType = meta.mimeType,
+            )
+            val existing = coordinator.registerIfAbsent(
+                TransferEntry(
                     id = transferId,
+                    direction = TransferDirection.OUTGOING,
+                    owner = TransferOwner.SENDER,
                     name = meta.name,
                     size = meta.size,
-                    direction = TransferDirection.OUTGOING,
+                    phase = TransferPhase.QUEUED,
+                    sourceKey = uri.toString(),
+                ),
+            )
+            if (existing == null) {
+                queuedItems.add(QueuedSendItem(uri, transferId, batchId, meta, record))
+                onQueued?.invoke(record)
+            }
+        }
+        if (queuedItems.isEmpty()) return
+
+        executor.execute {
+            val batchTotal = queuedItems.size
+            queuedItems.forEachIndexed { idx, item ->
+                val uri = item.uri
+                val transferId = item.transferId
+                if (cancelledTransfers[transferId] == true || coordinator.isTerminal(transferId)) {
+                    cancelledTransfers.remove(transferId)
+                    return@forEachIndexed
+                }
+
+                val meta = if (item.initialMeta.size > 0L) item.initialMeta else resolveMetadata(uri)
+                val record = item.record.copy(
+                    name = meta.name,
+                    size = meta.size,
                     status = TransferStatus.IN_PROGRESS,
-                    timestampMs = System.currentTimeMillis(),
-                    uriString = uri.toString(),
                     mimeType = meta.mimeType,
                 )
 
-                val existing = coordinator.registerIfAbsent(
-                    TransferEntry(
-                        id = transferId,
-                        direction = TransferDirection.OUTGOING,
-                        owner = TransferOwner.SENDER,
-                        name = meta.name,
-                        size = meta.size,
-                        phase = TransferPhase.INITIALIZING,
-                        sourceKey = uri.toString(),
-                    ),
-                )
-                if (existing != null) continue
+                if (!coordinator.transition(transferId, TransferPhase.INITIALIZING)) {
+                    return@forEachIndexed
+                }
 
                 activeTransfers[transferId] = true
                 cancelledTransfers.remove(transferId)
@@ -314,6 +389,11 @@ class FileTransferSender(
                             sha256 = "",
                             mimeType = meta.mimeType,
                             protocolVersion = 2,
+                            dataPort = 0,
+                            token = "",
+                            batchId = item.batchId,
+                            batchIndex = idx + 1,
+                            batchTotal = batchTotal,
                         )
                         if (sent) {
                             offerDelivered = true
@@ -430,7 +510,7 @@ class FileTransferSender(
 
                     val completedRecord = record.copy(status = TransferStatus.COMPLETED, sha256 = finalSha256)
                     if (!coordinator.transition(transferId, TransferPhase.COMPLETED, sha256 = finalSha256)) {
-                        continue
+                        return@forEachIndexed
                     }
 
                     notifications.showComplete(transferId, meta.name, actualSize, uri, meta.mimeType, isSending = true)
@@ -440,7 +520,7 @@ class FileTransferSender(
                 } catch (e: Exception) {
                     if (cancelledTransfers[transferId] == true || coordinator.isCompleted(transferId)) {
                         if (cancelledTransfers[transferId] == true) notifications.dismiss(transferId)
-                        continue
+                        return@forEachIndexed
                     }
                     Log.e("CoudropSender", "Transfer failed for $uri", e)
                     pendingAccepts.remove(transferId)

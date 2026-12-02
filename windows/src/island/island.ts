@@ -4,7 +4,21 @@
 import { Tracked, Spring, clamp } from "../core/anim";
 import { Bridge, IS_TAURI, onDragDrop, onEvent, type DragDropPayload } from "../core/bridge";
 import {
-  CLOSED_BALANCED_W, CLOSED_ISLAND_H, CLOSED_MAX_W, CLOSED_NOTCH_H, closedContent, closedIsland, type ClosedContent,
+  CLOSED_BALANCED_W,
+  CLOSED_ISLAND_H,
+  CLOSED_MULTILINE_CORNER,
+  MINIMAL_TUCK_H,
+  MINIMAL_TUCK_R,
+  MINIMAL_TUCK_W,
+  computeClosedBounds,
+  computeClosedBoxSize,
+  computeSafeCollapsedWindowSize,
+  guardVisibleIslandGeometry,
+  resolveSmartTuckedState,
+  closedContent,
+  closedIsland,
+  type ClosedBounds,
+  type ClosedContent,
 } from "../core/closed";
 import {
   EXPANDED_CORNER, EXPANDED_W, NOTCH_H, NOTCH_W, PANEL_H, PANEL_W,
@@ -97,10 +111,28 @@ export class Island {
   private closedIcon!: HTMLElement;
   private closedDot!: HTMLElement;
   private closedText!: HTMLElement;
+  private closedMeasureHost!: HTMLElement;
+  private closedMeasureEl!: HTMLElement;
+  private closedMeasureGroup!: HTMLElement;
+  private closedMeasureBotSlot!: HTMLElement;
+  private closedMeasureIcon!: HTMLElement;
+  private closedMeasureDot!: HTMLElement;
+  private closedMeasureText!: HTMLElement;
   private batteryEl!: HTMLElement;
   private closedKey = "";
-  /** Width of the closed island for what it shows now. */
+  private lastWelcomeSig = "";
+  /** Authoritative CSS dimensions of the closed/banner island (final rendered CSS px). */
   private closedW = CLOSED_BALANCED_W;
+  private closedH = CLOSED_ISLAND_H;
+  private closedMultiline = false;
+  /** Monotonic layout generation to discard stale asynchronous re-measurements. */
+  private closedLayoutGen = 0;
+  private closedMeasureRaf: number | null = null;
+  private closedResizeObserver: ResizeObserver | null = null;
+  private fontLoadHandler: (() => void) | null = null;
+  private destroyed = false;
+  private disposers: Array<() => void> = [];
+  private unhoverTuckTimer: number | null = null;
   /** Mochi's little life in the closed island: where he looks, and until when
    *  the loop runs for what he is doing (a blink, a glance). */
   private closedLook = { x: 0, y: 0 };
@@ -160,6 +192,7 @@ export class Island {
   private lastFrame = 0;
   private dirty = true;
   private canvasPx = 0;
+  private canvasH = 0;
   /** The pixel ratio Mochi's bitmap was sized for: it changes with the monitor. */
   private canvasDpr = 0;
 
@@ -222,10 +255,12 @@ export class Island {
       }
       this.finishGreetingToOperational();
     };
-    State.subscribe(() => {
-      this.dirty = true;
-      this.ensureRunning();
-    });
+    this.disposers.push(
+      State.subscribe(() => {
+        this.dirty = true;
+        this.ensureRunning();
+      }),
+    );
   }
 
   /** True while the first-launch companion naming experience owns the notch. */
@@ -238,10 +273,19 @@ export class Island {
     if (!skipFsmComplete) this.fsm.greetComplete();
     this.onGreetingDone?.();
     window.setTimeout(() => {
+      if (this.destroyed) return;
       this.startupPhase = "operational";
       if (State.mode === "hidden") {
         this.collapsed = true;
         this.sendCollapsedSize(true);
+      } else if (
+        this.isSmartTucked &&
+        State.mode === "compact" &&
+        !this.wasInIsland &&
+        !this.fsm.pinned &&
+        !this.activityActive
+      ) {
+        this.fsm.forceHidden();
       }
     }, 900);
   }
@@ -482,6 +526,22 @@ export class Island {
     this.closedText = h("span", { class: "text" });
     this.closedGroup = h("div", { class: "closed-group" }, this.closedBotSlot, this.closedIcon, this.closedDot, this.closedText);
     this.closedEl = h("div", { id: "island-closed" }, this.closedGroup);
+
+    // Offscreen CSS-matched probe for race-free closed/banner measurement without animating-width feedback loops.
+    this.closedMeasureBotSlot = h("span", { class: "bot-slot" });
+    this.closedMeasureIcon = h("span", { class: "notif-icon" });
+    this.closedMeasureDot = h("span", { class: "dot" });
+    this.closedMeasureText = h("span", { class: "text" });
+    this.closedMeasureGroup = h(
+      "div",
+      { class: "closed-group" },
+      this.closedMeasureBotSlot,
+      this.closedMeasureIcon,
+      this.closedMeasureDot,
+      this.closedMeasureText,
+    );
+    this.closedMeasureEl = h("div", { id: "island-closed-measure", class: "closed-measure-box" }, this.closedMeasureGroup);
+    this.closedMeasureHost = h("div", { id: "island-closed-measure-host", class: "closed-measure-host" }, this.closedMeasureEl);
     this.batteryEl = createBatteryElement(BatteryMonitor.getState(), this.effectiveShowBatteryPercentage());
     const tuckChevron = svg("M6 9l6 6 6-6", 11, { stroke: 2.2 });
     tuckChevron.classList.add("tuck-icon");
@@ -587,7 +647,7 @@ export class Island {
     this.greetingCanvas.style.width = `${EXPANDED_W}px`;
     this.greetingCanvas.style.height = "150px";
 
-    this.root.append(this.wakeStrip, this.islandEl);
+    this.root.append(this.wakeStrip, this.closedMeasureHost, this.islandEl);
     this.applyGeometry();
     this.syncBatteryVisibility();
 
@@ -667,42 +727,58 @@ export class Island {
       this.syncDom();
     };
 
-    subscribeActiveTransfer((active) => {
-      const wasActive = this.activityActive;
-      this.transferActive = active !== null;
-      this.dirty = true;
-      syncActivityVisibility(wasActive, this.activityActive);
-    });
-
-    subscribeActiveCall((call) => {
-      const wasActive = this.activityActive;
-      this.callActive = call !== null && call.state !== "ended";
-      this.currentCall = call;
-      this.dirty = true;
-      syncActivityVisibility(wasActive, this.activityActive);
-    });
-    CoucoudoroController.shared.subscribe(() => {
-      this.dirty = true;
-      this.ensureRunning();
-      this.syncDom();
-    });
-    GlobalNotifications.subscribe(() => {
-      this.updateClosed();
-      this.dirty = true;
-      this.ensureRunning();
-      this.syncDom();
-    });
-    GlobalWelcomeMessages.subscribe(() => {
-      this.updateClosed();
-      this.dirty = true;
-      this.ensureRunning();
-      this.syncDom();
-    });
+    this.disposers.push(
+      subscribeActiveTransfer((active) => {
+        const wasActive = this.activityActive;
+        this.transferActive = active !== null;
+        this.dirty = true;
+        syncActivityVisibility(wasActive, this.activityActive);
+      }),
+      subscribeActiveCall((call) => {
+        const wasActive = this.activityActive;
+        this.callActive = call !== null && call.state !== "ended";
+        this.currentCall = call;
+        this.dirty = true;
+        syncActivityVisibility(wasActive, this.activityActive);
+      }),
+      CoucoudoroController.shared.subscribe(() => {
+        this.dirty = true;
+        this.ensureRunning();
+        this.syncDom();
+      }),
+      GlobalNotifications.subscribe(() => {
+        this.closedKey = "";
+        this.syncClosedLayout();
+        this.updateBotTargets();
+        this.dirty = true;
+        this.ensureRunning();
+        this.syncDom();
+      }),
+      GlobalWelcomeMessages.subscribe(() => {
+        this.closedKey = "";
+        this.syncClosedLayout();
+        this.updateBotTargets();
+        this.dirty = true;
+        this.ensureRunning();
+        this.syncDom();
+      }),
+    );
     void BatteryMonitor.start();
-    BatteryMonitor.subscribe((state) => {
-      this.onBatteryStateChange(state);
-    });
-    void onEvent<{ app: string; title?: string; body?: string; image?: string; id?: string }>("system-notification", (e) => {
+    this.disposers.push(
+      BatteryMonitor.subscribe((state) => {
+        this.onBatteryStateChange(state);
+      }),
+    );
+    const trackEvent = <T>(ev: string, fn: (payload: T) => void) => {
+      void onEvent<T>(ev, fn).then((unlisten) => {
+        if (this.destroyed) {
+          unlisten();
+        } else {
+          this.disposers.push(unlisten);
+        }
+      });
+    };
+    trackEvent<{ app: string; title?: string; body?: string; image?: string; id?: string }>("system-notification", (e) => {
       if (isCallNotification(e.app, e.title, e.body)) {
         setActiveCall({
           id: e.id || `${e.app}_call_${Date.now()}`,
@@ -716,7 +792,7 @@ export class Island {
       }
       GlobalNotifications.push({ app: e.app, title: e.title, body: e.body });
     });
-    void onEvent<{ status: string; away_minutes: number; user_name?: string }>("user-presence", (e) => {
+    trackEvent<{ status: string; away_minutes: number; user_name?: string }>("user-presence", (e) => {
       if (e.status === "returned") {
         GlobalWelcomeMessages.setUserPresent(true);
         if (!needsCompanionOnboarding(State.settings)) {
@@ -729,7 +805,7 @@ export class Island {
         }
       }
     });
-    void onEvent<{ isMaximized: boolean; isDesktop: boolean; app?: string }>("smart-notch-state", (e) => {
+    trackEvent<{ isMaximized: boolean; isDesktop: boolean; app?: string }>("smart-notch-state", (e) => {
       this.onForegroundStateChange(e.isMaximized, e.isDesktop, e.app ?? null);
     });
     void Bridge.getForegroundWindowState().then((st) => {
@@ -756,6 +832,9 @@ export class Island {
       this.avatarLifecycle.onVisibilityChange(visible);
       if (visible) {
         this.canvasPx = 0;
+        this.canvasH = 0;
+        this.closedKey = "";
+        this.syncClosedLayout();
         this.dirty = true;
         this.updateBotTargets();
         this.ensureRunning();
@@ -763,15 +842,84 @@ export class Island {
     });
     window.addEventListener("focus", () => {
       this.avatarLifecycle.onVisibilityChange(true);
+      this.updateBotTargets();
       this.ensureRunning();
     });
     window.addEventListener("pageshow", () => {
       this.avatarLifecycle.onVisibilityChange(true);
+      this.canvasPx = 0;
+      this.canvasH = 0;
+      this.closedKey = "";
+      this.syncClosedLayout();
+      this.updateBotTargets();
       this.ensureRunning();
     });
 
-    this.updateClosed();
-    this.clockTimer ??= window.setInterval(() => this.updateClock(), 1000);
+    if (typeof ResizeObserver !== "undefined") {
+      this.closedResizeObserver = new ResizeObserver(() => {
+        if (this.destroyed) return;
+        const hasText = (this.closedText.textContent ?? "").trim().length > 0;
+        if (!hasText || !this.closedEl.classList.contains("on")) return;
+        this.scheduleClosedRevalidation();
+      });
+      this.closedResizeObserver.observe(this.closedMeasureText);
+    }
+
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    if (fonts) {
+      const onFontChange = () => {
+        if (this.destroyed) return;
+        this.closedKey = "";
+        this.syncClosedLayout();
+      };
+      this.fontLoadHandler = onFontChange;
+      fonts.addEventListener?.("loadingdone", onFontChange);
+      void fonts.ready?.then(onFontChange);
+    }
+
+    this.syncClosedLayout();
+    this.updateBotTargets();
+  }
+
+  /** Releases observers, font listeners, animation frames, and timers. */
+  destroy() {
+    this.destroyed = true;
+    this.closedLayoutGen++;
+    for (const dispose of this.disposers.splice(0)) {
+      try {
+        dispose();
+      } catch {}
+    }
+    if (this.unhoverTuckTimer != null) {
+      window.clearTimeout(this.unhoverTuckTimer);
+      this.unhoverTuckTimer = null;
+    }
+    if (this.closedMeasureRaf != null) {
+      cancelAnimationFrame(this.closedMeasureRaf);
+      this.closedMeasureRaf = null;
+    }
+    this.closedResizeObserver?.disconnect();
+    this.closedResizeObserver = null;
+    if (this.fontLoadHandler && typeof document !== "undefined") {
+      document.fonts?.removeEventListener?.("loadingdone", this.fontLoadHandler);
+      this.fontLoadHandler = null;
+    }
+    if (this.clockTimer != null) {
+      window.clearInterval(this.clockTimer);
+      this.clockTimer = null as unknown as number | undefined;
+    }
+    if (this.morphTimer != null) {
+      window.clearTimeout(this.morphTimer);
+      this.morphTimer = null;
+    }
+    if (this.collapseTimer != null) {
+      window.clearTimeout(this.collapseTimer);
+      this.collapseTimer = null;
+    }
+    if (this.closedLife != null) {
+      window.clearTimeout(this.closedLife);
+      this.closedLife = null;
+    }
   }
 
   // ── FSM ─────────────────────────────────────────────────────────────────────
@@ -827,7 +975,9 @@ export class Island {
     this.collapsedTo = { w: 0, h: 0 };
     void Bridge.setCollapsed(false);
     this.fsm.launch();
+    this.syncClosedLayout();
     this.applyGeometry();
+    this.updateBotTargets();
     requestAnimationFrame(() => {
       void Bridge.islandReady();
     });
@@ -839,6 +989,10 @@ export class Island {
     const prev = State.mode;
     if (mode === prev) return;
     State.mode = mode;
+    if ((prev === "hidden") !== (mode === "hidden")) {
+      // Closed vs non-closed uses different bitmap height (hCss); force resize validation.
+      this.canvasH = 0;
+    }
     this.islandEl.classList.toggle("expanded", mode === "expanded");
     if (mode !== "expanded") {
       this.contentEl.style.display = "none";
@@ -867,17 +1021,18 @@ export class Island {
       // nothing while hidden.
       UploadSeq.deactivate();
     }
-    // Folding all the way to smaller closed notch: update closed line.
-    if (mode === "hidden") {
-      this.updateClosed();
-    } else {
-      this.closedEl.classList.remove("on");
-    }
+    // Synchronize closed/banner content and dimensions immediately on mode entry so
+    // animateGeometry targets the actual banner dimensions during the transition itself.
+    this.closedKey = "";
+    this.syncClosedLayout();
+    this.updateBotTargets();
+    this.dirty = true;
     this.syncBatteryVisibility();
     this.scheduleClosedLife();
     this.updateWindowCollapsed();
     this.animateGeometry(modeOrder(mode) < modeOrder(prev));
     State.notify();
+    this.ensureRunning();
   }
 
   /** True while the drop sequence owns the island body. */
@@ -1281,27 +1436,33 @@ export class Island {
 
   // ── Geometry ────────────────────────────────────────────────────────────────
 
-  /** True when the Smart Notch feature should currently tuck the island away into a minimal tab. */
+  /**
+   * Smart / Minimal tucking:
+   * - `minimal`: tucked chevron tab at all times when idle & unhovered
+   * - `smart`: full resting island on desktop / restored apps;
+   *            tucked chevron tab over maximized / fullscreen apps
+   * - `always` / `hidden`: never smart-tucked
+   */
   get isSmartTucked(): boolean {
-    if (
-      this.wasInIsland ||
-      this.fsm.pinned ||
-      State.mode === "expanded" ||
-      GlobalWelcomeMessages.active() != null ||
-      GlobalNotifications.active() != null
-    ) {
-      return false;
-    }
-    const vis = State.settings.visibility ?? (State.settings.smartNotch ? "smart" : "always");
-    if (vis === "minimal") return true;
-    if (vis === "smart") return State.foregroundMaximized;
-    return false;
+    return resolveSmartTuckedState({
+      visibility: State.settings.visibility,
+      smartNotchEnabled: State.settings.smartNotch,
+      foregroundMaximized: State.foregroundMaximized,
+      mouseInside: this.wasInIsland,
+      pinned: this.fsm.pinned,
+      mode: State.mode,
+      activityActive: this.activityActive,
+      uploadActive: this.uploadActive,
+      onboardingActive: this.onboardingActive,
+      hasWelcome: GlobalWelcomeMessages.active() != null,
+      hasNotification: GlobalNotifications.active() != null,
+    });
   }
 
   /**
    * Resolves whether the numeric battery percentage label should be presented.
    * Respects user preference (Settings -> Appearance -> Resting Notch -> Battery percentage).
-   * Suppressed only when the notch is tucked into a minimal 44x14 tab over maximized windows.
+   * Suppressed in compact Smart / Minimal states to keep the resting silhouette uncluttered.
    */
   private effectiveShowBatteryPercentage(): boolean {
     if (this.isSmartTucked) {
@@ -1325,11 +1486,22 @@ export class Island {
     return resolveNotchStyle(State.settings) === "island";
   }
 
+  private hasActiveClosedBanner(): boolean {
+    return !this.onboardingActive && (GlobalNotifications.active() != null || GlobalWelcomeMessages.active() != null);
+  }
+
+  private closedCornerRadius(isIsland: boolean, hh: number): number {
+    if (!isIsland) {
+      return this.closedMultiline ? Math.min(Math.round(hh / 2), 14) : 10;
+    }
+    return this.closedMultiline ? Math.min(Math.round(hh / 2), CLOSED_MULTILINE_CORNER) : 999;
+  }
+
   private targetSize(): { w: number; h: number; r: number } {
     const scale = resolveNotchScale(State.settings);
     const isIsland = this.isIslandStyle;
     if (this.isSmartTucked) {
-      return { w: 44, h: 14, r: 8 };
+      return { w: MINIMAL_TUCK_W, h: MINIMAL_TUCK_H, r: MINIMAL_TUCK_R };
     }
     if (this.callActive) {
       const isRinging = this.currentCall?.state === "ringing" || this.currentCall?.state === "accepting";
@@ -1342,13 +1514,12 @@ export class Island {
     if (this.transferActive) {
       return { w: Math.round(448 * scale), h: Math.round(68 * scale), r: Math.round(34 * scale) };
     }
-    const baseH = isIsland ? CLOSED_ISLAND_H : CLOSED_NOTCH_H;
-    const hasActiveNotchBanner = GlobalNotifications.active() != null || GlobalWelcomeMessages.active() != null;
+    const hasActiveNotchBanner = this.hasActiveClosedBanner();
     if ((State.mode === "hidden" || (State.mode === "compact" && hasActiveNotchBanner)) && this.closedShows) {
       return {
-        w: Math.round(this.closedW * scale),
-        h: Math.round(baseH * scale),
-        r: isIsland ? 999 : 10,
+        w: this.closedW,
+        h: this.closedH,
+        r: this.closedCornerRadius(isIsland, this.closedH),
       };
     }
     let { w, h } = islandSize(State.mode, State.view, State.chatHistory.length, State.chatPicking);
@@ -1364,19 +1535,52 @@ export class Island {
       h = VIEW_LAYOUTS.coudrop.height;
     }
     const r = State.mode === "expanded" ? (isIsland ? 28 : EXPANDED_CORNER) : (isIsland ? 999 : ROUNDED_CORNER);
-    return { w, h, r };
+    const guarded = guardVisibleIslandGeometry({
+      mode: State.mode,
+      hasClosedShell: this.closedShows,
+      isSmartTucked: this.isSmartTucked,
+      activityActive: this.activityActive,
+      w,
+      h,
+    });
+    return { w: guarded.w, h: guarded.h, r };
   }
 
   private animateGeometry(shrinking?: boolean) {
     const scale = resolveNotchScale(State.settings);
     const { w, h, r } = this.targetSize();
-    const isShrinking = shrinking ?? (w < this.width.value || h < this.height.value);
+    const isShrinking =
+      shrinking ??
+      (w <= this.width.value && h <= this.height.value && (w < this.width.value || h < this.height.value));
     const isIsland = this.isIslandStyle;
     const isTucked = this.isSmartTucked;
     const targetTop = isTucked ? 0 : (isIsland ? 10 : 0);
     const isCallRinging = this.callActive && (this.currentCall?.state === "ringing" || this.currentCall?.state === "accepting");
     const callTargetRadius = isCallRinging ? Math.round(42 * scale) : Math.round(18.5 * scale);
-    const targetTopR = isTucked ? 0 : (isIsland ? (this.activityActive ? (this.callActive ? callTargetRadius : Math.round(34 * scale)) : (State.mode === "expanded" ? 28 : 999)) : 0);
+    const showingClosedShell =
+      (State.mode === "hidden" || (State.mode === "compact" && this.hasActiveClosedBanner())) && this.closedShows;
+    const closedTopR = showingClosedShell ? this.closedCornerRadius(isIsland, h) : 999;
+    const targetTopR = isTucked
+      ? 0
+      : isIsland
+        ? this.activityActive
+          ? (this.callActive ? callTargetRadius : Math.round(34 * scale))
+          : State.mode === "expanded"
+            ? 28
+            : closedTopR
+        : 0;
+
+    if (
+      shrinking === undefined &&
+      w === this.width.target &&
+      h === this.height.target &&
+      r === this.radius.target &&
+      targetTop === this.topOffset.target &&
+      targetTopR === this.topRadius.target
+    ) {
+      this.ensureRunning();
+      return;
+    }
 
     if (isShrinking) {
       this.width.curveTowards(w);
@@ -1396,14 +1600,30 @@ export class Island {
 
   private applyGeometry() {
     const scale = resolveNotchScale(State.settings);
-    const w = this.width.value;
-    const hh = this.height.value;
-    const r = this.radius.value;
+    const isTucked = this.isSmartTucked;
     const isIsland = this.isIslandStyle;
-    const topOffset = this.topOffset.value;
+
+    const guarded = guardVisibleIslandGeometry({
+      mode: State.mode,
+      hasClosedShell: this.closedShows,
+      isSmartTucked: isTucked,
+      activityActive: this.activityActive,
+      w: this.width.value,
+      h: this.height.value,
+    });
+    let w = guarded.w;
+    let hh = guarded.h;
+    if (this.closedShows && State.mode !== "hidden" && !this.activityActive && !isTucked) {
+      hh = Math.max(hh, 24);
+    }
+    const r = this.radius.value;
+    const viewportH = window.innerHeight > 0 ? window.innerHeight : PANEL_H;
+    const maxSafeTop = this.collapsed ? Math.max(0, viewportH - hh) : Math.max(0, viewportH - 12);
+    const topOffset = clamp(this.topOffset.value, 0, maxSafeTop);
 
     this.islandEl.classList.toggle("expanded", State.mode === "expanded");
-    this.islandEl.classList.toggle("tucked", this.isSmartTucked);
+    this.islandEl.classList.toggle("tucked", isTucked);
+    this.islandEl.classList.toggle("idle-hidden", guarded.idleHidden);
     this.islandEl.classList.toggle("style-island", isIsland);
     this.islandEl.classList.toggle("style-notch", !isIsland);
     this.islandEl.classList.toggle("transfer-active", this.transferActive);
@@ -1429,7 +1649,9 @@ export class Island {
     this.uploadCanvas.el.style.left = `${(w - EXPANDED_W) / 2}px`;
 
     const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    const rect = { x: (viewportW - w) / 2, y: topOffset, w, h: hh };
+    const rect = guarded.idleHidden
+      ? { x: 0, y: 0, w: 0, h: 0 }
+      : { x: (viewportW - w) / 2, y: topOffset, w, h: hh };
     const p = this.pushedRect;
     if (Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5 || Math.abs(p.y - rect.y) > 0.5) {
       this.pushedRect = rect;
@@ -1525,27 +1747,31 @@ export class Island {
       this.morphTimer = null;
     }
 
-    const scale = resolveNotchScale(State.settings);
     const isIsland = this.isIslandStyle;
     const isTucked = this.isSmartTucked;
-    // Clearance padding so Dynamic Island's 20px blur box-shadow and glow are not clipped by the native Win32 window bounds
-    const shadowPadX = (!isTucked && isIsland) ? 24 : 0;
-    const shadowPadBottom = (!isTucked && isIsland) ? 20 : 0;
-    const topOffset = (!isTucked && isIsland) ? 10 : 0;
-    const baseH = isIsland ? CLOSED_ISLAND_H : CLOSED_NOTCH_H;
 
-    let targetW = 0;
-    let targetH = 0;
+    let size = { w: 0, h: 0 };
 
     if (isTucked) {
-      targetW = 44;
-      targetH = 14;
+      size = computeSafeCollapsedWindowSize({
+        contentW: MINIMAL_TUCK_W,
+        contentH: MINIMAL_TUCK_H,
+        shadowPadX: 0,
+        topOffset: 0,
+        shadowPadBottom: 0,
+      });
     } else if (this.closedShows) {
-      targetW = Math.round(this.closedW * scale) + shadowPadX * 2;
-      targetH = Math.round(baseH * scale) + topOffset + shadowPadBottom;
+      const shadowPadX = isIsland ? 24 : 0;
+      const shadowPadBottom = isIsland ? 20 : 0;
+      const topOffset = isIsland ? 10 : 0;
+      size = computeSafeCollapsedWindowSize({
+        contentW: this.closedW,
+        contentH: this.closedH,
+        shadowPadX,
+        topOffset,
+        shadowPadBottom,
+      });
     }
-
-    const size = { w: targetW, h: targetH };
 
     if (!force && size.w === this.collapsedTo.w && size.h === this.collapsedTo.h) return;
 
@@ -1571,8 +1797,8 @@ export class Island {
     }
   }
 
-  /** Measures exact unconstrained text width using Canvas 2D to avoid flexbox / ellipsis clamping. */
-  private measureTextWidth(text: string): number {
+  /** Measures fallback single-line text width (used only when DOM probe lacks layout metrics). */
+  private measureTextWidth(text: string, isIsland = this.isIslandStyle): number {
     if (!text) return 0;
     try {
       if (!this.measureCtx) {
@@ -1580,29 +1806,46 @@ export class Island {
         this.measureCtx = c.getContext("2d");
       }
       if (this.measureCtx) {
-        this.measureCtx.font = "600 12.5px 'Bricolage Grotesque', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        const fontPx = isIsland ? 12.5 : 12;
+        this.measureCtx.font = `600 ${fontPx}px 'Bricolage Grotesque', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
         const m = this.measureCtx.measureText(text);
-        return Math.ceil(m.width) + 8;
+        const letterSpacing = isIsland ? Math.ceil(text.length * fontPx * 0.015) : Math.ceil(text.length * fontPx * 0.01);
+        return Math.ceil(m.width) + letterSpacing + 8;
       }
     } catch {}
     return text.length * 9;
   }
 
+  private lastClosedBounds: ClosedBounds | null = null;
+  private lastClosedFallbackSingleW = 0;
+  private lastClosedText = "";
+  private lastClosedAllowBanner = false;
+  private lastClosedScale = 1;
+
   /**
-   * What the closed island shows, redrawn when it changes (the minute, the
-   * song, the plan): a new width animates the island and, once folded,
-   * resizes the window to it.
+   * Authoritative closed/banner content & dimension controller.
+   * Commits content to the DOM, measures actual rendered CSS dimensions in an isolated
+   * mirror probe, and updates pill geometry and collapsed native bounds synchronously,
+   * followed by a generation-guarded post-commit rAF re-verification.
    */
   private updateClosed() {
+    this.syncClosedLayout();
+  }
+
+  private syncClosedLayout() {
     if (this.activityActive) {
-      this.closedEl.classList.remove("on");
+      this.closedLayoutGen++;
+      this.lastWelcomeSig = "";
+      this.closedMultiline = false;
+      this.closedEl.classList.remove("on", "multiline");
       return;
     }
+
     const style = closedIsland(State.settings.closedIsland);
     const track = Spotify.state.track;
     const activeWelcome = GlobalWelcomeMessages.active();
     const activeNotif = GlobalNotifications.active();
-    const hasActiveNotchBanner = activeNotif != null || activeWelcome != null;
+    const hasActiveNotchBanner = !this.onboardingActive && (activeNotif != null || activeWelcome != null);
     const isClosedNotch = !this.onboardingActive && (State.mode === "hidden" || this.collapsed || (State.mode === "compact" && hasActiveNotchBanner));
     const content: ClosedContent | null = isClosedNotch
       ? closedContent(style, {
@@ -1614,6 +1857,7 @@ export class Island {
         welcome: activeWelcome ? { text: activeWelcome.text, bot: activeWelcome.bot } : null,
       })
       : null;
+
     const textToShow = content?.text ?? "";
     const hasVisibleClosedText = textToShow.trim().length > 0;
     const showBattery = resolveShowBattery(State.settings);
@@ -1626,8 +1870,7 @@ export class Island {
     const isIsland = this.isIslandStyle;
     const scale = resolveNotchScale(State.settings);
 
-    // closedText faithfully displays what closedContent provides for the selected condition
-    // (e.g. "Sat, Nov 14  07:59 PM" for datetime, "07:59 PM" for time, Claude %, music, or welcome/notif).
+    // closedText faithfully displays what closedContent provides for the selected condition.
     this.closedText.textContent = textToShow;
     this.closedEl.classList.toggle("note", content?.note === true);
     const isWelcomeBot = content?.isWelcome === true && content?.bot !== false;
@@ -1651,9 +1894,12 @@ export class Island {
     this.closedEl.classList.toggle("notification", content?.isNotification === true);
     this.closedEl.classList.toggle("with-bot", content?.bot === true);
     this.closedEl.classList.toggle("welcome", content?.isWelcome === true);
-    if (content?.isWelcome) {
+
+    const welcomeSig = content?.isWelcome && shown ? textToShow : "";
+    if (welcomeSig && welcomeSig !== this.lastWelcomeSig) {
       this.engine.triggerEmote("happy");
     }
+    this.lastWelcomeSig = welcomeSig;
 
     this.islandEl.classList.toggle(
       "has-bot",
@@ -1662,58 +1908,226 @@ export class Island {
 
     this.syncBatteryVisibility();
 
-    const key = `${style}|${textToShow}|${content?.dot ?? ""}|${content?.icon ?? ""}|${content?.note ?? false}|${content?.isNotification ?? false}|${content?.isWelcome ?? false}|${content?.bot ?? false}|${isIsland}|${batteryVisibleInClosed}|${showPct}|${this.isSmartTucked}|${scale}`;
+    const screenW = State.screenWidth > 0 ? State.screenWidth : 1920;
+    const key = `${style}|${textToShow}|${content?.dot ?? ""}|${content?.icon ?? ""}|${content?.note ?? false}|${content?.isNotification ?? false}|${content?.isWelcome ?? false}|${content?.bot ?? false}|${isIsland}|${batteryVisibleInClosed}|${showPct}|${this.isSmartTucked}|${scale}|${screenW}|${shown}`;
     if (key === this.closedKey) return;
     this.closedKey = key;
 
-    // Measured with unconstrained canvas metrics + DOM scrollWidth so text has generous breathing room.
-    const textW = textToShow.length > 0 ? Math.max(this.measureTextWidth(textToShow), this.closedText.scrollWidth) : 0;
+    const gen = ++this.closedLayoutGen;
+    if (this.closedMeasureRaf != null) {
+      cancelAnimationFrame(this.closedMeasureRaf);
+      this.closedMeasureRaf = null;
+    }
 
-    let targetW: number;
+    const shadowPadX = !this.isSmartTucked && isIsland ? 24 : 0;
+    const shadowPadBottom = !this.isSmartTucked && isIsland ? 20 : 0;
+    const topOffset = !this.isSmartTucked && isIsland ? 10 : 0;
+    const allowBannerExpansion = Boolean(content?.isWelcome || content?.isNotification);
+    const bounds = computeClosedBounds({
+      isIsland,
+      scale,
+      panelW: PANEL_W,
+      panelH: PANEL_H,
+      screenW,
+      shadowPadX,
+      topOffset,
+      shadowPadBottom,
+      hasText: textToShow.length > 0,
+      allowBannerExpansion,
+    });
+
+    this.lastClosedBounds = bounds;
+    this.lastClosedText = textToShow;
+    this.lastClosedAllowBanner = allowBannerExpansion;
+    this.lastClosedScale = scale;
+
     if (textToShow.length === 0) {
-      // Empty or Mochi resting notch
-      if (style === "mochi") {
-        if (batteryVisibleInClosed) {
-          // Generous breathing room between Mochi on left and battery capsule/percentage on right (never colliding)
-          targetW = isIsland ? (showPct ? 220 : 176) : (showPct ? 208 : 166);
-        } else {
-          // Compact resting notch centered on Mochi (as on a Mac without a notch)
-          targetW = isIsland ? 88 : 80;
-        }
-      } else {
-        // "empty" or hidden style
-        targetW = isIsland ? 88 : 80;
-      }
+      this.lastClosedFallbackSingleW = 0;
+      const restingW = style === "mochi"
+        ? (batteryVisibleInClosed
+            ? (isIsland ? (showPct ? 220 : 176) : (showPct ? 208 : 166))
+            : (isIsland ? 88 : 80))
+        : (isIsland ? 88 : 80);
+      const size = computeClosedBoxSize({
+        hasText: false,
+        restingW,
+        measuredSingleW: 0,
+        scale,
+        bounds,
+      });
+      this.applyClosedDimensions(size.w, size.h, size.multiline, hasActiveNotchBanner);
+      return;
+    }
+
+    // Mirror current banner classes and DOM into the offscreen probe.
+    this.syncClosedProbe(content, textToShow, isWelcomeBot, isIsland, batteryVisibleInClosed);
+
+    const textW = this.measureTextWidth(textToShow, isIsland);
+    let fallbackSingleW: number;
+    if (content?.isNotification) {
+      const hasIcon = Boolean(content.icon || content.dot);
+      const iconW = hasIcon ? (content.icon ? 14 + 8 : 7 + 8) : 0;
+      const pad = isIsland ? 20 : 16;
+      fallbackSingleW = Math.ceil(textW + iconW + pad * 2 + 2);
+    } else if (content?.isWelcome) {
+      const botW = isWelcomeBot ? 20 + 8 : 0;
+      const pad = isIsland ? 20 : 16;
+      fallbackSingleW = Math.ceil(textW + botW + pad * 2 + 2);
     } else {
-      // Closed notch showing text (datetime, time, music, coucoudoro, welcome, notification).
-      // Zero battery and zero percentage here. Clean, centered typography.
-      if (content?.isNotification) {
-        // Active notification banner: unified centered group (icon + gap + text) with symmetric padding
-        const hasIcon = Boolean(content.icon || content.dot);
-        const iconW = hasIcon ? (content.icon ? 14 + 8 : 7 + 8) : 0;
-        const groupW = textW + iconW;
-        const pad = isIsland ? 22 : 18;
-        targetW = Math.max(isIsland ? 140 : 130, Math.ceil(groupW + pad * 2));
-      } else if (content?.isWelcome) {
-        // Active welcome companion message: dedicated 20px avatar slot + 8px gap + text + symmetric padding
-        const botW = isWelcomeBot ? 20 + 8 : 0;
-        const groupW = textW + botW;
-        const pad = isIsland ? 22 : 18;
-        targetW = Math.max(isIsland ? 140 : 130, Math.ceil(groupW + pad * 2));
+      const leftPad = content?.bot ? (isIsland ? 44 : 36) : (content?.dot ? 20 : (isIsland ? 22 : 16));
+      const rightPad = batteryVisibleInClosed ? (isIsland ? 86 : 78) : (isIsland ? 22 : 16);
+      fallbackSingleW = Math.ceil(textW + leftPad + rightPad + 12);
+    }
+    this.lastClosedFallbackSingleW = fallbackSingleW;
+
+    const measured = this.measureProbeDimensions(bounds, textToShow, allowBannerExpansion, scale, fallbackSingleW);
+    this.applyClosedDimensions(measured.w, measured.h, measured.multiline, hasActiveNotchBanner);
+
+    if (shown && typeof requestAnimationFrame !== "undefined") {
+      this.closedMeasureRaf = requestAnimationFrame(() => {
+        this.closedMeasureRaf = null;
+        this.revalidateClosedDimensions(gen);
+      });
+    }
+  }
+
+  private syncClosedProbe(
+    content: ClosedContent | null,
+    textToShow: string,
+    isWelcomeBot: boolean,
+    isIsland: boolean,
+    batteryVisibleInClosed: boolean,
+  ) {
+    this.closedMeasureHost.className = "closed-measure-host";
+    this.closedMeasureHost.classList.add(isIsland ? "style-island" : "style-notch");
+    this.closedMeasureHost.classList.toggle("has-battery", batteryVisibleInClosed);
+    this.closedMeasureHost.classList.toggle(
+      "has-bot",
+      this.islandEl.classList.contains("has-bot"),
+    );
+
+    this.closedMeasureEl.className = "closed-measure-box";
+    this.closedMeasureEl.classList.toggle("note", content?.note === true);
+    this.closedMeasureEl.classList.toggle("notification", content?.isNotification === true);
+    this.closedMeasureEl.classList.toggle("with-bot", content?.bot === true);
+    this.closedMeasureEl.classList.toggle("welcome", content?.isWelcome === true);
+
+    this.closedMeasureBotSlot.style.display = isWelcomeBot ? "inline-flex" : "none";
+    if (content?.icon) {
+      this.closedMeasureIcon.innerHTML = content.icon;
+      this.closedMeasureIcon.style.display = "inline-flex";
+      this.closedMeasureDot.style.display = "none";
+    } else if (content?.dot) {
+      this.closedMeasureIcon.style.display = "none";
+      this.closedMeasureDot.style.display = "inline-block";
+    } else {
+      this.closedMeasureIcon.style.display = "none";
+      this.closedMeasureDot.style.display = "none";
+    }
+    this.closedMeasureText.textContent = textToShow;
+  }
+
+  private measureProbeDimensions(
+    bounds: ClosedBounds,
+    textToShow: string,
+    allowBannerExpansion: boolean,
+    scale: number,
+    fallbackSingleW: number,
+  ) {
+    this.closedMeasureEl.classList.remove("multiline");
+    this.closedMeasureEl.style.width = "max-content";
+    this.closedMeasureEl.style.maxWidth = "none";
+    this.closedMeasureEl.style.height = "auto";
+
+    const singleRect = this.closedMeasureEl.getBoundingClientRect();
+    const domSingleW = singleRect.width > 0 ? Math.ceil(singleRect.width) + 2 : 0;
+    const measuredSingleW = Math.max(domSingleW, fallbackSingleW);
+    const measuredSingleH = singleRect.height > 0 ? Math.ceil(singleRect.height) : undefined;
+    const forceMultiline = allowBannerExpansion && textToShow.includes("\n");
+    const scaleSingleLine = !allowBannerExpansion;
+    const preferredSingleW = scaleSingleLine
+      ? Math.max(measuredSingleW, Math.round(measuredSingleW * scale))
+      : measuredSingleW;
+
+    let measuredWrappedH: number | undefined;
+    if (forceMultiline || preferredSingleW > bounds.maxW) {
+      this.closedMeasureEl.classList.add("multiline");
+      this.closedMeasureEl.style.width = `${bounds.maxW}px`;
+      this.closedMeasureEl.style.maxWidth = `${bounds.maxW}px`;
+      this.closedMeasureEl.style.height = "auto";
+      const wrappedRect = this.closedMeasureEl.getBoundingClientRect();
+      if (wrappedRect.height > 0) {
+        measuredWrappedH = Math.ceil(wrappedRect.height) + 2;
       } else {
-        const leftPad = content?.bot ? (isIsland ? 38 : 32) : (content?.dot ? 20 : 16);
-        const rightPad = 16;
-        targetW = Math.max(isIsland ? 130 : 120, Math.ceil(textW + leftPad + rightPad + 16));
+        const innerTextSpan = Math.max(120, bounds.maxW - 68);
+        const estimatedLines = Math.max(2, Math.ceil(measuredSingleW / innerTextSpan));
+        measuredWrappedH = estimatedLines * 18 + 22;
       }
     }
-    const w = Math.min(CLOSED_MAX_W, targetW);
 
-    if (w !== this.closedW) {
-      this.closedW = w;
-      if (State.mode === "hidden" || (State.mode === "compact" && hasActiveNotchBanner)) {
-        this.animateGeometry(w < this.width.value);
+    return computeClosedBoxSize({
+      hasText: true,
+      restingW: 0,
+      measuredSingleW,
+      measuredSingleH,
+      measuredWrappedH,
+      forceMultiline,
+      scale,
+      scaleSingleLine,
+      bounds,
+    });
+  }
+
+  private scheduleClosedRevalidation() {
+    if (this.destroyed || this.closedMeasureRaf != null) return;
+    if (!(State.mode === "hidden" || (State.mode === "compact" && this.hasActiveClosedBanner()))) return;
+    const gen = this.closedLayoutGen;
+    this.closedMeasureRaf = requestAnimationFrame(() => {
+      this.closedMeasureRaf = null;
+      this.revalidateClosedDimensions(gen);
+    });
+  }
+
+  private revalidateClosedDimensions(gen: number) {
+    if (this.destroyed || gen !== this.closedLayoutGen) return;
+    if (this.activityActive || !this.lastClosedBounds || this.lastClosedText.length === 0) return;
+    const hasBanner = this.hasActiveClosedBanner();
+    const showingClosedShell = (State.mode === "hidden" || (State.mode === "compact" && hasBanner)) && this.closedShows;
+    if (!showingClosedShell) return;
+
+    const measured = this.measureProbeDimensions(
+      this.lastClosedBounds,
+      this.lastClosedText,
+      this.lastClosedAllowBanner,
+      this.lastClosedScale,
+      this.lastClosedFallbackSingleW,
+    );
+    this.applyClosedDimensions(measured.w, measured.h, measured.multiline, hasBanner);
+  }
+
+  private applyClosedDimensions(w: number, h: number, multiline: boolean, _hasActiveNotchBanner: boolean) {
+    this.closedEl.classList.toggle("multiline", multiline);
+    const dimsChanged = w !== this.closedW || h !== this.closedH || multiline !== this.closedMultiline;
+    this.closedW = w;
+    this.closedH = h;
+    this.closedMultiline = multiline;
+
+    if (State.mode !== "expanded") {
+      const target = this.targetSize();
+      const targetsDiffer =
+        target.w !== this.width.target ||
+        target.h !== this.height.target ||
+        target.r !== this.radius.target;
+      if (dimsChanged || targetsDiffer) {
+        const shrinking =
+          target.w <= this.width.value &&
+          target.h <= this.height.value &&
+          (target.w < this.width.value || target.h < this.height.value);
+        this.animateGeometry(shrinking);
         this.updateBotTargets();
-        if (this.collapsed || State.mode === "hidden") this.sendCollapsedSize();
+        if (this.collapsed || State.mode === "hidden" || this.isSmartTucked) {
+          this.sendCollapsedSize();
+        }
       }
     }
   }
@@ -1984,10 +2398,17 @@ export class Island {
     if (!inIsland && wasIn) {
       this.fsm.mouseLeft();
       if (State.settings.smartNotch && State.foregroundMaximized) {
-        window.setTimeout(() => {
-          if (!this.wasInIsland && this.isSmartTucked) {
-            this.animateGeometry(true);
-            if (this.collapsed) this.sendCollapsedSize();
+        if (this.unhoverTuckTimer != null) window.clearTimeout(this.unhoverTuckTimer);
+        this.unhoverTuckTimer = window.setTimeout(() => {
+          this.unhoverTuckTimer = null;
+          if (this.destroyed || this.wasInIsland || this.fsm.pinned || this.activityActive) return;
+          if (this.isSmartTucked) {
+            if (State.mode === "compact") {
+              this.fsm.forceHidden();
+            } else {
+              this.animateGeometry(true);
+              if (this.collapsed) this.sendCollapsedSize();
+            }
           }
         }, 600);
       }
@@ -2106,11 +2527,13 @@ export class Island {
 
       // 2. Clear canvas metrics cache to force re-dimensioning and context reset
       this.canvasPx = 0;
+      this.canvasH = 0;
       this.canvasDpr = 0;
 
       // 3. Reset any stuck inline styles
       if (!this.transferActive) {
         this.botCanvas.style.display = "";
+        this.botCanvas.style.visibility = "";
         this.botGlow.style.display = "";
       }
 
@@ -2137,13 +2560,38 @@ export class Island {
       return;
     }
 
-    const welcome = GlobalWelcomeMessages.active();
+    const greetingActive = State.mode === "expanded" && State.view === "greeting";
+    const bannerAllowed = !this.onboardingActive && State.mode !== "expanded";
+    const welcome = bannerAllowed ? GlobalWelcomeMessages.active() : null;
+    const notif = bannerAllowed ? GlobalNotifications.active() : null;
     const style = closedIsland(State.settings.closedIsland);
     const shouldBeVisible =
       !this.isSmartTucked &&
+      !greetingActive &&
+      !this.uploadActive &&
+      !this.activityActive &&
+      notif == null &&
       (State.mode !== "hidden" || welcome != null || style === "mochi");
 
-    if (shouldBeVisible && (this.botCanvas.style.opacity === "0" || this.botCanvas.width === 0)) {
+    const w = Math.max(1, Math.round(Number.isFinite(this.botSize.value) && this.botSize.value > 0 ? this.botSize.value : 30));
+    const expectedHCss = State.mode === "hidden" ? Math.round(w * 0.88) : w + BOT_OVERHANG;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const expectedHBitmap = Math.round(expectedHCss * dpr);
+
+    if (
+      shouldBeVisible &&
+      (this.botCanvas.style.opacity === "0" ||
+        this.botCanvas.style.display === "none" ||
+        this.botCanvas.style.visibility === "hidden" ||
+        this.botCanvas.width === 0 ||
+        this.botCanvas.height === 0 ||
+        this.canvasH !== expectedHCss ||
+        Math.abs(this.botCanvas.height - expectedHBitmap) > 1)
+    ) {
+      this.canvasPx = 0;
+      this.canvasH = 0;
+      this.botCanvas.style.display = "";
+      this.botCanvas.style.visibility = "";
       this.updateBotTargets();
       this.ensureRunning();
     }
@@ -2261,32 +2709,34 @@ export class Island {
 
     if (notif != null) {
       // Active notification in closed notch: Mochi is completely hidden; notification is pure and centered
-      p = { cx: Math.round(this.closedW / 2), cy: Math.round(this.height.value / 2), diameter: 0, opacity: 0 };
+      p = { cx: Math.round(this.closedW / 2), cy: Math.round(this.closedH / 2), diameter: 0, opacity: 0 };
     } else if (welcome != null) {
       // Active welcome companion message: dynamically aligned with dedicated .bot-slot
       const isIsland = this.isIslandStyle;
       const botD = isIsland ? 20 : 18;
-      const botCy = Math.round(this.height.value / 2);
       let botCx: number | null = null;
+      let botCy: number | null = null;
 
       if (this.closedBotSlot && this.closedBotSlot.isConnected) {
         const slotRect = this.closedBotSlot.getBoundingClientRect();
         const islandRect = this.islandEl.getBoundingClientRect();
-        if (slotRect.width > 0 && islandRect.width > 0) {
+        if (slotRect.width > 0 && slotRect.height > 0 && islandRect.width > 0 && islandRect.height > 0) {
           botCx = Math.round(slotRect.left - islandRect.left + slotRect.width / 2);
+          botCy = Math.round(slotRect.top - islandRect.top + slotRect.height / 2);
         }
       }
 
-      if (botCx == null || !Number.isFinite(botCx)) {
+      if (botCx == null || !Number.isFinite(botCx) || botCy == null || !Number.isFinite(botCy)) {
         // Analytical fallback: exact center of slot in unified group
         const textToShow = this.closedText.textContent ?? "";
-        const textW = textToShow.length > 0 ? this.measureTextWidth(textToShow) : 0;
+        const textW = textToShow.length > 0 ? this.measureTextWidth(textToShow, isIsland) : 0;
         const groupW = textW + 20 + 8;
         const pad = isIsland ? 20 : 16;
-        const availableW = this.closedW - pad * 2;
+        const availableW = Math.max(0, this.closedW - pad * 2);
         const actualGroupW = Math.min(availableW, groupW);
         const groupLeft = Math.round((this.closedW - actualGroupW) / 2);
-        botCx = groupLeft + 10;
+        botCx = botCx != null && Number.isFinite(botCx) ? botCx : groupLeft + 10;
+        botCy = botCy != null && Number.isFinite(botCy) ? botCy : Math.round(this.closedH / 2);
       }
 
       p = { cx: botCx, cy: botCy, diameter: botD, opacity: 1 };
@@ -2311,7 +2761,6 @@ export class Island {
         p = { cx: botCx, cy: botCy, diameter: botD, opacity: 1 };
       } else {
         // All other closed conditions (datetime, time, claude, music, coucoudoro, empty, hidden):
-        // Mochi is hidden so the text/status or empty notch takes full center stage
         botCx = isIsland ? 22 : 18;
         p = { cx: botCx, cy: botCy, diameter: botD, opacity: 0 };
       }
@@ -2369,13 +2818,22 @@ export class Island {
     const hCss = isClosed ? Math.round(w * 0.88) : w + BOT_OVERHANG;
     const wCss = w + BOT_SIDE * 2;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    // Drawn at the current ratio, so a bitmap sized for another monitor's
-    // would show Mochi too big and cut, or too small.
-    if (this.canvasPx !== w || this.canvasDpr !== dpr) {
+    const expectedW = Math.round(wCss * dpr);
+    const expectedH = Math.round(hCss * dpr);
+    // Drawn at the current ratio and mode height, so bitmap dimensions stay exact
+    // when transitioning between closed (hCss = w * 0.88) and compact (w + BOT_OVERHANG).
+    if (
+      this.canvasPx !== w ||
+      this.canvasH !== hCss ||
+      this.canvasDpr !== dpr ||
+      this.botCanvas.width !== expectedW ||
+      this.botCanvas.height !== expectedH
+    ) {
       this.canvasPx = w;
+      this.canvasH = hCss;
       this.canvasDpr = dpr;
-      this.botCanvas.width = Math.round(wCss * dpr);
-      this.botCanvas.height = Math.round(hCss * dpr);
+      this.botCanvas.width = expectedW;
+      this.botCanvas.height = expectedH;
       this.botCanvas.style.width = `${wCss}px`;
       this.botCanvas.style.height = `${hCss}px`;
     }
@@ -2597,10 +3055,10 @@ export class Island {
     this.miniGrid.style.display = "none";
     this.miniGrid.style.opacity = "0";
 
-    // Compact Coucoudoro focus timer: shown in that position when timer is on
+    // Compact Coucoudoro focus timer: shown in that position when timer is on and no banner owns the notch
     const ctrl = CoucoudoroController.shared;
     const isTimerOn = ctrl.snapshot.phase !== "idle";
-    const showCompactTimer = State.mode === "compact" && isTimerOn;
+    const showCompactTimer = State.mode === "compact" && isTimerOn && !this.hasActiveClosedBanner();
 
     this.compactTimer.style.display = showCompactTimer ? "inline-flex" : "none";
     this.compactTimer.style.opacity = showCompactTimer ? "1" : "0";
@@ -2668,8 +3126,14 @@ export class Island {
 
     if (this.height.value === 0) {
       const isIsland = this.isIslandStyle;
-      this.topOffset.jump(this.isSmartTucked ? 0 : (isIsland ? 10 : 0));
-      this.topRadius.jump(this.isSmartTucked ? 0 : (isIsland ? (State.mode === "expanded" ? 28 : 999) : 0));
+      const top = this.isSmartTucked ? 0 : (isIsland ? 10 : 0);
+      const topR = this.isSmartTucked
+        ? 0
+        : isIsland
+          ? (State.mode === "expanded" ? 28 : 999)
+          : 0;
+      this.topOffset.jump(top);
+      this.topRadius.jump(topR);
     }
 
     // If an appearance change occurred while the island was open (or in auto-close countdown),
@@ -2703,11 +3167,20 @@ export class Island {
     State.foregroundMaximized = isMaximized;
     State.foregroundApp = app;
     ContextIntelligence.recordForegroundApp(app);
-    if (changed && State.settings.smartNotch && State.mode !== "expanded") {
+    const smartActive =
+      State.settings.visibility === "smart" || (State.settings.visibility == null && State.settings.smartNotch);
+    if (changed && smartActive && State.mode !== "expanded") {
       this.dirty = true;
+      this.closedKey = "";
+      this.syncClosedLayout();
+      this.updateBotTargets();
       this.ensureRunning();
-      this.animateGeometry(this.isSmartTucked);
-      if (this.collapsed) this.sendCollapsedSize();
+      if (this.isSmartTucked && State.mode === "compact" && !this.wasInIsland && !this.fsm.pinned && !this.activityActive) {
+        this.fsm.forceHidden();
+      } else {
+        this.animateGeometry(this.isSmartTucked);
+        if (this.collapsed) this.sendCollapsedSize();
+      }
       State.notify();
     }
   }

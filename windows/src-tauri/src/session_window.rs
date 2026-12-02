@@ -196,6 +196,41 @@ pub fn forget(session: &str) {
     SESSIONS.lock().unwrap_or_else(|e| e.into_inner()).retain(|(s, _)| s != session);
 }
 
+static RECENT_CWDS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Records a recently seen workspace directory from agent hooks (existing dirs only).
+pub fn remember_cwd(raw: &str) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let p = std::path::Path::new(trimmed);
+    if !(p.is_absolute() && p.is_dir()) {
+        return;
+    }
+    let canon = p
+        .canonicalize()
+        .map(|c| {
+            let s = c.to_string_lossy().to_string();
+            s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+        })
+        .unwrap_or_else(|_| trimmed.to_string());
+    let mut list = RECENT_CWDS.lock().unwrap_or_else(|e| e.into_inner());
+    list.retain(|x| !x.eq_ignore_ascii_case(&canon));
+    list.insert(0, canon);
+    list.truncate(12);
+}
+
+pub fn recent_cwds() -> Vec<String> {
+    RECENT_CWDS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter(|p| std::path::Path::new(p.as_str()).is_dir())
+        .cloned()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

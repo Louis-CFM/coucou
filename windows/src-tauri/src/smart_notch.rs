@@ -17,14 +17,31 @@ pub struct SmartNotchState {
 }
 
 #[cfg(windows)]
+fn is_window_cloaked(hwnd: ::windows::Win32::Foundation::HWND) -> bool {
+    use ::windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    let mut cloaked: u32 = 0;
+    unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            &mut cloaked as *mut u32 as *mut core::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
+        )
+        .is_ok()
+            && cloaked != 0
+    }
+}
+
+#[cfg(windows)]
 pub fn detect_window_state() -> SmartNotchState {
     use ::windows::Win32::Foundation::RECT;
     use ::windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
     use ::windows::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowRect,
-        GetWindowThreadProcessId, IsZoomed,
+        GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindow,
+        GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+        IsZoomed, GWL_EXSTYLE, GW_HWNDNEXT, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
     let hwnd = unsafe { GetForegroundWindow() };
@@ -36,38 +53,62 @@ pub fn detect_window_state() -> SmartNotchState {
         };
     }
 
-    // If Coucou itself (island/settings/hub) is foreground, inspect the window beneath it in Z-order:
+    // If Coucou itself (island/settings/hub) is foreground, or a transparent/tool overlay
+    // is foreground, inspect the first real, non-cloaked, non-minimized window beneath it.
     let my_pid = std::process::id();
-    let mut pid = 0u32;
-    unsafe {
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-    }
+    let is_skippable_overlay = |candidate: ::windows::Win32::Foundation::HWND| -> bool {
+        let mut cpid = 0u32;
+        unsafe {
+            GetWindowThreadProcessId(candidate, Some(&mut cpid));
+            if cpid == my_pid {
+                return true;
+            }
+            if !IsWindowVisible(candidate).as_bool() || IsIconic(candidate).as_bool() {
+                return true;
+            }
+            if is_window_cloaked(candidate) {
+                return true;
+            }
+            let ex = GetWindowLongPtrW(candidate, GWL_EXSTYLE);
+            let transparent_overlay = (ex & WS_EX_TRANSPARENT.0 as isize) != 0;
+            let tool_window = (ex & WS_EX_TOOLWINDOW.0 as isize) != 0;
+            transparent_overlay || tool_window
+        }
+    };
+
     let mut target_hwnd = hwnd;
-    if pid == my_pid {
-        use ::windows::Win32::UI::WindowsAndMessaging::{GetWindow, GW_HWNDNEXT, IsWindowVisible};
+    if is_skippable_overlay(hwnd) {
         let mut curr_res = unsafe { GetWindow(hwnd, GW_HWNDNEXT) };
         let mut found = false;
         while let Ok(curr) = curr_res {
             if curr.0.is_null() {
                 break;
             }
-            let mut curr_pid = 0u32;
-            unsafe {
-                GetWindowThreadProcessId(curr, Some(&mut curr_pid));
-                if curr_pid != my_pid && IsWindowVisible(curr).as_bool() {
-                    let mut rect = RECT::default();
-                    if GetWindowRect(curr, &mut rect).is_ok() {
-                        let w = rect.right - rect.left;
-                        let h = rect.bottom - rect.top;
-                        if w > 100 && h > 100 {
-                            target_hwnd = curr;
-                            found = true;
-                            break;
-                        }
+            let shell_hwnd = unsafe { GetShellWindow() };
+            let mut class_buf = [0u16; 64];
+            let class_len = unsafe { GetClassNameW(curr, &mut class_buf) } as usize;
+            let cls = String::from_utf16_lossy(&class_buf[..class_len]);
+            let is_desktop_host =
+                curr == shell_hwnd || cls == "Progman" || cls == "WorkerW";
+
+            if is_desktop_host {
+                target_hwnd = curr;
+                found = true;
+                break;
+            }
+            if !is_skippable_overlay(curr) {
+                let mut rect = RECT::default();
+                if unsafe { GetWindowRect(curr, &mut rect).is_ok() } {
+                    let w = rect.right - rect.left;
+                    let h = rect.bottom - rect.top;
+                    if w > 100 && h > 100 {
+                        target_hwnd = curr;
+                        found = true;
+                        break;
                     }
                 }
-                curr_res = GetWindow(curr, GW_HWNDNEXT);
             }
+            curr_res = unsafe { GetWindow(curr, GW_HWNDNEXT) };
         }
         if !found {
             return SmartNotchState {
@@ -99,6 +140,15 @@ pub fn detect_window_state() -> SmartNotchState {
         };
     }
 
+    // Minimized or cloaked target cannot cover the desktop as maximized.
+    if unsafe { IsIconic(target_hwnd).as_bool() } || is_window_cloaked(target_hwnd) {
+        return SmartNotchState {
+            is_maximized: false,
+            is_desktop: false,
+            app: None,
+        };
+    }
+
     let is_zoomed = unsafe { IsZoomed(target_hwnd).as_bool() };
     let mut is_fullscreen = false;
 
@@ -114,7 +164,11 @@ pub fn detect_window_state() -> SmartNotchState {
             let mon_h = mi.rcMonitor.bottom - mi.rcMonitor.top;
             let win_w = rect.right - rect.left;
             let win_h = rect.bottom - rect.top;
-            if win_w >= mon_w && win_h >= (mon_h - 40) && rect.top <= mi.rcMonitor.top {
+            if win_w >= mon_w
+                && win_h >= (mon_h - 2)
+                && rect.left <= mi.rcMonitor.left
+                && rect.top <= mi.rcMonitor.top
+            {
                 is_fullscreen = true;
             }
         }
@@ -164,5 +218,29 @@ fn run_smart_notch_loop(app: AppHandle) {
             last_state = current.clone();
             let _ = app.emit("smart-notch-state", &current);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smart_notch_state_serializes_expected_camel_case_fields() {
+        let st = SmartNotchState {
+            is_maximized: true,
+            is_desktop: false,
+            app: Some("chrome".into()),
+        };
+        let v = serde_json::to_value(&st).unwrap();
+        assert_eq!(v["isMaximized"], true);
+        assert_eq!(v["isDesktop"], false);
+        assert_eq!(v["app"], "chrome");
+    }
+
+    #[test]
+    fn detect_window_state_returns_consistent_booleans() {
+        let st = detect_window_state();
+        assert!(!(st.is_maximized && st.is_desktop), "desktop cannot simultaneously be maximized");
     }
 }
