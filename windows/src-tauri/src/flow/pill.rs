@@ -22,8 +22,6 @@ pub const LABEL: &str = "pill";
 /// Window size (logical) along the bottom, and on the sides.
 const BOTTOM: (f64, f64) = (520.0, 170.0);
 const SIDE: (f64, f64) = (480.0, 320.0);
-/// Off-screen spot on Windows while hidden: the webview keeps running, ready.
-const PARKED: (i32, i32) = (-32000, -32000);
 
 /// What the pill shows, sent whole to the page on every change.
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
@@ -97,8 +95,7 @@ pub fn setup(app: &AppHandle) {
     if mode == DesktopMode::Off {
         crate::log::line("flow pill: no way to place it on this desktop");
     } else {
-        let park = cfg!(windows);
-        let mut builder = WebviewWindowBuilder::new(app, LABEL, page_url(app))
+        let builder = WebviewWindowBuilder::new(app, LABEL, page_url(app))
             .additional_browser_args(crate::BROWSER_ARGS)
             .title("Coucou")
             .inner_size(BOTTOM.0, BOTTOM.1)
@@ -115,10 +112,7 @@ pub fn setup(app: &AppHandle) {
             .closable(false)
             .disable_drag_drop_handler()
             .focusable(false)
-            .visible(park);
-        if park {
-            builder = builder.position(PARKED.0 as f64, PARKED.1 as f64);
-        }
+            .visible(false);
         match builder.build() {
             Ok(win) => {
                 // Windows: prepare_pill_window also makes the idle window
@@ -127,8 +121,6 @@ pub fn setup(app: &AppHandle) {
                 if !platform::prepare_pill_window(&win, mode) {
                     let _ = win.destroy();
                     mode = DesktopMode::Off;
-                } else if park {
-                    let _ = win.set_position(PhysicalPosition::new(PARKED.0, PARKED.1));
                 }
             }
             Err(err) => {
@@ -257,9 +249,9 @@ fn show(app: &AppHandle, pill: &Pill, visible: bool) {
     crate::webview_memory::set_low(&win, !visible);
     match pill.mode {
         DesktopMode::Poll => {
+            platform::set_overlay_visible(&win, visible);
             if !visible {
-                let _ = win.set_position(PhysicalPosition::new(PARKED.0, PARKED.1));
-                let _ = win.set_ignore_cursor_events(true);
+                platform::set_click_through(&win, true);
             }
             let (lock, cv) = &pill.poll;
             *lock.lock().unwrap() = visible;
@@ -358,7 +350,7 @@ fn spawn_poll(app: AppHandle, pill: Arc<Pill>) {
                     if ignoring != Some(true) {
                         ignoring = Some(true);
                         if let Some(win) = window(&app) {
-                            let _ = win.set_ignore_cursor_events(true);
+                            platform::set_click_through(&win, true);
                         }
                     }
                     on = cv.wait(on).unwrap();
@@ -366,13 +358,20 @@ fn spawn_poll(app: AppHandle, pill: Arc<Pill>) {
             }
             std::thread::sleep(Duration::from_millis(33));
             let Some(win) = window(&app) else { continue };
-            let (Ok(origin), Some((cx, cy))) = (win.outer_position(), platform::cursor_physical()) else { continue };
+            let (Ok(origin), Some((cx, cy))) = (win.outer_position(), platform::cursor_physical()) else {
+                if ignoring != Some(true) {
+                    ignoring = Some(true);
+                    platform::set_click_through(&win, true);
+                    let _ = win.emit("pill-pointer", false);
+                }
+                continue;
+            };
             let scale = win.scale_factor().unwrap_or(1.0);
             let (x, y) = ((cx - origin.x as f64) / scale, (cy - origin.y as f64) / scale);
             let over = pill.hot.lock().unwrap().iter().any(|&(rx, ry, rw, rh)| x >= rx && x <= rx + rw && y >= ry && y <= ry + rh);
             if ignoring != Some(!over) {
                 ignoring = Some(!over);
-                let _ = win.set_ignore_cursor_events(!over);
+                platform::set_click_through(&win, !over);
                 let _ = win.emit("pill-pointer", over);
             }
         }

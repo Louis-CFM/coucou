@@ -18,6 +18,7 @@ export const KNOWN_AGENTS: Record<string, KnownAgent> = {
   amp: { name: "Amp", color: "#F59E0B" },
   hermes: { name: "Hermes", color: "#C084FC" },
   "claude-desktop": { name: "Claude Desktop", color: "#D97757" },
+  "coucou-voice": { name: "OK Coucou", color: "#F59E0B" },
 };
 
 /**

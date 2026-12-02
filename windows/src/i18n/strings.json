@@ -62,6 +62,21 @@
    "ko": "이번 주 +{0}",
    "ja": "今週 +{0}"
   },
+  "/ month": {
+   "zh-Hans": "/ 月",
+   "hi": "/ माह",
+   "es": "/ mes",
+   "ar": "/ شهريًا",
+   "fr": "/ mois",
+   "bn": "/ মাস",
+   "pt-BR": "/ mês",
+   "ru": "/ мес.",
+   "id": "/ bulan",
+   "de": "/ Monat",
+   "tr": "/ ay",
+   "ko": "/ 월",
+   "ja": "/ 月"
+  },
   "1 year": {
    "zh-Hans": "1 年",
    "hi": "1 साल",
@@ -212,6 +227,21 @@
    "ko": "90일",
    "ja": "90日"
   },
+  "A Mochi in the Cloud works even with the Mac closed; the Mac stops watching GitHub for it.": {
+   "zh-Hans": "云端的 Mochi 即使 Mac 合上也能工作；Mac 不再为它监视 GitHub。",
+   "hi": "क्लाउड में Mochi Mac बंद होने पर भी काम करता है; Mac उसके लिए GitHub देखना बंद कर देता है।",
+   "es": "Un Mochi en la nube trabaja incluso con el Mac cerrado; el Mac deja de vigilar GitHub por él.",
+   "ar": "يعمل Mochi في السحابة حتى وجهاز Mac مغلق؛ ويتوقف Mac عن مراقبة GitHub من أجله.",
+   "fr": "Un Mochi dans le Cloud travaille même Mac fermé ; le Mac arrête de surveiller GitHub pour lui.",
+   "bn": "ক্লাউডের Mochi Mac বন্ধ থাকলেও কাজ করে; Mac তখন তার জন্য GitHub দেখা বন্ধ করে।",
+   "pt-BR": "Um Mochi na nuvem trabalha mesmo com o Mac fechado; o Mac deixa de observar o GitHub para ele.",
+   "ru": "Mochi в облаке работает даже при закрытом Mac; Mac перестаёт следить за GitHub для него.",
+   "id": "Mochi di Cloud tetap bekerja walau Mac tertutup; Mac berhenti memantau GitHub untuknya.",
+   "de": "Ein Mochi in der Cloud arbeitet auch bei zugeklapptem Mac; der Mac beobachtet GitHub dann nicht mehr für ihn.",
+   "tr": "Buluttaki bir Mochi, Mac kapalıyken bile çalışır; Mac onun için GitHub'ı izlemeyi bırakır.",
+   "ko": "클라우드의 Mochi는 Mac을 닫아도 일해요. Mac은 그 Mochi를 위해 GitHub를 지켜보지 않아요.",
+   "ja": "クラウドの Mochi は Mac を閉じていても働きます。その Mochi のために Mac が GitHub を監視することはなくなります。"
+  },
   "A build failed": {
    "zh-Hans": "有构建失败",
    "hi": "एक बिल्ड फ़ेल हुआ",
@@ -331,6 +361,21 @@
    "tr": "Sohbet için yapay zekâ",
    "ko": "채팅용 AI",
    "ja": "チャットの AI"
+  },
+  "AI included: no key to set up. Coming once the costs are measured.": {
+   "zh-Hans": "包含 AI：无需设置密钥。成本测定后推出。",
+   "hi": "AI शामिल: कोई कुंजी नहीं चाहिए। लागत मापी जाते ही आएगा।",
+   "es": "IA incluida: sin clave que configurar. Llega en cuanto se midan los costes.",
+   "ar": "الذكاء الاصطناعي مشمول: لا مفتاح لإعداده. قريبًا بعد قياس التكاليف.",
+   "fr": "IA incluse : aucune clé à brancher. Arrive dès que les coûts sont mesurés.",
+   "bn": "AI অন্তর্ভুক্ত: কোনো কী লাগবে না। খরচ মাপা হলেই আসছে।",
+   "pt-BR": "IA incluída: nenhuma chave para configurar. Chega assim que os custos forem medidos.",
+   "ru": "ИИ включён: ключ не нужен. Появится, когда будут измерены расходы.",
+   "id": "AI sudah termasuk: tanpa kunci. Hadir setelah biaya diukur.",
+   "de": "KI inklusive: kein Schlüssel nötig. Kommt, sobald die Kosten gemessen sind.",
+   "tr": "Yapay zekâ dahil: anahtar gerekmez. Maliyetler ölçülünce geliyor.",
+   "ko": "AI 포함: 키를 설정할 필요가 없어요. 비용 측정이 끝나면 나와요.",
+   "ja": "AI 込み：キーの設定は不要。コストの計測が済み次第提供します。"
   },
   "API key": {
    "zh-Hans": "API 密钥",
@@ -541,6 +586,21 @@
    "tr": "Ekle",
    "ko": "추가",
    "ja": "追加"
+  },
+  "Add a PR Reviewer Mochi in Team to move it to the Cloud.": {
+   "zh-Hans": "在团队中添加 PR Reviewer Mochi，即可将其移到云端。",
+   "hi": "क्लाउड में ले जाने के लिए टीम में PR Reviewer Mochi जोड़ें।",
+   "es": "Añade un Mochi PR Reviewer en Equipo para pasarlo a la nube.",
+   "ar": "أضف Mochi من نوع PR Reviewer في الفريق لنقله إلى السحابة.",
+   "fr": "Ajoute un Mochi PR Reviewer dans Équipe pour le passer dans le Cloud.",
+   "bn": "ক্লাউডে নিতে টিমে একটি PR Reviewer Mochi যোগ করুন।",
+   "pt-BR": "Adicione um Mochi PR Reviewer em Equipe para levá-lo à nuvem.",
+   "ru": "Добавь Mochi PR Reviewer в «Команде», чтобы перенести его в облако.",
+   "id": "Tambahkan Mochi PR Reviewer di Tim untuk memindahkannya ke Cloud.",
+   "de": "Füge im Team einen PR-Reviewer-Mochi hinzu, um ihn in die Cloud zu verschieben.",
+   "tr": "Buluta taşımak için Ekip'e bir PR Reviewer Mochi'si ekle.",
+   "ko": "팀에 PR Reviewer Mochi를 추가하면 클라우드로 옮길 수 있어요.",
+   "ja": "チームに PR Reviewer の Mochi を追加すると、クラウドに移せます。"
   },
   "Add a word, e.g. Supabase": {
    "zh-Hans": "添加词语，例如 Supabase",
@@ -1592,6 +1652,21 @@
    "ko": "자동화가 허용되지 않았어요",
    "ja": "オートメーションが許可されていません"
   },
+  "Autonomous": {
+   "zh-Hans": "自主",
+   "hi": "स्वायत्त",
+   "es": "Autónomo",
+   "ar": "مستقل",
+   "fr": "Autonome",
+   "bn": "স্বয়ংক্রিয়",
+   "pt-BR": "Autônomo",
+   "ru": "Автономный",
+   "id": "Otonom",
+   "de": "Autonom",
+   "tr": "Otonom",
+   "ko": "자율",
+   "ja": "自律"
+  },
   "Aviator cap": {
    "zh-Hans": "飞行帽",
    "hi": "पायलट टोपी",
@@ -2147,6 +2222,21 @@
    "ko": "찰칵! 모찌가 꼭 쥐고 있어요.",
    "ja": "キャプチャしました。Mochi が持っています。"
   },
+  "Change": {
+   "zh-Hans": "更改",
+   "hi": "बदलें",
+   "es": "Cambiar",
+   "ar": "تغيير",
+   "fr": "Changer",
+   "bn": "পরিবর্তন",
+   "pt-BR": "Alterar",
+   "ru": "Изменить",
+   "id": "Ganti",
+   "de": "Ändern",
+   "tr": "Değiştir",
+   "ko": "변경",
+   "ja": "変更"
+  },
   "Change plan": {
    "zh-Hans": "修改计划",
    "hi": "योजना बदलें",
@@ -2251,6 +2341,21 @@
    "tr": "Sohbet — diğer sağlayıcılar",
    "ko": "채팅 — 다른 제공업체",
    "ja": "チャット — その他のプロバイダ"
+  },
+  "Check again": {
+   "zh-Hans": "重新检查",
+   "hi": "फिर जाँचें",
+   "es": "Comprobar",
+   "ar": "تحقق مجددًا",
+   "fr": "Vérifier",
+   "bn": "আবার দেখুন",
+   "pt-BR": "Verificar",
+   "ru": "Проверить",
+   "id": "Periksa lagi",
+   "de": "Erneut prüfen",
+   "tr": "Tekrar kontrol et",
+   "ko": "다시 확인",
+   "ja": "再確認"
   },
   "Check now": {
    "zh-Hans": "立即检查",
@@ -2401,6 +2506,21 @@
    "tr": "Kullandığın araçları seç. Coucou yalnızca burada belirttiğin araçları gösterir.",
    "ko": "쓰는 도구를 골라 주세요. Coucou는 여기서 고른 것만 보여 줘요.",
    "ja": "使っているツールを選んでください。Coucou はここで選んだものだけを表示します。"
+  },
+  "Choose your offer": {
+   "zh-Hans": "选择方案",
+   "hi": "अपना प्लान चुनें",
+   "es": "Elige tu plan",
+   "ar": "اختر عرضك",
+   "fr": "Choisis ton offre",
+   "bn": "আপনার প্ল্যান বেছে নিন",
+   "pt-BR": "Escolha seu plano",
+   "ru": "Выбери тариф",
+   "id": "Pilih paketmu",
+   "de": "Wähle dein Angebot",
+   "tr": "Planını seç",
+   "ko": "요금제 선택",
+   "ja": "プランを選ぶ"
   },
   "City": {
    "zh-Hans": "城市",
@@ -2897,6 +3017,96 @@
    "ko": "닫힘",
    "ja": "閉じています"
   },
+  "Cloud": {
+   "zh-Hans": "云端",
+   "hi": "क्लाउड",
+   "es": "Nube",
+   "ar": "السحابة",
+   "fr": "Cloud",
+   "bn": "ক্লাউড",
+   "pt-BR": "Nuvem",
+   "ru": "Облако",
+   "id": "Cloud",
+   "de": "Cloud",
+   "tr": "Bulut",
+   "ko": "클라우드",
+   "ja": "クラウド"
+  },
+  "Cloud Mochis run on your key: you pay Anthropic directly. The Cloud checks it, then keeps it encrypted.": {
+   "zh-Hans": "云端 Mochi 使用你的密钥运行：你直接向 Anthropic 付费。云端会验证密钥，然后加密保存。",
+   "hi": "क्लाउड Mochis आपकी कुंजी पर चलते हैं: आप सीधे Anthropic को भुगतान करते हैं। क्लाउड इसे जाँचता है, फिर एन्क्रिप्ट करके रखता है।",
+   "es": "Los Mochis de la nube usan tu clave: pagas a Anthropic directamente. La nube la verifica y la guarda cifrada.",
+   "ar": "تعمل Mochis السحابة بمفتاحك: تدفع لـ Anthropic مباشرة. تتحقق السحابة منه ثم تحفظه مشفّرًا.",
+   "fr": "Les Mochis du Cloud tournent sur ta clé : tu paies Anthropic directement. Le Cloud la vérifie, puis la garde chiffrée.",
+   "bn": "ক্লাউড Mochis আপনার কী দিয়ে চলে: আপনি সরাসরি Anthropic-কে টাকা দেন। ক্লাউড এটি যাচাই করে, তারপর এনক্রিপ্ট করে রাখে।",
+   "pt-BR": "Os Mochis da nuvem usam sua chave: você paga a Anthropic diretamente. A nuvem a verifica e a guarda criptografada.",
+   "ru": "Mochi в облаке работают на твоём ключе: ты платишь Anthropic напрямую. Облако проверяет ключ и хранит его в зашифрованном виде.",
+   "id": "Mochi Cloud berjalan dengan kuncimu: kamu membayar Anthropic langsung. Cloud memeriksanya, lalu menyimpannya terenkripsi.",
+   "de": "Cloud-Mochis laufen mit deinem Schlüssel: Du bezahlst Anthropic direkt. Die Cloud prüft ihn und speichert ihn verschlüsselt.",
+   "tr": "Bulut Mochi'leri senin anahtarınla çalışır: Anthropic'e doğrudan ödersin. Bulut anahtarı doğrular ve şifreli saklar.",
+   "ko": "클라우드 Mochi는 내 키로 실행돼요. 요금은 Anthropic에 직접 내요. 클라우드는 키를 확인한 뒤 암호화해 보관해요.",
+   "ja": "クラウドの Mochi はあなたのキーで動きます。料金は Anthropic に直接支払います。クラウドはキーを確認し、暗号化して保管します。"
+  },
+  "Cloud online": {
+   "zh-Hans": "云端在线",
+   "hi": "क्लाउड ऑनलाइन",
+   "es": "Nube en línea",
+   "ar": "السحابة متصلة",
+   "fr": "Cloud en ligne",
+   "bn": "ক্লাউড অনলাইন",
+   "pt-BR": "Nuvem on-line",
+   "ru": "Облако на связи",
+   "id": "Cloud online",
+   "de": "Cloud online",
+   "tr": "Bulut çevrimiçi",
+   "ko": "클라우드 온라인",
+   "ja": "クラウドはオンライン"
+  },
+  "Cloud unreachable: {0}": {
+   "zh-Hans": "无法连接云端：{0}",
+   "hi": "क्लाउड तक पहुँच नहीं: {0}",
+   "es": "No se puede acceder a la nube: {0}",
+   "ar": "تعذّر الوصول إلى السحابة: {0}",
+   "fr": "Cloud injoignable : {0}",
+   "bn": "ক্লাউডে পৌঁছানো যাচ্ছে না: {0}",
+   "pt-BR": "Nuvem inacessível: {0}",
+   "ru": "Облако недоступно: {0}",
+   "id": "Cloud tidak terjangkau: {0}",
+   "de": "Cloud nicht erreichbar: {0}",
+   "tr": "Buluta ulaşılamıyor: {0}",
+   "ko": "클라우드에 연결할 수 없어요: {0}",
+   "ja": "クラウドに接続できません: {0}"
+  },
+  "Cloud · offered": {
+   "zh-Hans": "云端 · 赠送",
+   "hi": "क्लाउड · उपहार",
+   "es": "Nube · regalada",
+   "ar": "السحابة · مُهداة",
+   "fr": "Cloud · offert",
+   "bn": "ক্লাউড · উপহার",
+   "pt-BR": "Nuvem · oferecida",
+   "ru": "Облако · в подарок",
+   "id": "Cloud · gratis",
+   "de": "Cloud · geschenkt",
+   "tr": "Bulut · hediye",
+   "ko": "클라우드 · 제공됨",
+   "ja": "クラウド・提供"
+  },
+  "Cloud · your key": {
+   "zh-Hans": "云端 · 你的密钥",
+   "hi": "क्लाउड · आपकी कुंजी",
+   "es": "Nube · tu clave",
+   "ar": "السحابة · مفتاحك",
+   "fr": "Cloud · ta clé",
+   "bn": "ক্লাউড · আপনার কী",
+   "pt-BR": "Nuvem · sua chave",
+   "ru": "Облако · твой ключ",
+   "id": "Cloud · kuncimu",
+   "de": "Cloud · dein Schlüssel",
+   "tr": "Bulut · senin anahtarın",
+   "ko": "클라우드 · 내 키",
+   "ja": "クラウド・自分のキー"
+  },
   "Coded with agents": {
    "zh-Hans": "与智能体编程",
    "hi": "एजेंटों के साथ कोडिंग",
@@ -3046,6 +3256,21 @@
    "tr": "Bağla",
    "ko": "연결",
    "ja": "接続"
+  },
+  "Connect GitHub": {
+   "zh-Hans": "连接 GitHub",
+   "hi": "GitHub कनेक्ट करें",
+   "es": "Conecta GitHub",
+   "ar": "اربط GitHub",
+   "fr": "Connecte GitHub",
+   "bn": "GitHub সংযুক্ত করুন",
+   "pt-BR": "Conecte o GitHub",
+   "ru": "Подключи GitHub",
+   "id": "Hubungkan GitHub",
+   "de": "GitHub verbinden",
+   "tr": "GitHub'ı bağla",
+   "ko": "GitHub 연결",
+   "ja": "GitHub を接続"
   },
   "Connect GitHub or Vercel for the weather": {
    "zh-Hans": "连接 GitHub 或 Vercel 以显示天气",
@@ -3302,6 +3527,21 @@
    "ko": "복사",
    "ja": "コピー"
   },
+  "Copy and open GitHub": {
+   "zh-Hans": "复制并打开 GitHub",
+   "hi": "कॉपी करें और GitHub खोलें",
+   "es": "Copiar y abrir GitHub",
+   "ar": "انسخ وافتح GitHub",
+   "fr": "Copier et ouvrir GitHub",
+   "bn": "কপি করে GitHub খুলুন",
+   "pt-BR": "Copiar e abrir o GitHub",
+   "ru": "Скопировать и открыть GitHub",
+   "id": "Salin dan buka GitHub",
+   "de": "Kopieren und GitHub öffnen",
+   "tr": "Kopyala ve GitHub'ı aç",
+   "ko": "복사하고 GitHub 열기",
+   "ja": "コピーして GitHub を開く"
+  },
   "Copy as Markdown": {
    "zh-Hans": "拷贝为 Markdown",
    "hi": "Markdown में कॉपी करें",
@@ -3361,6 +3601,21 @@
    "tr": "Dökümü yeniden düzelt",
    "ko": "녹취록 다시 교정",
    "ja": "文字起こしをもう一度修正"
+  },
+  "Coucou Cloud reads your pull requests and posts what you approve, nothing else.": {
+   "zh-Hans": "Coucou Cloud 读取你的拉取请求，只发布你批准的内容。",
+   "hi": "Coucou Cloud आपके pull requests पढ़ता है और सिर्फ़ वही पोस्ट करता है जिसे आप मंज़ूर करते हैं।",
+   "es": "Coucou Cloud lee tus pull requests y publica lo que apruebas, nada más.",
+   "ar": "يقرأ Coucou Cloud طلبات الدمج ولا ينشر إلا ما توافق عليه.",
+   "fr": "Coucou Cloud lit tes pull requests et poste ce que tu valides, rien d'autre.",
+   "bn": "Coucou Cloud আপনার pull request পড়ে এবং আপনি যা অনুমোদন করেন শুধু সেটাই পোস্ট করে।",
+   "pt-BR": "O Coucou Cloud lê seus pull requests e publica o que você aprova, nada mais.",
+   "ru": "Coucou Cloud читает твои pull request и публикует только то, что ты одобришь.",
+   "id": "Coucou Cloud membaca pull request kamu dan hanya memposting yang kamu setujui.",
+   "de": "Coucou Cloud liest deine Pull Requests und postet, was du freigibst, sonst nichts.",
+   "tr": "Coucou Cloud pull request'lerini okur ve yalnızca onayladığını paylaşır.",
+   "ko": "Coucou Cloud는 풀 리퀘스트를 읽고, 내가 승인한 것만 게시해요.",
+   "ja": "Coucou Cloud はプルリクエストを読み、あなたが承認したものだけを投稿します。"
   },
   "Coucou Flow…": {
    "zh-Hans": "Coucou Flow…",
@@ -3752,6 +4007,21 @@
    "ko": "brain에 연결할 수 없어요. « npm install -g coucou-brain »로 설치하거나 업데이트한 뒤 돌아오세요.",
    "ja": "brain に接続できません。「npm install -g coucou-brain」でインストールまたは更新してから戻ってください。"
   },
+  "Couldn't read the Cloud's state. Is brain installed and up to date?": {
+   "zh-Hans": "无法读取云端状态。brain 是否已安装并为最新版本？",
+   "hi": "क्लाउड की स्थिति नहीं पढ़ी जा सकी। क्या brain इंस्टॉल और अपडेटेड है?",
+   "es": "No se pudo leer el estado de la nube. ¿brain está instalado y actualizado?",
+   "ar": "تعذّرت قراءة حالة السحابة. هل brain مثبّت ومحدّث؟",
+   "fr": "Impossible de lire l'état du Cloud. brain est-il installé et à jour ?",
+   "bn": "ক্লাউডের অবস্থা পড়া যায়নি। brain কি ইনস্টল ও হালনাগাদ করা আছে?",
+   "pt-BR": "Não foi possível ler o estado da nuvem. O brain está instalado e atualizado?",
+   "ru": "Не удалось прочитать состояние облака. brain установлен и обновлён?",
+   "id": "Status Cloud tidak bisa dibaca. Apakah brain terpasang dan terbaru?",
+   "de": "Der Cloud-Status konnte nicht gelesen werden. Ist brain installiert und aktuell?",
+   "tr": "Bulutun durumu okunamadı. brain yüklü ve güncel mi?",
+   "ko": "클라우드 상태를 읽을 수 없어요. brain이 설치되어 있고 최신인가요?",
+   "ja": "クラウドの状態を読み取れませんでした。brain はインストール済みで最新ですか?"
+  },
   "Couldn't read the usage. Update brain (“npm run build” in brain), then come back.": {
    "zh-Hans": "无法读取使用情况。请更新 brain（在 brain 中运行“npm run build”）后再回来。",
    "hi": "उपयोग नहीं पढ़ा जा सका। brain अपडेट करें (brain में “npm run build”), फिर लौटें।",
@@ -3781,6 +4051,21 @@
    "tr": "Mochis planlanamadı: {0}",
    "ko": "Mochis 일정을 잡지 못했어요: {0}",
    "ja": "Mochis をスケジュールできませんでした：{0}"
+  },
+  "Couldn't sign in: {0}": {
+   "zh-Hans": "无法登录：{0}",
+   "hi": "साइन इन नहीं हो सका: {0}",
+   "es": "No se pudo iniciar sesión: {0}",
+   "ar": "تعذّر تسجيل الدخول: {0}",
+   "fr": "Connexion impossible : {0}",
+   "bn": "সাইন ইন করা যায়নি: {0}",
+   "pt-BR": "Não foi possível entrar: {0}",
+   "ru": "Не удалось войти: {0}",
+   "id": "Tidak bisa masuk: {0}",
+   "de": "Anmeldung fehlgeschlagen: {0}",
+   "tr": "Giriş yapılamadı: {0}",
+   "ko": "로그인할 수 없어요: {0}",
+   "ja": "サインインできませんでした: {0}"
   },
   "Couldn’t reach GitHub": {
    "zh-Hans": "无法连接 GitHub",
@@ -3856,6 +4141,21 @@
    "tr": "Para birimi",
    "ko": "표시 통화",
    "ja": "通貨"
+  },
+  "Current": {
+   "zh-Hans": "当前",
+   "hi": "वर्तमान",
+   "es": "Actual",
+   "ar": "الحالي",
+   "fr": "Actuelle",
+   "bn": "বর্তমান",
+   "pt-BR": "Atual",
+   "ru": "Текущий",
+   "id": "Saat ini",
+   "de": "Aktuell",
+   "tr": "Mevcut",
+   "ko": "현재",
+   "ja": "現在"
   },
   "Custom": {
    "zh-Hans": "自定义",
@@ -4532,6 +4832,21 @@
    "ko": "여기에 파일을 툭 놓아 주세요",
    "ja": "ここにファイルをドロップ"
   },
+  "Dropped": {
+   "zh-Hans": "已放弃",
+   "hi": "छोड़ दिया",
+   "es": "Descartado",
+   "ar": "تم التجاهل",
+   "fr": "Abandonné",
+   "bn": "বাদ দেওয়া হয়েছে",
+   "pt-BR": "Descartado",
+   "ru": "Отклонено",
+   "id": "Dibuang",
+   "de": "Verworfen",
+   "tr": "Vazgeçildi",
+   "ko": "버림",
+   "ja": "破棄"
+  },
   "Duplicate": {
    "zh-Hans": "重复",
    "hi": "डुप्लीकेट",
@@ -4727,6 +5042,21 @@
    "ko": "기록이랑 통계를 싹 지울까요?",
    "ja": "履歴と統計を消去しますか？"
   },
+  "Error": {
+   "zh-Hans": "错误",
+   "hi": "त्रुटि",
+   "es": "Error",
+   "ar": "خطأ",
+   "fr": "Erreur",
+   "bn": "ত্রুটি",
+   "pt-BR": "Erro",
+   "ru": "Ошибка",
+   "id": "Galat",
+   "de": "Fehler",
+   "tr": "Hata",
+   "ko": "오류",
+   "ja": "エラー"
+  },
   "Esc": {
    "zh-Hans": "Esc",
    "hi": "Esc",
@@ -4816,6 +5146,36 @@
    "tr": "Her {0} {1}'de",
    "ko": "매주 {0} {1}",
    "ja": "毎週{0} {1}"
+  },
+  "Everything on your Mac stays free and open source. The Cloud is for your Mochis to keep working while the Mac sleeps.": {
+   "zh-Hans": "Mac 上运行的一切仍然免费且开源。云端让你的 Mochi 在 Mac 休眠时继续工作。",
+   "hi": "आपके Mac पर चलने वाला सब कुछ मुफ़्त और ओपन सोर्स रहता है। क्लाउड इसलिए है कि Mac सोते समय भी आपके Mochis काम करते रहें।",
+   "es": "Todo lo que funciona en tu Mac sigue siendo gratis y de código abierto. La nube es para que tus Mochis sigan trabajando mientras el Mac duerme.",
+   "ar": "كل ما يعمل على Mac يبقى مجانيًا ومفتوح المصدر. السحابة لكي تواصل Mochis العمل بينما ينام Mac.",
+   "fr": "Tout ce qui tourne sur ton Mac reste gratuit et open source. Le Cloud, c'est pour que tes Mochis continuent quand le Mac dort.",
+   "bn": "আপনার Mac-এ যা চলে সব বিনামূল্যে ও ওপেন সোর্স থাকে। ক্লাউড এজন্য যে Mac ঘুমালেও Mochis কাজ চালিয়ে যায়।",
+   "pt-BR": "Tudo que roda no seu Mac continua gratuito e open source. A nuvem é para seus Mochis continuarem trabalhando enquanto o Mac dorme.",
+   "ru": "Всё, что работает на твоём Mac, остаётся бесплатным и открытым. Облако нужно, чтобы Mochi работали, пока Mac спит.",
+   "id": "Semua yang berjalan di Mac tetap gratis dan open source. Cloud agar Mochi tetap bekerja saat Mac tidur.",
+   "de": "Alles auf deinem Mac bleibt kostenlos und Open Source. Die Cloud ist dafür da, dass deine Mochis weiterarbeiten, während der Mac schläft.",
+   "tr": "Mac'inde çalışan her şey ücretsiz ve açık kaynak kalır. Bulut, Mac uyurken Mochi'lerinin çalışmaya devam etmesi içindir.",
+   "ko": "Mac에서 돌아가는 건 모두 무료 오픈 소스로 남아요. 클라우드는 Mac이 잠자는 동안에도 Mochi가 일하게 해 줘요.",
+   "ja": "Mac 上で動くものはすべて無料のオープンソースのままです。クラウドは Mac がスリープ中も Mochi を働かせるためのものです。"
+  },
+  "Everything on your Mac: the notch, your agents, Flow, Memory and the Mochis. Free and open source, for good.": {
+   "zh-Hans": "Mac 上的一切：刘海、你的智能体、Flow、记忆和 Mochi。永久免费开源。",
+   "hi": "आपके Mac पर सब कुछ: नॉच, आपके एजेंट, Flow, मेमोरी और Mochis। हमेशा के लिए मुफ़्त और ओपन सोर्स।",
+   "es": "Todo en tu Mac: el notch, tus agentes, Flow, la Memoria y los Mochis. Gratis y de código abierto, para siempre.",
+   "ar": "كل شيء على Mac: النوتش ووكلاؤك وFlow والذاكرة وMochis. مجاني ومفتوح المصدر، دائمًا.",
+   "fr": "Tout sur ton Mac : le notch, tes agents, Flow, la Mémoire et les Mochis. Gratuit et open source, pour de bon.",
+   "bn": "আপনার Mac-এ সব: নচ, এজেন্ট, Flow, মেমরি ও Mochis। চিরকাল বিনামূল্যে ও ওপেন সোর্স।",
+   "pt-BR": "Tudo no seu Mac: o notch, seus agentes, Flow, a Memória e os Mochis. Grátis e open source, de vez.",
+   "ru": "Всё на твоём Mac: вырез, агенты, Flow, Память и Mochi. Бесплатно и открыто, навсегда.",
+   "id": "Semua di Mac: notch, agenmu, Flow, Memori, dan Mochi. Gratis dan open source, selamanya.",
+   "de": "Alles auf deinem Mac: die Notch, deine Agents, Flow, Memory und die Mochis. Kostenlos und Open Source, für immer.",
+   "tr": "Mac'indeki her şey: çentik, ajanların, Flow, Hafıza ve Mochi'ler. Ücretsiz ve açık kaynak, her zaman.",
+   "ko": "Mac의 모든 것: 노치, 에이전트, Flow, 메모리, Mochi. 영원히 무료 오픈 소스예요.",
+   "ja": "Mac 上のすべて：ノッチ、エージェント、Flow、メモリ、Mochi。ずっと無料のオープンソースです。"
   },
   "Everything stays on your Mac. Tell the people in the call that you are recording.": {
    "zh-Hans": "一切都留在你的 Mac 上。请告知通话中的人你正在录音。",
@@ -5012,6 +5372,21 @@
    "ko": "파일을 찾을 수 없음: {0}",
    "ja": "ファイルが見つかりません：{0}"
   },
+  "Finish the setup above first": {
+   "zh-Hans": "请先完成设置",
+   "hi": "पहले सेटअप पूरा करें",
+   "es": "Primero termina la configuración",
+   "ar": "أكمل الإعداد أولًا",
+   "fr": "Termine d'abord la mise en route",
+   "bn": "আগে সেটআপ শেষ করুন",
+   "pt-BR": "Primeiro conclua a configuração",
+   "ru": "Сначала заверши настройку",
+   "id": "Selesaikan persiapan dulu",
+   "de": "Schließe zuerst die Einrichtung ab",
+   "tr": "Önce kurulumu bitir",
+   "ko": "먼저 설정을 마치세요",
+   "ja": "先に設定を完了してください"
+  },
   "First request: “{0}”": {
    "zh-Hans": "第一个请求：“{0}”",
    "hi": "पहला अनुरोध: “{0}”",
@@ -5072,6 +5447,21 @@
    "ko": "더 자연스러운 목소리를 원하면 프리미엄 음성을 받아 보세요: 시스템 설정 → 손쉬운 사용 → 말하기 콘텐츠 → 시스템 음성 → 음성 관리. 영어라면 여성은 Ava, 남성은 Jamie(영국식)를 추천해요.",
    "ja": "より自然な声にするには、プレミアムの声をダウンロードしてください：システム設定 → アクセシビリティ → 読み上げコンテンツ → システムの声 → 声を管理。英語なら、女性は Ava、男性は Jamie（イギリス英語）がおすすめです。"
   },
+  "For now, only the PR Reviewer runs in the Cloud. The other Mochis are coming.": {
+   "zh-Hans": "目前只有 PR Reviewer 在云端运行，其他 Mochi 即将到来。",
+   "hi": "फ़िलहाल सिर्फ़ PR Reviewer क्लाउड में चलता है। बाकी Mochis आ रहे हैं।",
+   "es": "Por ahora, solo el PR Reviewer funciona en la nube. Los demás Mochis están en camino.",
+   "ar": "حاليًا، يعمل PR Reviewer وحده في السحابة. بقية Mochis قادمة.",
+   "fr": "Pour l'instant, seul le PR Reviewer tourne dans le Cloud. Les autres Mochis arrivent.",
+   "bn": "আপাতত শুধু PR Reviewer ক্লাউডে চলে। বাকি Mochis আসছে।",
+   "pt-BR": "Por enquanto, só o PR Reviewer roda na nuvem. Os outros Mochis estão a caminho.",
+   "ru": "Пока в облаке работает только PR Reviewer. Остальные Mochi скоро появятся.",
+   "id": "Untuk saat ini, hanya PR Reviewer yang berjalan di Cloud. Mochi lain menyusul.",
+   "de": "Vorerst läuft nur der PR Reviewer in der Cloud. Die anderen Mochis folgen.",
+   "tr": "Şimdilik bulutta yalnızca PR Reviewer çalışıyor. Diğer Mochi'ler yolda.",
+   "ko": "지금은 PR Reviewer만 클라우드에서 실행돼요. 다른 Mochi도 곧 와요.",
+   "ja": "現在クラウドで動くのは PR Reviewer だけです。ほかの Mochi も準備中です。"
+  },
   "For regular chats in the Claude app, which run no hook. When you leave Claude while it is writing, Coucou checks once a second, through Accessibility, whether its Stop button is still there. Nothing of the chat is read.": {
    "zh-Hans": "适用于 Claude 应用中的普通聊天（没有 hook）。当 Claude 正在输出时你离开它，Coucou 会每秒通过辅助功能检查“停止”按钮是否还在。不会读取任何聊天内容。",
    "hi": "Claude ऐप की सामान्य चैट के लिए, जिनमें कोई हुक नहीं होता। Claude के लिखते समय आप उसे छोड़ें, तो Coucou हर सेकंड Accessibility से देखता है कि उसका Stop बटन अब भी है या नहीं। चैट का कुछ भी नहीं पढ़ा जाता।",
@@ -5116,6 +5506,21 @@
    "tr": "Bu Botan'ı unut",
    "ko": "이 Botan 지우기",
    "ja": "この Botan の登録を解除"
+  },
+  "Free": {
+   "zh-Hans": "免费",
+   "hi": "मुफ़्त",
+   "es": "Gratis",
+   "ar": "مجاني",
+   "fr": "Gratuit",
+   "bn": "বিনামূল্যে",
+   "pt-BR": "Grátis",
+   "ru": "Бесплатно",
+   "id": "Gratis",
+   "de": "Kostenlos",
+   "tr": "Ücretsiz",
+   "ko": "무료",
+   "ja": "無料"
   },
   "From Open-Meteo for this city, only when you ask.": {
    "zh-Hans": "仅在你询问时，从 Open-Meteo 获取该城市的天气。",
@@ -5267,6 +5672,21 @@
    "ko": "새 버전 나오면 노치로 알려 드릴까요?",
    "ja": "ノッチから新しいバージョンを入手しますか？"
   },
+  "Getting started": {
+   "zh-Hans": "开始设置",
+   "hi": "शुरुआत",
+   "es": "Primeros pasos",
+   "ar": "البدء",
+   "fr": "Mise en route",
+   "bn": "শুরু করুন",
+   "pt-BR": "Primeiros passos",
+   "ru": "Настройка",
+   "id": "Persiapan",
+   "de": "Einrichtung",
+   "tr": "Kurulum",
+   "ko": "시작하기",
+   "ja": "はじめに"
+  },
   "GitHub Copilot CLI hooks": {
    "zh-Hans": "GitHub Copilot CLI 钩子",
    "hi": "GitHub Copilot CLI हुक",
@@ -5326,6 +5746,21 @@
    "tr": "Gmail düğümü 30 sn sonra zaman aşımına uğradı. Yeniden dene veya n8n'i aç.",
    "ko": "앗, Gmail 노드가 30초 동안 응답이 없었어요. 다시 해 보거나 n8n을 열어 보세요.",
    "ja": "Gmail ノードが 30 秒でタイムアウトしました。再試行するか n8n を開いてください。"
+  },
+  "Go to Team": {
+   "zh-Hans": "前往团队",
+   "hi": "टीम पर जाएँ",
+   "es": "Ir a Equipo",
+   "ar": "الانتقال إلى الفريق",
+   "fr": "Aller à l'équipe",
+   "bn": "টিমে যান",
+   "pt-BR": "Ir para Equipe",
+   "ru": "Перейти в «Команду»",
+   "id": "Buka Tim",
+   "de": "Zum Team",
+   "tr": "Ekip'e git",
+   "ko": "팀으로 가기",
+   "ja": "チームへ"
   },
   "Go to alert": {
    "zh-Hans": "跳转到警告",
@@ -5627,6 +6062,21 @@
    "ko": "공유 이미지에서 프로젝트 이름 숨기기",
    "ja": "共有画像でプロジェクト名を隠す"
   },
+  "Hide the offers": {
+   "zh-Hans": "隐藏方案",
+   "hi": "प्लान छिपाएँ",
+   "es": "Ocultar los planes",
+   "ar": "إخفاء العروض",
+   "fr": "Masquer les offres",
+   "bn": "প্ল্যান লুকান",
+   "pt-BR": "Ocultar os planos",
+   "ru": "Скрыть тарифы",
+   "id": "Sembunyikan paket",
+   "de": "Angebote ausblenden",
+   "tr": "Planları gizle",
+   "ko": "요금제 숨기기",
+   "ja": "プランを隠す"
+  },
   "History": {
    "zh-Hans": "历史记录",
    "hi": "इतिहास",
@@ -5927,6 +6377,21 @@
    "ko": "아일랜드에 마우스를 올리면 열리고, 포인터가 떠나면 잠시 후 스르륵 접혀요. 계속 열어 두려면 안쪽을 클릭해 주세요.",
    "ja": "アイランドにポインタを重ねると開き、ポインタが離れると少しして畳まれます。中をクリックすると開いたままになります。"
   },
+  "I've installed it": {
+   "zh-Hans": "我已安装",
+   "hi": "मैंने इंस्टॉल कर लिया",
+   "es": "Ya la instalé",
+   "ar": "لقد ثبّته",
+   "fr": "J'ai installé",
+   "bn": "আমি ইনস্টল করেছি",
+   "pt-BR": "Já instalei",
+   "ru": "Я установил",
+   "id": "Sudah kupasang",
+   "de": "Ich habe sie installiert",
+   "tr": "Yükledim",
+   "ko": "설치했어요",
+   "ja": "インストールしました"
+  },
   "If": {
    "zh-Hans": "如果",
    "hi": "अगर",
@@ -6001,6 +6466,21 @@
    "tr": "Bir köşedeyken Coucou masaüstünün üzerinde süzülür ve oradan açılır. Mochi’yi ekranın bir köşesine yakın sürükleyebilir ya da üst ortaya geri getirebilirsin.",
    "ko": "모서리에 두면 Coucou가 데스크톱 위에 떠 있고 그 자리에서 열려요. Mochi를 화면 모서리 근처로 끌어다 놓거나 상단 가운데로 다시 옮길 수도 있어요.",
    "ja": "隅に置くと、Coucou はデスクトップの上に浮かび、そこから開きます。Mochi を画面の隅の近くへドラッグしたり、上部中央へ戻したりすることもできます。"
+  },
+  "In the Cloud": {
+   "zh-Hans": "在云端",
+   "hi": "क्लाउड में",
+   "es": "En la nube",
+   "ar": "في السحابة",
+   "fr": "Dans le Cloud",
+   "bn": "ক্লাউডে",
+   "pt-BR": "Na nuvem",
+   "ru": "В облаке",
+   "id": "Di Cloud",
+   "de": "In der Cloud",
+   "tr": "Bulutta",
+   "ko": "클라우드에서",
+   "ja": "クラウドで実行"
   },
   "In the room": {
    "zh-Hans": "房间设置",
@@ -6152,6 +6632,21 @@
    "ko": "설치하기",
    "ja": "インストール"
   },
+  "Install on GitHub": {
+   "zh-Hans": "在 GitHub 上安装",
+   "hi": "GitHub पर इंस्टॉल करें",
+   "es": "Instalar en GitHub",
+   "ar": "التثبيت على GitHub",
+   "fr": "Installer sur GitHub",
+   "bn": "GitHub-এ ইনস্টল করুন",
+   "pt-BR": "Instalar no GitHub",
+   "ru": "Установить на GitHub",
+   "id": "Pasang di GitHub",
+   "de": "Auf GitHub installieren",
+   "tr": "GitHub'a yükle",
+   "ko": "GitHub에 설치",
+   "ja": "GitHub にインストール"
+  },
   "Install plugin": {
    "zh-Hans": "安装插件",
    "hi": "प्लगइन इंस्टॉल करें",
@@ -6182,6 +6677,21 @@
    "ko": "릴레이 설치",
    "ja": "リレーをインストール"
   },
+  "Install the GitHub app": {
+   "zh-Hans": "安装 GitHub 应用",
+   "hi": "GitHub ऐप इंस्टॉल करें",
+   "es": "Instala la app de GitHub",
+   "ar": "ثبّت تطبيق GitHub",
+   "fr": "Installe l'app GitHub",
+   "bn": "GitHub অ্যাপ ইনস্টল করুন",
+   "pt-BR": "Instale o app do GitHub",
+   "ru": "Установи приложение GitHub",
+   "id": "Pasang aplikasi GitHub",
+   "de": "GitHub-App installieren",
+   "tr": "GitHub uygulamasını yükle",
+   "ko": "GitHub 앱 설치",
+   "ja": "GitHub アプリをインストール"
+  },
   "Install {0}": {
    "zh-Hans": "安装 {0}",
    "hi": "{0} इंस्टॉल करें",
@@ -6211,6 +6721,36 @@
    "tr": "Yüklü",
    "ko": "설치됨",
    "ja": "インストール済み"
+  },
+  "Installed for": {
+   "zh-Hans": "已安装于",
+   "hi": "इनके लिए इंस्टॉल",
+   "es": "Instalada para",
+   "ar": "مثبّت لـ",
+   "fr": "Installée pour",
+   "bn": "যাদের জন্য ইনস্টল",
+   "pt-BR": "Instalado para",
+   "ru": "Установлено для",
+   "id": "Terpasang untuk",
+   "de": "Installiert für",
+   "tr": "Yüklendiği hesaplar",
+   "ko": "설치된 계정",
+   "ja": "インストール先"
+  },
+  "Installed for {0}": {
+   "zh-Hans": "已为 {0} 安装",
+   "hi": "{0} के लिए इंस्टॉल",
+   "es": "Instalada para {0}",
+   "ar": "مثبّت لـ {0}",
+   "fr": "Installée pour {0}",
+   "bn": "{0}-এর জন্য ইনস্টল করা",
+   "pt-BR": "Instalado para {0}",
+   "ru": "Установлено для {0}",
+   "id": "Terpasang untuk {0}",
+   "de": "Installiert für {0}",
+   "tr": "{0} için yüklendi",
+   "ko": "{0}에 설치됨",
+   "ja": "{0} にインストール済み"
   },
   "Installed in {0}": {
    "zh-Hans": "已安装到 {0}",
@@ -6362,6 +6902,36 @@
    "ko": "Mail이 열려 있는 동안, 켠 뒤에 도착한 메일만 들어요. 초안만 쓰고, Mail에서 열어 보내는 건 직접 해요.",
    "ja": "Mail が開いている間だけ、オンにした後に届いたメールを聞きます。下書きを書くだけで、Mail で開いて送るのはあなたです。"
   },
+  "It opens draft PRs, posts reviews as comments and replies to issues on its own, then tells you. It never merges, pushes to main or approves.": {
+   "zh-Hans": "它会自行打开草稿 PR、以评论形式发布评审、回复 issue，然后告诉你。它从不合并、推送到 main 或批准。",
+   "hi": "यह खुद ड्राफ़्ट PR खोलता है, रिव्यू को कमेंट के रूप में पोस्ट करता है और issues का जवाब देता है, फिर आपको बताता है। यह कभी merge, main पर push या approve नहीं करता।",
+   "es": "Abre PR borrador, publica reviews como comentario y responde issues por su cuenta, y luego te avisa. Nunca hace merge, push a main ni aprueba.",
+   "ar": "يفتح طلبات دمج مسودة وينشر المراجعات كتعليقات ويرد على المشكلات بنفسه، ثم يخبرك. لا يدمج أبدًا ولا يدفع إلى main ولا يوافق.",
+   "fr": "Il ouvre des PR brouillon, poste des reviews en commentaire et répond aux issues tout seul, puis te prévient. Il ne merge jamais, ne pousse jamais sur main et n'approuve jamais.",
+   "bn": "এটি নিজে ড্রাফট PR খোলে, রিভিউ মন্তব্য হিসেবে পোস্ট করে আর issue-র উত্তর দেয়, তারপর আপনাকে জানায়। এটি কখনো merge, main-এ push বা approve করে না।",
+   "pt-BR": "Ele abre PRs rascunho, publica reviews como comentário e responde issues sozinho, depois te avisa. Nunca faz merge, push na main nem aprova.",
+   "ru": "Он сам открывает черновики PR, публикует ревью комментарием и отвечает на issues, а потом сообщает тебе. Никогда не мержит, не пушит в main и не одобряет.",
+   "id": "Ia membuka draft PR, memposting review sebagai komentar, dan membalas issue sendiri, lalu memberitahumu. Ia tidak pernah merge, push ke main, atau menyetujui.",
+   "de": "Er öffnet Draft-PRs, postet Reviews als Kommentar und antwortet auf Issues selbstständig und sagt dir dann Bescheid. Er merged nie, pusht nie auf main und genehmigt nie.",
+   "tr": "Taslak PR açar, review'ları yorum olarak paylaşır ve issue'lara kendi başına yanıt verir, sonra sana haber verir. Asla merge etmez, main'e push etmez, onaylamaz.",
+   "ko": "초안 PR을 열고, 리뷰를 댓글로 게시하고, 이슈에 스스로 답한 뒤 알려 줘요. 병합, main 푸시, 승인은 절대 하지 않아요.",
+   "ja": "ドラフトPRの作成、コメントとしてのレビュー投稿、issueへの返信を自分で行い、あとで知らせます。マージ、mainへのプッシュ、承認は決してしません。"
+  },
+  "It prepares its work (a draft PR, a review, a reply) and waits for your click to post it.": {
+   "zh-Hans": "它准备好工作（草稿 PR、评审、回复），等你点击后再发布。",
+   "hi": "यह अपना काम तैयार करता है (ड्राफ़्ट PR, रिव्यू, जवाब) और पोस्ट करने के लिए आपके क्लिक का इंतज़ार करता है।",
+   "es": "Prepara su trabajo (una PR borrador, una review, una respuesta) y espera tu clic para publicarlo.",
+   "ar": "يحضّر عمله (طلب دمج مسودة، مراجعة، رد) وينتظر نقرتك لنشره.",
+   "fr": "Il prépare son travail (une PR brouillon, une review, une réponse) et attend ton clic pour le poster.",
+   "bn": "এটি কাজ তৈরি করে (ড্রাফট PR, রিভিউ, উত্তর) এবং পোস্ট করতে আপনার ক্লিকের অপেক্ষা করে।",
+   "pt-BR": "Ele prepara o trabalho (um PR rascunho, uma review, uma resposta) e espera o seu clique para publicar.",
+   "ru": "Он готовит работу (черновик PR, ревью, ответ) и ждёт твоего клика, чтобы опубликовать.",
+   "id": "Ia menyiapkan pekerjaannya (draft PR, review, balasan) dan menunggu klikmu untuk mempostingnya.",
+   "de": "Er bereitet seine Arbeit vor (Draft-PR, Review, Antwort) und wartet auf deinen Klick, um sie zu posten.",
+   "tr": "İşini hazırlar (taslak PR, review, yanıt) ve paylaşmak için tıklamanı bekler.",
+   "ko": "작업(초안 PR, 리뷰, 답변)을 준비하고 게시는 내 클릭을 기다려요.",
+   "ja": "作業(ドラフトPR、レビュー、返信)を用意し、投稿はあなたのクリックを待ちます。"
+  },
   "It stops running. Its file stays in .state/mochis-trash, its results in Results.": {
    "zh-Hans": "它将不再运行。文件保留在 .state/mochis-trash，结果保留在“结果”中。",
    "hi": "यह अब नहीं चलेगा। इसकी फ़ाइल .state/mochis-trash में और नतीजे «नतीजे» में रहेंगे।",
@@ -6496,6 +7066,21 @@
    "tr": "Tuş",
    "ko": "키",
    "ja": "キー"
+  },
+  "Key checked and encrypted": {
+   "zh-Hans": "密钥已验证并加密",
+   "hi": "कुंजी जाँची और एन्क्रिप्ट की गई",
+   "es": "Clave verificada y cifrada",
+   "ar": "تم التحقق من المفتاح وتشفيره",
+   "fr": "Clé vérifiée et chiffrée",
+   "bn": "কী যাচাই ও এনক্রিপ্ট করা হয়েছে",
+   "pt-BR": "Chave verificada e criptografada",
+   "ru": "Ключ проверен и зашифрован",
+   "id": "Kunci diperiksa dan dienkripsi",
+   "de": "Schlüssel geprüft und verschlüsselt",
+   "tr": "Anahtar doğrulandı ve şifrelendi",
+   "ko": "키 확인 및 암호화 완료",
+   "ja": "キーは確認済みで暗号化されています"
   },
   "Key configured · {model}": {
    "zh-Hans": "密钥已配置 · {model}",
@@ -6706,6 +7291,21 @@
    "tr": "Son hatırlananlar",
    "ko": "최근 기억된 내용",
    "ja": "最近の記憶"
+  },
+  "Latest runs": {
+   "zh-Hans": "最近运行",
+   "hi": "हाल के रन",
+   "es": "Últimas ejecuciones",
+   "ar": "أحدث التشغيلات",
+   "fr": "Derniers runs",
+   "bn": "সাম্প্রতিক রান",
+   "pt-BR": "Últimas execuções",
+   "ru": "Последние запуски",
+   "id": "Run terbaru",
+   "de": "Letzte Läufe",
+   "tr": "Son çalıştırmalar",
+   "ko": "최근 실행",
+   "ja": "最近の実行"
   },
   "Launch at Mac startup": {
    "zh-Hans": "在 Mac 启动时自动启动",
@@ -7397,6 +7997,36 @@
    "ko": "남성",
    "ja": "男性"
   },
+  "Manage": {
+   "zh-Hans": "管理",
+   "hi": "प्रबंधित करें",
+   "es": "Gestionar",
+   "ar": "إدارة",
+   "fr": "Gérer",
+   "bn": "পরিচালনা",
+   "pt-BR": "Gerenciar",
+   "ru": "Управлять",
+   "id": "Kelola",
+   "de": "Verwalten",
+   "tr": "Yönet",
+   "ko": "관리",
+   "ja": "管理"
+  },
+  "Manage on GitHub": {
+   "zh-Hans": "在 GitHub 上管理",
+   "hi": "GitHub पर प्रबंधित करें",
+   "es": "Gestionar en GitHub",
+   "ar": "الإدارة على GitHub",
+   "fr": "Gérer sur GitHub",
+   "bn": "GitHub-এ পরিচালনা করুন",
+   "pt-BR": "Gerenciar no GitHub",
+   "ru": "Управлять на GitHub",
+   "id": "Kelola di GitHub",
+   "de": "Auf GitHub verwalten",
+   "tr": "GitHub'da yönet",
+   "ko": "GitHub에서 관리",
+   "ja": "GitHub で管理"
+  },
   "Manual": {
    "zh-Hans": "手动",
    "hi": "मैनुअल",
@@ -7471,6 +8101,21 @@
    "tr": "Önemli olarak işaretlendi",
    "ko": "중요로 표시됨",
    "ja": "重要に設定"
+  },
+  "Max": {
+   "zh-Hans": "Max",
+   "hi": "Max",
+   "es": "Max",
+   "ar": "Max",
+   "fr": "Max",
+   "bn": "Max",
+   "pt-BR": "Max",
+   "ru": "Max",
+   "id": "Max",
+   "de": "Max",
+   "tr": "Max",
+   "ko": "Max",
+   "ja": "Max"
   },
   "Me": {
    "zh-Hans": "我",
@@ -7786,6 +8431,21 @@
    "tr": "Mochi, sesleri ve çentiğin davranışı.",
    "ko": "모찌들의 사운드, 노치가 움직이는 방식이에요.",
    "ja": "Mochi、そのサウンド、ノッチの動作。"
+  },
+  "Mochis in the Cloud": {
+   "zh-Hans": "云端的 Mochi",
+   "hi": "क्लाउड में Mochis",
+   "es": "Mochis en la nube",
+   "ar": "Mochis في السحابة",
+   "fr": "Mochis dans le Cloud",
+   "bn": "ক্লাউডে Mochis",
+   "pt-BR": "Mochis na nuvem",
+   "ru": "Mochi в облаке",
+   "id": "Mochi di Cloud",
+   "de": "Mochis in der Cloud",
+   "tr": "Buluttaki Mochi'ler",
+   "ko": "클라우드의 Mochi",
+   "ja": "クラウドの Mochi"
   },
   "Model": {
    "zh-Hans": "模型",
@@ -8386,6 +9046,21 @@
    "tr": "Yapay zekâ yok: her adresin basit bir kontrolü, Claude planından hiçbir şey harcanmaz.",
    "ko": "AI를 쓰지 않아요. 각 주소를 확인만 하고 Claude 요금제에서는 아무것도 쓰지 않아요.",
    "ja": "AIは使いません。各アドレスを確認するだけで、Claudeのプランは消費しません。"
+  },
+  "No Anthropic key in the Cloud yet": {
+   "zh-Hans": "云端还没有 Anthropic 密钥",
+   "hi": "क्लाउड में अभी कोई Anthropic कुंजी नहीं",
+   "es": "Aún no hay clave de Anthropic en la nube",
+   "ar": "لا يوجد مفتاح Anthropic في السحابة بعد",
+   "fr": "Pas encore de clé Anthropic dans le Cloud",
+   "bn": "ক্লাউডে এখনো কোনো Anthropic কী নেই",
+   "pt-BR": "Ainda não há chave da Anthropic na nuvem",
+   "ru": "В облаке пока нет ключа Anthropic",
+   "id": "Belum ada kunci Anthropic di Cloud",
+   "de": "Noch kein Anthropic-Schlüssel in der Cloud",
+   "tr": "Bulutta henüz Anthropic anahtarı yok",
+   "ko": "클라우드에 아직 Anthropic 키가 없어요",
+   "ja": "クラウドにはまだ Anthropic キーがありません"
   },
   "No Mochi yet.": {
    "zh-Hans": "还没有 Mochi。",
@@ -9302,6 +9977,21 @@
    "ko": "이번 달은 아직 없어요.",
    "ja": "今月はまだありません。"
   },
+  "Nothing yet: open a pull request on a repository where the app is installed.": {
+   "zh-Hans": "还没有：在已安装应用的仓库中打开一个拉取请求。",
+   "hi": "अभी कुछ नहीं: जिस रिपॉज़िटरी में ऐप इंस्टॉल है वहाँ एक pull request खोलें।",
+   "es": "Nada aún: abre una pull request en un repositorio donde esté instalada la app.",
+   "ar": "لا شيء بعد: افتح طلب دمج في مستودع ثُبّت فيه التطبيق.",
+   "fr": "Rien encore : ouvre une pull request sur un dépôt où l'app est installée.",
+   "bn": "এখনো কিছু নেই: যে রিপোজিটরিতে অ্যাপ ইনস্টল করা আছে সেখানে একটি pull request খুলুন।",
+   "pt-BR": "Nada ainda: abra um pull request em um repositório onde o app está instalado.",
+   "ru": "Пока ничего: открой pull request в репозитории, где установлено приложение.",
+   "id": "Belum ada: buka pull request di repositori tempat aplikasi terpasang.",
+   "de": "Noch nichts: Öffne einen Pull Request in einem Repository, in dem die App installiert ist.",
+   "tr": "Henüz bir şey yok: uygulamanın yüklü olduğu bir depoda pull request aç.",
+   "ko": "아직 없어요. 앱이 설치된 저장소에서 풀 리퀘스트를 열어 보세요.",
+   "ja": "まだありません。アプリをインストールしたリポジトリでプルリクエストを開いてください。"
+  },
   "OK": {
    "zh-Hans": "确定",
    "hi": "ठीक है",
@@ -9362,6 +10052,21 @@
    "ko": "꺼짐: 채팅은 아래 API 키를 사용합니다.",
    "ja": "オフ: チャットは下の API キーを使います。"
   },
+  "Offers": {
+   "zh-Hans": "方案",
+   "hi": "प्लान",
+   "es": "Planes",
+   "ar": "العروض",
+   "fr": "Offres",
+   "bn": "প্ল্যান",
+   "pt-BR": "Planos",
+   "ru": "Тарифы",
+   "id": "Paket",
+   "de": "Angebote",
+   "tr": "Planlar",
+   "ko": "요금제",
+   "ja": "プラン"
+  },
   "Ollama disconnected.": {
    "zh-Hans": "Ollama 已断开连接。",
    "hi": "Ollama डिस्कनेक्ट हो गया।",
@@ -9421,6 +10126,21 @@
    "tr": "Her yeni issue'da",
    "ko": "새 이슈마다",
    "ja": "新しいissueごとに"
+  },
+  "On the Mac": {
+   "zh-Hans": "在 Mac 上",
+   "hi": "Mac पर",
+   "es": "En el Mac",
+   "ar": "على Mac",
+   "fr": "Sur le Mac",
+   "bn": "Mac-এ",
+   "pt-BR": "No Mac",
+   "ru": "На Mac",
+   "id": "Di Mac",
+   "de": "Auf dem Mac",
+   "tr": "Mac'te",
+   "ko": "Mac에서",
+   "ja": "Mac で実行"
   },
   "On-device when your Mac supports it, nothing to download.": {
    "zh-Hans": "Mac 支持时在设备上完成，无需下载。",
@@ -10127,6 +10847,21 @@
    "ko": "OpenCode 플러그인",
    "ja": "OpenCode プラグイン"
   },
+  "Opened a draft PR on its own: {0}": {
+   "zh-Hans": "已自行打开草稿 PR：{0}",
+   "hi": "खुद ड्राफ़्ट PR खोला: {0}",
+   "es": "Abrió una PR borrador por su cuenta: {0}",
+   "ar": "فتح طلب دمج مسودة بنفسه: {0}",
+   "fr": "PR brouillon ouverte tout seul : {0}",
+   "bn": "নিজে ড্রাফট PR খুলেছে: {0}",
+   "pt-BR": "Abriu um PR rascunho sozinho: {0}",
+   "ru": "Сам открыл черновик PR: {0}",
+   "id": "Membuka draft PR sendiri: {0}",
+   "de": "Draft-PR selbst geöffnet: {0}",
+   "tr": "Kendi başına taslak PR açtı: {0}",
+   "ko": "스스로 초안 PR을 열었어요: {0}",
+   "ja": "ドラフトPRを自分で作成：{0}"
+  },
   "Opening Apple Music…": {
    "zh-Hans": "正在打开 Apple Music…",
    "hi": "Apple Music खुल रहा है…",
@@ -10472,6 +11207,21 @@
    "ko": "일시중지: {0}",
    "ja": "一時停止中: {0}"
   },
+  "Payment on Stripe, in your browser: Coucou never sees your card. Cancel in one click.": {
+   "zh-Hans": "在浏览器中通过 Stripe 付款：Coucou 从不接触你的银行卡。一键取消。",
+   "hi": "भुगतान आपके ब्राउज़र में Stripe पर: Coucou कभी आपका कार्ड नहीं देखता। एक क्लिक में रद्द करें।",
+   "es": "Pago en Stripe, en tu navegador: Coucou nunca ve tu tarjeta. Cancela con un clic.",
+   "ar": "الدفع عبر Stripe في متصفحك: لا يرى Coucou بطاقتك أبدًا. إلغاء بنقرة واحدة.",
+   "fr": "Paiement sur Stripe, dans ton navigateur : Coucou ne voit jamais ta carte. Résiliable en un clic.",
+   "bn": "পেমেন্ট আপনার ব্রাউজারে Stripe-এ: Coucou কখনো আপনার কার্ড দেখে না। এক ক্লিকে বাতিল।",
+   "pt-BR": "Pagamento no Stripe, no seu navegador: o Coucou nunca vê seu cartão. Cancele com um clique.",
+   "ru": "Оплата через Stripe в браузере: Coucou никогда не видит твою карту. Отмена в один клик.",
+   "id": "Pembayaran di Stripe lewat browser: Coucou tidak pernah melihat kartumu. Batalkan dengan satu klik.",
+   "de": "Bezahlung über Stripe im Browser: Coucou sieht deine Karte nie. Mit einem Klick kündbar.",
+   "tr": "Ödeme tarayıcında Stripe üzerinden: Coucou kartını asla görmez. Tek tıkla iptal.",
+   "ko": "결제는 브라우저의 Stripe에서 해요. Coucou는 카드를 볼 수 없어요. 클릭 한 번으로 해지할 수 있어요.",
+   "ja": "支払いはブラウザの Stripe で。Coucou がカードを見ることはありません。ワンクリックで解約できます。"
+  },
   "Payments": {
    "zh-Hans": "付款",
    "hi": "भुगतान",
@@ -10621,6 +11371,21 @@
    "tr": "Kişisel erişim token'ı",
    "ko": "개인 액세스 토큰",
    "ja": "パーソナルアクセストークン"
+  },
+  "Pick the repositories where Cloud Mochis may work.": {
+   "zh-Hans": "选择云端 Mochi 可以工作的仓库。",
+   "hi": "वे रिपॉज़िटरी चुनें जहाँ क्लाउड Mochis काम कर सकते हैं।",
+   "es": "Elige los repositorios donde pueden trabajar los Mochis de la nube.",
+   "ar": "اختر المستودعات التي يمكن أن تعمل فيها Mochis السحابة.",
+   "fr": "Choisis les dépôts où les Mochis du Cloud peuvent travailler.",
+   "bn": "যে রিপোজিটরিগুলোতে ক্লাউড Mochis কাজ করতে পারবে সেগুলো বেছে নিন।",
+   "pt-BR": "Escolha os repositórios onde os Mochis da nuvem podem trabalhar.",
+   "ru": "Выбери репозитории, где могут работать Mochi в облаке.",
+   "id": "Pilih repositori tempat Mochi Cloud boleh bekerja.",
+   "de": "Wähle die Repositories, in denen Cloud-Mochis arbeiten dürfen.",
+   "tr": "Bulut Mochi'lerinin çalışabileceği depoları seç.",
+   "ko": "클라우드 Mochi가 작업할 수 있는 저장소를 고르세요.",
+   "ja": "クラウドの Mochi が作業できるリポジトリを選びます。"
   },
   "Pin / unpin notch": {
    "zh-Hans": "固定/取消固定岛",
@@ -10817,6 +11582,51 @@
    "ko": "리뷰 게시",
    "ja": "レビューを投稿"
   },
+  "Posted": {
+   "zh-Hans": "已发布",
+   "hi": "पोस्ट किया",
+   "es": "Publicado",
+   "ar": "تم النشر",
+   "fr": "Posté",
+   "bn": "পোস্ট করা হয়েছে",
+   "pt-BR": "Publicado",
+   "ru": "Опубликовано",
+   "id": "Diposting",
+   "de": "Gepostet",
+   "tr": "Paylaşıldı",
+   "ko": "게시됨",
+   "ja": "投稿済み"
+  },
+  "Posted its review on PR #{0} on its own": {
+   "zh-Hans": "已自行在 PR #{0} 发布评审",
+   "hi": "PR #{0} पर खुद रिव्यू पोस्ट किया",
+   "es": "Publicó su review en la PR #{0} por su cuenta",
+   "ar": "نشر مراجعته على طلب الدمج #{0} بنفسه",
+   "fr": "Review postée tout seul sur la PR #{0}",
+   "bn": "PR #{0}-এ নিজে রিভিউ পোস্ট করেছে",
+   "pt-BR": "Publicou a review no PR #{0} sozinho",
+   "ru": "Сам опубликовал ревью к PR #{0}",
+   "id": "Memposting review di PR #{0} sendiri",
+   "de": "Review zu PR #{0} selbst gepostet",
+   "tr": "PR #{0} için review'unu kendi paylaştı",
+   "ko": "PR #{0}에 스스로 리뷰를 게시했어요",
+   "ja": "PR #{0} にレビューを自分で投稿"
+  },
+  "Posted on its own": {
+   "zh-Hans": "已自行发布",
+   "hi": "खुद पोस्ट किया",
+   "es": "Publicado solo",
+   "ar": "نُشر تلقائيًا",
+   "fr": "Posté tout seul",
+   "bn": "নিজে পোস্ট করেছে",
+   "pt-BR": "Publicado sozinho",
+   "ru": "Опубликовано само",
+   "id": "Diposting sendiri",
+   "de": "Selbst gepostet",
+   "tr": "Kendi paylaştı",
+   "ko": "스스로 게시함",
+   "ja": "自動で投稿"
+  },
   "Preference": {
    "zh-Hans": "偏好",
    "hi": "पसंद",
@@ -10921,6 +11731,21 @@
    "tr": "Gizlilik",
    "ko": "개인정보 보호",
    "ja": "プライバシー"
+  },
+  "Pro": {
+   "zh-Hans": "Pro",
+   "hi": "Pro",
+   "es": "Pro",
+   "ar": "Pro",
+   "fr": "Pro",
+   "bn": "Pro",
+   "pt-BR": "Pro",
+   "ru": "Pro",
+   "id": "Pro",
+   "de": "Pro",
+   "tr": "Pro",
+   "ko": "Pro",
+   "ja": "Pro"
   },
   "Project": {
    "zh-Hans": "项目",
@@ -11329,11 +12154,11 @@
   },
   "Refresh": {
    "zh-Hans": "刷新",
-   "hi": "रिफ्रेश",
+   "hi": "रीफ़्रेश करें",
    "es": "Actualizar",
    "ar": "تحديث",
    "fr": "Actualiser",
-   "bn": "রিফ্রেশ",
+   "bn": "রিফ্রেশ করুন",
    "pt-BR": "Atualizar",
    "ru": "Обновить",
    "id": "Muat ulang",
@@ -11551,6 +12376,21 @@
    "tr": "Büyümeyi oynat",
    "ko": "성장 재생",
    "ja": "成長を再生"
+  },
+  "Replied on issue #{0} on its own": {
+   "zh-Hans": "已自行回复 issue #{0}",
+   "hi": "issue #{0} पर खुद जवाब दिया",
+   "es": "Respondió en la issue #{0} por su cuenta",
+   "ar": "رد على المشكلة #{0} بنفسه",
+   "fr": "Réponse postée tout seul sur l'issue #{0}",
+   "bn": "issue #{0}-এ নিজে উত্তর দিয়েছে",
+   "pt-BR": "Respondeu na issue #{0} sozinho",
+   "ru": "Сам ответил в issue #{0}",
+   "id": "Membalas issue #{0} sendiri",
+   "de": "Auf Issue #{0} selbst geantwortet",
+   "tr": "Issue #{0}'e kendi yanıt verdi",
+   "ko": "이슈 #{0}에 스스로 답했어요",
+   "ja": "issue #{0} に自分で返信"
   },
   "Reply": {
    "zh-Hans": "回复",
@@ -12017,6 +12857,21 @@
    "ko": "실행",
    "ja": "実行"
   },
+  "Runs in Coucou Cloud, even when the Mac sleeps": {
+   "zh-Hans": "在 Coucou Cloud 中运行，即使 Mac 处于休眠",
+   "hi": "Mac सोते समय भी Coucou Cloud में चलता है",
+   "es": "Funciona en Coucou Cloud, incluso con el Mac dormido",
+   "ar": "يعمل في Coucou Cloud حتى أثناء نوم Mac",
+   "fr": "Tourne dans Coucou Cloud, même quand le Mac dort",
+   "bn": "Mac ঘুমিয়ে থাকলেও Coucou Cloud-এ চলে",
+   "pt-BR": "Roda no Coucou Cloud, mesmo com o Mac dormindo",
+   "ru": "Работает в Coucou Cloud, даже когда Mac спит",
+   "id": "Berjalan di Coucou Cloud, bahkan saat Mac tidur",
+   "de": "Läuft in Coucou Cloud, auch wenn der Mac schläft",
+   "tr": "Mac uyurken bile Coucou Cloud'da çalışır",
+   "ko": "Mac이 잠자는 동안에도 Coucou Cloud에서 실행돼요",
+   "ja": "Mac がスリープ中でも Coucou Cloud で動きます"
+  },
   "Runs on": {
    "zh-Hans": "运行方式",
    "hi": "चलता है",
@@ -12031,6 +12886,21 @@
    "tr": "Çalıştığı yer",
    "ko": "실행 방식",
    "ja": "実行方法"
+  },
+  "Runs this month": {
+   "zh-Hans": "本月运行",
+   "hi": "इस महीने के रन",
+   "es": "Ejecuciones este mes",
+   "ar": "تشغيلات هذا الشهر",
+   "fr": "Runs ce mois",
+   "bn": "এই মাসের রান",
+   "pt-BR": "Execuções este mês",
+   "ru": "Запусков за месяц",
+   "id": "Run bulan ini",
+   "de": "Läufe diesen Monat",
+   "tr": "Bu ayki çalıştırmalar",
+   "ko": "이번 달 실행",
+   "ja": "今月の実行"
   },
   "Runs today": {
    "zh-Hans": "今日运行",
@@ -12541,6 +13411,21 @@
    "tr": "Sohbeti gör",
    "ko": "대화 보기",
    "ja": "会話を見る"
+  },
+  "See the offers": {
+   "zh-Hans": "查看方案",
+   "hi": "प्लान देखें",
+   "es": "Ver los planes",
+   "ar": "عرض العروض",
+   "fr": "Voir les offres",
+   "bn": "প্ল্যান দেখুন",
+   "pt-BR": "Ver os planos",
+   "ru": "Смотреть тарифы",
+   "id": "Lihat paket",
+   "de": "Angebote ansehen",
+   "tr": "Planları gör",
+   "ko": "요금제 보기",
+   "ja": "プランを見る"
   },
   "See the skill": {
    "zh-Hans": "查看技能",
@@ -13097,6 +13982,36 @@
    "ko": "셔플 켬",
    "ja": "シャッフルオン"
   },
+  "Sign in with GitHub": {
+   "zh-Hans": "使用 GitHub 登录",
+   "hi": "GitHub से साइन इन करें",
+   "es": "Iniciar sesión con GitHub",
+   "ar": "تسجيل الدخول عبر GitHub",
+   "fr": "Se connecter avec GitHub",
+   "bn": "GitHub দিয়ে সাইন ইন করুন",
+   "pt-BR": "Entrar com o GitHub",
+   "ru": "Войти через GitHub",
+   "id": "Masuk dengan GitHub",
+   "de": "Mit GitHub anmelden",
+   "tr": "GitHub ile giriş yap",
+   "ko": "GitHub로 로그인",
+   "ja": "GitHub でサインイン"
+  },
+  "Signed in as {0}": {
+   "zh-Hans": "已登录为 {0}",
+   "hi": "{0} के रूप में साइन इन",
+   "es": "Sesión iniciada como {0}",
+   "ar": "تم تسجيل الدخول باسم {0}",
+   "fr": "Connecté en tant que {0}",
+   "bn": "{0} হিসেবে সাইন ইন করা",
+   "pt-BR": "Conectado como {0}",
+   "ru": "Вход выполнен: {0}",
+   "id": "Masuk sebagai {0}",
+   "de": "Angemeldet als {0}",
+   "tr": "{0} olarak giriş yapıldı",
+   "ko": "{0}(으)로 로그인됨",
+   "ja": "{0} としてサインイン中"
+  },
   "Small agents that work from your memory. For now they read and write; nothing leaves your Mac without your click.": {
    "zh-Hans": "根据你的记忆工作的小智能体。目前它们只读和写；没有你的点击，什么都不会离开你的 Mac。",
    "hi": "छोटे एजेंट जो आपकी याददाश्त से काम करते हैं। अभी वे सिर्फ़ पढ़ते और लिखते हैं; आपके क्लिक के बिना कुछ भी Mac से बाहर नहीं जाता।",
@@ -13127,6 +14042,21 @@
    "ko": "스니펫",
    "ja": "スニペット"
   },
+  "Solo": {
+   "zh-Hans": "Solo",
+   "hi": "Solo",
+   "es": "Solo",
+   "ar": "Solo",
+   "fr": "Solo",
+   "bn": "Solo",
+   "pt-BR": "Solo",
+   "ru": "Solo",
+   "id": "Solo",
+   "de": "Solo",
+   "tr": "Solo",
+   "ko": "Solo",
+   "ja": "Solo"
+  },
   "Something is building": {
    "zh-Hans": "有内容正在构建",
    "hi": "कुछ बिल्ड हो रहा है",
@@ -13141,6 +14071,21 @@
    "tr": "Bir şey derleniyor",
    "ko": "빌드 중인 게 있어요",
    "ja": "ビルド中のものがあります"
+  },
+  "Soon": {
+   "zh-Hans": "即将推出",
+   "hi": "जल्द",
+   "es": "Pronto",
+   "ar": "قريبًا",
+   "fr": "Bientôt",
+   "bn": "শীঘ্রই",
+   "pt-BR": "Em breve",
+   "ru": "Скоро",
+   "id": "Segera",
+   "de": "Bald",
+   "tr": "Yakında",
+   "ko": "곧 지원",
+   "ja": "近日対応"
   },
   "Sorry, can you say that again?": {
    "zh-Hans": "抱歉，可以再说一遍吗？",
@@ -13246,6 +14191,21 @@
    "tr": "Konuşma hızı",
    "ko": "말하기 속도",
    "ja": "話す速さ"
+  },
+  "Spent this month": {
+   "zh-Hans": "本月花费",
+   "hi": "इस महीने खर्च",
+   "es": "Gastado este mes",
+   "ar": "المُنفق هذا الشهر",
+   "fr": "Dépensé ce mois",
+   "bn": "এই মাসের খরচ",
+   "pt-BR": "Gasto este mês",
+   "ru": "Потрачено за месяц",
+   "id": "Biaya bulan ini",
+   "de": "Ausgaben diesen Monat",
+   "tr": "Bu ayki harcama",
+   "ko": "이번 달 비용",
+   "ja": "今月の費用"
   },
   "Spotify not installed": {
    "zh-Hans": "未安装 Spotify",
@@ -13501,6 +14461,36 @@
    "tr": "Konu",
    "ko": "제목",
    "ja": "件名"
+  },
+  "Subscribe": {
+   "zh-Hans": "订阅",
+   "hi": "सदस्यता लें",
+   "es": "Suscribirse",
+   "ar": "اشترك",
+   "fr": "S'abonner",
+   "bn": "সাবস্ক্রাইব করুন",
+   "pt-BR": "Assinar",
+   "ru": "Подписаться",
+   "id": "Berlangganan",
+   "de": "Abonnieren",
+   "tr": "Abone ol",
+   "ko": "구독하기",
+   "ja": "登録する"
+  },
+  "Subscribe · {0} / month": {
+   "zh-Hans": "订阅 · 每月 {0}",
+   "hi": "सदस्यता लें · {0} / माह",
+   "es": "Suscribirse · {0} / mes",
+   "ar": "اشترك · {0} شهريًا",
+   "fr": "S'abonner · {0} / mois",
+   "bn": "সাবস্ক্রাইব · {0} / মাস",
+   "pt-BR": "Assinar · {0} / mês",
+   "ru": "Подписаться · {0} / мес.",
+   "id": "Berlangganan · {0} / bulan",
+   "de": "Abonnieren · {0} / Monat",
+   "tr": "Abone ol · ayda {0}",
+   "ko": "구독 · 월 {0}",
+   "ja": "登録 · 月 {0}"
   },
   "Subtitles under the notch": {
    "zh-Hans": "刘海下方显示字幕",
@@ -14027,6 +15017,21 @@
    "ko": "기록, 통계, 노트는 이 Mac의 Coucou 폴더에만 있어요. 받아쓰기는 오디오로 저장하지 않고, 통화 오디오는 녹취록을 다 쓰면 바로 지워요.",
    "ja": "履歴、統計、メモはこの Mac の Coucou のフォルダに残ります。口述が音声として保存されることはなく、通話の音声は文字起こしが書かれるとすぐに削除されます。"
   },
+  "The key wasn't accepted: {0}": {
+   "zh-Hans": "密钥未被接受：{0}",
+   "hi": "कुंजी स्वीकार नहीं हुई: {0}",
+   "es": "La clave no fue aceptada: {0}",
+   "ar": "لم يُقبل المفتاح: {0}",
+   "fr": "La clé n'a pas été acceptée : {0}",
+   "bn": "কী গৃহীত হয়নি: {0}",
+   "pt-BR": "A chave não foi aceita: {0}",
+   "ru": "Ключ не принят: {0}",
+   "id": "Kunci tidak diterima: {0}",
+   "de": "Der Schlüssel wurde nicht akzeptiert: {0}",
+   "tr": "Anahtar kabul edilmedi: {0}",
+   "ko": "키가 승인되지 않았어요: {0}",
+   "ja": "キーが受け付けられませんでした: {0}"
+  },
   "The keys that open the notch and its actions.": {
    "zh-Hans": "打开刘海及其操作的按键。",
    "hi": "नॉच और उसकी क्रियाएँ खोलने वाली कुंजियाँ।",
@@ -14402,6 +15407,21 @@
    "ko": "받는 사람",
    "ja": "宛先"
   },
+  "To approve": {
+   "zh-Hans": "待批准",
+   "hi": "मंज़ूरी बाकी",
+   "es": "Por aprobar",
+   "ar": "بانتظار الموافقة",
+   "fr": "À valider",
+   "bn": "অনুমোদনের অপেক্ষায়",
+   "pt-BR": "A aprovar",
+   "ru": "Ждёт одобрения",
+   "id": "Perlu disetujui",
+   "de": "Zu bestätigen",
+   "tr": "Onay bekliyor",
+   "ko": "승인 대기",
+   "ja": "承認待ち"
+  },
   "To do": {
    "zh-Hans": "待办",
    "hi": "करने वाले काम",
@@ -14702,6 +15722,21 @@
    "ko": "방 켜기",
    "ja": "部屋をオンにする"
   },
+  "Type this code on GitHub to let Coucou Cloud in.": {
+   "zh-Hans": "在 GitHub 上输入此代码以授权 Coucou Cloud。",
+   "hi": "Coucou Cloud को अनुमति देने के लिए यह कोड GitHub पर लिखें।",
+   "es": "Escribe este código en GitHub para autorizar a Coucou Cloud.",
+   "ar": "اكتب هذا الرمز على GitHub للسماح لـ Coucou Cloud.",
+   "fr": "Tape ce code sur GitHub pour autoriser Coucou Cloud.",
+   "bn": "Coucou Cloud-কে অনুমতি দিতে এই কোডটি GitHub-এ লিখুন।",
+   "pt-BR": "Digite este código no GitHub para autorizar o Coucou Cloud.",
+   "ru": "Введи этот код на GitHub, чтобы разрешить доступ Coucou Cloud.",
+   "id": "Ketik kode ini di GitHub untuk mengizinkan Coucou Cloud.",
+   "de": "Gib diesen Code auf GitHub ein, um Coucou Cloud zuzulassen.",
+   "tr": "Coucou Cloud'a izin vermek için bu kodu GitHub'a gir.",
+   "ko": "GitHub에 이 코드를 입력해 Coucou Cloud를 허용하세요.",
+   "ja": "このコードを GitHub に入力して Coucou Cloud を許可します。"
+  },
   "Undo": {
    "zh-Hans": "撤销",
    "hi": "पूर्ववत करें",
@@ -14822,6 +15857,21 @@
    "ko": "Parakeet을 받기 전까지는 Mac의 음성 인식으로 버텨요.",
    "ja": "Parakeet をダウンロードするまでは、Coucou は Mac の音声認識を使います。"
   },
+  "Up to {0} Mochis in the Cloud": {
+   "zh-Hans": "云端最多 {0} 个 Mochi",
+   "hi": "क्लाउड में {0} Mochis तक",
+   "es": "Hasta {0} Mochis en la nube",
+   "ar": "حتى {0} من Mochis في السحابة",
+   "fr": "Jusqu'à {0} Mochis dans le Cloud",
+   "bn": "ক্লাউডে {0}টি পর্যন্ত Mochi",
+   "pt-BR": "Até {0} Mochis na nuvem",
+   "ru": "До {0} Mochi в облаке",
+   "id": "Hingga {0} Mochi di Cloud",
+   "de": "Bis zu {0} Mochis in der Cloud",
+   "tr": "Bulutta en fazla {0} Mochi",
+   "ko": "클라우드에서 Mochi 최대 {0}개",
+   "ja": "クラウドで Mochi を最大 {0} 体"
+  },
   "Up to {0} runs a day": {
    "zh-Hans": "每天最多 {0} 次",
    "hi": "दिन में अधिकतम {0} बार",
@@ -14941,6 +15991,21 @@
    "tr": "Kullanım",
    "ko": "사용량",
    "ja": "使用状況"
+  },
+  "Use Coucou's key": {
+   "zh-Hans": "使用 Coucou 的密钥",
+   "hi": "Coucou की कुंजी इस्तेमाल करें",
+   "es": "Usar la clave de Coucou",
+   "ar": "استخدم مفتاح Coucou",
+   "fr": "Utiliser la clé de Coucou",
+   "bn": "Coucou-র কী ব্যবহার করুন",
+   "pt-BR": "Usar a chave do Coucou",
+   "ru": "Использовать ключ Coucou",
+   "id": "Pakai kunci Coucou",
+   "de": "Coucous Schlüssel verwenden",
+   "tr": "Coucou'nun anahtarını kullan",
+   "ko": "Coucou의 키 사용",
+   "ja": "Coucou のキーを使う"
   },
   "Use my subscription": {
    "zh-Hans": "使用我的订阅",
@@ -15197,6 +16262,36 @@
    "ko": "음량: {0}%",
    "ja": "音量：{0}%"
   },
+  "Waiting for GitHub…": {
+   "zh-Hans": "正在等待 GitHub…",
+   "hi": "GitHub का इंतज़ार…",
+   "es": "Esperando a GitHub…",
+   "ar": "في انتظار GitHub…",
+   "fr": "En attente de GitHub…",
+   "bn": "GitHub-এর অপেক্ষায়…",
+   "pt-BR": "Aguardando o GitHub…",
+   "ru": "Ждём GitHub…",
+   "id": "Menunggu GitHub…",
+   "de": "Warte auf GitHub…",
+   "tr": "GitHub bekleniyor…",
+   "ko": "GitHub 기다리는 중…",
+   "ja": "GitHub を待っています…"
+  },
+  "Waiting for Stripe…": {
+   "zh-Hans": "正在等待 Stripe…",
+   "hi": "Stripe का इंतज़ार…",
+   "es": "Esperando a Stripe…",
+   "ar": "في انتظار Stripe…",
+   "fr": "En attente de Stripe…",
+   "bn": "Stripe-এর অপেক্ষায়…",
+   "pt-BR": "Aguardando o Stripe…",
+   "ru": "Ждём Stripe…",
+   "id": "Menunggu Stripe…",
+   "de": "Warte auf Stripe…",
+   "tr": "Stripe bekleniyor…",
+   "ko": "Stripe 기다리는 중…",
+   "ja": "Stripe を待っています…"
+  },
   "Waiting for a response from Claude Code": {
    "zh-Hans": "等待 Claude Code 回复",
    "hi": "Claude Code के जवाब का इंतजार",
@@ -15211,6 +16306,21 @@
    "tr": "Claude Code'dan yanıt bekleniyor",
    "ko": "Claude Code의 답을 기다리는 중…",
    "ja": "Claude Code の応答を待っています"
+  },
+  "Waiting for your click": {
+   "zh-Hans": "等待你点击",
+   "hi": "आपके क्लिक का इंतज़ार",
+   "es": "Esperando tu clic",
+   "ar": "بانتظار نقرتك",
+   "fr": "En attente de ton clic",
+   "bn": "আপনার ক্লিকের অপেক্ষায়",
+   "pt-BR": "Aguardando seu clique",
+   "ru": "Ждут твоего клика",
+   "id": "Menunggu klikmu",
+   "de": "Warten auf deinen Klick",
+   "tr": "Tıklamanı bekliyor",
+   "ko": "클릭 대기 중",
+   "ja": "クリック待ち"
   },
   "Wardrobe": {
    "zh-Hans": "衣橱",
@@ -15391,6 +16501,21 @@
    "tr": "Bununla ne yapmak istiyorsun?",
    "ko": "이걸로 뭘 해 볼까요?",
    "ja": "これをどうしますか？"
+  },
+  "What it may do": {
+   "zh-Hans": "可以做什么",
+   "hi": "यह क्या कर सकता है",
+   "es": "Qué puede hacer",
+   "ar": "ما يمكنه فعله",
+   "fr": "Ce qu'il peut faire",
+   "bn": "এটি কী করতে পারে",
+   "pt-BR": "O que ele pode fazer",
+   "ru": "Что ему можно",
+   "id": "Apa yang boleh dilakukan",
+   "de": "Was er darf",
+   "tr": "Neler yapabilir",
+   "ko": "할 수 있는 일",
+   "ja": "できること"
   },
   "What it writes": {
    "zh-Hans": "它写什么",
@@ -16202,6 +17327,21 @@
    "ko": "내 AI 구독",
    "ja": "あなたのAIサブスクリプション"
   },
+  "Your Anthropic API key": {
+   "zh-Hans": "你的 Anthropic API 密钥",
+   "hi": "आपकी Anthropic API कुंजी",
+   "es": "Tu clave API de Anthropic",
+   "ar": "مفتاح Anthropic API الخاص بك",
+   "fr": "Ta clé API Anthropic",
+   "bn": "আপনার Anthropic API কী",
+   "pt-BR": "Sua chave de API da Anthropic",
+   "ru": "Твой API-ключ Anthropic",
+   "id": "Kunci API Anthropic kamu",
+   "de": "Dein Anthropic-API-Schlüssel",
+   "tr": "Anthropic API anahtarın",
+   "ko": "내 Anthropic API 키",
+   "ja": "あなたの Anthropic API キー"
+  },
   "Your Coucou so far": {
    "zh-Hans": "你的 Coucou 至今",
    "hi": "अब तक आपका Coucou",
@@ -16261,6 +17401,36 @@
    "tr": "Mac'inin konuşma tanıma özelliği",
    "ko": "Mac의 음성 인식",
    "ja": "Mac の音声認識"
+  },
+  "Your Mochis keep working while the Mac sleeps. The AI runs on your own Anthropic key: you pay Anthropic directly.": {
+   "zh-Hans": "Mac 休眠时 Mochi 继续工作。AI 使用你自己的 Anthropic 密钥：你直接向 Anthropic 付费。",
+   "hi": "Mac सोते समय भी Mochis काम करते रहते हैं। AI आपकी अपनी Anthropic कुंजी पर चलता है: आप सीधे Anthropic को भुगतान करते हैं।",
+   "es": "Tus Mochis siguen trabajando mientras el Mac duerme. La IA usa tu propia clave de Anthropic: pagas a Anthropic directamente.",
+   "ar": "تواصل Mochis العمل بينما ينام Mac. يعمل الذكاء الاصطناعي بمفتاح Anthropic الخاص بك: تدفع لـ Anthropic مباشرة.",
+   "fr": "Tes Mochis travaillent même Mac éteint. L'IA tourne sur ta propre clé Anthropic : tu paies Anthropic directement.",
+   "bn": "Mac ঘুমালেও Mochis কাজ চালিয়ে যায়। AI আপনার নিজের Anthropic কী-তে চলে: আপনি সরাসরি Anthropic-কে টাকা দেন।",
+   "pt-BR": "Seus Mochis continuam trabalhando com o Mac dormindo. A IA usa sua própria chave da Anthropic: você paga a Anthropic diretamente.",
+   "ru": "Mochi работают, пока Mac спит. ИИ использует твой собственный ключ Anthropic: ты платишь Anthropic напрямую.",
+   "id": "Mochi tetap bekerja saat Mac tidur. AI berjalan dengan kunci Anthropic milikmu: kamu membayar Anthropic langsung.",
+   "de": "Deine Mochis arbeiten weiter, während der Mac schläft. Die KI läuft mit deinem eigenen Anthropic-Schlüssel: Du bezahlst Anthropic direkt.",
+   "tr": "Mochi'lerin Mac uyurken çalışmaya devam eder. Yapay zekâ kendi Anthropic anahtarınla çalışır: Anthropic'e doğrudan ödersin.",
+   "ko": "Mac이 잠자는 동안에도 Mochi가 일해요. AI는 내 Anthropic 키로 실행되고 요금은 Anthropic에 직접 내요.",
+   "ja": "Mac がスリープ中も Mochi が働きます。AI は自分の Anthropic キーで動き、料金は Anthropic に直接支払います。"
+  },
+  "Your Mochis keep working while your Mac sleeps. They run on your Anthropic key, and nothing is posted without your click.": {
+   "zh-Hans": "Mac 休眠时，你的 Mochi 仍在工作。它们使用你的 Anthropic 密钥运行，未经你点击不会发布任何内容。",
+   "hi": "आपके Mochis तब भी काम करते हैं जब Mac सो रहा हो। वे आपकी Anthropic कुंजी पर चलते हैं, और आपके क्लिक के बिना कुछ भी पोस्ट नहीं होता।",
+   "es": "Tus Mochis siguen trabajando mientras tu Mac duerme. Usan tu clave de Anthropic y nada se publica sin tu clic.",
+   "ar": "تواصل Mochis العمل بينما يكون جهاز Mac نائمًا. تعمل بمفتاح Anthropic الخاص بك، ولا يُنشر شيء دون نقرتك.",
+   "fr": "Tes Mochis travaillent même quand ton Mac dort. Ils tournent sur ta clé Anthropic, et rien n'est posté sans ton clic.",
+   "bn": "আপনার Mac ঘুমিয়ে থাকলেও Mochis কাজ চালিয়ে যায়। এগুলো আপনার Anthropic কী দিয়ে চলে, আর আপনার ক্লিক ছাড়া কিছুই পোস্ট হয় না।",
+   "pt-BR": "Seus Mochis continuam trabalhando enquanto o Mac dorme. Eles usam sua chave da Anthropic, e nada é publicado sem o seu clique.",
+   "ru": "Твои Mochi работают, даже когда Mac спит. Они используют твой ключ Anthropic, и ничего не публикуется без твоего клика.",
+   "id": "Mochi kamu tetap bekerja saat Mac tidur. Mereka berjalan dengan kunci Anthropic kamu, dan tidak ada yang diposting tanpa klikmu.",
+   "de": "Deine Mochis arbeiten weiter, während dein Mac schläft. Sie laufen mit deinem Anthropic-Schlüssel, und nichts wird ohne deinen Klick gepostet.",
+   "tr": "Mochi'lerin Mac'in uyurken de çalışır. Anthropic anahtarınla çalışırlar ve senin tıklaman olmadan hiçbir şey paylaşılmaz.",
+   "ko": "Mac이 잠자는 동안에도 Mochi는 계속 일해요. 내 Anthropic 키로 실행되며, 내가 클릭하기 전에는 아무것도 게시되지 않아요.",
+   "ja": "Mac がスリープ中でも Mochi は働き続けます。あなたの Anthropic キーで動き、あなたがクリックするまで何も投稿されません。"
   },
   "Your answer…": {
    "zh-Hans": "您的答案…",
@@ -16877,6 +18047,21 @@
    "ko": "2주 넘은 것",
    "ja": "2週間以上前のもの"
   },
+  "or {0} a year": {
+   "zh-Hans": "或每年 {0}",
+   "hi": "या {0} प्रति वर्ष",
+   "es": "o {0} al año",
+   "ar": "أو {0} سنويًا",
+   "fr": "ou {0} par an",
+   "bn": "অথবা বছরে {0}",
+   "pt-BR": "ou {0} por ano",
+   "ru": "или {0} в год",
+   "id": "atau {0} per tahun",
+   "de": "oder {0} pro Jahr",
+   "tr": "veya yıllık {0}",
+   "ko": "또는 연 {0}",
+   "ja": "または年 {0}"
+  },
   "paul@client.com or @client.com": {
    "zh-Hans": "paul@client.cn 或 @client.cn",
    "hi": "paul@client.in या @client.in",
@@ -16981,6 +18166,21 @@
    "tr": "oturum",
    "ko": "세션",
    "ja": "セッション"
+  },
+  "sk-ant-…": {
+   "zh-Hans": "sk-ant-…",
+   "hi": "sk-ant-…",
+   "es": "sk-ant-…",
+   "ar": "sk-ant-…",
+   "fr": "sk-ant-…",
+   "bn": "sk-ant-…",
+   "pt-BR": "sk-ant-…",
+   "ru": "sk-ant-…",
+   "id": "sk-ant-…",
+   "de": "sk-ant-…",
+   "tr": "sk-ant-…",
+   "ko": "sk-ant-…",
+   "ja": "sk-ant-…"
   },
   "sorted today": {
    "zh-Hans": "今天已整理",
@@ -17492,6 +18692,21 @@
    "ko": "{0} 노드 · {1} 링크",
    "ja": "{0} ノード · {1} リンク"
   },
+  "{0} of AI a month": {
+   "zh-Hans": "每月 {0} 的 AI",
+   "hi": "हर महीने {0} का AI",
+   "es": "{0} de IA al mes",
+   "ar": "{0} من الذكاء الاصطناعي شهريًا",
+   "fr": "{0} d'IA par mois",
+   "bn": "মাসে {0} AI",
+   "pt-BR": "{0} de IA por mês",
+   "ru": "{0} ИИ в месяц",
+   "id": "AI {0} per bulan",
+   "de": "{0} KI pro Monat",
+   "tr": "Ayda {0} yapay zekâ",
+   "ko": "월 {0} 상당 AI",
+   "ja": "月 {0} 分の AI"
+  },
   "{0} of {1} memories": {
    "zh-Hans": "{0} / {1} 条记忆",
    "hi": "{0} / {1} यादें",
@@ -17506,6 +18721,36 @@
    "tr": "{0} / {1} anı",
    "ko": "기억 {0} / {1}개",
    "ja": "{0} / {1} 件の記憶"
+  },
+  "{0} opened a draft PR": {
+   "zh-Hans": "{0} 打开了草稿 PR",
+   "hi": "{0} ने ड्राफ़्ट PR खोला",
+   "es": "{0} abrió una PR borrador",
+   "ar": "فتح {0} طلب دمج مسودة",
+   "fr": "{0} a ouvert une PR brouillon",
+   "bn": "{0} একটি ড্রাফট PR খুলেছে",
+   "pt-BR": "{0} abriu um PR rascunho",
+   "ru": "{0} открыл черновик PR",
+   "id": "{0} membuka draft PR",
+   "de": "{0} hat eine Draft-PR geöffnet",
+   "tr": "{0} taslak PR açtı",
+   "ko": "{0}이(가) 초안 PR을 열었어요",
+   "ja": "{0} がドラフトPRを作成しました"
+  },
+  "{0} posted its review on PR #{1}": {
+   "zh-Hans": "{0} 已在 PR #{1} 发布评审",
+   "hi": "{0} ने PR #{1} पर रिव्यू पोस्ट किया",
+   "es": "{0} publicó su review en la PR #{1}",
+   "ar": "نشر {0} مراجعته على طلب الدمج #{1}",
+   "fr": "{0} a posté sa review sur la PR #{1}",
+   "bn": "{0} PR #{1}-এ রিভিউ পোস্ট করেছে",
+   "pt-BR": "{0} publicou a review no PR #{1}",
+   "ru": "{0} опубликовал ревью к PR #{1}",
+   "id": "{0} memposting review di PR #{1}",
+   "de": "{0} hat das Review zu PR #{1} gepostet",
+   "tr": "{0}, PR #{1} için review'unu paylaştı",
+   "ko": "{0}이(가) PR #{1}에 리뷰를 게시했어요",
+   "ja": "{0} がPR #{1} にレビューを投稿しました"
   },
   "{0} projects have something new": {
    "zh-Hans": "{0} 个项目有新内容",
@@ -17536,6 +18781,21 @@
    "tr": "{0} kaldırıldı",
    "ko": "{0} 빠졌어요",
    "ja": "{0} を削除しました"
+  },
+  "{0} replied on issue #{1}": {
+   "zh-Hans": "{0} 已回复 issue #{1}",
+   "hi": "{0} ने issue #{1} पर जवाब दिया",
+   "es": "{0} respondió en la issue #{1}",
+   "ar": "رد {0} على المشكلة #{1}",
+   "fr": "{0} a répondu sur l'issue #{1}",
+   "bn": "{0} issue #{1}-এ উত্তর দিয়েছে",
+   "pt-BR": "{0} respondeu na issue #{1}",
+   "ru": "{0} ответил в issue #{1}",
+   "id": "{0} membalas issue #{1}",
+   "de": "{0} hat auf Issue #{1} geantwortet",
+   "tr": "{0}, issue #{1}'e yanıt verdi",
+   "ko": "{0}이(가) 이슈 #{1}에 답했어요",
+   "ja": "{0} がissue #{1} に返信しました"
   },
   "{0} reviewed PR #{1}": {
    "zh-Hans": "{0} 审查了 PR #{1}",
@@ -17611,6 +18871,51 @@
    "tr": "{0} okunmamış",
    "ko": "읽지 않음 {0}개",
    "ja": "未読 {0}"
+  },
+  "{0} · ends {1}": {
+   "zh-Hans": "{0} · {1} 结束",
+   "hi": "{0} · {1} को समाप्त",
+   "es": "{0} · termina el {1}",
+   "ar": "{0} · ينتهي في {1}",
+   "fr": "{0} · se termine le {1}",
+   "bn": "{0} · {1} তারিখে শেষ",
+   "pt-BR": "{0} · termina em {1}",
+   "ru": "{0} · заканчивается {1}",
+   "id": "{0} · berakhir {1}",
+   "de": "{0} · endet am {1}",
+   "tr": "{0} · {1} tarihinde biter",
+   "ko": "{0} · {1} 종료",
+   "ja": "{0}・{1} に終了"
+  },
+  "{0} · payment failed, Stripe is trying again": {
+   "zh-Hans": "{0} · 付款失败，Stripe 正在重试",
+   "hi": "{0} · भुगतान विफल, Stripe फिर कोशिश कर रहा है",
+   "es": "{0} · pago fallido, Stripe lo reintenta",
+   "ar": "{0} · فشل الدفع، يعيد Stripe المحاولة",
+   "fr": "{0} · paiement refusé, Stripe réessaie",
+   "bn": "{0} · পেমেন্ট ব্যর্থ, Stripe আবার চেষ্টা করছে",
+   "pt-BR": "{0} · pagamento recusado, o Stripe tenta de novo",
+   "ru": "{0} · платёж не прошёл, Stripe пробует снова",
+   "id": "{0} · pembayaran gagal, Stripe mencoba lagi",
+   "de": "{0} · Zahlung fehlgeschlagen, Stripe versucht es erneut",
+   "tr": "{0} · ödeme başarısız, Stripe tekrar deniyor",
+   "ko": "{0} · 결제 실패, Stripe가 다시 시도 중",
+   "ja": "{0}・支払いに失敗、Stripe が再試行中"
+  },
+  "{0} · renews {1}": {
+   "zh-Hans": "{0} · {1} 续订",
+   "hi": "{0} · {1} को नवीनीकरण",
+   "es": "{0} · se renueva el {1}",
+   "ar": "{0} · يتجدد في {1}",
+   "fr": "{0} · renouvellement le {1}",
+   "bn": "{0} · {1} তারিখে নবায়ন",
+   "pt-BR": "{0} · renova em {1}",
+   "ru": "{0} · продление {1}",
+   "id": "{0} · diperpanjang {1}",
+   "de": "{0} · verlängert sich am {1}",
+   "tr": "{0} · {1} tarihinde yenilenir",
+   "ko": "{0} · {1} 갱신",
+   "ja": "{0}・{1} に更新"
   },
   "{0} — open Spotify": {
    "zh-Hans": "{0} — 打开 Spotify",

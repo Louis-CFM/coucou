@@ -42,27 +42,35 @@ data class Tokens(
     val heroLine: Long = 0x0FFFFFFF, val heroFill: Long = 0x12FFFFFF,
     /** The colours of an added and a removed line of a file change, readable on [sheet]. */
     val diffAdded: Long = 0xFF34D399, val diffRemoved: Long = 0xFFFF8D97,
+    /** Primary interactive Apple-grade tint (active tab, microphone button, focus rings) and warning tint. */
+    val accent: Long = 0xFF0A84FF, val onAccent: Long = 0xFFFFFFFF, val warning: Long = 0xFFFF9F0A,
 ) {
     companion object {
         val DARK = Tokens(
-            bg = 0xFF000000, panel = 0xFF141518, panel2 = 0xFF1D1F23, line = 0xFF26282D,
-            text = 0xFFF5F6F8, textDim = 0xFF9398A1, textFaint = 0xFF6E737C,
-            primaryButton = 0xFFF5F6F8, onPrimaryButton = 0xFF0B0C0E, secondaryButton = 0xFF292A2D,
-            danger = 0xFFFF8D97, online = 0xFF34D399, washAlpha = 0.5,
+            bg = 0xFF000000, panel = 0xFF141518, panel2 = 0xFF1E2024, line = 0xFF282A30,
+            text = 0xFFF5F6F8, textDim = 0xFF9EA4AE, textFaint = 0xFF727782,
+            primaryButton = 0xFFF5F6F8, onPrimaryButton = 0xFF0B0C0E, secondaryButton = 0xFF282A2E,
+            danger = 0xFFFF6961, online = 0xFF30D158, washAlpha = 0.35,
+            hero = 0xFF101114, sheet = 0xFF16171A,
+            heroText = 0xFFF5F6F8, heroTextDim = 0xFFA1A7B3,
+            heroPrimary = 0xFFF5F6F8, heroOnPrimary = 0xFF0B0C0E, heroButton = 0xFF26282E,
+            heroLine = 0xFF26282E, heroFill = 0x18FFFFFF,
+            accent = 0xFF0A84FF, onAccent = 0xFFFFFFFF, warning = 0xFFFF9F0A,
         )
 
-        /** The light set: a pale page, white cards, near-black text; every pair is checked for WCAG AA in TokensTest. */
+        /** The light set: a pale iOS grouped page, crisp white cards, near-black text; checked for WCAG AA in TokensTest. */
         val LIGHT = Tokens(
-            bg = 0xFFF4F5F7, panel = 0xFFFFFFFF, panel2 = 0xFFECEEF1, line = 0xFFD8DBE0,
-            text = 0xFF14161A, textDim = 0xFF575D67, textFaint = 0xFF6B717B,
-            primaryButton = 0xFF14161A, onPrimaryButton = 0xFFF5F6F8, secondaryButton = 0xFFE4E6EA,
-            danger = 0xFFB3261E, online = 0xFF0B8A5E, washAlpha = 0.28,
+            bg = 0xFFF2F2F7, panel = 0xFFFFFFFF, panel2 = 0xFFE9E9EF, line = 0xFFD4D4DC,
+            text = 0xFF111216, textDim = 0xFF565B66, textFaint = 0xFF6B707B,
+            primaryButton = 0xFF111216, onPrimaryButton = 0xFFFFFFFF, secondaryButton = 0xFFE5E5EC,
+            danger = 0xFFB91C1C, online = 0xFF047857, washAlpha = 0.2,
             isDark = false,
             hero = 0xFFFFFFFF, sheet = 0xFFFFFFFF,
-            heroText = 0xFF14161A, heroTextDim = 0xFF575D67,
-            heroPrimary = 0xFF14161A, heroOnPrimary = 0xFFF5F6F8, heroButton = 0xFFE4E6EA,
-            heroLine = 0xFFD8DBE0, heroFill = 0x14000000,
-            diffAdded = 0xFF0B7A55, diffRemoved = 0xFFB3261E,
+            heroText = 0xFF111216, heroTextDim = 0xFF565B66,
+            heroPrimary = 0xFF111216, heroOnPrimary = 0xFFFFFFFF, heroButton = 0xFFE5E5EC,
+            heroLine = 0xFFD4D4DC, heroFill = 0x12000000,
+            diffAdded = 0xFF047857, diffRemoved = 0xFFB91C1C,
+            accent = 0xFF007AFF, onAccent = 0xFFFFFFFF, warning = 0xFFB45309,
         )
     }
 }
@@ -99,10 +107,12 @@ object Spacing {
 /** Corner radii (dp). Pills and chips are fully round. */
 object Radii {
     const val PANEL = 20
-    const val SHEET = 28
+    const val GROUPED = 16
+    const val CONTROL = 12
+    const val SHEET = 24
     const val ISLAND_EXPANDED = 22
     const val ISLAND_COMPACT = 14
-    const val HERO_BOTTOM = 30
+    const val HERO_BOTTOM = 24
 }
 
 /** One step of the type scale: sizes are sp, so the user's font size setting applies. */

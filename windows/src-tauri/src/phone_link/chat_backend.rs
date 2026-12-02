@@ -43,6 +43,7 @@ impl ChatBackend for AppChat {
     }
 
     fn send(&self, model_id: &str, text: String, deltas: UnboundedSender<String>) -> BoxFuture<Result<String, ChatFail>> {
+        let app = self.app.clone();
         let settings = self.settings();
         let chat = self.chat.clone();
         let id = model_id.to_string();
@@ -56,7 +57,7 @@ impl ChatBackend for AppChat {
             if !ready {
                 return Err(ChatFail::NoKey);
             }
-            let result = chat::send_for_phone(&settings, &chat, provider, model, text, |so_far| {
+            let result = chat::send_for_phone_with_app(&app, &settings, &chat, provider, model, text, |so_far| {
                 let _ = deltas.send(so_far);
             })
             .await;

@@ -88,6 +88,12 @@ pub trait Host: Send + Sync {
     fn launch(&self, _folder: &str, _prompt: &str) -> bool {
         false
     }
+
+    /// Vayli Drop file transfer event from phone.
+    fn drop_event(&self, _event_type: &str, _payload: &serde_json::Value) {}
+
+    /// Vayli Drop protocol message from phone.
+    fn handle_drop_message(&self, _msg: &serde_json::Value) {}
 }
 
 /// One file a session changed, as the island has it. Only its name (never a path) is kept.
@@ -524,6 +530,11 @@ struct Sub {
     diff_asks: Vec<u64>,
     /// The phone asked for `launch` and the user's switch was on when it connected.
     launch: bool,
+    /// Vayli Drop file receive capability.
+    drop: bool,
+    /// The phone's device name (e.g. "Pixel 8 Pro").
+    device_name: String,
+    connected_at: u64,
 }
 
 /// What a connection may have been offered.
@@ -540,6 +551,8 @@ pub struct Caps {
     pub services: Vec<String>,
     /// Starting a Claude Code session from the phone.
     pub launch: bool,
+    pub drop: bool,
+    pub device_name: String,
 }
 
 #[derive(Default)]
@@ -577,6 +590,15 @@ pub enum Outcome {
     Invalid,
     /// `allow` for a request whose command was cut to fit the phone: refused, and the request stays pending so it is answered here.
     TooLong,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectedDevice {
+    pub id: u64,
+    pub name: String,
+    pub can_drop: bool,
+    pub connected_at: u64,
 }
 
 pub struct Hub {
@@ -673,7 +695,7 @@ impl Hub {
 
     /// Like [`subscribe`], for a phone that may also have been offered `answers` and `prefs`.
     pub fn subscribe_with(&self, tx: mpsc::Sender<Out>, now: u64, caps: Caps) -> (u64, Arc<AtomicBool>) {
-        let Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch } = caps;
+        let Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch, drop, device_name } = caps;
         let mut inner = self.inner.lock().unwrap();
         expire(&mut inner, now);
         let id = inner.next_sub;
@@ -713,12 +735,34 @@ impl Hub {
             let _ = tx.try_send(Out::Line(projects_line(&inner.projects)));
         }
         let evicted = Arc::new(AtomicBool::new(false));
-        inner.subs.push(Sub { id, tx, evicted: evicted.clone(), details, answers, prefs, diffs, usage, recap, relay, services, diff_asks: Vec::new(), launch });
+        inner.subs.push(Sub {
+            id,
+            tx,
+            evicted: evicted.clone(),
+            details,
+            answers,
+            prefs,
+            diffs,
+            usage,
+            recap,
+            relay,
+            services,
+            diff_asks: Vec::new(),
+            launch,
+            drop,
+            device_name,
+            connected_at: now,
+        });
         (id, evicted)
     }
 
     pub fn unsubscribe(&self, id: u64) {
         self.inner.lock().unwrap().subs.retain(|s| s.id != id);
+    }
+
+    /// Sends one protocol JSON line to every connected Phone Link subscriber.
+    pub fn broadcast_line(&self, line: &str) {
+        broadcast(&mut self.inner.lock().unwrap(), line);
     }
 
     /// The access key was rotated: phones that negotiated `relay` are told the new one, inside the authenticated
@@ -746,6 +790,93 @@ impl Hub {
         let subs = std::mem::take(&mut self.inner.lock().unwrap().subs);
         for s in subs {
             let _ = s.tx.try_send(Out::Close { code, message });
+        }
+    }
+
+    pub fn connected_device(&self) -> Option<ConnectedDevice> {
+        let inner = self.inner.lock().unwrap();
+        inner.subs.last().map(|s| ConnectedDevice {
+            id: s.id,
+            name: if s.device_name.is_empty() { "Android Phone".to_string() } else { s.device_name.clone() },
+            can_drop: s.drop,
+            connected_at: s.connected_at,
+        })
+    }
+
+    pub fn drop_event(&self, event: &str, payload: &serde_json::Value) {
+        self.host.drop_event(event, payload);
+    }
+
+    pub fn handle_drop_message(&self, msg: &serde_json::Value) {
+        self.host.handle_drop_message(msg);
+    }
+
+    #[allow(dead_code)]
+    pub fn send_drop(&self, line: &str) -> bool {
+        let line: Arc<str> = line.to_string().into();
+        let inner = self.inner.lock().unwrap();
+        let mut sent = false;
+        for s in &inner.subs {
+            if s.drop && s.tx.try_send(Out::Line(line.clone())).is_ok() {
+                sent = true;
+            }
+        }
+        sent
+    }
+
+    pub async fn send_drop_async(&self, line: &str) -> Result<(), String> {
+        let line: Arc<str> = line.to_string().into();
+        let senders: Vec<(u64, mpsc::Sender<Out>)> = {
+            let inner = self.inner.lock().unwrap();
+            inner
+                .subs
+                .iter()
+                .rev()
+                .filter(|s| s.drop && !s.evicted.load(Ordering::SeqCst))
+                .map(|s| (s.id, s.tx.clone()))
+                .collect()
+        };
+        if senders.is_empty() {
+            return Err("No paired phone connected with file transfer capability.".to_string());
+        }
+        let mut delivered = 0usize;
+        let mut dead_ids = Vec::new();
+        let mut last_err = String::from("Connection closed by remote device");
+        for (idx, (id, tx)) in senders.into_iter().enumerate() {
+            let wait = if idx == 0 {
+                std::time::Duration::from_secs(10)
+            } else {
+                std::time::Duration::from_secs(2)
+            };
+            match tokio::time::timeout(wait, tx.send(Out::Line(line.clone()))).await {
+                Ok(Ok(())) => {
+                    delivered += 1;
+                }
+                Ok(Err(_)) => {
+                    dead_ids.push(id);
+                    last_err = "Connection closed by remote device".to_string();
+                }
+                Err(_) => {
+                    dead_ids.push(id);
+                    last_err = "Timeout waiting for network transmission buffer".to_string();
+                }
+            }
+        }
+        if !dead_ids.is_empty() {
+            let mut inner = self.inner.lock().unwrap();
+            inner.subs.retain(|s| {
+                if dead_ids.contains(&s.id) {
+                    s.evicted.store(true, Ordering::SeqCst);
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+        if delivered > 0 {
+            Ok(())
+        } else {
+            Err(last_err)
         }
     }
 

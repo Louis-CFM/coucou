@@ -197,6 +197,118 @@ impl NoteTaker {
     }
 }
 
+/// Summarizes recent notes as JSON for voice/agent tools.
+pub fn list_notes_summary(app: &AppHandle, limit: usize) -> serde_json::Value {
+    let Some(taker) = get(app) else {
+        return serde_json::json!({ "notes": [] });
+    };
+    let cap = limit.clamp(1, 20);
+    let notes = taker.notes.lock().unwrap();
+    let items: Vec<serde_json::Value> = notes
+        .iter()
+        .take(cap)
+        .map(|n| {
+            serde_json::json!({
+                "id": n.id,
+                "title": n.title,
+                "date": n.start_local,
+                "status": n.status,
+                "summary": n.summary.as_deref().unwrap_or(""),
+                "todoCount": n.todos.len(),
+                "lineCount": n.lines.len(),
+            })
+        })
+        .collect();
+    serde_json::json!({ "total": notes.len(), "notes": items })
+}
+
+/// Returns a note rendered as bounded Markdown matching either exact ID or case-insensitive title query.
+pub fn read_note_content(app: &AppHandle, id_or_query: &str) -> Option<String> {
+    let q = id_or_query.trim();
+    if q.is_empty() {
+        return None;
+    }
+    let taker = get(app)?;
+    let note = {
+        let notes = taker.notes.lock().unwrap();
+        let lower = q.to_lowercase();
+        notes
+            .iter()
+            .find(|n| n.id == q)
+            .or_else(|| notes.iter().find(|n| n.title.to_lowercase() == lower))
+            .or_else(|| notes.iter().find(|n| n.title.to_lowercase().contains(&lower)))
+            .cloned()
+    }?;
+    let mut md = markdown(&note);
+    if md.len() > 6000 {
+        let mut cut = 6000;
+        while !md.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        md.truncate(cut);
+        md.push_str("\n... [truncated]");
+    }
+    Some(md)
+}
+
+/// Creates a text/todo note directly inside the Notetaker store (for voice commands).
+pub fn create_quick_note(app: &AppHandle, title: &str, body: &str, todos: Vec<String>) -> Result<Note, String> {
+    let taker = get(app).ok_or_else(|| "Notes store is not initialized.".to_string())?;
+    let clean_title = title.trim();
+    let clean_body = body.trim();
+    if clean_title.is_empty() && clean_body.is_empty() && todos.is_empty() {
+        return Err("Provide a title or note content.".into());
+    }
+    let final_title = if clean_title.is_empty() {
+        let first = clean_body.lines().next().unwrap_or("Voice note").trim();
+        let mut s: String = first.chars().take(64).collect();
+        if s.is_empty() {
+            s = "Voice note".into();
+        }
+        s
+    } else {
+        clean_title.chars().take(120).collect()
+    };
+    let todo_items: Vec<Todo> = todos
+        .into_iter()
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+        .take(20)
+        .map(|text| Todo {
+            id: crate::flow::text::new_id(),
+            text,
+            owner: None,
+            due: None,
+            done: false,
+        })
+        .collect();
+    let now = now_ms();
+    let id = format!("voice-{}-{}", now, crate::flow::text::new_id());
+    let note = Note {
+        id: id.clone(),
+        title: final_title,
+        title_edited: true,
+        start: now,
+        end: Some(now),
+        app: Some("OK Coucou".into()),
+        status: Status::Ready,
+        speakers: Vec::new(),
+        lines: Vec::new(),
+        summary: (!clean_body.is_empty()).then(|| clean_body.chars().take(12_000).collect()),
+        key_points: Vec::new(),
+        todos: todo_items,
+        error: None,
+        start_local: local_stamp(),
+    };
+    taker.save(&note);
+    {
+        let mut notes = taker.notes.lock().unwrap();
+        notes.insert(0, note.clone());
+    }
+    let _ = app.emit_to(crate::HUB_LABEL, "notes-changed", &id);
+    Ok(note)
+}
+
 pub fn setup(app: &AppHandle) {
     let mut notes: Vec<Note> = Vec::new();
     if let Ok(entries) = std::fs::read_dir(folder()) {

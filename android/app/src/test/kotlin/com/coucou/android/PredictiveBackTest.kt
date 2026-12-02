@@ -24,7 +24,8 @@ class PredictiveBackTest {
             // One level up always ends on Home within two steps: no screen is a dead end or a loop.
             assertTrue(up == Screen.HOME || Nav.back(up!!) == Screen.HOME)
         }
-        assertEquals(Screen.SETTINGS, Nav.back(Screen.HISTORY))
+        assertEquals(Screen.ACTIVITY, Nav.back(Screen.HISTORY))
+        assertEquals(Screen.HOME, Nav.back(Screen.ACTIVITY))
     }
 
     @Test fun everySheetClosesOnBack() {

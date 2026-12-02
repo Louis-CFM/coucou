@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import react from "@vitejs/plugin-react";
 import { existsSync, mkdirSync, readdirSync, copyFileSync, createReadStream } from "node:fs";
 import { resolve, join, extname } from "node:path";
 
@@ -43,7 +44,12 @@ function sharedSounds(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [sharedSounds()],
+  plugins: [react(), sharedSounds()],
+  resolve: {
+    alias: {
+      "@": resolve(__dirname, "src"),
+    },
+  },
   clearScreen: false,
   server: {
     port: 1420,
@@ -72,8 +78,8 @@ export default defineConfig({
         manualChunks: (id) => (/[\\/]src[\\/]i18n[\\/][^\\/]+\.json$/.test(id) ? "i18n" : undefined),
       },
     },
-    // That chunk is about 0.8 MB and loaded from disk, never downloaded: the
-    // default 500 kB warning is meant for web pages.
-    chunkSizeWarningLimit: 1200,
+    // That chunk (14 locales + extended voice strings) is loaded from disk, never downloaded:
+    // the default 500 kB warning is meant for web pages.
+    chunkSizeWarningLimit: 2048,
   },
 });

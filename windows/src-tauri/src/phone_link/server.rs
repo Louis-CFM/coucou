@@ -35,6 +35,7 @@ use super::admission::{Admission, Ticket};
 use super::chat::ChatLink;
 use super::hub::{constant_eq, Hub, Out};
 use super::pairing::Identity;
+use super::voice_bridge::VoiceLink;
 
 pub const PROTOCOL: u64 = 1;
 pub const MAX_LINE: usize = 64 * 1024;
@@ -112,13 +113,27 @@ pub struct Shared {
     pub clock: fn() -> u64,
     /// Chat from the phone; None where the feature is not wired in. Offered only to a phone that asks for it.
     pub chat: Option<Arc<ChatLink>>,
+    /// Remote voice commands from an authenticated phone; None in standalone server tests.
+    pub voice: Option<Arc<VoiceLink>>,
     pub features: Arc<dyn Features>,
     admission: Arc<Admission>,
 }
 
 impl Shared {
+    #[cfg(test)]
     pub fn with_features(hub: Arc<Hub>, token: String, name: String, chat: Option<Arc<ChatLink>>, features: Arc<dyn Features>) -> Arc<Shared> {
-        Arc::new(Shared { hub, token: Mutex::new(token), name, clock: now_ms, chat, features, admission: Admission::new() })
+        Arc::new(Shared { hub, token: Mutex::new(token), name, clock: now_ms, chat, voice: None, features, admission: Admission::new() })
+    }
+
+    pub fn with_voice(
+        hub: Arc<Hub>,
+        token: String,
+        name: String,
+        chat: Option<Arc<ChatLink>>,
+        voice: Option<Arc<VoiceLink>>,
+        features: Arc<dyn Features>,
+    ) -> Arc<Shared> {
+        Arc::new(Shared { hub, token: Mutex::new(token), name, clock: now_ms, chat, voice, features, admission: Admission::new() })
     }
 }
 
@@ -158,6 +173,9 @@ impl Handle {
         self.shared.hub.kick_all("closed", "the phone link was turned off");
         if let Some(chat) = &self.shared.chat {
             chat.shutdown();
+        }
+        if let Some(voice) = &self.shared.voice {
+            voice.shutdown();
         }
     }
 }
@@ -283,6 +301,8 @@ where
     let asked_chat = hello["caps"].as_array().is_some_and(|c| c.iter().any(|x| x == "chat"));
     let chat = shared.chat.clone().filter(|c| asked_chat && c.enabled());
     let asked = |cap: &str| hello["caps"].as_array().is_some_and(|c| c.iter().any(|x| x == cap));
+    let voice = shared.voice.clone().filter(|v| asked("voice") && v.enabled());
+    let device_name = hello["device"].as_str().filter(|s| !s.trim().is_empty()).unwrap_or("Android Phone").to_string();
     let details = asked("details") && shared.features.details();
     let answers = asked("answers") && shared.features.answers();
     // The outfit is no secret and says nothing about the user's work: offered whenever the phone asks.
@@ -291,11 +311,15 @@ where
     let usage = asked("usage") && shared.features.usage();
     let recap = asked("recap") && shared.features.recap();
     let relay = asked("relay") && shared.features.relay();
+    let drop = asked("drop");
     let services: Vec<String> = if asked("services") { shared.features.services() } else { Vec::new() };
     let launch = asked("launch") && shared.features.launch();
     let mut offered: Vec<&str> = Vec::new();
     if chat.is_some() {
         offered.push("chat");
+    }
+    if voice.is_some() {
+        offered.push("voice");
     }
     if details {
         offered.push("details");
@@ -318,6 +342,9 @@ where
     if relay {
         offered.push("relay");
     }
+    if drop {
+        offered.push("drop");
+    }
     if !services.is_empty() {
         offered.push("services");
     }
@@ -329,7 +356,24 @@ where
         welcome["caps"] = json!(offered);
     }
     let _ = say(welcome).await;
-    let (id, evicted) = shared.hub.subscribe_with(tx.clone(), (shared.clock)(), crate::phone_link::hub::Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch });
+    let (id, evicted) = shared.hub.subscribe_with(
+        tx.clone(),
+        (shared.clock)(),
+        crate::phone_link::hub::Caps {
+            details,
+            answers,
+            prefs,
+            diffs,
+            usage,
+            recap,
+            relay,
+            services,
+            launch,
+            drop,
+            device_name: device_name.clone(),
+        },
+    );
+    shared.hub.drop_event("phone-connected", &serde_json::json!({ "device": device_name }));
 
     // 2. the conversation
     loop {
@@ -379,18 +423,30 @@ where
                 let field = |k: &str| msg[k].as_str().unwrap_or("").to_string();
                 shared.hub.launch(id, &field("id"), &field("project"), &field("prompt"), shared.features.launch(), (shared.clock)());
             }
+            Some(t) if t.starts_with("drop") => {
+                shared.hub.handle_drop_message(&msg);
+            }
             Some("bye") => break,
             Some(t) if t.starts_with("chat") => {
                 if let Some(chat) = &chat {
                     chat.handle(id, &tx, &msg, (shared.clock)());
                 }
             }
+            Some(t) if t.starts_with("voice") => {
+                if let Some(voice) = &voice {
+                    voice.handle(id, &tx, &msg, (shared.clock)());
+                }
+            }
             _ => {} // unknown types are ignored
         }
     }
     shared.hub.unsubscribe(id);
+    shared.hub.drop_event("phone-disconnected", &serde_json::json!({ "device": device_name }));
     if let Some(chat) = &chat {
         chat.cancel_conn(id);
+    }
+    if let Some(voice) = &voice {
+        voice.cancel_conn(id);
     }
 }
 
