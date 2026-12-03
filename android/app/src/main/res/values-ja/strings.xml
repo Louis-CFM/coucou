@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">かぼちゃ</string>
     <string name="outfit_santaHat">サンタ帽</string>
     <string name="outfit_bunnyEars">うさ耳</string>
+    <string name="outfit_headlamp">ヘッドランプ</string>
+    <string name="outfit_hardHat">ヘルメット</string>
+    <string name="outfit_monocle">モノクル</string>
+    <string name="outfit_knightHelm">騎士の兜</string>
+    <string name="outfit_deerstalker">鹿撃ち帽</string>
+    <string name="outfit_captainHat">船長帽</string>
+    <string name="outfit_headset">ヘッドセット</string>
+    <string name="outfit_aviator">飛行帽</string>
+    <string name="outfit_gardenHat">麦わら帽子</string>
     <string name="files_heading">変更されたファイル</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">新しいファイル</string>

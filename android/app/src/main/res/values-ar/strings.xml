@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">يقطينة</string>
     <string name="outfit_santaHat">قبعة بابا نويل</string>
     <string name="outfit_bunnyEars">أذنا أرنب</string>
+    <string name="outfit_headlamp">مصباح رأس</string>
+    <string name="outfit_hardHat">خوذة عمل</string>
+    <string name="outfit_monocle">مونوكل</string>
+    <string name="outfit_knightHelm">خوذة فارس</string>
+    <string name="outfit_deerstalker">قبعة المحقق</string>
+    <string name="outfit_captainHat">قبعة القبطان</string>
+    <string name="outfit_headset">سماعة رأس</string>
+    <string name="outfit_aviator">قبعة طيار</string>
+    <string name="outfit_gardenHat">قبعة قش</string>
     <string name="files_heading">الملفات المعدّلة</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">ملف جديد</string>

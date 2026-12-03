@@ -168,9 +168,10 @@ pub struct ApprovalIn {
 
 /// The values the island stores for Mochi's wardrobe ("auto" follows the seasons on the phone's own calendar).
 /// Same raw values as the Mac and the PC; anything else is not sent.
-pub const OUTFIT_CHOICES: [&str; 13] = [
+pub const OUTFIT_CHOICES: [&str; 22] = [
     "auto", "none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses",
     "bow", "scarf", "witchHat", "pumpkin", "santaHat", "bunnyEars",
+    "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
 ];
 
 fn clean_services(cards: Vec<ServiceIn>) -> Vec<ServiceIn> {
@@ -1956,7 +1957,7 @@ mod tests {
     #[test]
     fn only_the_known_wardrobe_values_are_sent() {
         let (hub, _) = hub();
-        let (tx, mut rx) = mpsc::channel(16);
+        let (tx, mut rx) = mpsc::channel(64);
         hub.subscribe_with(tx, 1_000, Caps { prefs: true, ..Caps::default() });
         drain(&mut rx);
         for bad in ["", "topHat", "Beanie", "beanie ", "../../etc", "auto\nauto"] {

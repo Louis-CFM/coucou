@@ -71,6 +71,11 @@ Since 0.4, Coucou has its own window and sits in the Dock. On the left, **Flow**
 </tr>
 </table>
 
+Since 0.7, two more sections *(macOS, GitHub build)*:
+
+- 🧠 **Memory** — Coucou remembers your Claude Code sessions and your Claude conversations: search them, fly through your projects as a galaxy, see the tasks you keep asking Claude (and turn them into skills), and which memories help the most. Claude Code reads it too, only what relates to what you ask. On your Mac only: `npm install -g coucou-brain`, then `brain index`.
+- 🍡 **Mochis** — small agents that work from that memory: a morning brief of what moved on your projects, a draft reply when a mail arrives, or any task you write for them. They can only write, run on your Claude subscription through Claude Code, show up in the notch when they're done, and never send anything without your click. Since 0.8, nine ready-made Mochis work on your repositories too — Night Shift fixes labelled issues at night, PR Reviewer reviews new PRs, CI Fixer, Issue Triage, Prod Watch… — each in its own copy of the repository, with no network: a draft PR, a review or a reply waits for your click. Since 0.9, **Coucou Cloud** keeps them working while your Mac sleeps — every ready-made Mochi but the Memory Gardener (your memory stays on your Mac), on your own Anthropic key, $9 a month; everything on your Mac stays free.
+
 Flow dictation and the Notetaker are on the Mac for now; Windows and Linux are next.
 
 ## Features
@@ -166,6 +171,11 @@ macOS releases are published as `v*` tags. See [CHANGELOG.md](CHANGELOG.md) for 
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| [0.9.1](https://github.com/Louis-CFM/coucou/releases/tag/v0.9.1) | Dec 1, 2026 | Every ready-made Mochi in the Cloud but the Memory Gardener: triage, night fixes, CI, dependencies, releases, Ship Log, Prod Watch; changes come back as a draft PR on your click |
+| [0.9.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.9.0) | Dec 1, 2026 | A new first launch with Mochi in the notch; Coucou Cloud, Mochis that review your PRs while your Mac sleeps ($9/month, your Anthropic key); Plans; Settings in one place |
+| [0.8.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.8.0) | Nov 29, 2026 | Ready-made Mochis: nine agents for your repositories (night fixes, PR reviews, CI, triage, prod watch), each in its outfit; nothing is pushed or posted without your click |
+| [0.7.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.7.0) | Nov 29, 2026 | Memory and Mochis: Coucou remembers your Claude sessions and conversations, and small agents work from it (a morning brief, draft replies to your mails) |
+| [0.6.2](https://github.com/Louis-CFM/coucou/releases/tag/v0.6.2) | Nov 24, 2026 | Mochi's room: a page of the Coucou window where Mochi, your CI weather and your tools are live in a little room, approvals at the door |
 | [0.6.1](https://github.com/Louis-CFM/coucou/releases/tag/v0.6.1) | Nov 19, 2026 | Mochi light on 120 Hz Macs (60 fps open, 30 folded), Botan founders list, crash fixes for speech permission and Flow on macOS 27 |
 | [0.6.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.6.0) | Nov 12, 2026 | Start a Claude Code session from the notch, drop a file on a session, ⌘⇧2 screenshot copied, approve Antigravity commands, Android phone link, Coucoudoro |
 | [0.5.8](https://github.com/Louis-CFM/coucou/releases/tag/v0.5.8) | Oct 31, 2026 | Fixes by @Ohualtex: approvals and questions stay put, desktop Mochi stays visible, dropped files no longer overwrite each other |
@@ -318,7 +328,7 @@ nix run github:Louis-CFM/coucou
 
 Flakes not turned on yet? Add `--extra-experimental-features 'nix-command flakes'` after `nix`.
 
-**Install it** from your system flake:
+**Install it** in three lines. In your system's `flake.nix`, add the input and its module:
 
 ```nix
 {
@@ -331,18 +341,23 @@ Flakes not turned on yet? Add `--extra-experimental-features 'nix-command flakes
     nixosConfigurations.my-machine = nixpkgs.lib.nixosSystem {
       modules = [
         ./configuration.nix
-        ({ pkgs, ... }: {
-          environment.systemPackages = [
-            coucou.packages.${pkgs.stdenv.hostPlatform.system}.default
-          ];
-        })
+        coucou.nixosModules.default
       ];
     };
   };
 }
 ```
 
-Then `sudo nixos-rebuild switch`. With Home Manager, the same package goes in `home.packages`. To build it against your own nixpkgs rather than the one pinned in Coucou's `flake.lock`, add `coucou.inputs.nixpkgs.follows = "nixpkgs";` (the flake is tested with nixos-unstable).
+Then in `configuration.nix`:
+
+```nix
+programs.coucou.enable = true;
+programs.coucou.desktopShortcut = true;   # optional: a launcher on your desktop
+```
+
+and `sudo nixos-rebuild switch`. Coucou shows up in your applications menu; with `desktopShortcut`, its launcher lands in your desktop folder (`~/Desktop`, `~/Bureau`…) at your next login. No unfree setting is needed: the module uses the flake's own package. To build it against your own nixpkgs rather than the one pinned in Coucou's `flake.lock`, add `coucou.inputs.nixpkgs.follows = "nixpkgs";` (the flake is tested with nixos-unstable).
+
+Without the module, the package is `coucou.packages.${pkgs.stdenv.hostPlatform.system}.default`, for `environment.systemPackages` or Home Manager's `home.packages`.
 
 **Or through the overlay**, as `pkgs.coucou`. Your nixpkgs then has to allow it (see *License* below):
 
@@ -356,7 +371,7 @@ environment.systemPackages = [ pkgs.coucou ];
 
 **Good to know**
 
-- **License.** The package is marked unfree: the code is MIT, but the name, Mochi, the icon and the sounds are not (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)). Building it for yourself is allowed, which is what the flake does; it also keeps Coucou off public binary caches. The flake's `packages` allow it on their own; with the overlay, your config decides.
+- **License.** The package is marked unfree: the code is MIT, but the name, Mochi, the icon and the sounds are not (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)). Building it for yourself is allowed, which is what the flake does; it also keeps Coucou off public binary caches. The flake's module and `packages` allow it on their own; with the overlay, your config decides.
 - **Claude Code hooks** work as on any Linux. Coucou copies its relay to `~/.local/share/coucou/bin/` at each launch, so the hooks in `~/.claude/settings.json` keep working across updates and garbage collections. **Start at login** and the shortcut commands in Settings use `coucou` from your `PATH`, for the same reason.
 - **API keys** go to the Secret Service. GNOME and Plasma have one; on Hyprland, Sway and other window managers, add `services.gnome.gnome-keyring.enable = true;`.
 - **On Wayland**, Flow dictation and global shortcuts go through `xdg-desktop-portal`, which the NixOS GNOME, Plasma and Hyprland modules turn on for you.
@@ -531,6 +546,7 @@ Agents running on a server (VS Code Remote - SSH, an SSH environment in the Clau
 
 - **Island**: a borderless `NSPanel` hugging the notch, driven by a small state machine (`hidden → petit → home`).
 - **Character**: drawn in SwiftUI `Canvas` + `TimelineView` at 60 fps — squircle body, eyes projected on a sphere, spring animations. No Rive, no Lottie, no images.
+- **Mochi's room**: one painted picture, with what moves drawn over it in a `Canvas` (the weather cut to the window glass by a mask, the screen, the clock, the plant, the door, Mochi). The rules are in `MochiRoom.swift`, tested by `scripts/test-mochi-room.sh`.
 - **Claude Code**: a tiny `nb-hook` script receives hook events and forwards them over a Unix socket to the app. For approvals it waits for your click, then answers the hook.
 - **Integrations**: lightweight pollers, paused when nothing is watching.
 - **Declared pills**: `PillCatalog.swift` is the single source of truth — every pill (coding tools, agents, AI providers, services) is declared there with its ID, color and category.

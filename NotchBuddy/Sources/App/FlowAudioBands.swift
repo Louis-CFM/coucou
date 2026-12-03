@@ -29,6 +29,12 @@ final class FlowAudioBands: @unchecked Sendable {
 
     func reset() { lock.withLock { $0 = [Float](repeating: 0, count: FlowBands.count) } }
 
+    /// Pretend levels, for a pill that plays a dictation without a microphone (the onboarding's
+    /// Flow page); nil goes back to silence.
+    func setDemoLevels(_ levels: [Float]?) {
+        lock.withLock { $0 = levels ?? [Float](repeating: 0, count: FlowBands.count) }
+    }
+
     /// Called on the audio tap's thread for every buffer.
     func consume(_ buffer: AVAudioPCMBuffer) {
         guard let fft, let data = buffer.floatChannelData?[0] else { return }

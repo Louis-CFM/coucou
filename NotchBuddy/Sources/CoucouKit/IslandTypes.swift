@@ -18,6 +18,7 @@ enum IslandView: String, CaseIterable {
     case update       // a new Coucou is out on GitHub: one click to install it (GitHub build)
     case whatsNew     // Coucou just updated itself: what the version brings, then your Coucou so far (GitHub build)
     case launch       // a new Claude Code session: a prompt, a project, and the terminal opens (GitHub build)
+    case mochi        // a Mochi finished its scheduled run: who, the first line, Read (GitHub build)
 }
 
 // MARK: - Bot State
@@ -62,6 +63,10 @@ struct ApprovalInfo: Sendable {
     var queueCount: Int = 1
     /// Project of the session that asks (several sessions can share one pill).
     var projectName: String = ""
+
+    /// A card nobody waits behind: the demo's, or the onboarding's « try it ». Never relayed to
+    /// the iPhone, Android or Botan.
+    var isPretend: Bool { sessionId == "demo_session" || sessionId == "onboarding_session" }
 }
 
 // MARK: - Pill badge (shown on pill edge when non-focused task has an alert)
@@ -84,6 +89,7 @@ struct AgentTask: Identifiable, Equatable {
     var pillBadge: PillBadge? = nil  // alert badge shown on pill when not focused
     var sessionCwd: String?  = nil  // last known working directory (Claude Code sessions)
     var sessionBundleId: String? = nil  // app the session runs in (hook bundle_id), for "Open terminal"
+    var sessionId: String?   = nil  // the session that owns the pill (Claude Code session id)
     var finalLine: String?   = nil  // last assistant message shown as static text after Stop
     var hostApp: String?     = nil  // bundle id of the terminal running a Claude Code session; nil = VS Code
     /// The sessions sharing this pill, for the open card; empty while one session (or none) is behind it.
@@ -279,6 +285,8 @@ enum IslandConst {
         .update:       ViewLayout(height: 160, botX: 62,  botY: nil, botDiameter: 58, agentMode: .none),
         // After an update: taller, four items then the stats (like mail, it fills the height)
         .whatsNew:     ViewLayout(height: 232, botX: 62,  botY: nil, botDiameter: 58, agentMode: .none),
+        // A Mochi finished: Mochi on the left, what it wrote and Read
+        .mochi:        ViewLayout(height: 160, botX: 62,  botY: nil, botDiameter: 58, agentMode: .none),
     ]
 
     // Project colors — keyed by lowercase display name or slug
