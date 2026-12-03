@@ -481,6 +481,10 @@ fn layer_shell_wanted() -> bool {
 /// True once the island window is a layer-shell surface.
 static LAYER_SURFACE: AtomicBool = AtomicBool::new(false);
 
+pub fn is_layer_surface() -> bool {
+    LAYER_SURFACE.load(Ordering::Relaxed)
+}
+
 /// The input region last asked for, re-applied whenever the window is mapped:
 /// GTK resets it to the whole window on map. Until the page reports the island
 /// shape it is empty, so nothing takes the mouse.
@@ -595,6 +599,45 @@ static WATCH_RUNNING: AtomicBool = AtomicBool::new(false);
 fn watch_pointer_leave(win: &WebviewWindow) {
     let _ = POINTER_WIN.set(win.clone());
     start_pointer_watch();
+    watch_global_pointer(win);
+}
+
+/// X11 only: the pointer anywhere on screen, so Mochi's eyes follow it off the
+/// island too, as on the Mac. Wayland gives no app the pointer outside its own
+/// windows, so there the eyes keep following only over the island.
+fn watch_global_pointer(win: &WebviewWindow) {
+    if global_shortcuts_blocked().is_some() {
+        return;
+    }
+    use tauri::Emitter;
+    let win = win.clone();
+    let last = std::cell::Cell::new((i32::MIN, i32::MIN));
+    let tick = std::cell::Cell::new(0u32);
+    // 20 times a second while the island is open; folded, four times a second,
+    // as Windows glances at the cursor then (island.rs, spawn_cursor_poll).
+    gtk::glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+        tick.set(tick.get().wrapping_add(1));
+        if !WATCH_WANTED.load(Ordering::Relaxed) && tick.get() % 5 != 0 {
+            return gtk::glib::ControlFlow::Continue;
+        }
+        let pos = ISLAND_GTK.with(|cell| {
+            let gw = cell.borrow().clone()?;
+            let ours = gw.window()?;
+            let pointer = gtk::gdk::Display::default()?.default_seat()?.pointer()?;
+            let (_, px, py) = pointer.position();
+            let (_, ox, oy) = ours.origin();
+            Some((px - ox, py - oy))
+        });
+        if let Some((x, y)) = pos {
+            if last.replace((x, y)) != (x, y) {
+                let _ = win.emit(
+                    "cursor-global",
+                    crate::island::CursorPayload { x: x as f64, y: y as f64 },
+                );
+            }
+        }
+        gtk::glib::ControlFlow::Continue
+    });
 }
 
 /// Starts or parks the pointer watch. Called with the island's collapsed state;
