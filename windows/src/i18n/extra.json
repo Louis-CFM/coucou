@@ -826,21 +826,6 @@
       "ko": "배포",
       "ja": "デプロイ"
     },
-    "Details": {
-      "zh-Hans": "详情",
-      "hi": "विवरण",
-      "es": "Detalles",
-      "ar": "التفاصيل",
-      "fr": "Détails",
-      "bn": "বিস্তারিত",
-      "pt-BR": "Detalhes",
-      "ru": "Подробности",
-      "id": "Detail",
-      "de": "Details",
-      "tr": "Ayrıntılar",
-      "ko": "세부 정보",
-      "ja": "詳細"
-    },
     "Display under the cursor": {
       "zh-Hans": "光标所在的显示器",
       "hi": "कर्सर वाला डिस्प्ले",
@@ -990,21 +975,6 @@
       "tr": "Önce sunucu adresini gir.",
       "ko": "먼저 서버 주소를 넣어 주세요.",
       "ja": "先にサーバーのアドレスを入力してください。"
-    },
-    "Error": {
-      "zh-Hans": "错误",
-      "hi": "त्रुटि",
-      "es": "Error",
-      "ar": "خطأ",
-      "fr": "Erreur",
-      "bn": "ত্রুটি",
-      "pt-BR": "Erro",
-      "ru": "Ошибка",
-      "id": "Galat",
-      "de": "Fehler",
-      "tr": "Hata",
-      "ko": "오류",
-      "ja": "エラー"
     },
     "File": {
       "zh-Hans": "文件",
@@ -2176,21 +2146,6 @@
       "ko": "이전 모찌",
       "ja": "前のピル"
     },
-    "Questions": {
-      "zh-Hans": "问题",
-      "hi": "प्रश्न",
-      "es": "Preguntas",
-      "ar": "الأسئلة",
-      "fr": "Questions",
-      "bn": "প্রশ্ন",
-      "pt-BR": "Perguntas",
-      "ru": "Вопросы",
-      "id": "Pertanyaan",
-      "de": "Fragen",
-      "tr": "Sorular",
-      "ko": "질문",
-      "ja": "質問"
-    },
     "Reinstall hooks…": {
       "zh-Hans": "重新安装 hooks…",
       "hi": "hooks फिर से इंस्टॉल करें…",
@@ -2445,21 +2400,6 @@
       "tr": "Gizli anahtar",
       "ko": "비밀 키",
       "ja": "シークレットキー"
-    },
-    "Send Mochi to the desktop": {
-      "zh-Hans": "把 Mochi 送到桌面",
-      "hi": "Mochi को डेस्कटॉप पर भेजें",
-      "es": "Enviar a Mochi al escritorio",
-      "ar": "إرسال Mochi إلى سطح المكتب",
-      "fr": "Envoyer Mochi sur le bureau",
-      "bn": "Mochi-কে ডেস্কটপে পাঠান",
-      "pt-BR": "Enviar o Mochi para a área de trabalho",
-      "ru": "Отправить Mochi на рабочий стол",
-      "id": "Kirim Mochi ke desktop",
-      "de": "Mochi auf den Desktop schicken",
-      "tr": "Mochi'yi masaüstüne taşı",
-      "ko": "모찌를 데스크톱으로 보내기",
-      "ja": "Mochi をデスクトップに出す"
     },
     "Send the message": {
       "zh-Hans": "发送消息",
@@ -3570,21 +3510,6 @@
       "tr": "depo yok",
       "ko": "저장소 없음",
       "ja": "リポジトリなし"
-    },
-    "not installed": {
-      "zh-Hans": "未安装",
-      "hi": "इंस्टॉल नहीं है",
-      "es": "no instalado",
-      "ar": "غير مثبَّت",
-      "fr": "non installé",
-      "bn": "ইনস্টল নেই",
-      "pt-BR": "não instalado",
-      "ru": "не установлен",
-      "id": "belum terpasang",
-      "de": "nicht installiert",
-      "tr": "kurulu değil",
-      "ko": "설치 안 됨",
-      "ja": "未インストール"
     },
     "passing": {
       "zh-Hans": "通过",
@@ -4789,21 +4714,6 @@
       "ko": "릴레이가 여기서 오는 연결을 제한하고 있어요. 조금 있다가 다시 시도할게요.",
       "ja": "リレーがここからの接続を制限しています。あとで再試行します。"
     },
-    "Off": {
-      "zh-Hans": "关",
-      "hi": "बंद",
-      "es": "Desactivado",
-      "ar": "متوقف",
-      "fr": "Désactivé",
-      "bn": "বন্ধ",
-      "pt-BR": "Desligado",
-      "ru": "Выключено",
-      "id": "Mati",
-      "de": "Aus",
-      "tr": "Kapalı",
-      "ko": "끔",
-      "ja": "オフ"
-    },
     "Save address": {
       "zh-Hans": "保存地址",
       "hi": "पता सहेजें",
@@ -4998,21 +4908,6 @@
       "tr": "Coucou burada klavyeyi izleyemiyor: dikte etmek için aracın mikrofonunu kullan.",
       "ko": "여기선 Coucou가 키보드를 볼 수 없어요. 받아쓰는 모찌의 마이크를 써 주세요.",
       "ja": "ここでは Coucou がキーボードを監視できません：口述にはピルのマイクを使ってください。"
-    },
-    "Microphone": {
-      "zh-Hans": "麦克风",
-      "hi": "माइक्रोफ़ोन",
-      "es": "Micrófono",
-      "ar": "الميكروفون",
-      "fr": "Micro",
-      "bn": "মাইক্রোফোন",
-      "pt-BR": "Microfone",
-      "ru": "Микрофон",
-      "id": "Mikrofon",
-      "de": "Mikrofon",
-      "tr": "Mikrofon",
-      "ko": "마이크",
-      "ja": "マイク"
     },
     "System default": {
       "zh-Hans": "系统默认",
