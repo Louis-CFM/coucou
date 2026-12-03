@@ -640,9 +640,8 @@ final class TelegramLink {
                 continue
             }
             guard last.status != "skipped", reports != .recap else { continue }
-            // sent by its team's lead: the lead's report tells it, only what waits for a tap comes on its own
-            if last.trigger == "team", !(m.waiting ?? []).contains(where: { $0.t == last.t }),
-               list.mochis.contains(where: { $0.lead == true && $0.team == m.team }) { continue }
+            // in a team whose lead is on, the lead's report tells it: one message, not one per Mochi
+            if MochiVoice.spokenFor(m, among: list.mochis) { continue }
             for channel in channels(for: m) {
                 await MochiChatRoute.$channel.withValue(channel) { await report(last, of: m) }
             }
@@ -651,7 +650,7 @@ final class TelegramLink {
     }
 
     /// The chats a Mochi reports to: the paired ones it isn't quiet on.
-    private func channels(for m: BrainMochi?) -> [MochiChatChannel] {
+    func channels(for m: BrainMochi?) -> [MochiChatChannel] {
         var out: [MochiChatChannel] = []
         if paired, m?.quiet?.contains("telegram") != true { out.append(.telegram) }
         if waPaired, m?.quiet?.contains("whatsapp") != true { out.append(.whatsapp) }
@@ -661,7 +660,8 @@ final class TelegramLink {
     /// A run, as its Mochi tells it: how it went, what it worked on, the start of what it wrote,
     /// and a button for what waits for your tap.
     private func report(_ r: BrainMochiRun, of m: BrainMochi, saysWhen: Bool = false) async {
-        let name = "<b>\(esc(m.name))</b>"
+        // with its team: which project it's about
+        let name = "<b>\(esc(MochiVoice.name(m)))</b>"
         var head: String
         switch r.status {
         case "ok":      head = "✓ " + String(format: String(localized: "tg.ran-ok %@"), name)
@@ -742,7 +742,7 @@ final class TelegramLink {
             let failed = recent.filter { $0.status == "error" }.count
             if failed > 0 { parts.append(String(format: String(localized: "tg.recap-failed %lld"), failed)) }
             if !waiting.isEmpty { parts.append(String(format: String(localized: "tg.waiting-count %lld"), waiting.count)) }
-            var line = "• <b>\(esc(m.name))</b> — \(esc(parts.joined(separator: " · ")))"
+            var line = "• <b>\(esc(MochiVoice.name(m)))</b> — \(esc(parts.joined(separator: " · ")))"
             if let last = recent.first {
                 let t = title(of: last)
                 if !t.isEmpty { line += "\n   " + esc(t) }

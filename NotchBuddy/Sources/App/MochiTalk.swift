@@ -39,6 +39,15 @@ enum MochiTalk {
             context = runs.filter { $0.status != "skipped" }.prefix(4).map { r in
                 "- \(r.t.prefix(16)) \(r.status): \(title(of: r))\n\(excerpt(r, 500))"
             }.joined(separator: "\n")
+            // a lead answers for its team: what each of its Mochis did last
+            if m.lead == true, let name = m.team, !name.isEmpty {
+                let members = team.filter { $0.team == name && $0.lead != true }
+                context += "\n\nYou lead the team \"\(name)\". Your Mochis, and what each did last:\n" + members.map { x in
+                    "- \(x.name) (\(x.enabled ? "on" : "off"), \(HubMochisTeamPage.startText(x)))"
+                        + (x.last.map { ": \($0.t.prefix(16)) \($0.status) \(title(of: $0)) \(excerpt($0, 300))" } ?? ": never ran")
+                        + ((x.waiting?.count ?? 0) > 0 ? ", \(x.waiting?.count ?? 0) waiting for the user's OK" : "")
+                }.joined(separator: "\n")
+            }
         } else {
             context = team.map { m in
                 "- \(m.name) (\(m.enabled ? "on" : "off"), \(HubMochisTeamPage.startText(m)))"

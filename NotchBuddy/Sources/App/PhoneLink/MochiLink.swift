@@ -74,7 +74,10 @@ final class MochiLink {
             mochis.append(PhoneMochi(id: m.id, name: m.name, color: m.color, outfit: m.outfit, enabled: m.enabled,
                                      cloud: m.cloud == true, running: m.running, wake: HubMochisTeamPage.startText(m),
                                      next: m.next.flatMap(MochiDates.parse), waiting: waiting, runs: Array(shown),
-                                     quiet: m.quiet, pausedUntil: m.pausedUntil.flatMap(MochiDates.parse)))
+                                     quiet: m.quiet, pausedUntil: m.pausedUntil.flatMap(MochiDates.parse),
+                                     team: m.team.flatMap { $0.isEmpty ? nil : $0 }, lead: m.lead == true ? true : nil,
+                                     spokenFor: MochiVoice.spokenFor(m, among: list.mochis) ? true : nil,
+                                     inChats: TelegramLink.shared.channels(for: m).isEmpty ? nil : true))
         }
         let now = MacMochis(mochis: mochis, team: team, updatedAt: Date())
         if let published, published.sameContent(as: now) { return }

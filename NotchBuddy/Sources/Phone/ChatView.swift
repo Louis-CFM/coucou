@@ -260,7 +260,8 @@ struct ChatView: View {
                 pill(name: "Botan", color: "#FF5A24", outfit: .none, waiting: false, selected: current == nil) {
                     threads.selected = nil
                 }
-                ForEach(mochis) { m in
+                // a team shows as its lead: its Mochis are reached through it (or with @)
+                ForEach(mochis.filter { $0.spokenFor != true }) { m in
                     pill(name: m.name, color: m.color, outfit: Outfit.mochiParts(m.outfit).head,
                          waiting: !m.waiting.isEmpty, selected: current?.id == m.id) {
                         threads.selected = m.id

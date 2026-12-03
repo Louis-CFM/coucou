@@ -92,6 +92,8 @@ final class MochiCenter: ObservableObject {
                   let run = try? JSONDecoder().decode(BrainMochiRun.self, from: Data(line.utf8)) else { continue }
             if let last = seen[id], last >= run.t { continue }
             seen[id] = run.t
+            // its team's lead speaks for it
+            if let m = mochis.first(where: { $0.id == id }), MochiVoice.spokenFor(m, among: mochis) { continue }
             // what a Mochi did on its own: its schedule, something on GitHub, a site that fell or came back
             if run.status == "ok", ["schedule", "github", "watch"].contains(run.trigger), let file = run.file, run.t > (fresh?.t ?? "") {
                 fresh = (id, run.t, file, run.proposal, run.cloud != nil, run.auto)

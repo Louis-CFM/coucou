@@ -8,6 +8,22 @@ import SwiftUI
 // by a line in the team's colour: who works on what, for which project, and who leads whom. A team
 // is made (or changed) in one sheet: its name, its colour, its Mochis, and a lead if it wants one.
 
+/// Who speaks for a Mochi: in a team whose lead is on, the lead does. Its Mochis no longer write
+/// on their own (notch, iPhone, Telegram, WhatsApp): the lead's report tells what they did, and
+/// the lead answers for them. Without a lead, or with its lead off, each one speaks for itself.
+enum MochiVoice {
+    static func spokenFor(_ m: BrainMochi, among all: [BrainMochi]) -> Bool {
+        guard m.lead != true, let team = m.team, !team.isEmpty else { return false }
+        return all.contains { $0.lead == true && $0.team == team && $0.enabled }
+    }
+
+    /// "PR Triage · coucou": its name with its team, so a message says which project it's about.
+    static func name(_ m: BrainMochi) -> String {
+        guard let team = m.team, !team.isEmpty, !m.name.localizedCaseInsensitiveContains(team) else { return m.name }
+        return "\(m.name) · \(team)"
+    }
+}
+
 /// One team: its name, its lead, its Mochis.
 struct MochiTeamGroup: Identifiable {
     /// "" = the Mochis with no team
@@ -229,6 +245,7 @@ struct MochiLeadCard: View {
                             .font(.system(size: 11.5))
                             .foregroundColor(HubTheme.secondary)
                             .lineLimit(1)
+                        notifications
                         Toggle("", isOn: Binding(get: { lead.enabled }, set: setEnabled))
                             .toggleStyle(.switch)
                             .controlSize(.mini)
@@ -270,6 +287,38 @@ struct MochiLeadCard: View {
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.15), value: hover)
         .task(id: lead.last?.t) { report = Self.firstLine(of: lead.last?.status == "ok" ? lead.last?.file : nil) }
+    }
+
+    /// Where the team's report goes (the lead speaks for the team): each place on or off, the
+    /// Mochis keep working either way.
+    private var notifications: some View {
+        let quiet = lead.quiet ?? []
+        let silent = MochiChannelsField.channels.allSatisfy { quiet.contains($0.id) }
+        return Menu {
+            Text(String(localized: "hub.mochis.channels"))
+            ForEach(MochiChannelsField.channels, id: \.id) { c in
+                Button {
+                    setQuiet(c.id, !quiet.contains(c.id))
+                } label: {
+                    Label(c.title, systemImage: quiet.contains(c.id) ? c.symbol : "checkmark")
+                }
+            }
+        } label: {
+            Image(systemName: silent ? "bell.slash" : "bell")
+                .font(.system(size: 12))
+                .foregroundColor(silent ? HubTheme.muted : HubTheme.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(String(localized: "hub.teams.notifications-help"))
+    }
+
+    private func setQuiet(_ channel: String, _ quiet: Bool) {
+        Task {
+            _ = try? await BrainRunner.shared.run(["mochi", "quiet", lead.id, channel, quiet ? "on" : "off", "--json"])
+            changed()
+        }
     }
 
     /// When it runs, how many it leads, how many are on, what waits for you.

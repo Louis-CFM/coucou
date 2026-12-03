@@ -482,6 +482,8 @@ describe("team leads", () => {
     saveMochi(config, { name: "Dort", instructions: "x", team: "Coucou", enabled: false });
     saveMochi(config, { name: "Ailleurs", instructions: "x", team: "Site", enabled: true });
     const lead = addPreset(config, "team-lead", { team: "Coucou" });
+    const { appendRun } = await import("../src/mochis.js");
+    appendRun(config, "dort", { t: new Date().toISOString(), trigger: "schedule", status: "error", ms: 0, error: "GitHub HTTP 502" });
     let leadPrompt = "";
     const llm = (p: string) => {
       leadPrompt = p;
@@ -507,6 +509,7 @@ describe("team leads", () => {
     expect(r.output).toContain("Décide pour #12");
     expect(r.output).toContain("Reviewer : 1 en attente de ton clic");
     expect(r.output).toContain("Éteints, je ne peux pas les envoyer : Dort.");
+    expect(r.output).toContain("## Ce qui a coincé\n- Dort : GitHub HTTP 502");
     expect(readRuns(config, "reviewer").at(-1)?.trigger).toBe("team");
   });
 

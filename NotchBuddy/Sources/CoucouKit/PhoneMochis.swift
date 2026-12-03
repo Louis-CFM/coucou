@@ -44,6 +44,14 @@ struct PhoneMochi: Codable, Equatable, Identifiable, Sendable {
     var quiet: [String]? = nil
     /// Asleep until then (it still runs on a tap)
     var pausedUntil: Date? = nil
+    /// Its team (a project), and whether it leads it; absent before 0.15
+    var team: String? = nil
+    var lead: Bool? = nil
+    /// Its team's lead is on and speaks for it: no notification and no pill of its own (the lead
+    /// tells what it did and answers for it)
+    var spokenFor: Bool? = nil
+    /// Its reports go to Telegram or WhatsApp: the iPhone doesn't ring for them too
+    var inChats: Bool? = nil
 }
 
 /// The team lead's plan for a mission sent from the iPhone, then how it went.
