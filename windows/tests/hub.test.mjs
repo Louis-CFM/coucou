@@ -38,8 +38,10 @@ window.addEventListener = () => {};
 
 const { h } = await import("../src/views/dom.ts");
 const { onLanguageChange, setLanguage, t } = await import("../src/i18n/i18n.ts");
-const { FLOW_PAGES, NOTCH_PAGES, startHub } = await import("../src/hub/shell.ts");
-const pages = [...FLOW_PAGES, ...NOTCH_PAGES];
+const { FLOW_PAGES, MEMORY_PAGES, NOTCH_PAGES, startHub } = await import("../src/hub/shell.ts");
+const pages = [...FLOW_PAGES, ...MEMORY_PAGES, ...NOTCH_PAGES];
+// The first Notch page (General), after Flow and Memory in the sidebar.
+const GENERAL = FLOW_PAGES.length + MEMORY_PAGES.length;
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 beforeEach(() => {
@@ -69,7 +71,7 @@ test("language redraw relabels sidebar nodes and preserves selection and navigat
     const logo = root.find(".hub-brand")[0].find("CANVAS")[0];
     const labels = buttons.map((button) => button.find("SPAN")[0]);
     const groups = root.find(".hub-group");
-    buttons[FLOW_PAGES.length].fire("click");
+    buttons[GENERAL].fire("click");
     await settle();
     assert.equal(hub.current(), "general");
     assert.equal(root.find("H1")[0].textContent, "General");
@@ -82,11 +84,12 @@ test("language redraw relabels sidebar nodes and preserves selection and navigat
       assert.deepEqual(buttons.map((button) => button.find("SPAN")[0]), labels);
       assert.deepEqual(buttons.map((button) => button.textContent), pages.map((page) => page.title()));
       assert.equal(groups[0].textContent, "Flow");
-      assert.equal(groups[1].textContent, t("Notch"));
+      assert.equal(groups[1].textContent, t("Memory"));
+      assert.equal(groups[2].textContent, t("Notch"));
       assert.equal(root.find(".hub-status")[0].textContent, t("Dictation is off"));
       assert.equal(root.find(".hub-brand")[0].find("CANVAS")[0], logo);
       assert.equal(hub.current(), "general");
-      assert.deepEqual(buttons.filter((button) => button.classList.contains("on")), [buttons[FLOW_PAGES.length]]);
+      assert.deepEqual(buttons.filter((button) => button.classList.contains("on")), [buttons[GENERAL]]);
       assert.equal(root.find("H1")[0].textContent, t("General"));
       assert.equal(document.documentElement.dataset.dir, language === "ar" ? "rtl" : "ltr");
     }
@@ -127,7 +130,8 @@ test("the sidebar uses the selected language on its first render", async () => {
   const { root, off, buttons } = await openHub();
   try {
     assert.deepEqual(buttons.map((button) => button.textContent), pages.map((page) => page.title()));
-    assert.equal(root.find(".hub-group")[1].textContent, t("Notch"));
+    assert.equal(root.find(".hub-group")[1].textContent, t("Memory"));
+    assert.equal(root.find(".hub-group")[2].textContent, t("Notch"));
     assert.equal(root.find(".hub-status")[0].textContent, t("Dictation is off"));
   } finally {
     off();

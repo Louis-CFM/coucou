@@ -15,7 +15,8 @@ import { searchSettings, type SettingsSearchHit } from "./search";
 export type PageId =
   | "dictation" | "notes" | "insights" | "dictionary" | "snippets" | "styles" | "flowsettings"
   | "general" | "pills" | "agents" | "chat" | "voice" | "integrations" | "phone" | "shortcuts"
-  | "mailOverview" | "mailRules" | "mailBanned" | "mailVIP";
+  | "mailOverview" | "mailRules" | "mailBanned" | "mailVIP"
+  | "memorySearch" | "memoryGraph" | "memoryRecurrences" | "memoryUsage" | "memorySources";
 
 interface PageDef {
   id: PageId;
@@ -54,7 +55,16 @@ export const MAIL_PAGES: PageDef[] = [
   { id: "mailVIP", icon: "star", title: () => t("VIP") },
 ];
 
-const ALL = [...FLOW_PAGES, ...NOTCH_PAGES, ...MAIL_PAGES];
+/** Memory: your Claude conversations, indexed on this computer by coucou-brain. */
+export const MEMORY_PAGES: PageDef[] = [
+  { id: "memorySearch", icon: "search", title: () => t("Search") },
+  { id: "memoryGraph", icon: "graph", title: () => t("Graph") },
+  { id: "memoryRecurrences", icon: "repeat", title: () => t("Patterns") },
+  { id: "memoryUsage", icon: "chart", title: () => t("Usage") },
+  { id: "memorySources", icon: "archive", title: () => t("Sources") },
+];
+
+const ALL = [...FLOW_PAGES, ...MEMORY_PAGES, ...NOTCH_PAGES, ...MAIL_PAGES];
 
 /** What a page gets to draw itself and reach the rest of the window. */
 export interface HubContext {
@@ -242,6 +252,7 @@ export async function startHub(root: HTMLElement, opts: HubOptions) {
     return heading;
   };
   group("Flow", FLOW_PAGES);
+  const memoryGroup = group(t("Memory"), MEMORY_PAGES);
   const notchGroup = group(t("Notch"), NOTCH_PAGES);
   if (status.platform === "windows") group("Mail", MAIL_PAGES);
 
@@ -338,6 +349,7 @@ export async function startHub(root: HTMLElement, opts: HubOptions) {
         if (label) label.textContent = p.title();
       }
       notchGroup.textContent = t("Notch");
+      memoryGroup.textContent = t("Memory");
       drawStatus();
       void show(current);
     },

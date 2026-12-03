@@ -8,7 +8,10 @@ const out = path.join(__dirname, "..", "dist", "node-path");
 // `npm install` in the repo runs this before any build: nothing to pin yet
 if (!fs.existsSync(path.dirname(out))) process.exit(0);
 try {
-  require("better-sqlite3");
+  // `require` alone only loads the JS wrapper: the native module is loaded by the first Database,
+  // so open one (in memory) to be sure this Node can really read the index.
+  const Database = require("better-sqlite3");
+  new Database(":memory:").close();
   fs.writeFileSync(out, process.execPath + "\n");
   console.log(`brain: Node pinned for the app → ${process.execPath}`);
 } catch (e) {

@@ -11,7 +11,9 @@
  */
 import Database from "better-sqlite3";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import matter from "gray-matter";
 import { expandHome } from "./utils.js";
 import type { BrainConfig } from "./config.js";
@@ -442,18 +444,18 @@ export function renderSearchResult(r: SearchResult): string {
 
 /** Write ~/.claude/brain-hooks.json with paths hooks need to run without subprocess. */
 export function writeHooksConfig(config: BrainConfig): void {
-  const claudeDir = process.env.CLAUDE_CONFIG_DIR ??
-    (process.env.HOME ? `${process.env.HOME}/.claude` : null);
-  if (!claudeDir) return;
+  // os.homedir(), not $HOME: Windows has no HOME outside a Unix-like shell
+  const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
 
   const hooksConfig = {
     brainPath: expandHome(config.brainPath),
     ftsDbPath: ftsDbPath(config),
-    hooksDir: new URL("../../hooks", import.meta.url).pathname,
+    // dist/fts.js → <package>/hooks (fileURLToPath: a real path on Windows too, "C:\…", not "/C:/…")
+    hooksDir: fileURLToPath(new URL("../hooks", import.meta.url)),
     updatedAt: new Date().toISOString(),
   };
 
-  const configPath = `${claudeDir}/brain-hooks.json`;
+  const configPath = path.join(claudeDir, "brain-hooks.json");
   try {
     fs.writeFileSync(configPath, JSON.stringify(hooksConfig, null, 2), "utf8");
   } catch {

@@ -66,8 +66,10 @@ function writeSession(
 }
 
 /** Encode an absolute path to a Claude project directory name (inverse of decodeClaudeProjectPath). */
+// As Claude Code names its project folders: every character but letters and digits becomes "-"
+// ("/tmp/x" → "-tmp-x", "C:\Users\x" → "C--Users-x")
 function encodeProjectPath(absPath: string): string {
-  return "-" + absPath.slice(1).replace(/\//g, "-");
+  return absPath.replace(/[^a-zA-Z0-9]/g, "-");
 }
 
 // ── 1. Secret masking ─────────────────────────────────────────────────────────
