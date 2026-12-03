@@ -137,6 +137,7 @@ export async function cloudKey(config: BrainConfig, deps: ClientDeps = {}, key =
 export function cloudReady(m: Mochi, fr = true): string | null {
   if (m.on === "after") return fr ? "ce Mochi suit un autre Mochi : la chaîne tourne sur ton Mac" : "this Mochi follows another one: the chain runs on your Mac";
   if (m.on === "pr-queue") return fr ? "PR Triage lit toute la file des PR avec gh : il tourne sur ton Mac" : "PR Triage reads the whole PR queue with gh: it runs on your Mac";
+  if (m.lead) return fr ? "un chef d'équipe envoie les Mochis de ton Mac : il tourne sur ton Mac" : "a Team Lead sends the Mochis on your Mac: it runs on your Mac";
   if (m.kind === "mail") return fr ? "ce Mochi répond à tes mails : Mail est sur ton Mac" : "this Mochi answers your mails: Mail is on your Mac";
   if (m.kind === "watch") return m.urls.length ? null : (fr ? "donne-lui d'abord ses adresses" : "give it its addresses first");
   if (!m.repo) return m.kind === "brief"

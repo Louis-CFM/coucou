@@ -640,6 +640,9 @@ final class TelegramLink {
                 continue
             }
             guard last.status != "skipped", reports != .recap else { continue }
+            // sent by its team's lead: the lead's report tells it, only what waits for a tap comes on its own
+            if last.trigger == "team", !(m.waiting ?? []).contains(where: { $0.t == last.t }),
+               list.mochis.contains(where: { $0.lead == true && $0.team == m.team }) { continue }
             for channel in channels(for: m) {
                 await MochiChatRoute.$channel.withValue(channel) { await report(last, of: m) }
             }

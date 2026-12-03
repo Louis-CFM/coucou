@@ -115,6 +115,8 @@ struct BrainMochi: Decodable, Identifiable {
     let running: Bool
     /// Its team on the Mochis page; empty or nil = none
     var team: String? = nil
+    /// Leads its team: looks at the team's work, sends the right Mochis, writes one report
+    var lead: Bool? = nil
     /// Keeps a notebook of what it learns from its runs
     var learns: Bool? = nil
     /// The services it may read (github, stripe…)
@@ -191,6 +193,9 @@ struct HubMochisTeamPage: View {
     @State private var category = "all"
     @State private var query = ""
     @State private var importing = false
+    /// The team sheet: a new team (nil) or the one changed
+    @State private var teamSheet: TeamSheetRef?
+    struct TeamSheetRef: Identifiable { let editing: String?; var id: String { editing ?? "" } }
 
 
     private var pinned: [String] { pinnedRaw.split(separator: ",").map(String.init) }
@@ -212,6 +217,14 @@ struct HubMochisTeamPage: View {
                     Label(String(localized: "hub.mochis.import"), systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(HubButtonStyle())
+                if !(list?.mochis.isEmpty ?? true) {
+                    Button {
+                        teamSheet = TeamSheetRef(editing: nil)
+                    } label: {
+                        Label(String(localized: "hub.teams.new"), systemImage: "person.3")
+                    }
+                    .buttonStyle(HubButtonStyle())
+                }
                 Button {
                     creating = true
                 } label: {
@@ -228,7 +241,10 @@ struct HubMochisTeamPage: View {
                 }
                 if !list.mochis.isEmpty {
                     MochiTeamBar(mochis: list.mochis, layout: layout)
-                    MochiTeamLead(mochis: list.mochis) { Task { await load() } }
+                    // once a team has its lead, missions go through it (in its card)
+                    if !list.mochis.contains(where: { $0.lead == true }) {
+                        MochiTeamLead(mochis: list.mochis) { Task { await load() } }
+                    }
                     HStack(spacing: 12) {
                         MochiCategoryPills(categories: MochiCategories.team(list.mochis), selection: $category)
                         if list.mochis.count > 3 { MochiSearchField(query: $query) }
@@ -282,6 +298,12 @@ struct HubMochisTeamPage: View {
                            close: { opened = nil })
             }
         }
+        .sheet(item: $teamSheet) { ref in
+            MochiTeamSheet(mochis: list?.mochis ?? [], editing: ref.editing) { changed in
+                teamSheet = nil
+                if changed { Task { await load() } }
+            }
+        }
         .sheet(isPresented: $importing) {
             MochiImportSheet { added in
                 importing = false
@@ -323,32 +345,90 @@ struct HubMochisTeamPage: View {
         }.map(\.element)
     }
 
-    /// The Mochis, the pinned ones first, in the layout picked above them: no sections, the
-    /// pills above pick a category.
+    /// The Mochis, the pinned ones first, in the layout picked above them. As tiles or the list,
+    /// by team (all of them, or one team's pill): each team under its title, its lead on top.
     @ViewBuilder
     private func team(_ mochis: [BrainMochi]) -> some View {
         let pins = pinned
         let all = mochis.filter { pins.contains($0.id) } + mochis.filter { !pins.contains($0.id) }
+        let groups = query.trimmingCharacters(in: .whitespaces).isEmpty && (category == "all" || category.hasPrefix("team:"))
+            ? MochiTeamGroup.groups(all) : []
         switch layout.wrappedValue {
         case .day:
             MochiDayView(mochis: all) { opened = MochiRef(id: $0.id) }
         case .board:
             MochiBoardView(mochis: all, busy: running) { opened = MochiRef(id: $0.id) }
-        case .list:
+        case .list, .tiles:
+            if groups.isEmpty {
+                flat(all)
+            } else {
+                ForEach(groups) { g in
+                    MochiTeamSection(group: g, busy: running,
+                                     open: { opened = MochiRef(id: $0.id) },
+                                     run: { run($0) },
+                                     setEnabled: { setEnabled($0, $1) },
+                                     edit: { teamSheet = TeamSheetRef(editing: g.team) },
+                                     addLead: { addLead(g.team) },
+                                     ungroup: { ungroup(g.team) },
+                                     changed: { Task { await load() } }) { members in
+                        flat(members, showTeam: g.team.isEmpty, ledBy: g.lead?.name)
+                    }
+                    .transition(.opacity)
+                }
+            }
+        }
+    }
+
+    /// Mochis as tiles or as the list.
+    @ViewBuilder
+    private func flat(_ all: [BrainMochi], showTeam: Bool = true, ledBy: String? = nil) -> some View {
+        if layout.wrappedValue == .list {
             ForEach(all) { m in
                 mochiBlock(m).contextMenu { menu(m, in: all) }
                     .transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
-        case .tiles:
+        } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
                 ForEach(all) { m in
                     MochiTile(mochi: m, busy: running.contains(m.id) || m.running,
                               open: { opened = MochiRef(id: m.id) },
-                              setEnabled: { setEnabled(m, $0) })
+                              setEnabled: { setEnabled(m, $0) },
+                              showTeam: showTeam, ledBy: ledBy)
                         .contextMenu { menu(m, in: all) }
                         .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
             }
+        }
+    }
+
+    /// A lead for a team, at its usual time, off like any new Mochi.
+    private func addLead(_ team: String) {
+        notice = nil
+        Task {
+            struct Reply: Decodable { let id: String?; let error: String? }
+            let r = try? await BrainRunner.shared.run(["team", "lead", team, "--json"], as: Reply.self)
+            if let e = r?.error { notice = e } else if r?.id == nil { notice = String(localized: "hub.mochis.create-old-brain") }
+            await load()
+        }
+    }
+
+    /// The team's Mochis leave it (they stay, without a team; its lead is turned off).
+    private func ungroup(_ team: String) {
+        teamChange(["team", "set", "", "--ids", "", "--was", team, "--json"])
+    }
+
+    /// One Mochi to another team, or out of its team ("").
+    private func moveToTeam(_ m: BrainMochi, _ team: String) {
+        teamChange(["team", "set", team, "--add", m.id, "--json"])
+    }
+
+    private func teamChange(_ args: [String]) {
+        notice = nil
+        Task {
+            struct Reply: Decodable { let ok: Bool?; let error: String? }
+            let r = try? await BrainRunner.shared.run(args, as: Reply.self)
+            if let e = r?.error { notice = e } else if r?.ok != true { notice = String(localized: "hub.mochis.create-old-brain") }
+            await load()
         }
     }
 
@@ -360,6 +440,17 @@ struct HubMochisTeamPage: View {
                 .disabled(running.contains(m.id) || m.running || m.runsToday >= m.budget)
         }
         Button(pinned.contains(m.id) ? String(localized: "hub.mochis.unpin") : String(localized: "hub.mochis.pin")) { togglePin(m) }
+        Menu(String(localized: "hub.teams.move")) {
+            ForEach(MochiTeams.names.filter { $0 != m.team }, id: \.self) { t in
+                Button(t) { moveToTeam(m, t) }
+            }
+            if !(m.team ?? "").isEmpty {
+                Divider()
+                Button(String(localized: "hub.teams.none")) { moveToTeam(m, "") }
+            }
+            Divider()
+            Button(String(localized: "hub.teams.new-ellipsis")) { teamSheet = TeamSheetRef(editing: nil) }
+        }
         if group.count > 1 {
             Button(String(localized: "hub.mochis.move-up")) { move(m, by: -1, in: group) }
                 .disabled(group.first?.id == m.id)
