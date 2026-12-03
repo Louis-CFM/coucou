@@ -42,6 +42,26 @@ import {
 export type MochiLevel = "lire" | "brouillon" | "demander" | "autonome";
 export const MOCHI_LEVELS: MochiLevel[] = ["lire", "brouillon", "demander", "autonome"];
 export type MochiAccess = "subscription" | "api";
+export const MOCHI_TONES = ["dry", "fun", "warm"];
+export const MOCHI_LENGTHS = ["short", "long"];
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English", fr: "French", de: "German", es: "Spanish", pt: "Portuguese", "pt-BR": "Brazilian Portuguese",
+  it: "Italian", nl: "Dutch", id: "Indonesian", tr: "Turkish", ru: "Russian", ar: "Arabic", hi: "Hindi", bn: "Bengali",
+  th: "Thai", ja: "Japanese", ko: "Korean", zh: "Chinese", "zh-Hans": "Simplified Chinese", "zh-Hant": "Traditional Chinese",
+};
+
+/** A Mochi's instructions, with how it should write (its tone, its length, its language) when set. */
+export function withStyle(m: Pick<Mochi, "instructions" | "tone" | "length" | "lang">, fr: boolean): string {
+  const lines: string[] = [];
+  if (m.tone === "dry") lines.push(fr ? "Ton : sec et direct, sans formule de politesse." : "Tone: dry and direct, no pleasantries.");
+  if (m.tone === "fun") lines.push(fr ? "Ton : léger, avec une touche d'humour, sans en faire trop." : "Tone: light, with a touch of humour, without overdoing it.");
+  if (m.tone === "warm") lines.push(fr ? "Ton : chaleureux et encourageant." : "Tone: warm and encouraging.");
+  if (m.length === "short") lines.push(fr ? "Longueur : court, l'essentiel en quelques lignes." : "Length: short, the essentials in a few lines.");
+  if (m.length === "long") lines.push(fr ? "Longueur : détaillé, explique ce qui compte." : "Length: detailed, explain what matters.");
+  if (m.lang) lines.push(`Write in ${LANGUAGE_NAMES[m.lang] ?? m.lang}.`);
+  return lines.length ? `${m.instructions}\n\n## Style\n${lines.join("\n")}` : m.instructions;
+}
 
 export interface Mochi {
   id: string;
@@ -73,6 +93,11 @@ export interface Mochi {
   enabled: boolean;
   /** Runs in Coucou Cloud (`brain cloud sync`): the Mac no longer watches GitHub for it. */
   cloud: boolean;
+  /** How it writes: its tone ("dry", "fun", "warm"; empty = plain), its length ("short", "long"),
+   *  its language (a code like "en"; empty = Coucou's language) */
+  tone: string;
+  length: string;
+  lang: string;
   instructions: string;
   file: string;
 }
@@ -245,6 +270,9 @@ function readMochi(file: string): Mochi | null {
       access: data.access === "api" ? "api" : "subscription",
       enabled: data.enabled === true,
       cloud: data.cloud === true,
+      tone: MOCHI_TONES.includes(String(data.tone)) ? String(data.tone) : "",
+      length: MOCHI_LENGTHS.includes(String(data.length)) ? String(data.length) : "",
+      lang: /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(String(data.lang ?? "")) ? String(data.lang) : "",
       instructions: content.trim(),
       file,
     };
@@ -310,6 +338,9 @@ export interface MochiInput {
   access?: MochiAccess;
   enabled?: boolean;
   cloud?: boolean;
+  tone?: string;
+  length?: string;
+  lang?: string;
 }
 
 /** What a Mochi of this kind may be: a mail Mochi only drafts; only a repo Mochi can be autonomous. */
@@ -354,6 +385,12 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
     enabled: input.enabled ?? old?.enabled ?? false,
   };
   if (input.cloud ?? old?.cloud) fm.cloud = true;
+  const tone = input.tone ?? old?.tone ?? "";
+  if (MOCHI_TONES.includes(tone)) fm.tone = tone;
+  const length = input.length ?? old?.length ?? "";
+  if (MOCHI_LENGTHS.includes(length)) fm.length = length;
+  const lang = (input.lang ?? old?.lang ?? "").trim();
+  if (/^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(lang)) fm.lang = lang;
   if (kind === "mail") fm.mail = (input.mail ?? old?.mail ?? "vip").trim() || "vip";
   const presetId = input.preset ?? old?.preset;
   if (presetId) fm.preset = presetId;
@@ -607,7 +644,7 @@ export function buildPrompt(config: BrainConfig, m: Mochi, since: Date, now: Dat
       "<!-- coucou-brain-internal -->",
       `Aujourd'hui : ${localDay(now)}.`,
       "# Ce que tu dois faire",
-      m.instructions,
+      withStyle(m, french(config)),
       "# Le mail et ma mémoire",
       mailContext(config, mail),
     ].join("\n\n");
@@ -616,7 +653,7 @@ export function buildPrompt(config: BrainConfig, m: Mochi, since: Date, now: Dat
     "<!-- coucou-brain-internal -->",
     `Aujourd'hui : ${localDay(now)}. Période couverte : depuis ${since.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
     "# Ce que tu dois faire",
-    m.instructions,
+    withStyle(m, french(config)),
     ...(m.repo ? [`# Les commits de ${path.basename(m.repo)} depuis`, maskSecrets(commitsSince(m.repo, since)).text] : []),
     "# Ma mémoire",
     briefContext(config, since, now),
@@ -693,7 +730,7 @@ export type RepoRunner = (m: Mochi, item: WorkItem, stamp: string) => { summary:
 
 export function repoRunner(config: BrainConfig, sh?: Sh): RepoRunner {
   return (m, item, stamp) => runInRepo({
-    config, id: m.id, name: m.name, repo: m.repo!, instructions: m.instructions, tools: m.tools, model: m.model,
+    config, id: m.id, name: m.name, repo: m.repo!, instructions: withStyle(m, french(config)), tools: m.tools, model: m.model,
     item, stamp, system: repoSystemPrompt(config), env: modelEnv(m), sh,
   });
 }
@@ -1199,7 +1236,8 @@ export function tryMochi(config: BrainConfig, input: MochiInput, opts: {
     id, name: input.name.trim() || "Mochi", kind, repo, on: input.on ?? "schedule", label: input.label ?? "mochi",
     tools: "read", urls: [], mail: "vip", color: input.color ?? "#22D3EE", outfit: input.outfit ?? "none",
     schedule: input.schedule ?? "manual", level: "lire", budget: 1, model: input.model ?? "sonnet",
-    access: input.access ?? "subscription", enabled: false, cloud: false, instructions, file: "",
+    access: input.access ?? "subscription", enabled: false, cloud: false,
+    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", instructions, file: "",
   };
   const t0 = Date.now();
   try {

@@ -256,3 +256,18 @@ describe("a Mochi from a sentence, and a dry run", () => {
     expect(st.today[0]).toMatchObject({ status: "ok", trigger: "manual" });
   });
 });
+
+describe("a Mochi's personality", () => {
+  it("keeps its tone, length and language, and writes them into its prompt", async () => {
+    const { saveMochi, buildPrompt, withStyle } = await import("../src/mochis.js");
+    const m = saveMochi(config, { name: "Point", instructions: "Écris le point.", tone: "dry", length: "short", lang: "en" });
+    expect(m).toMatchObject({ tone: "dry", length: "short", lang: "en" });
+    const p = buildPrompt(config, m, at("2026-12-01T00:00:00"), at("2026-12-02T00:00:00"));
+    expect(p).toContain("Ton : sec et direct");
+    expect(p).toContain("Write in English.");
+    // an unknown tone is left out; cleared values stay cleared
+    const again = saveMochi(config, { id: m.id, name: "Point", instructions: "Écris le point.", tone: "loud", length: "", lang: "" });
+    expect(again).toMatchObject({ tone: "", length: "", lang: "" });
+    expect(withStyle(again, true)).toBe("Écris le point.");
+  });
+});
