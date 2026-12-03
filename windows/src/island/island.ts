@@ -57,6 +57,9 @@ const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
 
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
 
+/** Width the compact island gains for the plan pill next to the clock. */
+const COMPACT_PLAN_ROOM = 64;
+
 export class Island {
   readonly fsm = new IslandStateMachine();
   /** Mochi on the desktop: his life cycle and the drag out of the island. */
@@ -858,6 +861,11 @@ export class Island {
       return { w: this.closedW, h: CLOSED_H, r: 10 };
     }
     let { w, h } = islandSize(State.mode, State.view, State.chatHistory.length);
+    // The clock and the plan pill side by side need more room than the compact
+    // island has: it widens by the pill, or the pill sits on the time.
+    if (State.mode === "compact" && State.settings.showClock && claudeCompactPillVisible()) {
+      w += COMPACT_PLAN_ROOM;
+    }
     if (State.mode === "expanded" && State.view === "question" && State.pendingApproval?.questions) {
       h = QUESTION_PICKER_H;
     }
@@ -1537,6 +1545,10 @@ export class Island {
       this.compactPlan.style.setProperty("--plan", color);
       this.compactPlanLabel.textContent = pct != null ? `${Math.round(pct)}%` : "—";
     }
+    // The clock ends where the plan pill starts.
+    this.clockEl.style.right = showPlan
+      ? `${parseFloat(this.compactPlan.style.right) + this.compactPlan.offsetWidth + 8}px`
+      : "";
 
     this.updateClock();
 
