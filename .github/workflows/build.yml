@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # A pull request that only changes Android, Windows, Linux, the relay or docs doesn't build the Mac:
+    # this job builds and tests NotchBuddy/ (Mac and iPhone) with scripts/ and tests/, ~30 min on macOS. A push to main still always builds it.
+    paths:
+      - 'NotchBuddy/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
 
 jobs:
   build:
@@ -71,6 +78,9 @@ jobs:
 
       - name: Test the work streak (Mochi sleepy after long work, fresh after a break)
         run: bash scripts/test-work-streak.sh
+
+      - name: Test Mochi's room (where Mochi stands, the weather, the streak plant)
+        run: bash scripts/test-mochi-room.sh
 
       - name: Test Notetaker transcript (speakers, echo, summary, Markdown)
         run: bash scripts/test-notetaker.sh
@@ -161,6 +171,9 @@ jobs:
       - name: Test the Android link (pairing, framing, admission, approvals, certificate)
         run: bash scripts/test-android-link.sh
 
+      - name: Test the Botan link (screen, fields, button decisions)
+        run: bash scripts/test-botan-link.sh
+
       - name: Diff engine tests
         run: bash scripts/test-diff-engine.sh
 
@@ -178,6 +191,12 @@ jobs:
 
       - name: Claude settings file tests
         run: bash scripts/test-claude-settings.sh
+
+      - name: Test memory settings protection
+        run: bash scripts/test-memory-settings.sh
+
+      - name: Find brain in nvm
+        run: bash scripts/test-nvm-brain.sh
 
       - name: Turn end policy tests
         run: bash scripts/test-turn-end-policy.sh

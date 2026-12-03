@@ -120,7 +120,31 @@ enum IslandAutoCloseTests {
         hoveredPetit.mouseLeft()
         try await waitForHidden(hoveredPetit)
 
-        print("Island auto-close: 12 cases passed")
+        // An alert that opens the island (a finished session) folds after the configured
+        // delay even when the pointer never comes near the notch (#1250).
+        let alerted = IslandStateMachine()
+        alerted.homeToPetitDelay = 0.05
+        alerted.openedExternally(autoClose: true)
+        precondition(alerted.state == .home)
+        try await waitForCompact(alerted)
+
+        // An approval waiting for an answer keeps an alert-opened island open.
+        let alertedHeld = IslandStateMachine()
+        alertedHeld.homeToPetitDelay = 0.05
+        alertedHeld.isHeldOpen = { true }
+        alertedHeld.openedExternally(autoClose: true)
+        try await Task.sleep(for: .milliseconds(200))
+        precondition(alertedHeld.state == .home)
+
+        // Opened by a shortcut or a card being filled in (no autoClose): stays open
+        // until the pointer leaves, as before.
+        let openedByShortcut = IslandStateMachine()
+        openedByShortcut.homeToPetitDelay = 0.05
+        openedByShortcut.openedExternally()
+        try await Task.sleep(for: .milliseconds(200))
+        precondition(openedByShortcut.state == .home)
+
+        print("Island auto-close: 15 cases passed")
     }
 
     @MainActor

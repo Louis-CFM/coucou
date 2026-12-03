@@ -309,12 +309,17 @@ internal fun bunnyEars(ctx: Ctx2D, h: Head) {
 enum class Outfit(val id: String) {
     NONE("none"), PARTY_HAT("partyHat"), BEANIE("beanie"), CROWN("crown"), SUNGLASSES("sunglasses"),
     ROUND_GLASSES("roundGlasses"), BOW("bow"), SCARF("scarf"), WITCH_HAT("witchHat"), PUMPKIN("pumpkin"),
-    SANTA_HAT("santaHat"), BUNNY_EARS("bunnyEars");
+    SANTA_HAT("santaHat"), BUNNY_EARS("bunnyEars"),
+    HEADLAMP("headlamp"), HARD_HAT("hardHat"), MONOCLE("monocle"), KNIGHT_HELM("knightHelm"), DEERSTALKER("deerstalker"),
+    CAPTAIN_HAT("captainHat"), HEADSET("headset"), AVIATOR("aviator"), GARDEN_HAT("gardenHat");
 }
 
 /** Glasses, bow, scarf and pumpkin are on the face: behind the head once it has turned away. */
-internal val ON_FACE = setOf(Outfit.SUNGLASSES, Outfit.ROUND_GLASSES, Outfit.BOW, Outfit.SCARF, Outfit.PUMPKIN)
-internal val HATS = setOf(Outfit.BEANIE, Outfit.SANTA_HAT, Outfit.PARTY_HAT, Outfit.CROWN, Outfit.WITCH_HAT)
+internal val ON_FACE = setOf(Outfit.SUNGLASSES, Outfit.ROUND_GLASSES, Outfit.BOW, Outfit.SCARF, Outfit.PUMPKIN, Outfit.MONOCLE)
+internal val HATS = setOf(
+    Outfit.BEANIE, Outfit.SANTA_HAT, Outfit.PARTY_HAT, Outfit.CROWN, Outfit.WITCH_HAT,
+    Outfit.HEADLAMP, Outfit.HARD_HAT, Outfit.KNIGHT_HELM, Outfit.DEERSTALKER, Outfit.CAPTAIN_HAT, Outfit.HEADSET, Outfit.AVIATOR, Outfit.GARDEN_HAT,
+)
 
 /** [presence] 0 = gone, 1 = fully on (animated by the engine); [morph] is Mochi's mailbox morph: outfits fade as he turns into a box. */
 data class OutfitState(val presence: Double, val morph: Double)
