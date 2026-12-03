@@ -328,6 +328,16 @@ export function setEnabled(config: BrainConfig, id: string, on: boolean): boolea
   return true;
 }
 
+/** A lead turned on wakes its whole team (each can be turned off again on its own): the ids
+ *  turned on with it. */
+export function enableTeamOf(config: BrainConfig, id: string): string[] {
+  const m = loadMochi(config, id);
+  if (!m?.lead || !m.team) return [];
+  const woken = loadMochis(config).filter(x => x.team === m.team && x.id !== m.id && !x.lead && !x.enabled);
+  for (const x of woken) setEnabled(config, x.id, true);
+  return woken.map(x => x.id);
+}
+
 /** Hand a Mochi to Coucou Cloud, or take it back: only the `cloud` line changes. */
 export function setCloud(config: BrainConfig, id: string, on: boolean): boolean {
   const m = loadMochi(config, id);
@@ -510,7 +520,7 @@ export function setMochiTime(config: BrainConfig, id: string, hhmm: string): Moc
 
 /** Puts Mochis in a team. `ids`: exactly these (the others leave it); `add`: these too; `was`: the
  *  team's old name (renamed). A lead left without a team is turned off: it has no one to lead. */
-export function setTeam(config: BrainConfig, name: string, opts: { ids?: string[]; add?: string[]; was?: string }): { members: string[] } {
+export function setTeam(config: BrainConfig, name: string, opts: { ids?: string[]; add?: string[]; was?: string; color?: string }): { members: string[] } {
   const team = name.trim().slice(0, 30);
   const was = (opts.was ?? "").trim();
   const all = loadMochis(config);
@@ -529,6 +539,9 @@ export function setTeam(config: BrainConfig, name: string, opts: { ids?: string[
     if (next === m.team) continue;
     updateMochi(config, m.id, { team: next, ...(m.lead && !next ? { enabled: false } : {}) });
   }
+  // the team's colour is its lead's
+  const lead = team && /^#[0-9a-f]{6}$/i.test(opts.color ?? "") ? loadMochis(config).find(m => m.lead && m.team === team) : undefined;
+  if (lead && lead.color.toLowerCase() !== opts.color!.toLowerCase()) updateMochi(config, lead.id, { color: opts.color });
   return { members: loadMochis(config).filter(m => team && m.team === team).map(m => m.id) };
 }
 
@@ -1247,7 +1260,7 @@ export function presetTeam(presetId: string, fr: boolean): string {
 
 /** Add a ready-made Mochi (off): an ordinary Mochi file the user can read and change. A Team Lead
  *  is added for a team: it takes the team's name, and its schedule if one is given. */
-export function addPreset(config: BrainConfig, presetId: string, opts: { repo?: string; urls?: string[] | string; team?: string; schedule?: string } = {}): Mochi {
+export function addPreset(config: BrainConfig, presetId: string, opts: { repo?: string; urls?: string[] | string; team?: string; schedule?: string; color?: string } = {}): Mochi {
   const p = findPreset(presetId);
   if (!p) throw new Error(french(config) ? `Mochi prêt à l'emploi inconnu : ${presetId}` : `unknown ready-made Mochi: ${presetId}`);
   const fr = french(config);
@@ -1260,7 +1273,9 @@ export function addPreset(config: BrainConfig, presetId: string, opts: { repo?: 
       instructions: fr ? p.instructions.fr : p.instructions.en,
       team, lead: true, kind: "brief", preset: p.id, on: "schedule",
       schedule: opts.schedule && parseSchedule(opts.schedule) ? opts.schedule : p.schedule,
-      color: p.color, outfit: p.outfit, budget: p.budget, model: p.model, level: "lire", enabled: false,
+      // the team's colour, as the user picked it
+      color: /^#[0-9a-f]{6}$/i.test(opts.color ?? "") ? opts.color : p.color,
+      outfit: p.outfit, budget: p.budget, model: p.model, level: "lire", enabled: false,
     });
   }
   return saveMochi(config, {
