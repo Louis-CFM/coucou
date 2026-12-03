@@ -1637,6 +1637,21 @@
    "ko": "내 대화 분석",
    "ja": "会話を分析"
   },
+  "And you, who wandered all the way here: thank you for exploring every corner, and for using Coucou. You're part of the crew too.": {
+   "zh-Hans": "还有一路逛到这里的你：谢谢你探索每一个角落，也谢谢你使用 Coucou。你也是船员的一员。",
+   "hi": "और आप, जो घूमते-घूमते यहाँ तक आ पहुँचे: हर कोना छानने और Coucou इस्तेमाल करने के लिए शुक्रिया। आप भी इस क्रू का हिस्सा हैं।",
+   "es": "Y tú, que has curioseado hasta aquí: gracias por explorar cada rincón y por usar Coucou. Tú también eres parte de la tripulación.",
+   "ar": "وأنت، يا من تجوّلت حتى هنا: شكرًا لاستكشافك كل زاوية، ولاستخدامك Coucou. أنت أيضًا جزء من الطاقم.",
+   "fr": "Et toi, qui t'es baladé jusqu'ici : merci de fouiller dans chaque recoin, et merci d'utiliser Coucou. Tu fais partie de l'équipage, toi aussi.",
+   "bn": "আর তুমি, যে ঘুরতে ঘুরতে এখানে চলে এসেছ: প্রতিটা কোণ ঘুরে দেখার জন্য আর Coucou ব্যবহার করার জন্য ধন্যবাদ। তুমিও এই ক্রুর একজন।",
+   "pt-BR": "E você, que passeou até aqui: obrigado por explorar cada cantinho e por usar o Coucou. Você também faz parte da tripulação.",
+   "ru": "И тебе, кто добрался сюда: спасибо, что заглядываешь в каждый уголок и пользуешься Coucou. Ты тоже часть команды.",
+   "id": "Dan kamu, yang sudah menjelajah sampai ke sini: terima kasih sudah menelusuri setiap sudut, dan sudah memakai Coucou. Kamu juga bagian dari kru.",
+   "de": "Und du, der du bis hierher gestöbert hast: Danke, dass du jede Ecke erkundest und Coucou benutzt. Du gehörst auch zur Crew.",
+   "tr": "Ve buraya kadar gezinen sen: her köşeyi keşfettiğin ve Coucou'yu kullandığın için teşekkürler. Sen de ekibin bir parçasısın.",
+   "ko": "그리고 여기까지 둘러보러 온 당신, 구석구석 살펴봐 주고 Coucou를 써 줘서 고마워요. 당신도 크루의 일원이에요.",
+   "ja": "そして、ここまでたどり着いたあなたへ。隅々まで探検してくれて、Coucou を使ってくれてありがとう。あなたもクルーの一員です。"
+  },
   "Android phone": {
    "zh-Hans": "Android 手机",
    "hi": "Android फ़ोन",
@@ -2341,6 +2356,21 @@
    "tr": "Geri",
    "ko": "뒤로",
    "ja": "戻る"
+  },
+  "Back to Coucou": {
+   "zh-Hans": "返回 Coucou",
+   "hi": "Coucou पर वापस जाएँ",
+   "es": "Volver a Coucou",
+   "ar": "العودة إلى Coucou",
+   "fr": "Retour à Coucou",
+   "bn": "Coucou-তে ফিরে যাও",
+   "pt-BR": "Voltar ao Coucou",
+   "ru": "Вернуться в Coucou",
+   "id": "Kembali ke Coucou",
+   "de": "Zurück zu Coucou",
+   "tr": "Coucou'ya dön",
+   "ko": "Coucou로 돌아가기",
+   "ja": "Coucou に戻る"
   },
   "Banned words": {
    "zh-Hans": "屏蔽词",
@@ -6677,6 +6707,21 @@
    "ko": "매주 금요일, 내 저장소에서 죽은 코드를 찾아 줘",
    "ja": "毎週金曜、リポジトリの使われていないコードを探して"
   },
+  "Every Mochi jumping around here belongs to someone who built Coucou: a fix, a feature, a translation, a commit at 3 a.m. Coucou is what it is today because of each one of you. Thank you, from the bottom of my heart.": {
+   "zh-Hans": "这里每一个蹦来蹦去的 Mochi，都属于一位打造了 Coucou 的人：一次修复、一个功能、一段翻译、一次凌晨三点的提交。Coucou 能有今天，靠的是你们每一个人。发自内心地感谢。",
+   "hi": "यहाँ उछल रहा हर Mochi किसी ऐसे इंसान का है जिसने Coucou बनाया: एक फ़िक्स, एक फ़ीचर, एक अनुवाद, रात 3 बजे का एक commit। Coucou आज जो है, आप सब की वजह से है। दिल से शुक्रिया।",
+   "es": "Cada Mochi que salta por aquí pertenece a alguien que construyó Coucou: un arreglo, una función, una traducción, un commit a las 3 de la madrugada. Coucou es lo que es hoy gracias a cada uno de vosotros. Gracias, de todo corazón.",
+   "ar": "كل Mochi يقفز هنا يعود لشخص ساهم في بناء Coucou: إصلاح، ميزة، ترجمة، commit في الثالثة فجرًا. Coucou هو ما هو عليه اليوم بفضل كل واحد منكم. شكرًا من أعماق قلبي.",
+   "fr": "Chaque Mochi qui saute ici appartient à quelqu'un qui a construit Coucou : un fix, une fonctionnalité, une traduction, un commit à 3 h du matin. Coucou est ce qu'il est aujourd'hui grâce à chacun de vous. Merci, du fond du cœur.",
+   "bn": "এখানে লাফিয়ে বেড়ানো প্রতিটা Mochi এমন কারও, যে Coucou বানিয়েছে: একটা ফিক্স, একটা ফিচার, একটা অনুবাদ, রাত ৩টার একটা commit। Coucou আজ যা, তা তোমাদের প্রত্যেকের জন্যই। মন থেকে ধন্যবাদ।",
+   "pt-BR": "Cada Mochi pulando por aqui pertence a alguém que construiu o Coucou: uma correção, uma funcionalidade, uma tradução, um commit às 3 da manhã. O Coucou é o que é hoje graças a cada um de vocês. Obrigado, do fundo do coração.",
+   "ru": "Каждый Мочи, который здесь прыгает, принадлежит тому, кто строил Coucou: фикс, функция, перевод, коммит в 3 часа ночи. Coucou стал таким, какой он есть, благодаря каждому из вас. Спасибо от всего сердца.",
+   "id": "Setiap Mochi yang melompat di sini milik seseorang yang membangun Coucou: sebuah perbaikan, fitur, terjemahan, commit jam 3 pagi. Coucou menjadi seperti sekarang berkat kalian semua. Terima kasih, dari lubuk hatiku.",
+   "de": "Jeder Mochi, der hier herumspringt, gehört jemandem, der Coucou mitgebaut hat: ein Fix, ein Feature, eine Übersetzung, ein Commit um 3 Uhr morgens. Coucou ist heute, was es ist, dank jedem Einzelnen von euch. Danke, von ganzem Herzen.",
+   "tr": "Burada zıplayan her Mochi, Coucou'yu inşa eden birine ait: bir düzeltme, bir özellik, bir çeviri, gece 3'te atılmış bir commit. Coucou bugün ne ise her biriniz sayesinde. Kalbimin derinliklerinden teşekkürler.",
+   "ko": "여기서 뛰어다니는 Mochi는 모두 Coucou를 만든 누군가의 것이에요. 버그 수정, 기능, 번역, 새벽 3시의 커밋까지. 지금의 Coucou는 여러분 한 명 한 명 덕분이에요. 진심으로 고마워요.",
+   "ja": "ここで跳ね回っている Mochi は、みんな Coucou を作ってくれた誰かのもの。修正、機能、翻訳、深夜3時のコミット。今の Coucou があるのは、ひとりひとりのおかげです。心からありがとう。"
+  },
   "Every Monday, recap what moved in my projects": {
    "zh-Hans": "每周一，总结我的项目有哪些变化",
    "hi": "हर सोमवार, मेरे प्रोजेक्ट्स में क्या बदला उसका सार दो",
@@ -6736,21 +6781,6 @@
    "tr": "Her {0} {1}'de",
    "ko": "매주 {0} {1}",
    "ja": "毎週{0} {1}"
-  },
-  "Everyone who built Coucou, one commit at a time. Thank you.": {
-   "zh-Hans": "一个提交接一个提交，打造了 Coucou 的每一个人。谢谢。",
-   "hi": "वे सब जिन्होंने Coucou को एक-एक commit से बनाया। धन्यवाद।",
-   "es": "Todas las personas que construyeron Coucou, commit a commit. Gracias.",
-   "ar": "كل من بنى Coucou، commit بعد commit. شكرًا.",
-   "fr": "Tous ceux qui ont construit Coucou, un commit après l'autre. Merci.",
-   "bn": "যারা একটার পর একটা commit দিয়ে Coucou বানিয়েছে, সবাইকে ধন্যবাদ।",
-   "pt-BR": "Todo mundo que construiu o Coucou, um commit de cada vez. Obrigado.",
-   "ru": "Все, кто построил Coucou, коммит за коммитом. Спасибо.",
-   "id": "Semua yang membangun Coucou, satu commit demi satu commit. Terima kasih.",
-   "de": "Alle, die Coucou gebaut haben, Commit für Commit. Danke.",
-   "tr": "Coucou'yu commit commit inşa eden herkes. Teşekkürler.",
-   "ko": "커밋 하나하나로 Coucou를 만든 모든 분께. 고마워요.",
-   "ja": "コミットひとつずつ Coucou を作ってくれたみんなへ。ありがとう。"
   },
   "Everything on your Mac (notch, agents, Flow, Memory, Mochis)": {
    "zh-Hans": "Mac 上的一切（刘海、代理、Flow、记忆、Mochi）",
@@ -19817,6 +19847,21 @@
    "ko": "본문",
    "ja": "本文"
   },
+  "Thanks for being here": {
+   "zh-Hans": "谢谢你在这里",
+   "hi": "यहाँ होने के लिए शुक्रिया",
+   "es": "Gracias por estar aquí",
+   "ar": "شكرًا لوجودك هنا",
+   "fr": "Merci d'être là",
+   "bn": "এখানে থাকার জন্য ধন্যবাদ",
+   "pt-BR": "Obrigado por estar aqui",
+   "ru": "Спасибо, что ты здесь",
+   "id": "Terima kasih sudah di sini",
+   "de": "Danke, dass du da bist",
+   "tr": "Burada olduğun için teşekkürler",
+   "ko": "여기 있어 줘서 고마워요",
+   "ja": "ここにいてくれてありがとう"
+  },
   "That didn't work. You can hire it later in Coucou › Mochis.": {
    "zh-Hans": "没成功。你可以稍后在 Coucou › Mochis 里雇用。",
    "hi": "नहीं हो पाया। बाद में Coucou › Mochis में रख सकते हो।",
@@ -23654,8 +23699,23 @@
    "id": "Kamu",
    "de": "Du",
    "tr": "Sen",
-   "ko": "나",
+   "ko": "당신",
    "ja": "あなた"
+  },
+  "You found the secret page": {
+   "zh-Hans": "你发现了秘密页面",
+   "hi": "आपने गुप्त पेज ढूँढ लिया",
+   "es": "Encontraste la página secreta",
+   "ar": "لقد وجدت الصفحة السرية",
+   "fr": "Tu as trouvé la page secrète",
+   "bn": "তুমি গোপন পাতাটা খুঁজে পেয়েছ",
+   "pt-BR": "Você achou a página secreta",
+   "ru": "Ты нашёл секретную страницу",
+   "id": "Kamu menemukan halaman rahasia",
+   "de": "Du hast die geheime Seite gefunden",
+   "tr": "Gizli sayfayı buldun",
+   "ko": "비밀 페이지를 찾았어요",
+   "ja": "秘密のページを見つけたね"
   },
   "You have {0}": {
    "zh-Hans": "当前版本 {0}",
