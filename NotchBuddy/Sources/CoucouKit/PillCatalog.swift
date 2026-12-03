@@ -118,6 +118,10 @@ enum PillCatalog {
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
         .init(id: "integration_calcom",  name: "Cal.com",     color: "#C9956A",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
+        // The Mac's own calendars through EventKit: local, no key, no network. GitHub build
+        // only for now (the App Store build would need the sandbox calendar entitlement).
+        .init(id: "integration_applecalendar", name: "Apple Calendar", color: "#FF3B30",
+              category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         .init(id: "integration_stripe",  name: "Stripe",      color: "#0570DE",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
         .init(id: "integration_music",   name: "Apple Music", color: "#FA2D48",

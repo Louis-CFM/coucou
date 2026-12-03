@@ -329,6 +329,8 @@ struct OverviewView: View {
             NSWorkspace.shared.open(URL(string: "https://notion.so")!)
         case "integration_calcom":
             NSWorkspace.shared.open(URL(string: "https://app.cal.com/bookings")!)
+        case "integration_applecalendar":
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
         case "agent_cursor":
             #if !APPSTORE
             if let url = NSWorkspace.shared.urlForApplication(
@@ -2109,6 +2111,7 @@ struct IntegrationCardView: View {
         case "integration_stripe":  return KeychainStore.shared.get("stripe-api-key") != nil
         case "integration_notion":  return KeychainStore.shared.get("notion-api-key") != nil
         case "integration_calcom":  return KeychainStore.shared.get("calcom-api-key") != nil
+        case "integration_applecalendar": return AppleCalendarPoller.isAuthorized
         default: return false
         }
     }
@@ -2125,6 +2128,7 @@ struct IntegrationCardView: View {
         case "integration_stripe":  return URL(string: "https://dashboard.stripe.com/payments")
         case "integration_notion":  return URL(string: "https://notion.so")
         case "integration_calcom":  return URL(string: "https://app.cal.com/bookings")
+        case "integration_applecalendar": return URL(fileURLWithPath: "/System/Applications/Calendar.app")
         default: return nil
         }
     }
@@ -2170,6 +2174,11 @@ struct IntegrationCardView: View {
     // Cal.com: show calendar as soon as first poll completes
     private var calcomHasData: Bool {
         task.id == "integration_calcom" && appState.calcomLoaded
+    }
+
+    // Apple Calendar: same calendar card once access is granted and events are read
+    private var appleCalendarHasData: Bool {
+        task.id == AppleCalendarPoller.pillId && appState.appleCalendarLoaded
     }
 
     // Notion: show pages as soon as first poll completes
@@ -2224,6 +2233,7 @@ struct IntegrationCardView: View {
         if PillCatalog.definition(for: task.id)?.comingSoon == true { return Color(hex: "#6B7079") }
         let svcErr = task.id == "integration_stripe" ? appState.stripeError
                    : task.id == "integration_calcom"  ? appState.calcomError
+                   : task.id == AppleCalendarPoller.pillId ? appState.appleCalendarError
                    : nil
         if svcErr != nil { return Color(hex: "#F4505E") }
         return isConfigured ? Color(hex: "#22C55E") : Color(hex: "#F4505E")
@@ -2246,6 +2256,7 @@ struct IntegrationCardView: View {
         if PillCatalog.definition(for: task.id)?.comingSoon == true { return String(localized: "Coming soon") }
         let svcErr = task.id == "integration_stripe" ? appState.stripeError
                    : task.id == "integration_calcom"  ? appState.calcomError
+                   : task.id == AppleCalendarPoller.pillId ? appState.appleCalendarError
                    : nil
         if let err = svcErr { return err }
         // Pills driven by hooks, never by a key: the idle card reports whether the
@@ -2282,6 +2293,10 @@ struct IntegrationCardView: View {
             return String(localized: "Connected · loading…")
         } else {
             if isHooks { return String(localized: "Hooks not installed") }
+            if task.id == AppleCalendarPoller.pillId {
+                return AppleCalendarPoller.isDenied ? String(localized: "Calendar access not allowed")
+                                                    : String(localized: "Calendar access needed")
+            }
             if isAI {
                 let provider = ChatProvider(pillID: task.id)!
                 return provider.isLocal ? String(localized: "Not connected") : String(localized: "Key not configured")
@@ -2339,6 +2354,9 @@ struct IntegrationCardView: View {
                 .transition(.opacity)
         } else if calcomHasData {
             CalcomCardView()
+                .transition(.opacity)
+        } else if appleCalendarHasData {
+            AppleCalendarCardView()
                 .transition(.opacity)
         } else if notionHasData {
             NotionCardView()
@@ -2559,8 +2577,22 @@ struct IntegrationCardView: View {
                             .foregroundColor(Color(hex: "#C9956A").opacity(0.85))
                             .buttonStyle(.plain)
                     }
+                    if task.id == AppleCalendarPoller.pillId {
+                        Button(isConfigured ? String(localized: "Refresh")
+                               : AppleCalendarPoller.isDenied ? String(localized: "Open Privacy Settings…")
+                               : String(localized: "Allow access")) {
+                            Task { @MainActor in
+                                if AppleCalendarPoller.isAuthorized { AppleCalendarPoller.shared.pollNow() }
+                                else { AppleCalendarPoller.shared.requestAccess() }
+                            }
+                        }
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(Color(hex: "#FF3B30").opacity(0.85))
+                        .buttonStyle(.plain)
+                    }
                     // Settings button: shown when not configured, except cursor/codex and music
                     if !isConfigured
+                       && task.id != AppleCalendarPoller.pillId
                        && task.pill != "agent_cursor"
                        && task.pill != "agent_codex"
                        && task.id != "integration_music"
