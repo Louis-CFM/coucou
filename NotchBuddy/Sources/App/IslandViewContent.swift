@@ -329,6 +329,8 @@ struct OverviewView: View {
             NSWorkspace.shared.open(URL(string: "https://notion.so")!)
         case "integration_calcom":
             NSWorkspace.shared.open(URL(string: "https://app.cal.com/bookings")!)
+        case MachineVitals.systemPillId:
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
         case "agent_cursor":
             #if !APPSTORE
             if let url = NSWorkspace.shared.urlForApplication(
@@ -2095,6 +2097,8 @@ struct IntegrationCardView: View {
             return true  // public market data: no key, nothing to set up
         case "integration_coucoudoro":
             return true  // a local countdown: nothing to connect
+        case MachineVitals.systemPillId:
+            return true  // reads the Mac itself: nothing to connect
         case "integration_portfolio":
             return PortfolioSettings.hasAnyAccount
         case "ai_anthropic":  return KeychainStore.shared.get("anthropic-api-key") != nil || AppState.shared.subscriptionReady(.anthropic)
@@ -2351,6 +2355,9 @@ struct IntegrationCardView: View {
         } else if task.id == "integration_crypto" {
             // Its own card in every state (loading, no coins, prices).
             CryptoCardView()
+                .transition(.opacity)
+        } else if task.id == MachineVitals.systemPillId {
+            SystemCardView()
                 .transition(.opacity)
         } else if task.id == CoucoudoroController.pillId {
             CoucoudoroCardView()
