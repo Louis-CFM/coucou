@@ -30,6 +30,7 @@ import { usageReport } from "./usage.js";
 import { maskSecrets } from "./mask.js";
 import { searchFts } from "./fts.js";
 import { findPreset, PRESETS, type Preset, type PresetOn } from "./presets.js";
+import { triageRun } from "./triage.js";
 import {
   addUsage, applyProposal, checkUrls, commitsSince, discardProposal, GitHubError, UsageError, usageOf, markSeen, nextItem, readProposalStates, readSeen, runInRepo,
   setProposalState, watchReport, type Fetcher, type Proposal, type ProposalState, type RunUsage, type Sh, type WorkItem,
@@ -267,7 +268,7 @@ function readMochi(file: string): Mochi | null {
       kind: (["mail", "repo", "watch"] as const).find(k => k === data.kind) ?? "brief",
       preset: typeof data.preset === "string" ? data.preset : undefined,
       repo: typeof data.repo === "string" && data.repo.trim() ? expandHome(data.repo.trim()) : undefined,
-      on: (["manual", "issue-label", "ci-failed", "pr-opened", "issue-opened", "watch", "after"] as const).find(k => k === data.on)
+      on: (["manual", "issue-label", "ci-failed", "pr-opened", "issue-opened", "watch", "after", "pr-queue"] as const).find(k => k === data.on)
         ?? (data.kind === "watch" ? "watch" : "schedule"),
       after: typeof data.after === "string" && data.after.trim() ? data.after.trim() : undefined,
       label: String(data.label ?? "mochi"),
@@ -688,7 +689,7 @@ export function isRunning(config: BrainConfig, id: string, now = new Date(), min
 export function isDue(m: Mochi, runs: MochiRun[], now: Date): boolean {
   // a mail Mochi waits for its mails, Prod Watch looks every time, GitHub Mochis are polled
   if (!m.enabled || m.kind === "mail" || m.kind === "watch" || isSnoozed(m, now)) return false;
-  if (m.on !== "schedule" && !(m.on === "issue-label" && parseSchedule(m.schedule))) return false;
+  if (m.on !== "schedule" && m.on !== "pr-queue" && !(m.on === "issue-label" && parseSchedule(m.schedule))) return false;
   const s = parseSchedule(m.schedule);
   if (!s) return false;
   const slot = slotToday(s, now);
@@ -1032,7 +1033,13 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
     let output: string;
     let proposal: Proposal | null = null;
     let usage: RunUsage | undefined;
-    if (m.kind === "repo") {
+    if (m.kind === "repo" && m.on === "pr-queue") {
+      // PR Triage: the whole queue of open PRs, sorted, without a copy of the repository
+      const res = triageRun(config, m, opts.llm ?? claudeLLM(config), { sh: opts.sh, now });
+      output = res.output.trim();
+      proposal = res.proposal;
+      usage = res.usage;
+    } else if (m.kind === "repo") {
       const res = (opts.repoRun ?? repoRunner(config, opts.sh))(m, item!, stamp);
       output = res.summary.trim();
       proposal = res.proposal;
@@ -1056,7 +1063,8 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
     fs.writeFileSync(file, output + "\n", "utf8");
     // an autonomous Mochi does it now, with the user's own git and gh: no click to wait for
     let auto: MochiRun["auto"];
-    if (proposal && m.level === "autonome" && m.repo) {
+    // closing PRs always waits for the click, even for an autonomous Mochi
+    if (proposal && proposal.type !== "close" && m.level === "autonome" && m.repo) {
       try {
         const { url } = applyProposal(m.repo, proposal, opts.sh);
         auto = { state: "applied", ...(url ? { url } : {}) };
@@ -1191,7 +1199,7 @@ export function presetList(config: BrainConfig): PresetInfo[] {
 export function presetTeam(presetId: string, fr: boolean): string {
   const team: Record<string, [string, string]> = {
     "night-shift": ["Code", "Code"], "ci-fixer": ["Code", "Code"], "issue-triage": ["Code", "Code"],
-    "pr-reviewer": ["Qualité", "Quality"], "deps-security": ["Qualité", "Quality"],
+    "pr-reviewer": ["Qualité", "Quality"], "deps-security": ["Qualité", "Quality"], "pr-triage": ["Qualité", "Quality"],
     "release-prep": ["Release", "Release"], "ship-log": ["Release", "Release"],
     "prod-watch": ["Veille", "Watch"], "memory-gardener": ["Mémoire", "Memory"],
   };

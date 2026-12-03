@@ -34,11 +34,17 @@ struct BrainMochiItem: Decodable, Equatable {
 
 /// What a repo Mochi made and that waits for a click: open the draft PR, post the review, post the reply.
 struct BrainMochiProposal: Decodable, Equatable {
-    /// "pr", "review" or "issue-comment"
+    /// "pr", "review", "issue-comment" or "close" (PR Triage: PRs to close, each with its comment)
     let type: String
     let title: String?
     let pr: Int?
     let issue: Int?
+    var prs: [ClosePR]? = nil
+
+    struct ClosePR: Decodable, Equatable {
+        let number: Int
+        let title: String
+    }
 }
 
 struct BrainMochiRun: Decodable, Identifiable {
@@ -469,6 +475,7 @@ struct HubMochisTeamPage: View {
         switch w.proposal.type {
         case "pr":     return String(format: String(localized: "hub.mochis.proposal-pr %@"), w.proposal.title ?? w.item?.title ?? "")
         case "review": return String(format: String(localized: "hub.mochis.proposal-review %lld"), w.proposal.pr ?? 0)
+        case "close":  return String(format: String(localized: "hub.mochis.proposal-close %lld"), w.proposal.prs?.count ?? 0)
         default:       return String(format: String(localized: "hub.mochis.proposal-reply %lld"), w.proposal.issue ?? 0)
         }
     }
@@ -477,6 +484,7 @@ struct HubMochisTeamPage: View {
         switch type {
         case "pr":     return String(localized: "mochi.proposal.open-pr")
         case "review": return String(localized: "mochi.proposal.post-review")
+        case "close":  return String(localized: "mochi.proposal.close-prs")
         default:       return String(localized: "mochi.proposal.post-reply")
         }
     }
