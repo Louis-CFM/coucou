@@ -9,6 +9,7 @@ import { N_, labels, t } from "../i18n/i18n";
 export const OUTFIT_SELECTIONS = [
   "auto", "none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses",
   "bow", "scarf", "witchHat", "pumpkin", "santaHat", "bunnyEars",
+  "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
 ] as const;
 
 /** What can be stored in the preferences. The raw values are the Mac's, keep them stable. */
@@ -36,6 +37,15 @@ export const OUTFIT_KEYS: Record<OutfitSelection, string> = {
   pumpkin: N_("Pumpkin"),
   santaHat: N_("Santa hat"),
   bunnyEars: N_("Bunny ears"),
+  headlamp: N_("Headlamp"),
+  hardHat: N_("Hard hat"),
+  monocle: N_("Monocle"),
+  knightHelm: N_("Knight helm"),
+  deerstalker: N_("Deerstalker"),
+  captainHat: N_("Captain hat"),
+  headset: N_("Headset"),
+  aviator: N_("Aviator cap"),
+  gardenHat: N_("Straw hat"),
 };
 
 /** In the current language: every read goes through `t()`. */

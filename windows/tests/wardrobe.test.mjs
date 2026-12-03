@@ -88,6 +88,7 @@ test("the stored values are the Mac's, in the wardrobe's order", () => {
   assert.deepEqual([...OUTFIT_SELECTIONS], [
     "auto", "none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses",
     "bow", "scarf", "witchHat", "pumpkin", "santaHat", "bunnyEars",
+    "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
   ]);
   for (const sel of OUTFIT_SELECTIONS) assert.ok(OUTFIT_LABELS[sel], `${sel} has a label`);
 });

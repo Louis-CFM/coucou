@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">호박</string>
     <string name="outfit_santaHat">산타 모자</string>
     <string name="outfit_bunnyEars">토끼 귀</string>
+    <string name="outfit_headlamp">헤드램프</string>
+    <string name="outfit_hardHat">안전모</string>
+    <string name="outfit_monocle">외알 안경</string>
+    <string name="outfit_knightHelm">기사 투구</string>
+    <string name="outfit_deerstalker">탐정 모자</string>
+    <string name="outfit_captainHat">선장 모자</string>
+    <string name="outfit_headset">헤드셋</string>
+    <string name="outfit_aviator">비행 모자</string>
+    <string name="outfit_gardenHat">밀짚모자</string>
     <string name="files_heading">변경된 파일</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">새 파일</string>

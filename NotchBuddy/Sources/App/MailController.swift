@@ -1,6 +1,7 @@
 #if !APPSTORE
 import Foundation
 import AppKit
+import ApplicationServices
 import Combine
 
 // MARK: - Mail message
@@ -112,7 +113,10 @@ final class MailController: ObservableObject {
     /// The Mail section's automatic sorting reads the inboxes too, pill on or off.
     private var autoSortOn: Bool { MailTriageStore.shared.settings.autoSort }
 
-    /// The automatic sorting was turned on or off.
+    /// A Mochi answers mails (Mochis › Team): the inboxes are read for it, pill on or off.
+    private var mochisListen: Bool { MochiCenter.shared.listensToMail }
+
+    /// The automatic sorting, or a mail Mochi, was turned on or off.
     func triageSettingsChanged() { updatePolling() }
 
     private init() {
@@ -165,7 +169,7 @@ final class MailController: ObservableObject {
     }
 
     private func updatePolling() {
-        if (isPillActive || autoSortOn) && isMailRunning {
+        if (isPillActive || autoSortOn || mochisListen) && isMailRunning {
             if timer == nil {
                 let t = Timer(timeInterval: 60, repeats: true) { _ in
                     MainActor.assumeIsolated { MailController.shared.refresh() }
@@ -200,12 +204,12 @@ final class MailController: ObservableObject {
 
     /// Reads the unread count and the latest messages of every inbox.
     func refresh() {
-        guard isPillActive || autoSortOn, Self.mailRunning(), !fetching else { return }
+        guard isPillActive || autoSortOn || mochisListen, Self.mailRunning(), !fetching else { return }
         isMailRunning = true
         fetching = true
         lastFetch = Date()
         // The sorting looks a little further than the card, so a burst of mail is not missed.
-        let perInbox = max(shownCount, autoSortOn ? 30 : 0)
+        let perInbox = max(shownCount, autoSortOn || mochisListen ? 30 : 0)
         Task {
             let result = await runAppleScript(Self.listScript(perInbox: perInbox))
             fetching = false
@@ -218,6 +222,7 @@ final class MailController: ObservableObject {
                 loaded = true
             }
             await triage(parsed.messages)
+            MochiCenter.shared.mailArrived(parsed.messages)
         }
     }
 
@@ -371,7 +376,7 @@ final class MailController: ObservableObject {
     }
 
     /// The message's text, `limit` characters at most ("" when Mail can't give it).
-    private func readText(_ message: MailMessage, limit: Int) async -> String {
+    func readText(_ message: MailMessage, limit: Int) async -> String {
         let script = Self.messageScript(message, body: """
             set c to ""
             try
@@ -463,6 +468,41 @@ final class MailController: ObservableObject {
                 reply m with opening window
                 activate
                 """))
+        }
+    }
+
+    /// Opens Mail's reply window with a Mochi's draft above the quoted message, and puts the
+    /// draft on the clipboard too (if Mail doesn't take it, ⌘V does). Nothing is sent: the user
+    /// reads, changes and sends from Mail.
+    /// Opens Mail's reply to the message, with the draft in it. Mail ignores a content set by
+    /// AppleScript on a reply window, so the draft goes on the clipboard and is pasted (⌘V) once
+    /// the window is in front, the cursor being at the top of the body. Without the Accessibility
+    /// permission it stays on the clipboard. Never sent: sending is the user's click in Mail.
+    func replyWithDraft(_ message: MailMessage, draft: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(draft, forType: .string)
+        guard Self.mailRunning() else { openMail(); return }
+        Task {
+            await runAppleScript(Self.messageScript(message, body: """
+                set r to reply m with opening window
+                activate
+                """))
+            guard AXIsProcessTrusted() else { return }
+            // wait for Mail in front with its new window, then paste where the cursor is
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(150))
+                if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.bundleId { break }
+            }
+            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.bundleId else { return }
+            try? await Task.sleep(for: .milliseconds(450))
+            let source = CGEventSource(stateID: .combinedSessionState)
+            let key = FlowPaste.vKeyCode()
+            let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
+            let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
+            down?.flags = .maskCommand
+            up?.flags = .maskCommand
+            down?.post(tap: .cghidEventTap)
+            up?.post(tap: .cghidEventTap)
         }
     }
 

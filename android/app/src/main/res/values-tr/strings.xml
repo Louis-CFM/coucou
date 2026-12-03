@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Bal kabağı</string>
     <string name="outfit_santaHat">Noel Baba şapkası</string>
     <string name="outfit_bunnyEars">Tavşan kulakları</string>
+    <string name="outfit_headlamp">Kafa lambası</string>
+    <string name="outfit_hardHat">Baret</string>
+    <string name="outfit_monocle">Monokl</string>
+    <string name="outfit_knightHelm">Şövalye miğferi</string>
+    <string name="outfit_deerstalker">Dedektif şapkası</string>
+    <string name="outfit_captainHat">Kaptan şapkası</string>
+    <string name="outfit_headset">Kulaklık</string>
+    <string name="outfit_aviator">Pilot başlığı</string>
+    <string name="outfit_gardenHat">Hasır şapka</string>
     <string name="files_heading">Değişen dosyalar</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">Yeni dosya</string>

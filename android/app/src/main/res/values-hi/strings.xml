@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">कद्दू</string>
     <string name="outfit_santaHat">सांता टोपी</string>
     <string name="outfit_bunnyEars">खरगोश के कान</string>
+    <string name="outfit_headlamp">हेडलैंप</string>
+    <string name="outfit_hardHat">हार्ड हैट</string>
+    <string name="outfit_monocle">मोनोकल</string>
+    <string name="outfit_knightHelm">शूरवीर का टोप</string>
+    <string name="outfit_deerstalker">जासूसी टोपी</string>
+    <string name="outfit_captainHat">कप्तान की टोपी</string>
+    <string name="outfit_headset">हेडसेट</string>
+    <string name="outfit_aviator">पायलट टोपी</string>
+    <string name="outfit_gardenHat">पुआल की टोपी</string>
     <string name="files_heading">बदली हुई फ़ाइलें</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">नई फ़ाइल</string>

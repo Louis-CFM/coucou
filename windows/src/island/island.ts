@@ -43,6 +43,8 @@ const UPDATE_BLUE_RGB = hexToRGB(UPDATE_BLUE);
 const CLAUDE_DESKTOP_ID = "agent_claude-desktop";
 /** Extra canvas on each side of Mochi, for the witch hat's brim and the Santa hat's tip. */
 const BOT_SIDE = 24;
+/** The bot canvas's smallest bitmap (see drawBot): the biggest Mochi of the island. */
+const BOT_CANVAS_MIN = 120;
 /** Same margin as the Rust hit test (src-tauri/src/island.rs). */
 const HIT_MARGIN = 14;
 
@@ -56,6 +58,12 @@ const UPLOAD_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading"
 const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
 
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
+
+/** Width the compact island gains for the plan pill next to the clock. */
+const COMPACT_PLAN_ROOM = 64;
+
+/** Mochi in the compact island under GNOME's panel: small enough to show whole. */
+const COMPACT_BOT_D_PANEL = 13;
 
 export class Island {
   readonly fsm = new IslandStateMachine();
@@ -634,6 +642,11 @@ export class Island {
     void Bridge.focusWindow(true);
   }
 
+  /** No click comes with a keyboard shortcut, so the island takes the keyboard outright. */
+  grabKeyboard() {
+    void Bridge.grabKeyboard();
+  }
+
   /** The desktop shortcut needs a desktop Mochi: none on GNOME's Wayland. */
   canLeaveIsland(): boolean {
     return this.desktop.supported;
@@ -858,6 +871,11 @@ export class Island {
       return { w: this.closedW, h: CLOSED_H, r: 10 };
     }
     let { w, h } = islandSize(State.mode, State.view, State.chatHistory.length);
+    // The clock and the plan pill side by side need more room than the compact
+    // island has: it widens by the pill, or the pill sits on the time.
+    if (State.mode === "compact" && State.settings.showClock && claudeCompactPillVisible()) {
+      w += COMPACT_PLAN_ROOM;
+    }
     if (State.mode === "expanded" && State.view === "question" && State.pendingApproval?.questions) {
       h = QUESTION_PICKER_H;
     }
@@ -883,8 +901,12 @@ export class Island {
     const w = this.width.value;
     const hh = this.height.value;
     const r = this.radius.value;
+    // Open under GNOME's top panel: the island still hangs from the top edge,
+    // its content starts below the panel (which takes the clicks over it).
+    const inset = this.contentTop();
     this.islandEl.style.width = `${w}px`;
-    this.islandEl.style.height = `${hh}px`;
+    this.islandEl.style.height = `${hh + inset}px`;
+    this.islandEl.style.borderTop = inset > 0 ? `${inset}px solid #000` : "";
     this.islandEl.style.borderRadius = `0 0 ${r}px ${r}px`;
     this.islandEl.style.transform = `translateX(-50%)`;
     // These follow the island as it resizes, so they belong here rather than in
@@ -896,7 +918,7 @@ export class Island {
     this.uploadCanvas.el.style.left = `${(w - EXPANDED_W) / 2}px`;
 
     const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    const rect = { x: (viewportW - w) / 2, y: 0, w, h: hh };
+    const rect = { x: (viewportW - w) / 2, y: 0, w, h: hh + inset };
     const p = this.pushedRect;
     if (Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
       this.pushedRect = rect;
@@ -909,7 +931,19 @@ export class Island {
     const w = this.width.value;
     const hh = this.height.value;
     const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    return { x: (viewportW - w) / 2, y: 0, w, h: hh };
+    return { x: (viewportW - w) / 2, y: this.contentTop(), w, h: hh };
+  }
+
+  /** GNOME's top panel height (see setTopPanel). */
+  private topPanel = 0;
+
+  setTopPanel(px: number) {
+    this.topPanel = Number.isFinite(px) && px > 0 ? px : 0;
+  }
+
+  /** Where the island's content starts: below the panel only while open. */
+  private contentTop(): number {
+    return State.mode === "expanded" ? this.topPanel : 0;
   }
 
   // ── Window collapse (hidden → tiny wake strip, zero polling) ────────────────
@@ -1125,11 +1159,27 @@ export class Island {
     this.pointerInside = inside;
   }
 
+  /**
+   * The pointer anywhere on screen (Linux on X11). Once it is known, it is the
+   * only source: over GNOME's top panel the page hears no mouse events at all,
+   * and the pointer watch's "left" would close an island the pointer is still on.
+   */
+  onGlobalCursor(x: number, y: number) {
+    this.globalCursor = true;
+    this.followUntil = performance.now() + 600;
+    this.onCursor(x, y, true);
+  }
+
+  /** The cursor is known anywhere on screen: the closed Mochi follows it too. */
+  private globalCursor = false;
+  private followUntil = 0;
+
   /** Cursor in window-logical coordinates. */
-  onCursor(x: number, y: number) {
+  onCursor(x: number, y: number, global = false) {
+    if (!global && this.globalCursor) return;
     // WebKitGTK can deliver a mousemove after the pointer has left the layer
     // surface; trusting it re-enters the island and the auto-close never runs.
-    if (this.pointerInside === false) {
+    if (!global && this.pointerInside === false) {
       x = -10_000;
       y = -10_000;
     }
@@ -1146,7 +1196,7 @@ export class Island {
 
     const inIsland =
       x >= rect.x - HIT_MARGIN && x <= rect.x + rect.w + HIT_MARGIN &&
-      y >= rect.y - HIT_MARGIN && y <= rect.y + rect.h + HIT_MARGIN;
+      y >= -HIT_MARGIN && y <= rect.y + rect.h + HIT_MARGIN;
 
     // Recorded before the state machine hears of it: a transition it makes
     // right away (open on hover) reads where the pointer is, and must not see
@@ -1311,12 +1361,17 @@ export class Island {
       this.width.animating || this.height.animating || this.radius.animating;
     const botMoving = !this.botCx.settled || !this.botCy.settled || !this.botSize.settled;
     // Closed, only the folding — and Mochi reaching his place in the closed island.
+    // A cursor that just moved off the island (Linux on X11): a few frames more,
+    // so the eyes glide to it instead of jumping one frame per mouse move.
+    const following = nowMs < this.followUntil;
     const busy = State.mode === "hidden"
-      ? settling || (closedIsland(State.settings.closedIsland) === "mochi" &&
-        (botMoving || nowMs < this.closedAwakeUntil))
+      // Mochi always finishes shrinking: stopped half-way, whatever the closed
+      // island shows, he stayed big over the closed island.
+      ? settling || following || botMoving ||
+        (closedIsland(State.settings.closedIsland) === "mochi" && nowMs < this.closedAwakeUntil)
       : settling ||
         !this.botCx.settled || !this.botCy.settled || !this.botSize.settled ||
-        greetingActive || this.engine.busy || UploadSeq.isActive || viewAnimating;
+        greetingActive || this.engine.busy || UploadSeq.isActive || viewAnimating || following;
 
     if (busy) {
       requestAnimationFrame(this.frame);
@@ -1331,6 +1386,11 @@ export class Island {
     // The closed island with Mochi in it, as on a Mac without a notch.
     if (State.mode === "hidden" && closedIsland(State.settings.closedIsland) === "mochi") {
       p = { cx: this.width.value / 2, cy: this.height.value / 2, diameter: CLOSED_BOT_D, opacity: 1 };
+    }
+    // Under GNOME's panel there is no notch to hide the top of his head: sized
+    // for the Mac's notch, he showed cut flat at the screen edge. Whole here.
+    if (State.mode === "compact" && this.topPanel > 0) {
+      p = { ...p, diameter: COMPACT_BOT_D_PANEL };
     }
     this.botCx.target = p.cx;
     this.botCy.target = p.cy;
@@ -1364,18 +1424,27 @@ export class Island {
     const hCss = w + BOT_OVERHANG;
     const wCss = w + BOT_SIDE * 2;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    // Drawn at the current ratio, so a bitmap sized for another monitor's
-    // would show Mochi too big and cut, or too small.
-    if (this.canvasPx !== w || this.canvasDpr !== dpr) {
-      this.canvasPx = w;
+    // The bitmap only ever grows (to the biggest Mochi yet, at least
+    // BOT_CANVAS_MIN), and Mochi is drawn centred in it. Resized every frame of
+    // a shrink, WebKitGTK kept the bigger old bitmap on screen: a frozen second
+    // Mochi over the closed island. Also drawn at the current ratio, so a
+    // bitmap sized for another monitor's would show Mochi too big and cut.
+    if (w > this.canvasPx || this.canvasDpr !== dpr) {
+      this.canvasPx = Math.max(w, BOT_CANVAS_MIN, this.canvasDpr === dpr ? this.canvasPx : 0);
       this.canvasDpr = dpr;
-      this.botCanvas.width = Math.round(wCss * dpr);
-      this.botCanvas.height = Math.round(hCss * dpr);
-      this.botCanvas.style.width = `${wCss}px`;
-      this.botCanvas.style.height = `${hCss}px`;
+      const fw = this.canvasPx + BOT_SIDE * 2;
+      const fh = this.canvasPx + BOT_OVERHANG;
+      this.botCanvas.width = Math.round(fw * dpr);
+      this.botCanvas.height = Math.round(fh * dpr);
+      this.botCanvas.style.width = `${fw}px`;
+      this.botCanvas.style.height = `${fh}px`;
     }
-    this.botCanvas.style.left = `${this.botCx.value - wCss / 2}px`;
-    this.botCanvas.style.top = `${this.botCy.value - BOT_OVERHANG / 2 - hCss / 2}px`;
+    const fw = this.canvasPx + BOT_SIDE * 2;
+    const fh = this.canvasPx + BOT_OVERHANG;
+    const ox = (fw - wCss) / 2;
+    const oy = (fh - hCss) / 2;
+    this.botCanvas.style.left = `${this.botCx.value - fw / 2}px`;
+    this.botCanvas.style.top = `${this.botCy.value - BOT_OVERHANG / 2 - fh / 2}px`;
 
     const ctx = this.botCanvas.getContext("2d");
     if (!ctx) return;
@@ -1430,7 +1499,7 @@ export class Island {
     // through it (a hat in a roll) piled up there into a coloured bar.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.botCanvas.width, this.botCanvas.height);
-    ctx.setTransform(dpr, 0, 0, dpr, BOT_SIDE * dpr, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, (ox + BOT_SIDE) * dpr, oy * dpr);
     ctx.save();
     this.engine.applyDance(ctx, w, hCss);
     this.engine.draw(ctx, w, hCss);
@@ -1440,15 +1509,15 @@ export class Island {
   /** BotCanvasView.lookX / lookY — tanh of the distance to the bot. */
   private lookX(): number {
     // In the closed island the cursor isn't followed: he looks around by himself.
-    if (State.mode === "hidden") return this.closedLook.x;
+    if (State.mode === "hidden" && !this.globalCursor) return this.closedLook.x;
     const rect = this.islandRect();
     const botScreenX = rect.x + this.botCx.value;
     return Math.tanh((State.mouse.x - botScreenX) / 260);
   }
 
   private lookY(): number {
-    if (State.mode === "hidden") return this.closedLook.y;
-    return -Math.tanh((State.mouse.y - this.botCy.value) / 200);
+    if (State.mode === "hidden" && !this.globalCursor) return this.closedLook.y;
+    return -Math.tanh((State.mouse.y - this.contentTop() - this.botCy.value) / 200);
   }
 
   private updateCountdown(nowMs: number) {
@@ -1535,6 +1604,10 @@ export class Island {
       this.compactPlan.style.setProperty("--plan", color);
       this.compactPlanLabel.textContent = pct != null ? `${Math.round(pct)}%` : "—";
     }
+    // The clock ends where the plan pill starts.
+    this.clockEl.style.right = showPlan
+      ? `${parseFloat(this.compactPlan.style.right) + this.compactPlan.offsetWidth + 8}px`
+      : "";
 
     this.updateClock();
 

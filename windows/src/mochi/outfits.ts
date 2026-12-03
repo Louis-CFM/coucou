@@ -938,6 +938,619 @@ function bunnyEars(ctx: Ctx, H: Head) {
   }
 }
 
+// ── The agents' outfits (the ready-made Mochis) ───────────────────────────────
+// One per ready-made Mochi: headlamp (Night Shift), hard hat (CI Fixer),
+// monocle (PR Reviewer), knight helm (Deps & Security), deerstalker (Issue
+// Triage), captain hat (Ship Log), headset (Prod Watch), aviator cap (Release
+// Prep), straw hat (Memory Gardener).
+
+/** The head above ring y, at scale s: a cap's dome. */
+function dome(ctx: Ctx, H: Head, y: number, s: number, fill: string | CanvasGradient) {
+  ctx.save();
+  ctx.clip(capClip(H, y, s));
+  ctx.fillStyle = fill;
+  ctx.fill(bodyOutline(H.rx * s, H.ry * s));
+  ctx.restore();
+}
+
+/** The band of the head between rings y0 < y1, at scale s. */
+function band(ctx: Ctx, H: Head, y0: number, y1: number, s: number, fill: string | CanvasGradient) {
+  ctx.save();
+  ctx.clip(capClip(H, y0, s));
+  ctx.clip(invert(capClip(H, y1, s), H), "evenodd");
+  ctx.fillStyle = fill;
+  ctx.fill(bodyOutline(H.rx * s, H.ry * s));
+  ctx.restore();
+}
+
+/** Shadow a cap casts on the head just under its edge. */
+function capShadow(ctx: Ctx, H: Head, body: Path2D, y: number, a = 0.12) {
+  ctx.save();
+  ctx.clip(body);
+  ctx.clip(capClip(H, y - 0.12, 1));
+  ctx.fillStyle = `rgba(30,30,50,${a})`;
+  fillAll(ctx, H);
+  ctx.restore();
+}
+
+/** A flat ring at height y from radius r0 to r1 (head units), longitudes −span…span. */
+function brimPath(H: Head, y: number, r0: number, r1: number, span: number, droop = 0): Path2D {
+  const n = 48;
+  const p = new Path2D();
+  for (let i = 0; i <= n; i++) {
+    const a = -span + (i / n) * 2 * span;
+    const d = droop * Math.pow(Math.abs(Math.sin(a)), 2);
+    const q = proj(H, [r1 * Math.sin(a), y - d, r1 * Math.cos(a)]);
+    i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y);
+  }
+  for (let i = n; i >= 0; i--) {
+    const a = -span + (i / n) * 2 * span;
+    const q = proj(H, [r0 * Math.sin(a), y, r0 * Math.cos(a)]);
+    p.lineTo(q.x, q.y);
+  }
+  p.closePath();
+  return p;
+}
+
+/** A gloss on the upper-right of a cap. */
+function capGloss(ctx: Ctx, H: Head, y: number, s: number, a = 0.35) {
+  ctx.save();
+  ctx.clip(capClip(H, y, s));
+  ctx.clip(bodyOutline(H.rx * s, H.ry * s));
+  ctx.fillStyle = rad(ctx, H.rx * 0.32, -H.ry * 0.9, 0, H.R * 0.55, [[0, `rgba(255,255,255,${a})`], [1, "rgba(255,255,255,0)"]]);
+  fillAll(ctx, H);
+  ctx.restore();
+}
+
+// ── Headlamp — Night Shift ────────────────────────────────────────────────────
+
+function headlamp(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
+  const s = 1.04;
+  const y0 = 0.5;
+  const y1 = 0.66;
+  capShadow(ctx, H, body, y0 + 0.08, 0.1);
+  band(ctx, H, y0, y1, s, lin(ctx, 0, -H.ry * 0.7, 0, -H.ry * 0.35, [[0, "#3A3F4B"], [1, "#22252D"]]));
+  if (!simple) {
+    // stitched edges of the strap
+    ctx.save();
+    ctx.setLineDash([H.R * 0.05, H.R * 0.05]);
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = H.R * 0.02;
+    for (const y of [y0 + 0.025, y1 - 0.025]) {
+      polyline(ctx, frontArc(H, y, s * 1.002));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const c = proj(H, surf((y0 + y1) / 2, 0, s * 1.06));
+  if (c.z < -0.05) return;
+  const sq = Math.max(0.35, Math.cos(H.yaw));
+  const w = H.R * 0.42;
+  const h = H.R * 0.3;
+  // the light it throws
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = rad(ctx, c.x, c.y, 0, H.R * 0.9, [[0, "rgba(255,226,140,0.55)"], [0.4, "rgba(255,210,110,0.18)"], [1, "rgba(255,200,90,0)"]]);
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, H.R * 0.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.scale(sq, 1);
+  roundRect(ctx, -w / 2, -h / 2, w, h, h * 0.35);
+  ctx.fillStyle = lin(ctx, 0, -h / 2, 0, h / 2, [[0, "#5A606C"], [1, "#2B2F37"]]);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, h * 0.36, 0, Math.PI * 2);
+  ctx.fillStyle = rad(ctx, -h * 0.08, -h * 0.1, 0, h * 0.4, [[0, "#FFFBE6"], [0.6, "#FFE08A"], [1, "#F5B83D"]]);
+  ctx.fill();
+  ctx.lineWidth = H.R * 0.035;
+  ctx.strokeStyle = "#BFC4CC";
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ── Hard hat — CI Fixer ───────────────────────────────────────────────────────
+
+function hardHat(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
+  const s = 1.09;
+  const y = 0.44;
+  capShadow(ctx, H, body, y + 0.04, 0.14);
+  // the brim, all round, wider at the front
+  const brimF = brimPath(H, y, 0.92, 1.3, 1.25, 0.06);
+  ctx.fillStyle = lin(ctx, 0, -H.ry * 0.5, 0, -H.ry * 0.2, [[0, "#F7C21B"], [1, "#D99A06"]]);
+  ctx.fill(brimF);
+  ctx.save();
+  ctx.clip(capClip(H, y, s, 4));
+  ctx.fillStyle = lin(ctx, H.rx * 0.6, -H.ry * 1.25, -H.rx * 0.7, -H.ry * 0.2, [[0, "#FFE15A"], [0.55, "#FFC21A"], [1, "#E39A00"]]);
+  ctx.beginPath();
+  ctx.ellipse(0, -H.ry * 0.06, H.rx * s, H.ry * s * 1.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  if (!simple) {
+    // the ridge down the middle
+    const ridge: P3[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const q = proj(H, surf(y + 0.06 + ((1.04 - y - 0.06) * i) / 20, 0, s * 1.01));
+      if (q.z > -0.1) ridge.push(q);
+    }
+    if (ridge.length > 1) {
+      polyline(ctx, ridge);
+      ctx.strokeStyle = "rgba(255,245,200,0.85)";
+      ctx.lineWidth = H.R * 0.11;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      polyline(ctx, ridge);
+      ctx.strokeStyle = "rgba(170,110,0,0.35)";
+      ctx.lineWidth = H.R * 0.03;
+      ctx.stroke();
+    }
+    // a green cross sticker on the side
+    const st = proj(H, surf(0.66, 0.62, s * 1.01));
+    if (st.z > 0.15) {
+      const k = H.R * 0.11;
+      ctx.save();
+      ctx.translate(st.x, st.y);
+      ctx.scale(Math.max(0.4, st.z), 1);
+      ctx.fillStyle = "#22C55E";
+      ctx.beginPath();
+      ctx.arc(0, 0, k * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(-k * 0.65, -k * 0.2, k * 1.3, k * 0.4);
+      ctx.fillRect(-k * 0.2, -k * 0.65, k * 0.4, k * 1.3);
+      ctx.restore();
+    }
+  }
+  capGloss(ctx, H, y, s, 0.4);
+}
+
+// ── Monocle — PR Reviewer ─────────────────────────────────────────────────────
+
+function monocle(ctx: Ctx, H: Head, body: Path2D) {
+  const e = eyeFrames(H)[1];
+  if (!e.visible) return;
+  const d = H.R * 0.62;
+  // the chain, down to the side
+  const sx = e.x + (d / 2) * e.fx * 0.7;
+  const sy = e.y + d * 0.35;
+  const ex = H.rx * 0.78;
+  const ey = H.ry * 0.62;
+  ctx.save();
+  ctx.clip(body);
+  ctx.setLineDash([H.R * 0.035, H.R * 0.03]);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#E7B53C";
+  ctx.lineWidth = H.R * 0.035;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.quadraticCurveTo(sx + H.rx * 0.05, ey + H.ry * 0.1, ex, ey);
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.scale(e.fx, e.fy);
+  ctx.beginPath();
+  ctx.arc(0, 0, d / 2, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(200,230,255,0.2)";
+  ctx.fill();
+  ctx.lineWidth = H.R * 0.075;
+  ctx.strokeStyle = lin(ctx, -d / 2, -d / 2, d / 2, d / 2, [[0, "#FFE7A0"], [0.5, "#E0A52A"], [1, "#9C6A08"]]);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, d / 2 - H.R * 0.04, Math.PI * 1.1, Math.PI * 1.5);
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.lineWidth = H.R * 0.03;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ── Knight helm — Deps & Security ─────────────────────────────────────────────
+
+function knightHelm(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
+  const s = 1.08;
+  const y = 0.36;
+  capShadow(ctx, H, body, y + 0.04, 0.16);
+  // plume, behind the crest
+  const top = proj(H, [0, 1.02 * s, -0.05]);
+  ctx.save();
+  ctx.translate(top.x, top.y);
+  ctx.rotate(-0.35 + H.physDx * 0.25);
+  const ph = H.R * 0.75;
+  for (let k = 0; k < 5; k++) {
+    const off = (k - 2) * H.R * 0.07;
+    ctx.beginPath();
+    ctx.moveTo(off * 0.3, 0);
+    ctx.bezierCurveTo(off - H.R * 0.2, -ph * 0.5, off + H.R * 0.1, -ph * 0.95, off + H.R * 0.35, -ph);
+    ctx.bezierCurveTo(off + H.R * 0.2, -ph * 0.6, off + H.R * 0.12, -ph * 0.3, off * 0.3 + H.R * 0.08, 0);
+    ctx.closePath();
+    ctx.fillStyle = k % 2 ? "#DC2626" : "#EF4444";
+    ctx.fill();
+  }
+  ctx.restore();
+  dome(ctx, H, y, s, lin(ctx, H.rx * 0.6, -H.ry * 1.2, -H.rx * 0.8, -H.ry * 0.1, [[0, "#F4F6FA"], [0.45, "#B9C0CC"], [1, "#6B7280"]]));
+  // brow band with rivets
+  band(ctx, H, y, y + 0.14, s * 1.02, lin(ctx, 0, -H.ry * 0.55, 0, -H.ry * 0.25, [[0, "#9AA3B2"], [1, "#5B6372"]]));
+  if (!simple) {
+    for (let k = -4; k <= 4; k++) {
+      const q = proj(H, surf(y + 0.07, k * 0.32, s * 1.03));
+      if (q.z < 0.1) continue;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, H.R * 0.035, 0, Math.PI * 2);
+      ctx.fillStyle = "#E9EDF3";
+      ctx.fill();
+    }
+  }
+  // nose guard
+  const n0 = proj(H, surf(y + 0.05, 0, s * 1.03));
+  const n1 = proj(H, surf(0.02, 0, 1.02));
+  if (n0.z > 0) {
+    ctx.beginPath();
+    ctx.moveTo(n0.x - H.R * 0.07, n0.y);
+    ctx.lineTo(n0.x + H.R * 0.07, n0.y);
+    ctx.lineTo(n1.x + H.R * 0.045, n1.y);
+    ctx.quadraticCurveTo(n1.x, n1.y + H.R * 0.06, n1.x - H.R * 0.045, n1.y);
+    ctx.closePath();
+    ctx.fillStyle = lin(ctx, n0.x - H.R * 0.07, 0, n0.x + H.R * 0.07, 0, [[0, "#C7CDD7"], [1, "#7C8494"]]);
+    ctx.fill();
+  }
+  capGloss(ctx, H, y, s, 0.55);
+}
+
+// ── Deerstalker — Issue Triage ────────────────────────────────────────────────
+
+function deerstalker(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
+  const s = 1.07;
+  const y = 0.46;
+  capShadow(ctx, H, body, y + 0.04, 0.14);
+  // the front peak
+  ctx.fillStyle = lin(ctx, 0, -H.ry * 0.5, 0, -H.ry * 0.15, [[0, "#A47148"], [1, "#6F4A2B"]]);
+  ctx.fill(brimPath(H, y, 0.9, 1.42, 0.62, -0.1));
+  dome(ctx, H, y, s, lin(ctx, H.rx * 0.6, -H.ry * 1.2, -H.rx * 0.7, -H.ry * 0.2, [[0, "#C9996A"], [1, "#8B5E3C"]]));
+  if (!simple) {
+    // the check
+    ctx.save();
+    ctx.clip(capClip(H, y, s));
+    ctx.clip(bodyOutline(H.rx * s, H.ry * s));
+    ctx.lineWidth = H.R * 0.035;
+    ctx.strokeStyle = "rgba(70,40,15,0.32)";
+    for (let k = -4; k <= 4; k++) {
+      const pts: P3[] = [];
+      for (let i = 0; i <= 14; i++) {
+        const q = proj(H, surf(y + ((0.92 - y) * i) / 14, k * 0.36, s));
+        if (q.z > 0) pts.push(q);
+      }
+      if (pts.length > 1) { polyline(ctx, pts); ctx.stroke(); }
+    }
+    ctx.strokeStyle = "rgba(255,230,190,0.28)";
+    for (const yy of [0.58, 0.72, 0.86]) {
+      polyline(ctx, frontArc(H, yy, s));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // ear flaps tied up on top, and the little bow
+  for (const sd of [-1, 1]) {
+    const b = proj(H, [sd * 0.78 * s, 0.7 * s, 0.25]);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(sd * 1.05);
+    ctx.beginPath();
+    ctx.moveTo(-H.R * 0.16, H.R * 0.04);
+    ctx.quadraticCurveTo(0, -H.R * 0.42, H.R * 0.16, H.R * 0.04);
+    ctx.closePath();
+    ctx.fillStyle = lin(ctx, 0, -H.R * 0.4, 0, 0, [[0, "#B98557"], [1, "#7A5232"]]);
+    ctx.fill();
+    ctx.restore();
+  }
+  const t = proj(H, [0, 1.02 * s, 0.1]);
+  ctx.fillStyle = "#5C3B1E";
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(t.x + sd * H.R * 0.09, t.y, H.R * 0.09, H.R * 0.05, sd * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  capGloss(ctx, H, y, s, 0.18);
+}
+
+// ── Captain hat — Ship Log ────────────────────────────────────────────────────
+
+function captainHat(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
+  const s = 1.06;
+  const y = 0.5;
+  capShadow(ctx, H, body, y + 0.04, 0.16);
+  // crown: the head above the band, then a wider flat top
+  dome(ctx, H, y + 0.14, s * 1.02, lin(ctx, H.rx * 0.5, -H.ry * 1.2, -H.rx * 0.6, -H.ry * 0.4, [[0, "#FFFFFF"], [1, "#D7DCE5"]]));
+  const topRing: P3[] = [];
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    topRing.push(proj(H, [1.12 * Math.sin(a), 1.0, 1.12 * Math.cos(a)]));
+  }
+  const tl = topRing.reduce((m, q) => (q.x < m.x ? q : m));
+  const tr = topRing.reduce((m, q) => (q.x > m.x ? q : m));
+  const bandTop = frontArc(H, y + 0.16, s * 1.02);
+  if (bandTop.length > 1) {
+    const side = new Path2D();
+    side.moveTo(tl.x, tl.y);
+    side.lineTo(bandTop[0].x, bandTop[0].y);
+    for (const q of bandTop) side.lineTo(q.x, q.y);
+    side.lineTo(tr.x, tr.y);
+    side.closePath();
+    ctx.fillStyle = lin(ctx, tl.x, 0, tr.x, 0, [[0, "#E9ECF2"], [0.4, "#FFFFFF"], [1, "#C9CFDA"]]);
+    ctx.fill(side);
+  }
+  ctx.fillStyle = lin(ctx, 0, -H.ry * 1.3, 0, -H.ry * 0.8, [[0, "#FFFFFF"], [1, "#E6E9EF"]]);
+  ctx.fill(closedPath(topRing));
+  ctx.strokeStyle = "rgba(120,130,150,0.35)";
+  ctx.lineWidth = H.R * 0.025;
+  ctx.stroke(closedPath(topRing));
+  // band
+  band(ctx, H, y, y + 0.16, s * 1.02, lin(ctx, 0, -H.ry * 0.6, 0, -H.ry * 0.3, [[0, "#1E2A4A"], [1, "#0F1830"]]));
+  // visor
+  ctx.fillStyle = lin(ctx, 0, -H.ry * 0.5, 0, -H.ry * 0.15, [[0, "#2A2F3A"], [1, "#0B0D12"]]);
+  ctx.fill(brimPath(H, y, 0.88, 1.28, 0.95, -0.06));
+  // gold cord and anchor
+  const cl = proj(H, surf(y + 0.03, -0.75, s * 1.04));
+  const cr = proj(H, surf(y + 0.03, 0.75, s * 1.04));
+  const cc = proj(H, surf(y + 0.01, 0, s * 1.06));
+  if (cc.z > 0) {
+    ctx.beginPath();
+    ctx.moveTo(cl.x, cl.y);
+    ctx.quadraticCurveTo(cc.x, cc.y + H.R * 0.04, cr.x, cr.y);
+    ctx.strokeStyle = "#F2C14E";
+    ctx.lineWidth = H.R * 0.04;
+    ctx.stroke();
+    const a = proj(H, surf(y + 0.1, 0, s * 1.05));
+    const k = H.R * 0.14;
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.scale(Math.max(0.4, Math.cos(H.yaw)), 1);
+    ctx.strokeStyle = "#F2C14E";
+    ctx.lineWidth = H.R * 0.035;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -k * 0.75);
+    ctx.lineTo(0, k * 0.7);
+    ctx.moveTo(-k * 0.35, -k * 0.35);
+    ctx.lineTo(k * 0.35, -k * 0.35);
+    ctx.moveTo(-k * 0.55, k * 0.25);
+    ctx.quadraticCurveTo(0, k * 0.95, k * 0.55, k * 0.25);
+    ctx.stroke();
+    if (!simple) {
+      ctx.beginPath();
+      ctx.arc(0, -k * 0.85, k * 0.14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// ── Headset — Prod Watch ──────────────────────────────────────────────────────
+
+function headset(ctx: Ctx, H: Head, _body: Path2D, simple: boolean) {
+  const s = 1.07;
+  const yc = 0.08;
+  // the band over the top, in the head's x–y plane
+  const arc: P3[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = 0.12 + (i / 40) * (Math.PI - 0.24);
+    const ct = Math.cos(t);
+    const st = Math.sin(t);
+    const x = s * Math.sign(ct) * Math.pow(Math.abs(ct), 2 / EXP);
+    const y = s * Math.pow(Math.abs(st), 2 / EXP);
+    arc.push(proj(H, [x, Math.max(y, yc + 0.1), -0.05]));
+  }
+  polyline(ctx, arc);
+  ctx.strokeStyle = "#16181D";
+  ctx.lineWidth = H.R * 0.16;
+  ctx.lineCap = "round";
+  ctx.stroke();
+  polyline(ctx, arc);
+  ctx.strokeStyle = "#3A3F4A";
+  ctx.lineWidth = H.R * 0.07;
+  ctx.stroke();
+  // ear cups
+  for (const sd of [-1, 1]) {
+    const c = proj(H, [sd * 1.03 * s, yc, 0]);
+    const w = H.R * 0.26;
+    const h = H.R * 0.48;
+    roundRect(ctx, c.x - w / 2, c.y - h / 2, w, h, w * 0.48);
+    ctx.fillStyle = lin(ctx, c.x - w / 2, 0, c.x + w / 2, 0, [[0, "#2B2F38"], [1, "#101216"]]);
+    ctx.fill();
+    roundRect(ctx, c.x - w * 0.32, c.y - h * 0.36, w * 0.64, h * 0.72, w * 0.3);
+    ctx.fillStyle = "#3D434F";
+    ctx.fill();
+  }
+  // mic boom from the right cup to the mouth
+  const c = proj(H, [1.03 * s, yc - 0.12, 0]);
+  const m = proj(H, surf(-0.42, 0.32, 1.06));
+  ctx.beginPath();
+  ctx.moveTo(c.x, c.y);
+  ctx.quadraticCurveTo(c.x - H.rx * 0.05, m.y + H.ry * 0.05, m.x, m.y);
+  ctx.strokeStyle = "#1C1F26";
+  ctx.lineWidth = H.R * 0.05;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(m.x, m.y, H.R * 0.1, H.R * 0.085, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#262A33";
+  ctx.fill();
+  if (!simple) {
+    // on-air light
+    const l = proj(H, [1.03 * s * 1.0, yc + 0.18, 0.05]);
+    ctx.beginPath();
+    ctx.arc(l.x, l.y, H.R * 0.045, 0, Math.PI * 2);
+    ctx.fillStyle = "#34D399";
+    ctx.fill();
+  }
+}
+
+// ── Aviator cap — Release Prep ────────────────────────────────────────────────
+
+function aviator(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
+  const s = 1.06;
+  const y = 0.42;
+  capShadow(ctx, H, body, y + 0.06, 0.14);
+  const leather = lin(ctx, H.rx * 0.6, -H.ry * 1.2, -H.rx * 0.7, H.ry * 0.3, [[0, "#B7764A"], [0.55, "#8A5130"], [1, "#5E331C"]]);
+  // ear flaps down the sides
+  for (const sd of [-1, 1]) {
+    const pts: P3[] = [];
+    const lon0 = sd * 0.95;
+    const lon1 = sd * 1.55;
+    for (let i = 0; i <= 10; i++) pts.push(proj(H, surf(y + 0.02, lon0 + ((lon1 - lon0) * i) / 10, s)));
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10;
+      const lon = lon1 + (lon0 - lon1) * u;
+      const yy = -0.2 - 0.12 * Math.sin(Math.PI * u);
+      pts.push(proj(H, surf(yy, lon, s)));
+    }
+    if (pts.every((q) => q.z < -0.05)) continue;
+    ctx.fillStyle = leather;
+    ctx.fill(closedPath(pts));
+  }
+  dome(ctx, H, y, s, leather);
+  if (!simple) {
+    // seam down the middle
+    const seam: P3[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const q = proj(H, surf(y + ((1.04 - y) * i) / 16, 0, s * 1.005));
+      if (q.z > 0) seam.push(q);
+    }
+    if (seam.length > 1) {
+      ctx.save();
+      ctx.setLineDash([H.R * 0.05, H.R * 0.04]);
+      polyline(ctx, seam);
+      ctx.strokeStyle = "rgba(255,225,190,0.5)";
+      ctx.lineWidth = H.R * 0.025;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // goggles pushed up on the forehead
+  const gy = y + 0.2;
+  const strap = frontArc(H, gy, s * 1.02);
+  polyline(ctx, strap);
+  ctx.strokeStyle = "#4A2A17";
+  ctx.lineWidth = H.R * 0.1;
+  ctx.stroke();
+  for (const sd of [-1, 1]) {
+    const g = proj(H, surf(gy, sd * 0.36 + H.yaw * 0, s * 1.06));
+    if (g.z < 0.05) continue;
+    const r = H.R * 0.2;
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.scale(Math.max(0.35, g.z), 0.9);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = rad(ctx, -r * 0.3, -r * 0.3, 0, r, [[0, "#CFF4FF"], [0.6, "#5FB7D9"], [1, "#2C6E8F"]]);
+    ctx.fill();
+    ctx.lineWidth = H.R * 0.06;
+    ctx.strokeStyle = lin(ctx, -r, -r, r, r, [[0, "#E8EDF2"], [1, "#7D8794"]]);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-r * 0.25, -r * 0.3, r * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ── Straw hat — Memory Gardener ───────────────────────────────────────────────
+
+const STRAW_Y = 0.6;
+/** The brim's radius (head units): wide enough to shade, short enough to stay inside Mochi's space. */
+const STRAW_R = 1.18;
+
+function strawBrimPts(H: Head): P3[] {
+  const pts: P3[] = [];
+  for (let i = 0; i <= 120; i++) {
+    const a = -Math.PI + (i / 120) * 2 * Math.PI;
+    const wob = 1 + 0.025 * Math.sin(a * 5 + 0.4);
+    pts.push(proj(H, [STRAW_R * wob * Math.sin(a), STRAW_Y - 0.04 * Math.pow(Math.abs(Math.sin(a)), 2), STRAW_R * wob * Math.cos(a)]));
+  }
+  return pts;
+}
+
+function gardenHatBack(ctx: Ctx, H: Head) {
+  ctx.fillStyle = lin(ctx, 0, -H.ry, 0, -H.ry * 0.4, [[0, "#C79A45"], [1, "#B07F2E"]]);
+  ctx.fill(closedPath(strawBrimPts(H)));
+}
+
+function gardenHatFront(ctx: Ctx, H: Head, body: Path2D, simple: boolean) {
+  capShadow(ctx, H, body, STRAW_Y - 0.02, 0.12);
+  const brim = closedPath(strawBrimPts(H));
+  const straw = lin(ctx, 0, -H.ry * 1.0, 0, -H.ry * 0.3, [[0, "#F3D58A"], [1, "#D9AE5A"]]);
+  ctx.fillStyle = straw;
+  ctx.fill(brim);
+  if (!simple) {
+    ctx.save();
+    ctx.clip(brim);
+    ctx.strokeStyle = "rgba(150,105,30,0.28)";
+    ctx.lineWidth = H.R * 0.025;
+    for (const r of [1.0, 1.09]) {
+      const ring2: P3[] = [];
+      for (let i = 0; i <= 60; i++) {
+        const a = -Math.PI + (i / 60) * 2 * Math.PI;
+        ring2.push(proj(H, [r * Math.sin(a), STRAW_Y, r * Math.cos(a)]));
+      }
+      polyline(ctx, ring2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // low crown
+  const s = 0.98;
+  const cr = new Path2D();
+  const base = frontArc(H, STRAW_Y + 0.02, s);
+  const topY = STRAW_Y + 0.42;
+  if (base.length > 1) {
+    cr.moveTo(base[0].x, base[0].y);
+    const l = base[0];
+    const r = base[base.length - 1];
+    const tl = proj(H, [-0.72, topY, 0]);
+    const tr = proj(H, [0.72, topY, 0]);
+    const tt = proj(H, [0, topY + 0.14, 0]);
+    cr.bezierCurveTo(l.x, l.y - H.ry * 0.25, tl.x, tl.y, tt.x - H.rx * 0.2, tt.y);
+    cr.quadraticCurveTo(tt.x, tt.y - H.ry * 0.03, tt.x + H.rx * 0.2, tt.y);
+    cr.bezierCurveTo(tr.x, tr.y, r.x, r.y - H.ry * 0.25, r.x, r.y);
+    for (let i = base.length - 1; i >= 0; i--) cr.lineTo(base[i].x, base[i].y);
+    cr.closePath();
+    ctx.fillStyle = lin(ctx, l.x, tt.y, r.x, l.y, [[0, "#F7DE9A"], [0.6, "#E2B864"], [1, "#C99A45"]]);
+    ctx.fill(cr);
+    // green ribbon
+    ctx.save();
+    ctx.clip(cr);
+    const rb = frontArc(H, STRAW_Y + 0.12, s);
+    polyline(ctx, rb);
+    ctx.strokeStyle = "#16A34A";
+    ctx.lineWidth = H.ry * 0.16;
+    ctx.stroke();
+    ctx.restore();
+    // sprout
+    const stemB = { x: tt.x + H.rx * 0.04, y: tt.y + H.R * 0.02 };
+    const stemT = { x: stemB.x + H.R * 0.08 + H.physDx * H.R * 0.1, y: stemB.y - H.R * 0.42 };
+    ctx.beginPath();
+    ctx.moveTo(stemB.x, stemB.y);
+    ctx.quadraticCurveTo(stemB.x - H.R * 0.06, (stemB.y + stemT.y) / 2, stemT.x, stemT.y);
+    ctx.strokeStyle = "#15803D";
+    ctx.lineWidth = H.R * 0.05;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    for (const sd of [-1, 1]) {
+      ctx.save();
+      ctx.translate(stemT.x, stemT.y);
+      ctx.rotate(sd * 0.9 - 0.15);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(H.R * 0.12, -H.R * 0.14, 0, -H.R * 0.3);
+      ctx.quadraticCurveTo(-H.R * 0.12, -H.R * 0.14, 0, 0);
+      ctx.fillStyle = lin(ctx, 0, -H.R * 0.3, 0, 0, [[0, "#86EFAC"], [1, "#22C55E"]]);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
 // ── Layers and transitions ────────────────────────────────────────────────────
 
 let scratch: HTMLCanvasElement | null = null;
@@ -976,8 +1589,11 @@ function withLayer(ctx: Ctx, alpha: number, fn: (c: Ctx) => void) {
 }
 
 /** Glasses, bow, scarf and pumpkin are on the face: behind the head once it has turned away. */
-const ON_FACE: ReadonlySet<Outfit> = new Set(["sunglasses", "roundGlasses", "bow", "scarf", "pumpkin"]);
-const HATS: ReadonlySet<Outfit> = new Set(["beanie", "santaHat", "partyHat", "crown", "witchHat"]);
+const ON_FACE: ReadonlySet<Outfit> = new Set(["sunglasses", "roundGlasses", "bow", "scarf", "pumpkin", "monocle"]);
+const HATS: ReadonlySet<Outfit> = new Set([
+  "beanie", "santaHat", "partyHat", "crown", "witchHat",
+  "headlamp", "hardHat", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
+]);
 
 export interface OutfitState {
   /** 0 = gone, 1 = fully on. Animated by the engine. */
@@ -997,6 +1613,7 @@ function drawFace(ctx: Ctx, outfit: Outfit, H: Head, body: Path2D, simple: boole
     case "scarf": scarf(ctx, H); break;
     case "pumpkin": pumpkin(ctx, H, body, simple); break;
     case "bow": bow(ctx, H); break;
+    case "monocle": monocle(ctx, H, body); break;
     default: break;
   }
 }
@@ -1030,6 +1647,7 @@ export function drawOutfitBehind(ctx: Ctx, outfit: Outfit, H: Head, st: OutfitSt
     if (outfit === "bunnyEars") bunnyEars(l, H);
     else if (outfit === "crown") crownPart(l, H, -1, simple);
     else if (outfit === "witchHat") witchHatBack(l, H);
+    else if (outfit === "gardenHat") gardenHatBack(l, H);
   });
   ctx.restore();
 }
@@ -1051,7 +1669,7 @@ export function drawOutfitFront(ctx: Ctx, outfit: Outfit, H: Head, st: OutfitSta
     const hatScale = 0.85 + 0.15 * posP;
     ctx.translate(0, -(1 - posP) * H.ry);
     ctx.scale(hatScale, hatScale);
-  } else if (outfit === "sunglasses" || outfit === "roundGlasses") {
+  } else if (outfit === "sunglasses" || outfit === "roundGlasses" || outfit === "monocle") {
     ctx.translate(0, (1 - p) * 0.25 * H.ry);
   } else if (outfit === "scarf") {
     ctx.translate(0, (1 - p) * 0.3 * H.ry);
@@ -1065,6 +1683,14 @@ export function drawOutfitFront(ctx: Ctx, outfit: Outfit, H: Head, st: OutfitSta
       case "partyHat": partyHat(l, H, simple); break;
       case "crown": crownFront(l, H, body, simple); break;
       case "witchHat": witchHatFront(l, H, body); break;
+      case "headlamp": headlamp(l, H, body, simple); break;
+      case "hardHat": hardHat(l, H, body, simple); break;
+      case "knightHelm": knightHelm(l, H, body, simple); break;
+      case "deerstalker": deerstalker(l, H, body, simple); break;
+      case "captainHat": captainHat(l, H, body, simple); break;
+      case "headset": headset(l, H, body, simple); break;
+      case "aviator": aviator(l, H, body, simple); break;
+      case "gardenHat": gardenHatFront(l, H, body, simple); break;
       default: drawFace(l, outfit, H, body, simple);
     }
   });
