@@ -162,16 +162,12 @@ struct HubMochisTeamPage: View {
     @State private var creating = false
     @State private var opened: MochiRef?
     @AppStorage("mochisTeamLayout") private var layoutRaw = MochiTeamLayout.tiles.rawValue
-    @AppStorage("mochisTeamGrouping") private var groupingRaw = MochiGrouping.wake.rawValue
     /// Pinned Mochis (shown first) and the order set by hand: ids, comma-separated
     @AppStorage("mochisPinned") private var pinnedRaw = ""
     @AppStorage("mochisOrder") private var orderRaw = ""
-    @State private var filter = "all"
+    @State private var category = "all"
     @State private var query = ""
 
-    private var grouping: Binding<MochiGrouping> {
-        Binding(get: { MochiGrouping(rawValue: groupingRaw) ?? .wake }, set: { groupingRaw = $0.rawValue })
-    }
 
     private var pinned: [String] { pinnedRaw.split(separator: ",").map(String.init) }
 
@@ -199,15 +195,12 @@ struct HubMochisTeamPage: View {
                     Text(notice).font(.system(size: 12)).foregroundColor(HubTheme.body)
                 }
                 if !list.mochis.isEmpty {
-                    MochiTeamBar(mochis: list.mochis, layout: layout, grouping: grouping)
-                    MochiWaitingSection(mochis: list.mochis) { error in
-                        notice = error
-                        Task { await load() }
+                    MochiTeamBar(mochis: list.mochis, layout: layout)
+                    HStack(spacing: 12) {
+                        MochiCategoryPills(categories: MochiCategories.team(list.mochis), selection: $category)
+                        if list.mochis.count > 3 { MochiSearchField(query: $query) }
                     }
-                    if list.mochis.count > 3 {
-                        MochiTeamFilters(mochis: list.mochis, filter: $filter, query: $query)
-                    }
-                    let shown = MochiTeamFilters.apply(ordered(list.mochis), filter: filter, query: query)
+                    let shown = MochiCategories.apply(ordered(list.mochis), category: category, query: query)
                     if shown.isEmpty {
                         Text(String(localized: "hub.mochis.filter-none"))
                             .font(.system(size: 12.5))
@@ -280,55 +273,28 @@ struct HubMochisTeamPage: View {
         }.map(\.element)
     }
 
-    /// The groups shown: the pinned ones first, then by what wakes them up or by where they run.
-    private func groups(_ mochis: [BrainMochi]) -> [MochiGroup] {
-        let pins = pinned
-        var out: [MochiGroup] = []
-        let top = mochis.filter { pins.contains($0.id) }
-        if !top.isEmpty {
-            out.append(MochiGroup(id: "pinned", title: String(localized: "hub.mochis.pinned"),
-                                  detail: String(localized: "hub.mochis.pinned-detail"), symbol: "pin", mochis: top))
-        }
-        let rest = mochis.filter { !pins.contains($0.id) }
-        switch grouping.wrappedValue {
-        case .wake:
-            for w in MochiWake.allCases {
-                let g = rest.filter { MochiWake($0) == w }
-                if !g.isEmpty { out.append(MochiGroup(id: w.rawValue, title: w.title, detail: w.detail, symbol: w.symbol, mochis: g)) }
-            }
-        case .place:
-            for p in MochiPlace.allCases {
-                let g = rest.filter { MochiPlace($0) == p }
-                if !g.isEmpty { out.append(MochiGroup(id: p.rawValue, title: p.title, detail: p.detail, symbol: p.symbol, mochis: g)) }
-            }
-        }
-        return out
-    }
-
-    /// The Mochis, grouped, in the layout picked above them.
+    /// The Mochis, the pinned ones first, in the layout picked above them: no sections, the
+    /// pills above pick a category.
     @ViewBuilder
     private func team(_ mochis: [BrainMochi]) -> some View {
+        let pins = pinned
+        let all = mochis.filter { pins.contains($0.id) } + mochis.filter { !pins.contains($0.id) }
         switch layout.wrappedValue {
         case .day:
-            MochiDayView(mochis: mochis) { opened = MochiRef(id: $0.id) }
-        case .list, .tiles:
-            ForEach(groups(mochis)) { group in
-                VStack(alignment: .leading, spacing: 10) {
-                    MochiWakeHeader(title: group.title, detail: group.detail, symbol: group.symbol, count: group.mochis.count)
-                    if layout.wrappedValue == .list {
-                        ForEach(group.mochis) { m in
-                            mochiBlock(m).contextMenu { menu(m, in: group.mochis) }
-                        }
-                    } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
-                            ForEach(group.mochis) { m in
-                                MochiTile(mochi: m, busy: running.contains(m.id) || m.running,
-                                          open: { opened = MochiRef(id: m.id) },
-                                          setEnabled: { setEnabled(m, $0) })
-                                    .contextMenu { menu(m, in: group.mochis) }
-                            }
-                        }
-                    }
+            MochiDayView(mochis: all) { opened = MochiRef(id: $0.id) }
+        case .list:
+            ForEach(all) { m in
+                mochiBlock(m).contextMenu { menu(m, in: all) }
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
+            }
+        case .tiles:
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+                ForEach(all) { m in
+                    MochiTile(mochi: m, busy: running.contains(m.id) || m.running,
+                              open: { opened = MochiRef(id: m.id) },
+                              setEnabled: { setEnabled(m, $0) })
+                        .contextMenu { menu(m, in: all) }
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
             }
         }
@@ -876,25 +842,33 @@ struct BrainMochiPreset: Decodable, Identifiable {
     var schedule: String? = nil
 }
 
-/// Recruit, under the team: the ready-made Mochis, like job offers, grouped by what wakes them up.
+/// Hire, under the team: the ready-made Mochis, like job offers. Pills pick a category.
 struct MochiPresetGallery: View {
     let presets: [BrainMochiPreset]
     let add: (BrainMochiPreset) -> Void
+    @State private var category = "all"
+
+    private var categories: [MochiCategory] {
+        var out = [MochiCategory(id: "all", title: String(localized: "hub.mochis.filter-all"), symbol: "square.grid.2x2", count: presets.count)]
+        for w in MochiWake.allCases {
+            let n = presets.filter { Self.wake($0) == w }.count
+            if n > 0 { out.append(MochiCategory(id: w.rawValue, title: w.title, symbol: w.symbol, count: n)) }
+        }
+        return out
+    }
 
     var body: some View {
+        let shown = category == "all" ? presets : presets.filter { Self.wake($0).rawValue == category }
         VStack(alignment: .leading, spacing: 12) {
             HubLabel(String(localized: "hub.mochis.recruit-title"))
             Text(String(localized: "hub.mochis.presets-subtitle"))
                 .font(.system(size: 12.5))
                 .foregroundColor(HubTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            ForEach(MochiWake.allCases) { wake in
-                let group = presets.filter { Self.wake($0) == wake }
-                if !group.isEmpty {
-                    MochiWakeHeader(wake: wake, count: group.count)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
-                        ForEach(group) { p in card(p) }
-                    }
+            MochiCategoryPills(categories: categories, selection: $category)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                ForEach(shown) { p in
+                    card(p).transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
             }
         }
@@ -919,45 +893,53 @@ struct MochiPresetGallery: View {
 
     private func card(_ p: BrainMochiPreset) -> some View {
         HubCard(padding: 16) {
-            HStack(alignment: .top, spacing: 12) {
-                HubLiveMochi(color: p.color, size: 46, state: .idle,
-                             outfit: Outfit(rawValue: p.outfit) ?? .none, wearsOutfit: true)
-                    .frame(width: 54, height: 52)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(String(format: String(localized: "hub.mochis.recruit-wanted %@"), p.name))
-                        .font(.system(size: 14, weight: .bold))
-                    Text(verbatim: p.pitch)
-                        .font(.system(size: 12))
-                        .foregroundColor(HubTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 5) {
-                        Image(systemName: "clock").font(.system(size: 10, weight: .semibold))
-                        Text(String(format: String(localized: "hub.mochis.recruit-hours %@"), Self.hours(p)))
-                            .font(.system(size: 11.5, weight: .semibold))
-                    }
-                    .foregroundColor(Color(hex: p.color))
-                    .padding(.top, 2)
-                }
-                Spacer(minLength: 0)
-            }
-            HStack {
-                Spacer()
-                if p.added != nil {
-                    Label(String(localized: "hub.mochis.recruit-hired"), systemImage: "checkmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(HubTheme.muted)
-                } else {
-                    Button {
-                        add(p)
-                    } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 12) {
+                    HubLiveMochi(color: p.color, size: 46, state: .idle,
+                                 outfit: Outfit(rawValue: p.outfit) ?? .none, wearsOutfit: true)
+                        .frame(width: 54, height: 52)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(String(format: String(localized: "hub.mochis.recruit-wanted %@"), p.name))
+                            .font(.system(size: 14, weight: .bold))
+                            .lineLimit(1)
+                        Text(verbatim: p.pitch)
+                            .font(.system(size: 12))
+                            .foregroundColor(HubTheme.secondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 5) {
-                            Image(systemName: "plus").font(.system(size: 9, weight: .bold))
-                            Text(String(localized: "hub.mochis.recruit"))
+                            Image(systemName: "clock").font(.system(size: 10, weight: .semibold))
+                            Text(String(format: String(localized: "hub.mochis.recruit-hours %@"), Self.hours(p)))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .lineLimit(1)
                         }
+                        .foregroundColor(Color(hex: p.color))
+                        .padding(.top, 2)
                     }
-                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: p.color)))
+                    Spacer(minLength: 0)
+                }
+                Spacer(minLength: 8)
+                HStack {
+                    Spacer()
+                    if p.added != nil {
+                        Label(String(localized: "hub.mochis.recruit-hired"), systemImage: "checkmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(HubTheme.muted)
+                    } else {
+                        Button {
+                            add(p)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "plus").font(.system(size: 9, weight: .bold))
+                                Text(String(localized: "hub.mochis.recruit"))
+                            }
+                        }
+                        .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: p.color)))
+                    }
                 }
             }
+            // every card the same height, whatever its text
+            .frame(height: 150, alignment: .top)
         }
     }
 }
