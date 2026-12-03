@@ -847,9 +847,9 @@ struct MochiSheet: View {
                 stat(String(localized: "hub.mochis.stat-cost"), cost.map { String(format: "$%.2f", $0) } ?? "—")
             }
             .padding(.horizontal, 24)
+            .padding(.bottom, 14)
             // what it got done: shown once it did something
             doneRow
-            .padding(.bottom, 14)
             HStack(spacing: 10) {
                 if m.kind != "watch" {
                     Button(action: run) {
@@ -1067,7 +1067,7 @@ struct MochiSheet: View {
                 stat(String(localized: "hub.mochis.stat-saved"), Self.saved(s.savedMinutes))
             }
             .padding(.horizontal, 24)
-            .padding(.top, 10)
+            .padding(.bottom, 14)
         }
     }
 
