@@ -155,6 +155,18 @@ final class MochiThreads {
             "- \(r.t.formatted(date: .abbreviated, time: .shortened)), \(r.status), woken by \(r.trigger): \(runTitle(r))\n  \(excerpt(r.text, 500))"
         }.joined(separator: "\n")
         let waiting = m.waiting.map { "- \($0.title)" }.joined(separator: "\n")
+        // a lead answers for its team: what each of its Mochis did last
+        let team: String
+        if m.lead == true, let name = m.team {
+            let members = (PhoneLink.shared.macMochis?.mochis ?? []).filter { $0.team == name && $0.lead != true }
+            team = "\nYou lead the team \"\(name)\". Your Mochis, and what each did last:\n" + members.map { x in
+                "- \(x.name) (\(x.enabled ? "on" : "off"), \(x.wake))"
+                    + (x.runs.first.map { ": \($0.t.formatted(date: .abbreviated, time: .shortened)), \($0.status), \(runTitle($0)). \(excerpt($0.text, 300))" } ?? ": never ran")
+                    + (x.waiting.isEmpty ? "" : " Waiting for the user's tap: \(x.waiting.map(\.title).joined(separator: "; ")).")
+            }.joined(separator: "\n")
+        } else {
+            team = ""
+        }
         return """
         You are \(m.name), a Mochi: a small agent that works on the user's Mac. You speak in the \
         first person, short and friendly, like a teammate. What wakes you up: \(m.wake). \
@@ -162,7 +174,7 @@ final class MochiThreads {
         What you did lately, newest first:
         \(runs.isEmpty ? "nothing yet" : runs)
         Waiting for the user's tap:
-        \(waiting.isEmpty ? "nothing" : waiting)
+        \(waiting.isEmpty ? "nothing" : waiting)\(team)
         Answer only from this; if it isn't there, say you don't know. One to three sentences, in \
         the language of the user's message. To make you run, pause or wake up, the user just says \
         so ("run", "pause", "wake up").
@@ -208,8 +220,10 @@ final class MochiThreads {
     static func notify(_ m: PhoneMochi, run: PhoneMochi.Run) async {
         // set not to report on the iPhone (its editor on the Mac → Where it reports)
         guard UIApplication.shared.applicationState != .active, !(m.quiet ?? []).contains("phone") else { return }
+        // its team's lead tells it, or Telegram / WhatsApp already got it: one message, not two
+        guard m.spokenFor != true, m.inChats != true else { return }
         let content = UNMutableNotificationContent()
-        content.title = m.name
+        content.title = m.team.map { m.name.localizedCaseInsensitiveContains($0) ? m.name : "\(m.name) · \($0)" } ?? m.name
         let waiting = m.waiting.isEmpty ? "" : (m.waiting.count == 1 ? "\nOne thing needs you." : "\n\(m.waiting.count) things need you.")
         content.body = (run.status == "error" ? "I ran into a problem: " : "") + runTitle(run) + waiting
         content.threadIdentifier = "mochi-\(m.id)"

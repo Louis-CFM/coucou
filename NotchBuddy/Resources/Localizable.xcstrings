@@ -190086,6 +190086,107 @@
           }
         }
       }
+    },
+    "hub.teams.notifications-help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى أين يذهب تقرير الفريق: القائد يتحدث باسم الـ Mochi، وهم يواصلون العمل في كل الأحوال"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "দলের রিপোর্ট কোথায় যাবে: লিড তার Mochi-দের হয়ে কথা বলে, তারা যেভাবেই হোক কাজ চালিয়ে যায়"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wohin der Bericht des Teams geht: Die Leitung spricht für ihre Mochis, die so oder so weiterarbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where the team's report goes: the lead speaks for its Mochis, which keep working either way"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adónde va el informe del equipo: el jefe habla por sus Mochis, que siguen trabajando de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où part le compte rendu de l'équipe : le chef parle pour ses Mochis, qui continuent de travailler dans tous les cas"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीम की रिपोर्ट कहाँ जाए: लीड अपने Mochi की ओर से बोलता है, वे हर हाल में काम करते रहते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ke mana laporan tim dikirim: pemimpin berbicara untuk Mochi-nya, yang tetap bekerja"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームの報告の届け先：リーダーが Mochi たちの代わりに話します。Mochi はどちらでも働き続けます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀 보고서가 가는 곳: 리더가 Mochi들을 대신해 말해요. Mochi들은 어느 쪽이든 계속 일해요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para onde vai o relatório da equipe: o líder fala pelos Mochis, que continuam trabalhando de qualquer forma"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Куда идёт отчёт команды: лидер говорит за своих Mochi, а они в любом случае продолжают работать"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายงานของทีมไปที่ไหน: หัวหน้าพูดแทน Mochi ของทีม ซึ่งยังทำงานต่อไม่ว่าอย่างไร"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekip raporunun gittiği yer: lider Mochi'leri adına konuşur, onlar her durumda çalışmaya devam eder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队报告发往哪里：负责人替它的 Mochi 发言，它们照常工作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "團隊報告發往哪裡：負責人替它的 Mochi 發言，它們照常工作"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

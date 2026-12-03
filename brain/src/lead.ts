@@ -10,7 +10,7 @@ import { extractJson } from "./patterns.js";
 import { INTERNAL_MARKER } from "./digest.js";
 import { maskSecrets } from "./mask.js";
 import {
-  isSnoozed, loadMochis, mochiStatuses, runMochi, type Mochi, type MochiLLM, type MochiStatus, type RepoRunner, type RunResult,
+  isSnoozed, loadMochis, mochiStatuses, readRuns, runMochi, type Mochi, type MochiLLM, type MochiStatus, type RepoRunner, type RunResult,
 } from "./mochis.js";
 
 /** At most this many Mochis sent per run */
@@ -203,6 +203,11 @@ export function leadRun(config: BrainConfig, lead: Mochi, llm: MochiLLM, opts: {
   const said = llm(buildLeadPrompt({ lead, members, statuses, repos, now, fr }), lead);
   const text = typeof said === "string" ? said : said.text;
   const usage = typeof said === "string" ? undefined : said.usage;
+  // what went wrong since its last report: its Mochis don't write on their own any more, it says it
+  const since = readRuns(config, lead.id).filter(r => r.status === "ok").at(-1)?.t ?? new Date(now.getTime() - 86_400_000).toISOString();
+  const problems = members.map(m => ({ m, last: statuses.get(m.id)?.last }))
+    .filter(x => x.last?.status === "error" && x.last.t > since)
+    .map(x => `${x.m.name} : ${oneLine(x.last!.error ?? "", 160)}`.replace(" : ", fr ? " : " : ": "));
   const sendable = new Map(members.filter(m => !cannotSend(m, statuses.get(m.id), now, fr)).map(m => [m.id, m]));
   const known = { prs: new Set(repos.flatMap(r => r.prs.map(p => p.number))), issues: new Set(repos.flatMap(r => r.issues.map(i => i.number))) };
   const plan = parseLeadPlan(text, sendable, known);
@@ -239,6 +244,7 @@ export function leadRun(config: BrainConfig, lead: Mochi, llm: MochiLLM, opts: {
   out.push(lines.length ? lines.join("\n") : (fr ? "Personne : rien d'utile à faire pour l'instant." : "No one: nothing useful to do for now."));
   const forYou = [...plan.forYou, ...waiting];
   if (forYou.length) out.push("", fr ? "## Pour toi" : "## For you", ...forYou.map(x => `- ${x}`));
+  if (problems.length) out.push("", fr ? "## Ce qui a coincé" : "## What went wrong", ...problems.map(x => `- ${x}`));
   if (off.length) out.push("", fr ? `Éteints, je ne peux pas les envoyer : ${off.join(", ")}.` : `Off, I can't send them: ${off.join(", ")}.`);
   return { output: out.join("\n"), usage, sent };
 }

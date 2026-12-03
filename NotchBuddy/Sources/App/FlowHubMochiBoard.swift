@@ -213,7 +213,7 @@ struct MochiBoardView: View {
 struct MochiChannelsField: View {
     @Binding var quiet: [String]
 
-    private static let channels: [(id: String, symbol: String, title: String)] = [
+    static let channels: [(id: String, symbol: String, title: String)] = [
         ("notch", "macbook", String(localized: "hub.mochis.channel-notch")),
         ("phone", "iphone", "iPhone"),
         ("telegram", "paperplane", "Telegram"),
