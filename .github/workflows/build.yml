@@ -192,6 +192,9 @@ jobs:
       - name: Test memory settings protection
         run: bash scripts/test-memory-settings.sh
 
+      - name: Find brain in nvm
+        run: bash scripts/test-nvm-brain.sh
+
       - name: Turn end policy tests
         run: bash scripts/test-turn-end-policy.sh
 
