@@ -934,7 +934,8 @@ final class IslandWindowController: NSWindowController {
         // Hook server expand requests (alerts only)
         NotificationCenter.default.addObserver(forName: .hookExpand, object: nil, queue: .main) { [weak self] note in
             guard let self, let view = note.object as? IslandView else { return }
-            self.fsm.openedExternally()
+            // An approval or a question waits for an answer; anything else folds on its own.
+            self.fsm.openedExternally(autoClose: view != .approval && view != .question)
             self.expand(to: view)
         }
 

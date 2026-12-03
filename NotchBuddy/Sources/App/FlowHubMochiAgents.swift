@@ -195,6 +195,9 @@ struct HubMochisTeamPage: View {
     @State private var category = "all"
     @State private var query = ""
     @State private var importing = false
+    /// A community team's file being imported
+    @State private var communityFile: CommunityFile?
+    struct CommunityFile: Identifiable { let url: String; var id: String { url } }
     /// The team sheet: a new team (nil) or the one changed
     @State private var teamSheet: TeamSheetRef?
     struct TeamSheetRef: Identifiable { let editing: String?; var id: String { editing ?? "" } }
@@ -263,6 +266,8 @@ struct HubMochisTeamPage: View {
                     MochiPresetGallery(presets: presets) { add($0) }
                         .padding(.top, 10)
                 }
+                MochiCommunityGallery { communityFile = CommunityFile(url: $0) }
+                    .padding(.top, 10)
             } else {
                 HubEmptyState(text: failed ? String(localized: "hub.mochis.error") : String(localized: "hub.mochis.empty"), state: .sleeping, color: "#22D3EE")
             }
@@ -304,6 +309,15 @@ struct HubMochisTeamPage: View {
             MochiTeamSheet(mochis: list?.mochis ?? [], editing: ref.editing) { changed in
                 teamSheet = nil
                 if changed { Task { await load() } }
+            }
+        }
+        .sheet(item: $communityFile) { f in
+            MochiImportSheet(startURL: f.url) { added in
+                communityFile = nil
+                if added > 0 {
+                    notice = String(format: String(localized: "hub.mochis.import-done %lld"), added)
+                    Task { await load() }
+                }
             }
         }
         .sheet(isPresented: $importing) {

@@ -80,6 +80,8 @@ pub struct BootInfo {
     /// False where the OS has no global cursor (Wayland): the page then reports
     /// the cursor from its own mouse events.
     cursor_poll: bool,
+    /// GNOME's top panel height (logical px), 0 elsewhere: see island::top_panel.
+    top_panel: f64,
 }
 
 #[tauri::command]
@@ -90,12 +92,14 @@ fn boot(app: AppHandle, shared: State<Shared>) -> BootInfo {
     settings.hooks_installed = hooks_status.installed;
     settings.plan_relay_installed = hooks_status.plan_relay_installed;
     let screen = island::screen_info(&app, &settings.screen);
+    let top_panel = island::top_panel(&app, &settings.screen);
     BootInfo {
         settings,
         screen,
         version: env!("CARGO_PKG_VERSION").to_string(),
         hook_path: settings::hook_exe_path().to_string_lossy().to_string(),
         cursor_poll: platform::CURSOR_POLL,
+        top_panel,
     }
 }
 
@@ -213,6 +217,14 @@ fn focus_window(app: AppHandle, focused: bool) {
     }
 }
 
+/// A keyboard shortcut opened the island: it keeps the keyboard until it folds.
+#[tauri::command]
+fn grab_keyboard(app: AppHandle) {
+    let Some(win) = island::window(&app) else { return };
+    platform::grab_keyboard(&win);
+    let _ = win.set_focus();
+}
+
 #[tauri::command]
 fn reposition(app: AppHandle, shared: State<Shared>) {
     let pref = shared.settings.lock().unwrap().screen.clone();
@@ -245,6 +257,37 @@ fn fit_zoom(app: AppHandle, dpr: f64) -> bool {
 #[tauri::command]
 fn list_monitors(app: AppHandle) -> Vec<island::MonitorChoice> {
     island::monitor_choices(&app)
+}
+
+/// The user's own skins: every `*.json` in <config>/skins, as text for the page to
+/// check. The folder is made on first use, so there is somewhere to drop a file.
+/// Capped, so a stray folder of thousands of files costs nothing.
+#[tauri::command]
+fn user_skins() -> Vec<String> {
+    let dir = settings::config_dir().join("skins");
+    let _ = std::fs::create_dir_all(&dir);
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+        .collect();
+    files.sort();
+    files
+        .into_iter()
+        .take(64)
+        .filter(|p| std::fs::metadata(p).map(|m| m.len() <= 64 * 1024).unwrap_or(false))
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .collect()
+}
+
+/// Opens the user's skins folder in the file manager.
+#[tauri::command]
+fn open_skins_folder() {
+    let dir = settings::config_dir().join("skins");
+    let _ = std::fs::create_dir_all(&dir);
+    platform::reveal_folder(&dir.to_string_lossy());
 }
 
 #[tauri::command]
@@ -296,8 +339,23 @@ fn open_gitea_url(url: String) {
     }
 }
 
-/// "Open terminal" opens the working folder in VS Code when `code` is on PATH,
-/// and falls back to the file manager otherwise.
+/// The editor "Open terminal" and the diff card's ↗ hand a folder or a file to:
+/// `code` when it is on PATH, else Zed. Zed's launcher is `zeditor` on NixOS,
+/// Arch and most packages, and `zed` from its own installer, which puts it in
+/// the user's home. A bare `zed` elsewhere is not taken: ZFS ships a daemon of
+/// that name.
+fn editor_launcher() -> Option<std::path::PathBuf> {
+    platform::find_on_path("code")
+        .or_else(|| platform::find_on_path("zeditor"))
+        .or_else(|| platform::find_on_path("zed").filter(|p| zed_is_the_users_own(p, &platform::home_dir())))
+}
+
+fn zed_is_the_users_own(launcher: &std::path::Path, home: &std::path::Path) -> bool {
+    launcher.starts_with(home)
+}
+
+/// "Open terminal" opens the working folder in VS Code (or Zed) when `code` (or
+/// `zeditor`) is on PATH, and falls back to the file manager otherwise.
 #[tauri::command]
 fn open_in_vscode(path: Option<String>) -> bool {
     // No shell anywhere near this. The path is a project folder chosen by
@@ -314,7 +372,7 @@ fn open_in_vscode(path: Option<String>) -> bool {
             return false;
         }
     }
-    if let Some(code) = platform::find_on_path("code") {
+    if let Some(code) = editor_launcher() {
         let mut cmd = Command::new(code);
         if let Some(p) = path.as_deref() {
             cmd.arg(p);
@@ -376,13 +434,13 @@ fn diff_file(path: &str) -> Option<&std::path::Path> {
     (p.is_absolute() && p.is_file()).then_some(p)
 }
 
-/// The diff card's ↗: opens the edited file in VS Code when `code` is on PATH,
+/// The diff card's ↗: opens the edited file in VS Code (or Zed) when `code` is on PATH,
 /// otherwise shows its folder. The file itself is never opened by its type —
 /// xdg-open or Explorer would run a script that Claude just wrote.
 #[tauri::command]
 fn open_file_in_vscode(path: String) -> bool {
     let Some(file) = diff_file(&path) else { return false };
-    if let Some(code) = platform::find_on_path("code") {
+    if let Some(code) = editor_launcher() {
         let mut cmd = Command::new(code);
         cmd.arg(file);
         if platform::no_console(&mut cmd).spawn().is_ok() {
@@ -1013,6 +1071,7 @@ pub fn run() {
             set_collapsed,
             set_island_rect,
             focus_window,
+            grab_keyboard,
             reposition,
             fit_zoom,
             hub_shown,
@@ -1072,6 +1131,8 @@ pub fn run() {
             github_refresh,
             open_n8n,
             open_settings_window,
+            user_skins,
+            open_skins_folder,
             set_paused,
             shortcuts_status,
             shortcuts_suspend,
@@ -1263,7 +1324,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{diff_file, is_forge_instance_url};
+    use super::{diff_file, is_forge_instance_url, zed_is_the_users_own};
 
     #[test]
     fn forge_links_stay_on_the_configured_instance() {
@@ -1280,6 +1341,15 @@ mod tests {
             &reqwest::Url::parse("https://evil.example/team/me/project").unwrap(),
             &instance,
         ));
+    }
+
+    #[test]
+    fn a_bare_zed_is_only_taken_from_the_users_own_folders() {
+        let home = std::path::Path::new("/home/me");
+        assert!(zed_is_the_users_own(std::path::Path::new("/home/me/.local/bin/zed"), home));
+        // ZFS ships a daemon called zed.
+        assert!(!zed_is_the_users_own(std::path::Path::new("/run/current-system/sw/bin/zed"), home));
+        assert!(!zed_is_the_users_own(std::path::Path::new("/home/mellow/bin/zed"), home));
     }
 
     #[test]

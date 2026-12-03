@@ -33,7 +33,7 @@ import { findPreset, PRESETS, type Preset, type PresetOn } from "./presets.js";
 import { triageRun } from "./triage.js";
 import { leadRun } from "./lead.js";
 import {
-  addUsage, applyProposal, checkUrls, commitsSince, discardProposal, GitHubError, UsageError, usageOf, markSeen, nextItem, readProposalStates, readSeen, runInRepo,
+  addUsage, applyProposal, ghJson, realSh, checkUrls, commitsSince, discardProposal, GitHubError, UsageError, usageOf, markSeen, nextItem, readProposalStates, readSeen, runInRepo,
   setProposalState, watchReport, type Fetcher, type Proposal, type ProposalState, type RunUsage, type Sh, type WorkItem,
 } from "./agents.js";
 
@@ -745,6 +745,54 @@ export function isDue(m: Mochi, runs: MochiRun[], now: Date): boolean {
 }
 
 /** What each Mochi weighed over the last [days]: runs with a known cost, their average and total, in USD at API rates. */
+/** What a Mochi got done over the last days: PRs opened (and how many were merged since), reviews
+ *  and replies posted, PRs closed on a click, and a rough estimate of the time it saved. */
+export interface MochiStats { prsOpened: number; prsMerged: number; reviews: number; replies: number; closed: number; savedMinutes: number }
+
+/** Rough minutes a person would have spent on each thing (shown as an estimate). */
+const SAVED = { pr: 45, review: 20, reply: 5, close: 3, report: 10, triage: 30, lead: 15 };
+
+export function mochiStats(config: BrainConfig, id: string, days = 30, now = new Date(), sh: Sh = realSh): MochiStats {
+  const m = loadMochi(config, id);
+  if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  const from = now.getTime() - days * 86_400_000;
+  const runs = readRuns(config, id).filter(r => Date.parse(r.t) >= from);
+  const states = readProposalStates(config, id);
+  const out: MochiStats = { prsOpened: 0, prsMerged: 0, reviews: 0, replies: 0, closed: 0, savedMinutes: 0 };
+  // merged PRs, checked once with gh and kept
+  const cacheFile = path.join(stateDir(config, id), "merged.json");
+  let merged: Record<string, boolean> = {};
+  try { merged = JSON.parse(fs.readFileSync(cacheFile, "utf8")); } catch { /* first time */ }
+  let asked = 0, changed = false;
+  for (const r of runs) {
+    const st = r.proposal ? states[r.t] : undefined;
+    if (r.proposal && st?.state === "applied") {
+      switch (r.proposal.type) {
+        case "pr": {
+          out.prsOpened++; out.savedMinutes += SAVED.pr;
+          const url = st.url;
+          if (url && merged[url] === undefined && asked < 20) {
+            asked++;
+            try {
+              const v = ghJson<{ state: string }>(sh, m.repo ?? os.homedir(), ["pr", "view", url, "--json", "state"]);
+              if (v.state === "MERGED" || v.state === "CLOSED") { merged[url] = v.state === "MERGED"; changed = true; }
+            } catch { /* GitHub unreachable: next time */ }
+          }
+          if (url && merged[url]) out.prsMerged++;
+          break;
+        }
+        case "review": out.reviews++; out.savedMinutes += SAVED.review; break;
+        case "issue-comment": out.replies++; out.savedMinutes += SAVED.reply; break;
+        case "close": out.closed += r.proposal.prs.length; out.savedMinutes += SAVED.close * r.proposal.prs.length; break;
+      }
+    } else if (r.status === "ok" && !r.proposal) {
+      out.savedMinutes += m.lead ? SAVED.lead : m.on === "pr-queue" ? SAVED.triage : m.kind === "repo" ? SAVED.review / 2 : SAVED.report;
+    }
+  }
+  if (changed) { fs.mkdirSync(stateDir(config, id), { recursive: true }); fs.writeFileSync(cacheFile, JSON.stringify(merged), "utf8"); }
+  return out;
+}
+
 export function usageSummary(config: BrainConfig, days = 30, now = new Date()) {
   const since = now.getTime() - days * 86_400_000;
   return loadMochis(config).map(m => {
@@ -940,7 +988,7 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
         "--system-prompt", systemPrompt(config),
         "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
         "--tools", "", "--disallowed-tools", "LSP",
-      ], { input: prompt, cwd: tmp, timeout: 360_000, maxBuffer: 20 * 1024 * 1024, encoding: "utf8", env });
+      ], { input: prompt, cwd: tmp, timeout: m.on === "pr-queue" ? 600_000 : 360_000, maxBuffer: 20 * 1024 * 1024, encoding: "utf8", env });
       if (r.error) throw new Error(`claude : ${r.error.message}`);
       if (r.status !== 0) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr ?? "").slice(0, 300)}`);
       try {

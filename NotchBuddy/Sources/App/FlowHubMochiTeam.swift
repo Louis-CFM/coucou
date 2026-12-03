@@ -800,6 +800,9 @@ struct MochiSheet: View {
     @State private var runs: [BrainMochiRun] = []
     @State private var loaded = false
     @State private var cost: Double?
+    /// What it got done over 30 days (PRs, reviews, replies, time saved)
+    @State private var stats: Stats?
+    struct Stats: Decodable { let prsOpened: Int; let prsMerged: Int; let reviews: Int; let replies: Int; let closed: Int; let savedMinutes: Int }
     @State private var expanded: String?
     @State private var texts: [String: String] = [:]
     /// What it wrote down after its runs (its notebook)
@@ -840,11 +843,13 @@ struct MochiSheet: View {
             HStack(spacing: 10) {
                 stat(String(localized: "hub.mochis.stat-next"), nextText)
                 stat(String(localized: "hub.mochis.stat-runs"), "\(month.count)")
-                stat(String(localized: "hub.mochis.stat-ok"), month.isEmpty ? "—" : "\(Int((Double(month.filter { $0.status == "ok" }.count) / Double(month.count) * 100).rounded())) %")
+                stat(String(localized: "hub.mochis.stat-ok"), Self.okText(month))
                 stat(String(localized: "hub.mochis.stat-cost"), cost.map { String(format: "$%.2f", $0) } ?? "—")
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 14)
+            // what it got done: shown once it did something
+            doneRow
             HStack(spacing: 10) {
                 if m.kind != "watch" {
                     Button(action: run) {
@@ -1036,7 +1041,41 @@ struct MochiSheet: View {
            let u = all.first(where: { $0.id == mochi.id }), u.priced > 0 {
             cost = u.totalUsd
         }
+        stats = try? await BrainRunner.shared.run(["mochi", "stats", mochi.id, "--json"], as: Stats.self)
         loaded = true
+    }
+
+    /// The share of runs that went well, "—" without any.
+    static func okText(_ runs: [BrainMochiRun]) -> String {
+        guard !runs.isEmpty else { return "—" }
+        let ok = Double(runs.filter { $0.status == "ok" }.count)
+        let share = Int((ok / Double(runs.count) * 100).rounded())
+        return "\(share) %"
+    }
+
+    /// PRs, what it posted, the time it saved: once it did something.
+    @ViewBuilder
+    private var doneRow: some View {
+        if let s = stats, s.savedMinutes > 0 || s.prsOpened + s.reviews + s.replies + s.closed > 0 {
+            let posted: Int = s.reviews + s.replies + s.closed
+            HStack(spacing: 10) {
+                if mochi.kind == "repo" {
+                    stat(String(localized: "hub.mochis.stat-prs"),
+                         String(format: String(localized: "hub.mochis.stat-prs-value %lld %lld"), s.prsOpened, s.prsMerged))
+                    stat(String(localized: "hub.mochis.stat-posted"), "\(posted)")
+                }
+                stat(String(localized: "hub.mochis.stat-saved"), Self.saved(s.savedMinutes))
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 14)
+        }
+    }
+
+    /// "~45 min", "~3 h", "~2 d" (an estimate, never more precise than that)
+    static func saved(_ minutes: Int) -> String {
+        if minutes < 60 { return "~\(minutes) min" }
+        let h = (Double(minutes) / 60).rounded()
+        return h < 24 ? "~\(Int(h)) h" : String(format: String(localized: "hub.mochis.stat-saved-days %lld"), Int((h / 8).rounded()))
     }
 }
 #endif

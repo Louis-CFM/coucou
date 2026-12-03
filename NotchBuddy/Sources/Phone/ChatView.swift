@@ -9,6 +9,8 @@ struct ChatView: View {
     /// A Mochi's runs show folded (title and one line); these ones are unfolded.
     @State private var unfolded: Set<String> = []
     @State private var text = ""
+    /// The list of conversations: Botan, the teams' leads, the Mochis on their own
+    @State private var inbox = false
     @State private var dictation = Dictation()
     @FocusState private var focused: Bool
 
@@ -61,9 +63,33 @@ struct ChatView: View {
             // the Mac's Mochis may have changed while the app was closed
             .task { await PhoneLink.shared.refresh() }
             .animation(.spring(duration: 0.3, bounce: 0.15), value: picker?.id)
+            .sheet(isPresented: $inbox) {
+                MochiInbox(mochis: mochis) { id in
+                    inbox = false
+                    withAnimation(Self.move) { threads.selected = id }
+                }
+                .presentationDetents([.medium, .large])
+            }
             .navigationTitle(current?.name ?? "Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !mochis.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            inbox = true
+                            Haptics.impact()
+                        } label: {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                                .overlay(alignment: .topTrailing) {
+                                    // something waits for a tap somewhere
+                                    if mochis.contains(where: { !$0.waiting.isEmpty }) {
+                                        Circle().fill(Color.botan).frame(width: 8, height: 8).offset(x: 4, y: -3)
+                                    }
+                                }
+                        }
+                        .accessibilityLabel("Conversations")
+                    }
+                }
                 if !chat.messages.isEmpty && current == nil {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
