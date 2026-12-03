@@ -1483,7 +1483,8 @@ mochi
   .option("--json", "Output JSON (Coucou app)")
   .option("--scheduled", "Count it as a scheduled run (Coucou shows it in the notch when it ends)")
   .option("--mail <base64>", "For a mail Mochi: the mail, as JSON in base64 {from, subject, date, text, account, mailbox, messageId}")
-  .action(async (id: string, opts: { json?: boolean; scheduled?: boolean; mail?: string }) => {
+  .option("--ask <base64>", "What you ask it for this run, in base64 (said to it from Telegram): added to its instructions")
+  .action(async (id: string, opts: { json?: boolean; scheduled?: boolean; mail?: string; ask?: string }) => {
     const config = loadConfig();
     const { runMochi, loadMochi } = await import("./mochis.js");
     // a Mochi in the Cloud runs there: the Cloud starts it, its result comes back like the others
@@ -1507,7 +1508,10 @@ mochi
     let r;
     try {
       const mail = opts.mail ? JSON.parse(Buffer.from(opts.mail, "base64").toString("utf8")) : undefined;
-      r = runMochi(config, id, { trigger: mail ? "mail" : opts.scheduled ? "schedule" : "manual", mail });
+      const ask = opts.ask ? Buffer.from(opts.ask, "base64").toString("utf8").trim() : "";
+      const fr = (config.language ?? "fr").startsWith("fr");
+      const context = ask ? { title: fr ? "Ce qu'on te demande pour ce passage" : "What you're asked for this run", text: ask } : undefined;
+      r = runMochi(config, id, { trigger: mail ? "mail" : opts.scheduled ? "schedule" : "manual", mail, context });
     }
     catch (e) { if (opts.json) { console.log(JSON.stringify({ status: "error", error: (e as Error).message })); return; } throw e; }
     if (opts.json) { console.log(JSON.stringify(r)); return; }

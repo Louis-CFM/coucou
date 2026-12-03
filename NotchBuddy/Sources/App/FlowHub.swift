@@ -14,6 +14,8 @@ enum HubPage: String, CaseIterable, Identifiable {
     case mailOverview
     case memorySearch, memoryGraph, memoryRecurrences, memoryUsage
     case mochisTeam, mochisResults, mochisCloud
+    /// Your Mochis in a Telegram chat (TelegramLink.swift).
+    case mochisTelegram
     /// The offers, compared (the lit button at the top of the sidebar).
     case plans
     // Settings
@@ -32,7 +34,7 @@ enum HubPage: String, CaseIterable, Identifiable {
     static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles]
     static let mailPages: [HubPage] = [.mailOverview]
     static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .clips, .memoryUsage]
-    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud]
+    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud, .mochisTelegram]
 
     static let agentPages: [HubPage] = [.agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
                                         .agentMuse, .agentOpenCode, .agentAmp, .agentHermes]
@@ -136,6 +138,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return String(localized: "hub.page.mochis-team")
         case .mochisResults:     return String(localized: "hub.page.mochis-results")
         case .mochisCloud:       return String(localized: "hub.page.mochis-cloud")
+        case .mochisTelegram:    return String(localized: "hub.page.mochis-telegram")
         case .plans:             return String(localized: "hub.page.plans")
         case .memoryUsage:       return String(localized: "hub.page.memory-usage")
         case .memorySettings:    return String(localized: "hub.page.memory-settings")
@@ -176,6 +179,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
         case .mochisResults:     return "tray.full"
         case .mochisCloud:       return "cloud"
+        case .mochisTelegram:    return "paperplane"
         case .plans:             return "sparkles"
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
@@ -363,6 +367,7 @@ struct FlowHubView: View {
         case .mochisTeam:        HubMochisTeamPage(router: router)
         case .mochisResults:     HubMochisResultsPage()
         case .mochisCloud:       HubMochisCloudPage(router: router)
+        case .mochisTelegram:    HubMochisTelegramPage()
         case .plans:             HubPlansPage(router: router)
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()

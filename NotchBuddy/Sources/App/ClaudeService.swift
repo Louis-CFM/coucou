@@ -77,6 +77,8 @@ final class KeychainStore: @unchecked Sendable {
         "elevenlabs-api-key",
         // WhatsApp (local gateway): its address, credentials and the webhook's signing secret
         "whatsapp-url", "whatsapp-api-key", "whatsapp-webhook-secret",
+        // Telegram: the bot that carries the Mochis' messages (Mochis → Telegram)
+        "telegram-bot-token",
         // Portfolio exchange credentials
         "portfolio-binance-key",  "portfolio-binance-secret",
         "portfolio-okx-key",      "portfolio-okx-secret",      "portfolio-okx-passphrase",
