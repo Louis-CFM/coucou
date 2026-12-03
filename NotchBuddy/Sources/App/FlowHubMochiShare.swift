@@ -172,6 +172,8 @@ enum MochiShare {
 
 /// Import Mochis: from a .mochis.json file or a link, a preview first, then they're added, off.
 struct MochiImportSheet: View {
+    /// A file to read right away (a community team), nil to pick one
+    var startURL: String? = nil
     /// The number of Mochis added (0 when cancelled)
     let done: (Int) -> Void
 
@@ -268,6 +270,9 @@ struct MochiImportSheet: View {
         .frame(width: 620)
         .background(HubTheme.panel)
         .preferredColorScheme(.dark)
+        .onAppear {
+            if let startURL, url.isEmpty { url = startURL; peek(url: startURL) }
+        }
     }
 
     private func row(_ item: Item) -> some View {
@@ -347,6 +352,121 @@ struct MochiImportSheet: View {
             working = false
             if let added = r?.added { done(added.count) } else {
                 error = r?.error ?? String(localized: "hub.mochis.create-old-brain")
+            }
+        }
+    }
+}
+// MARK: - The community's Mochis
+
+/// Teams of Mochis people share in the repository (community/mochis/), read on a click from
+/// GitHub (nothing is fetched before), each imported like a file: off, asking first.
+struct MochiCommunityGallery: View {
+    /// A team's file to import (its raw GitHub address)
+    let importTeam: (String) -> Void
+
+    struct Team: Decodable, Identifiable {
+        struct Face: Decodable { let color: String; let outfit: String }
+        let file: String
+        let name: String
+        let description: [String: String]
+        let author: String
+        var tags: [String]? = nil
+        var mochis: Int? = nil
+        var faces: [Face]? = nil
+        var needsRepo: Bool? = nil
+        var id: String { file }
+    }
+    private struct Index: Decodable { let teams: [Team] }
+
+    static let base = "https://raw.githubusercontent.com/Louis-CFM/coucou/main/community/mochis/"
+
+    @State private var teams: [Team]?
+    @State private var loading = false
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                HubLabel(String(localized: "hub.community.title"))
+                Spacer()
+                if teams == nil {
+                    Button {
+                        load()
+                    } label: {
+                        HStack(spacing: 6) {
+                            if loading { ProgressView().controlSize(.small) } else { Image(systemName: "person.3").font(.system(size: 11)) }
+                            Text(String(localized: "hub.community.show"))
+                        }
+                    }
+                    .buttonStyle(HubButtonStyle())
+                    .disabled(loading)
+                }
+            }
+            Text(String(localized: "hub.community.detail"))
+                .font(.system(size: 12.5))
+                .foregroundColor(HubTheme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if failed {
+                Text(String(localized: "hub.community.error")).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+            }
+            if let teams {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                    ForEach(teams) { card($0) }
+                }
+            }
+        }
+    }
+
+    private func card(_ t: Team) -> some View {
+        let lang = Locale.current.language.languageCode?.identifier ?? "en"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: -6) {
+                ForEach(Array((t.faces ?? []).enumerated()), id: \.offset) { _, f in
+                    HubLiveMochi(color: f.color, size: 26, state: .idle, look: f.outfit)
+                        .frame(width: 32, height: 30)
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: t.name).font(.system(size: 14, weight: .bold))
+                Text(verbatim: t.description[lang] ?? t.description["en"] ?? "")
+                    .font(.system(size: 12))
+                    .foregroundColor(HubTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Text(verbatim: "@" + t.author)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundColor(HubTheme.muted)
+                if let n = t.mochis {
+                    Text(String(format: String(localized: "hub.community.count %lld"), n))
+                        .font(.system(size: 11))
+                        .foregroundColor(HubTheme.muted)
+                }
+                Spacer()
+                Button(String(localized: "hub.community.import")) { importTeam(Self.base + t.file) }
+                    .buttonStyle(MochiSmallButtonStyle(tint: HubTheme.accent))
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(HubTheme.card))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HubTheme.line))
+    }
+
+    /// Read on a click only: the index of the repository's community folder.
+    private func load() {
+        guard let url = URL(string: Self.base + "index.json") else { return }
+        loading = true
+        failed = false
+        Task {
+            defer { loading = false }
+            do {
+                let (data, response) = try await URLSession.shared.data(from: url)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { failed = true; return }
+                let index = try JSONDecoder().decode(Index.self, from: data)
+                withAnimation(.easeOut(duration: 0.2)) { teams = index.teams }
+            } catch {
+                failed = true
             }
         }
     }
