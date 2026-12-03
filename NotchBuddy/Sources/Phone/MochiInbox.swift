@@ -42,10 +42,12 @@ struct MochiInbox: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Color.black)
+            .background(Color.black.ignoresSafeArea())
             .navigationTitle("Conversations")
             .navigationBarTitleDisplayMode(.inline)
         }
+        // the sheet's own background, to its very bottom: nothing of the chat shows through
+        .presentationBackground(Color.black)
         .preferredColorScheme(.dark)
     }
 
