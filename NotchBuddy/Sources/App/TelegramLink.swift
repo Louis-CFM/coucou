@@ -43,8 +43,10 @@ final class TelegramLink {
     private(set) var botName: String? = UserDefaults.standard.string(forKey: Keys.bot)
     private(set) var ownerName: String? = UserDefaults.standard.string(forKey: Keys.owner)
     private(set) var connecting = false
-    /// Telegram refused the token (on Connect, or later: the bot was deleted or its token changed).
-    private(set) var tokenRefused = false
+    /// Why the token didn't connect, said for the page: not a token, refused by Telegram (on
+    /// Connect, or later: the bot was deleted or its token changed), or Telegram out of reach.
+    private(set) var tokenProblem: String? = nil
+    var tokenRefused: Bool { tokenProblem != nil }
     /// Sent with /start to pair a chat: new at each launch, never stored.
     let pairCode = String(format: "%06d", Int.random(in: 0...999_999))
     private(set) var reports = Reports(rawValue: UserDefaults.standard.string(forKey: Keys.reports) ?? "") ?? .each
@@ -88,11 +90,13 @@ final class TelegramLink {
 
     /// Checks the token with Telegram, keeps it in the Keychain, and starts listening.
     func connect(_ raw: String) async {
-        let given = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard given.range(of: #"^\d{5,}:[A-Za-z0-9_-]{20,}$"#, options: .regularExpression) != nil else {
-            tokenRefused = true
+        // The token wherever it sits in what was pasted (the whole @BotFather message works too).
+        guard let found = raw.range(of: #"\d{6,}:[A-Za-z0-9_-]{30,}"#, options: .regularExpression) else {
+            tokenProblem = String(localized: "hub.telegram.bad-format")
+            log("the pasted text holds no bot token (\(raw.count) characters)")
             return
         }
+        let given = String(raw[found])
         connecting = true
         defer { connecting = false }
         do {
@@ -100,14 +104,17 @@ final class TelegramLink {
             KeychainStore.shared.set(Keys.token, value: given)
             botName = me.username
             UserDefaults.standard.set(me.username, forKey: Keys.bot)
-            tokenRefused = false
+            tokenProblem = nil
             offset = 0
             log("connected to @\(me.username ?? "?")")
             await setCommands()
             start()
+        } catch TGError.api(let code, let description) {
+            tokenProblem = String(localized: "hub.telegram.bad-token")
+            log("Telegram refused the token: \(code) \(description)")
         } catch {
-            tokenRefused = true
-            log("token refused: \(error.localizedDescription)")
+            tokenProblem = String(localized: "hub.telegram.unreachable")
+            log("couldn't reach Telegram: \(error.localizedDescription)")
         }
     }
 
@@ -118,7 +125,7 @@ final class TelegramLink {
         for k in [Keys.bot, Keys.chat, Keys.owner, Keys.offset] { UserDefaults.standard.removeObject(forKey: k) }
         botName = nil
         ownerName = nil
-        tokenRefused = false
+        tokenProblem = nil
         log("disconnected")
     }
 
@@ -168,7 +175,7 @@ final class TelegramLink {
                 if Task.isCancelled { return }
                 if let e = error as? TGError, case .api(let code, _) = e, code == 401 || code == 404 {
                     log("the token no longer works")
-                    tokenRefused = true
+                    tokenProblem = String(localized: "hub.telegram.bad-token")
                     stop()
                     return
                 }

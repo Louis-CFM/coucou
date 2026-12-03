@@ -180996,6 +180996,208 @@
           }
         }
       }
+    },
+    "hub.telegram.bad-format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا ليس رمز بوت كاملًا. يبدأ بأرقام ثم نقطتين، مثل 1234567890:AAH…، بنحو 46 حرفًا. في ‎@BotFather، اضغط على الرمز لنسخه كاملًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এটি পুরো বট টোকেন নয়। এটি সংখ্যা ও কোলন দিয়ে শুরু হয়, যেমন 1234567890:AAH…, প্রায় ৪৬ অক্ষর। @BotFather-এ টোকেনে ট্যাপ করে পুরোটা কপি করুন।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist kein vollständiges Bot-Token. Es beginnt mit Ziffern und einem Doppelpunkt, wie 1234567890:AAH…, etwa 46 Zeichen. Tippe in @BotFather auf das Token, um es ganz zu kopieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't a whole bot token. It starts with numbers and a colon, like 1234567890:AAH…, about 46 characters. In @BotFather, tap the token to copy all of it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto no es un token de bot completo. Empieza por números y dos puntos, como 1234567890:AAH…, unos 46 caracteres. En @BotFather, toca el token para copiarlo entero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n'est pas un token de bot entier. Il commence par des chiffres et deux-points, comme 1234567890:AAH…, environ 46 caractères. Dans @BotFather, touche le token pour le copier en entier."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह पूरा बॉट टोकन नहीं है। यह अंकों और कोलन से शुरू होता है, जैसे 1234567890:AAH…, लगभग 46 अक्षर। @BotFather में टोकन पर टैप करके पूरा कॉपी करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini bukan token bot yang utuh. Token diawali angka dan titik dua, seperti 1234567890:AAH…, sekitar 46 karakter. Di @BotFather, ketuk tokennya untuk menyalin seluruhnya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボットのトークン全体ではありません。数字とコロンで始まり（例：1234567890:AAH…）、約 46 文字です。@BotFather でトークンをタップすると全体をコピーできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 봇 토큰이 아니에요. 숫자와 콜론으로 시작하고(예: 1234567890:AAH…) 약 46자예요. @BotFather에서 토큰을 탭하면 전체가 복사돼요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso não é um token de bot inteiro. Ele começa com números e dois-pontos, como 1234567890:AAH…, cerca de 46 caracteres. No @BotFather, toque no token para copiá-lo inteiro."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это не весь токен бота. Он начинается с цифр и двоеточия, например 1234567890:AAH…, около 46 символов. В @BotFather нажми на токен, чтобы скопировать его целиком."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นี่ไม่ใช่โทเค็นบอตแบบเต็ม โทเค็นขึ้นต้นด้วยตัวเลขและโคลอน เช่น 1234567890:AAH… ยาวประมาณ 46 ตัวอักษร ใน @BotFather แตะที่โทเค็นเพื่อคัดลอกทั้งหมด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu tam bir bot token'ı değil. Rakamlar ve iki nokta ile başlar, 1234567890:AAH… gibi, yaklaşık 46 karakter. @BotFather'da token'a dokunarak tamamını kopyala."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是完整的机器人令牌。它以数字和冒号开头，例如 1234567890:AAH…，大约 46 个字符。在 @BotFather 中点按令牌即可完整复制。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這不是完整的機器人權杖。它以數字和冒號開頭，例如 1234567890:AAH…，大約 46 個字元。在 @BotFather 中點按權杖即可完整複製。"
+          }
+        }
+      }
+    },
+    "hub.telegram.unreachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر على Coucou الوصول إلى Telegram. تحقق من اتصالك وحاول مرة أخرى."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou Telegram-এ পৌঁছাতে পারেনি। সংযোগ দেখে আবার চেষ্টা করুন।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou konnte Telegram nicht erreichen. Prüfe deine Verbindung und versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou couldn't reach Telegram. Check your connection and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou no pudo conectar con Telegram. Revisa tu conexión e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou n'a pas pu joindre Telegram. Vérifie ta connexion et réessaie."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou Telegram तक नहीं पहुँच सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou tidak bisa menghubungi Telegram. Periksa koneksimu dan coba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou が Telegram に接続できませんでした。接続を確認してもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou가 Telegram에 연결하지 못했어요. 연결을 확인하고 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Coucou não conseguiu falar com o Telegram. Verifique sua conexão e tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou не удалось связаться с Telegram. Проверь подключение и попробуй снова."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou ติดต่อ Telegram ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou Telegram'a ulaşamadı. Bağlantını kontrol et ve tekrar dene."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou 无法连接 Telegram。请检查网络后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou 無法連接 Telegram。請檢查網路後再試一次。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

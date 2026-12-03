@@ -44,8 +44,8 @@ struct HubMochisTelegramPage: View {
                     }
                     .buttonStyle(HubButtonStyle())
                 }
-                if link.tokenRefused {
-                    warning(String(localized: "hub.telegram.bad-token"))
+                if let problem = link.tokenProblem {
+                    warning(problem)
                 }
             } else {
                 Text(String(localized: "hub.telegram.bot-steps"))
@@ -77,8 +77,8 @@ struct HubMochisTelegramPage: View {
                         Label(String(localized: "hub.telegram.open-botfather"), systemImage: "arrow.up.right")
                     }
                     .buttonStyle(MochiSmallButtonStyle(tint: Self.blue))
-                    if link.tokenRefused {
-                        warning(String(localized: "hub.telegram.bad-token"))
+                    if let problem = link.tokenProblem {
+                        warning(problem)
                     }
                 }
             }
