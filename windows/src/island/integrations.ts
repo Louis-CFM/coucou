@@ -115,7 +115,7 @@ export function handleIntegrationUpdate(island: Pick<Island, "reveal">, update: 
       Sound.play(event.success ? "finish" : "error");
       // Same as the Swift pollers: show the compact island so the badge is seen,
       // but never steal the screen for a successful deploy.
-      island.reveal();
+      if (State.settings.revealOnWork !== false) island.reveal();
 
       const existing = clearTimers.get(update.id);
       if (existing != null) window.clearTimeout(existing);

@@ -18,13 +18,19 @@
         "depends": [
           "libgtk-layer-shell0 (>= 0.6)",
           "libasound2t64 | libasound2"
-        ]
+        ],
+        "files": {
+          "/usr/share/applications/fr.louisraille.coucou.desktop": "linux/fr.louisraille.coucou.desktop"
+        }
       },
       "rpm": {
         "depends": [
           "gtk-layer-shell",
           "alsa-lib"
-        ]
+        ],
+        "files": {
+          "/usr/share/applications/fr.louisraille.coucou.desktop": "linux/fr.louisraille.coucou.desktop"
+        }
       }
     }
   },

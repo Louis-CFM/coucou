@@ -255,6 +255,11 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
   const picker = buildPicker(() => {
     body.classList.toggle("picking", picker.isOpen);
     drawModelButton();
+    // The model row that had the focus is gone once the picker folds: the
+    // field takes it back, so typing goes on without a click.
+    if (!picker.isOpen && State.view === "prompt" && !sending) {
+      window.setTimeout(() => input.focus(), 0);
+    }
   });
   body.append(chipRow, log, picker.el, modelRow, bar);
   void loadSubscriptions().then(() => drawModelButton());
@@ -336,6 +341,12 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
       }
     }
   }
+
+  // Linux X11: GNOME does not hand the keyboard back to a Dock window on a
+  // click, so a click in the field asks for it again when the island lost it.
+  input.addEventListener("pointerdown", () => {
+    if (!document.hasFocus()) void Bridge.focusWindow(true);
+  });
 
   send.addEventListener("click", () => void submit());
   input.addEventListener("keydown", (e) => {

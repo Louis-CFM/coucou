@@ -7593,6 +7593,36 @@
       "tr": "Telefondan son projelerinden birini seçer ve Claude'un ne yapacağını söylersin; terminalin burada Claude Code ile açılır, adadan olduğu gibi. Telefon yalnızca projelerin klasör adlarını görür ve her seferinde parmak izini veya ekran kilidini ister.",
       "ko": "휴대폰에서 최근 프로젝트 중 하나를 고르고 Claude가 할 일을 말하면, 아일랜드에서처럼 이 컴퓨터에서 터미널이 Claude Code와 함께 열려요. 휴대폰에는 프로젝트의 폴더 이름만 보이고, 매번 지문이나 화면 잠금으로 확인해요.",
       "ja": "スマートフォンで最近のプロジェクトを選び、Claude にしてほしいことを伝えると、アイランドからと同じように、このコンピュータでターミナルが Claude Code とともに開きます。スマートフォンに見えるのはプロジェクトのフォルダ名だけで、毎回、指紋認証か画面ロックで確認します。"
+    },
+    "Show the island while agents work": {
+      "zh-Hans": "智能体工作时显示灵动岛",
+      "hi": "एजेंट काम करते समय आइलैंड दिखाएँ",
+      "es": "Mostrar la isla mientras trabajan los agentes",
+      "ar": "إظهار الجزيرة أثناء عمل الوكلاء",
+      "fr": "Afficher l'îlot pendant que les agents travaillent",
+      "bn": "এজেন্ট কাজ করার সময় আইল্যান্ড দেখান",
+      "pt-BR": "Mostrar a ilha enquanto os agentes trabalham",
+      "ru": "Показывать остров, пока работают агенты",
+      "id": "Tampilkan pulau saat agen bekerja",
+      "de": "Insel anzeigen, während Agenten arbeiten",
+      "tr": "Ajanlar çalışırken adayı göster",
+      "ko": "에이전트가 작업하는 동안 아일랜드 표시",
+      "ja": "エージェントの作業中にアイランドを表示"
+    },
+    "Off, the island stays out of the way while agents work and only comes back for a permission or a question.": {
+      "zh-Hans": "关闭后，智能体工作时灵动岛不会打扰你，只在需要权限或提问时出现。",
+      "hi": "बंद होने पर, एजेंट काम करते समय आइलैंड रास्ते में नहीं आता और केवल अनुमति या सवाल के लिए लौटता है।",
+      "es": "Desactivado, la isla no molesta mientras trabajan los agentes y solo vuelve para un permiso o una pregunta.",
+      "ar": "عند الإيقاف، تبقى الجزيرة بعيدة أثناء عمل الوكلاء ولا تعود إلا لطلب إذن أو سؤال.",
+      "fr": "Désactivé, l'îlot reste discret pendant que les agents travaillent et ne revient que pour une autorisation ou une question.",
+      "bn": "বন্ধ থাকলে, এজেন্ট কাজ করার সময় আইল্যান্ড সরে থাকে এবং কেবল অনুমতি বা প্রশ্নের জন্য ফিরে আসে।",
+      "pt-BR": "Desativado, a ilha não atrapalha enquanto os agentes trabalham e só volta para uma permissão ou uma pergunta.",
+      "ru": "Если выключено, остров не мешает, пока работают агенты, и появляется только для разрешения или вопроса.",
+      "id": "Jika mati, pulau tidak mengganggu saat agen bekerja dan hanya muncul untuk izin atau pertanyaan.",
+      "de": "Aus: Die Insel bleibt im Hintergrund, während Agenten arbeiten, und kommt nur für eine Berechtigung oder eine Frage zurück.",
+      "tr": "Kapalıyken ada, ajanlar çalışırken araya girmez ve yalnızca bir izin ya da soru için geri gelir.",
+      "ko": "끄면 에이전트가 작업하는 동안 아일랜드가 방해하지 않고 권한이나 질문이 있을 때만 나타납니다.",
+      "ja": "オフにすると、エージェントの作業中はアイランドが邪魔をせず、許可や質問のときだけ戻ってきます。"
     }
   }
 }
