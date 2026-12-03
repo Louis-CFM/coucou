@@ -25,8 +25,9 @@ pub const STRIP_H: f64 = 6.0;
 pub const WINDOW_LABEL: &str = "island";
 
 /// Settings → General → Position: the screen edge the island lives on, in its
-/// middle. It opens away from that edge. On the left and right edges it keeps
-/// its shape, a tab against the side. Same names as upstream #1183.
+/// middle. It opens away from that edge. On the left and right edges the
+/// folded and compact island stand up along it (src/core/position.ts
+/// standsUp). Same names as upstream #1183.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Edge {
     Top,

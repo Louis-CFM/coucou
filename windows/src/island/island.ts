@@ -58,6 +58,22 @@ const UPLOAD_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading"
 /** Seconds between the drop and the moment the progress bar starts filling. */
 const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
 
+/** The compact plan gauge's distance from the island's end: past the agents' dots, or alone. */
+const PLAN_INSET_WITH_DOTS = 58;
+const PLAN_INSET = 20;
+
+/** Standing up on a side edge, the clock between Mochi and what sits at the bottom. */
+const UPRIGHT_CLOCK = {
+  /** Mochi ends this far down the island. */
+  top: 50,
+  /** The agents' dots take the island's last 56 px. */
+  bottomDots: 56,
+  /** Nothing at the bottom: as much room as above, so the clock is centred. */
+  bottom: 50,
+  /** Between the clock and the plan gauge. */
+  gap: 6,
+};
+
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
 
 export class Island {
@@ -878,6 +894,8 @@ export class Island {
 
   /** The column's height, as last measured from what its view holds. */
   private sideH = 0;
+  /** The island's height on a side, as last fitted to its view (refitSide). */
+  private sideFitH = 0;
 
   private targetSize(): { w: number; h: number; r: number } {
     const flat = this.flatSize();
@@ -903,15 +921,7 @@ export class Island {
 
   /** The open card's height on `edge`: the empty chat is lower on a side (core/position.ts sideChatHeight). */
   private cardHeight(edge: IslandEdge, h: number): number {
-    return sideChatHeight(edge, State.mode, State.view, h, this.chatBare());
-  }
-
-  /** The chat shows only its model's row and input: no message, no file's chip, no model picker. */
-  private chatBare(): boolean {
-    if (State.chatHistory.length > 0) return false;
-    const el = this.views.get("prompt")?.el;
-    if (!el) return true;
-    return !el.querySelector(".chat-body.picking") && !el.querySelector(".chip-row > *");
+    return sideChatHeight(edge, State.mode, State.view, h, this.views.get("prompt")?.bare?.() ?? true);
   }
 
   /** The column's height: its view as drawn, with the header and padding. */
@@ -1815,7 +1825,7 @@ export class Island {
     this.compactPlan.style.pointerEvents = showPlan ? "auto" : "none";
     if (showPlan) {
       const others = State.otherTasks.slice(0, 4);
-      const offset = others.length > 0 ? "58px" : "20px";
+      const offset = `${others.length > 0 ? PLAN_INSET_WITH_DOTS : PLAN_INSET}px`;
       this.compactPlan.style.right = this.upright ? "" : offset;
       this.compactPlan.style.bottom = this.upright ? offset : "";
       const pct = dominantPct(State.planUsage);
@@ -1830,29 +1840,27 @@ export class Island {
     syncMiniBotStates(State.tasks);
     this.engine.setState(State.effectiveState);
 
-    // The column follows what its view holds once drawn: a pill more, a row more.
-    if (this.sideColumn && this.islandEl.classList.contains("side")) {
-      const h = this.measureSideColumn();
-      if (Math.abs(h - this.sideH) > 1) {
-        this.sideH = h;
-        this.animateGeometry(h < this.height.value);
-      }
-    }
-    // A file's chip in the empty chat on a side: back to the chat's full height.
-    if (State.mode === "expanded" && State.view === "prompt" && isSideEdge(this.shownEdge)) {
-      const flat = this.flatSize();
-      const h = this.cardHeight(this.shownEdge, flat.h);
-      if (Math.abs(h - this.chatH) > 1) {
-        this.chatH = h;
-        this.animateGeometry(h < this.height.value);
-      }
-    } else {
-      this.chatH = 0;
-    }
+    this.refitSide();
   }
 
-  /** The chat's height on a side, as last set (sync). */
-  private chatH = 0;
+  /**
+   * On a side edge the island's height follows what its view holds once drawn:
+   * the overview's column a pill or a row more, the empty chat its first
+   * message, a file's chip or the model picker.
+   */
+  private refitSide() {
+    const column = this.sideColumn && this.islandEl.classList.contains("side");
+    const chat = State.mode === "expanded" && State.view === "prompt" && isSideEdge(this.shownEdge);
+    if (!column && !chat) {
+      this.sideFitH = 0;
+      return;
+    }
+    const h = column ? this.measureSideColumn() : this.cardHeight(this.shownEdge, this.flatSize().h);
+    if (Math.abs(h - this.sideFitH) <= 1) return;
+    this.sideFitH = h;
+    if (column) this.sideH = h;
+    this.animateGeometry(h < this.height.value);
+  }
 
   /**
    * Standing up on a side edge, the clock runs down the middle of the island:
@@ -1866,10 +1874,11 @@ export class Island {
       return;
     }
     const others = State.otherTasks.length > 0;
-    // Mochi ends 50 px down; the dots take the last 56 px.
-    let bottom = others ? 56 : 50;
-    if (plan) bottom = (others ? 58 : 20) + this.compactPlan.offsetHeight + 6;
-    this.clockEl.style.top = "50px";
+    let bottom = others ? UPRIGHT_CLOCK.bottomDots : UPRIGHT_CLOCK.bottom;
+    if (plan) {
+      bottom = (others ? PLAN_INSET_WITH_DOTS : PLAN_INSET) + this.compactPlan.offsetHeight + UPRIGHT_CLOCK.gap;
+    }
+    this.clockEl.style.top = `${UPRIGHT_CLOCK.top}px`;
     this.clockEl.style.bottom = `${bottom}px`;
   }
 

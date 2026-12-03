@@ -384,5 +384,9 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
       input.focus();
       input.select();
     },
+    // Only the model's row and the input: no message, no file's chip, no model picker.
+    bare() {
+      return State.chatHistory.length === 0 && !State.droppedFile && !picker.isOpen;
+    },
   };
 }
