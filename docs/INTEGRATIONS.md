@@ -142,7 +142,7 @@ Sur `PostToolUse` pour `Edit`, `MultiEdit` et `Write` (Claude Code, Cursor), l'a
 
 **Plateforme** : macOS uniquement (build GitHub)
 
-**Token** : token classique avec scope `repo`, ou token fin avec accès en lecture à Pull requests, Commit statuses et Actions. Stocké dans le Trousseau (`github-token`).
+**Token** : token classique avec scope `repo`, ou token fin avec accès en lecture à Pull requests, Commit statuses et Actions (un token fin ne lit pas les check runs, GitHub ne propose pas de permission Checks pour ces tokens : l'état d'une CI sur GitHub Actions ne s'affiche qu'avec un token classique). Stocké dans le Trousseau (`github-token`).
 
 ### Données récupérées
 
