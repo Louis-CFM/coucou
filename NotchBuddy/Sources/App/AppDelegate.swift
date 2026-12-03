@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         #if !APPSTORE
         NoteTaker.shared.shutdown()
+        // A dictation still listening never leaves the Mac muted.
+        SystemMute.shared.releaseNow()
         // The GOWA gateway Coucou started never outlives it.
         WhatsAppGOWAProcess.shared.stopNow()
         #endif
@@ -29,7 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Ignore SIGPIPE — prevents crash when nb-hook closes socket before we write response
         signal(SIGPIPE, SIG_IGN)
         #if !APPSTORE
-        // Before anything writes its settings: did Coucou just update itself? (What's new, once.)
+        // Before anything writes its settings: a first launch (the onboarding)? Then: did Coucou
+        // just update itself? (What's new, once.)
+        OnboardingCenter.shared.noteLaunch()
         WhatsNewCenter.shared.noteLaunch()
         #endif
         // Warm up Keychain cache on main thread BEFORE any poller or view touches it
@@ -44,8 +48,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupIsland()
         MachineVitals.shared.start()
         #if !APPSTORE
+        // Memory → Copies: the last texts you copy, in memory only until you keep one.
+        ClipKeeper.shared.start()
+        // Mochis → Telegram: listens to the paired chat, once a bot is set up.
+        TelegramLink.shared.start()
+        #if PHONE_LINK
+        // Mochis → Its tools: the summary of your services the Mochis were given
+        MochiServiceFeed.shared.start()
+        #endif
+        // A first launch: the onboarding, after Mochi's greeting in the notch (it opens Coucou at the end).
+        OnboardingCenter.shared.showAfterGreeting()
         // Opened by hand (Finder, Dock, Spotlight): the Coucou window shows. Not at login.
-        if FlowHubController.openAtLaunch && !FlowHubController.launchedAtLogin() {
+        if FlowHubController.openAtLaunch && !FlowHubController.launchedAtLogin() && !OnboardingCenter.shared.showAtLaunch {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(600))
                 FlowHubController.shared.show()
@@ -61,6 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         #if PHONE_LINK
         CloudProbe.shared.startIfEnabled()
+        #endif
+        #if !APPSTORE
+        // Coucou for Android (off unless the user turned it on in Settings)
+        AndroidLinkService.shared.startIfEnabled()
+        // Botan, the little screen with a button (off unless the user turned it on in Settings)
+        BotanLinkService.shared.startIfEnabled()
         #endif
     }
 
@@ -367,8 +387,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WhatsAppController.shared.start()
         MacUpdater.shared.start()
         ClaudeDesktopChatWatcher.shared.start()
+        MochiCenter.shared.start()
         #endif
         CryptoController.shared.start()
+        CoucoudoroController.shared.start()
         PortfolioController.shared.start()
     }
 }

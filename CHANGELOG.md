@@ -1,5 +1,157 @@
 # Changelog
 
+<!-- Kept for the release that comes out with Botan, the device, and the iPhone app's 3.0 (Coucou & Botan):
+
+Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Coucou & Botan).
+
+- **Botan, one button for your agents** *(GitHub build)* — Settings → Botan → **Link with Botan**: the little screen next to your Mac shows what your agents do, the command waiting for your OK or the question Claude asks. One press allows the request it shows, a double press denies it (firmware 0.8.3 or later), a hold picks the answer shown. The first link asks for the 6-digit code Botan shows: the Bluetooth link is then encrypted, and Coucou only talks to that Botan. A press only answers the exact request Botan showed, checked again right before the answer, as a click on the island's card. With Botan on the back of your iPhone, the iPhone app links it instead, iPhone locked
+- **Start a task from your iPhone** *(GitHub build)* — in the iPhone app, the pencil: pick Claude Code, Codex, Cursor Agent or Antigravity (the ones installed on this Mac) and a folder your Mac worked in lately (its own list, and the folders in Claude Code's and Codex's history), write or dictate, Face ID. Your Mac runs it in the background, only in a folder of its own list, and the iPhone shows how it ended. When Claude Code was turned down for some actions because nobody could say yes, **Allow and continue** resumes the same conversation allowing exactly those, nothing more. Needs Settings → General → iPhone → *Let my iPhone send instructions to Claude Code*
+- **The iPhone app is now Botan** — black and orange, Mochi live everywhere, a Chat tab that answers with Apple's on-device model, History and search across everything it saw (90 days, on the iPhone), a page for each payment, payout, repo, project and deployment, Stripe month by month, Crypto and Mail, and a demo to see it all without a Mac. See the iPhone's own notes in the App Store
+- **Mochi stays on your iPhone** — Settings → General → iPhone → *Also while my Mac is unlocked*: Mochi stays in the iPhone's Dynamic Island as long as an agent works, not only while the Mac is locked. Allow and Deny show in the Live Activity at once, and an approval rings once
+- **Your services on the iPhone, in detail** — your Mac also writes the totals of Stripe's last 12 months (received, payments, failed, refunded, paid out), reads an older month when the iPhone asks, and sends Cal.com, n8n, Resend, Notion, Crypto and, in the GitHub build, Mail. No key ever leaves your Mac
+- **Denied stays denied** — an action you turned down on the iPhone, on Botan or in the notch shows as *Denied* in the iPhone's turn: it never ran
+- **The relay** forwards a Live Activity to the app its token belongs to (Coucou or Botan), from an allowlist
+-->
+
+## 0.9.1 — December 1, 2026
+
+- **Every ready-made Mochi in the Cloud** *(GitHub build)* — Coucou Cloud no longer runs only PR Reviewer. **Issue Triage** answers each new issue, **Night Shift** takes the oldest issue labelled `mochi` at night, **CI Fixer** looks into a failed run on your main branch, **Deps & Security** and **Ship Log** run on their day, **Release Prep** runs when you click Run, and **Prod Watch** checks your sites every 15 minutes, with no AI. Schedules follow your time zone. What a Mochi made waits for your click as before: a review, a reply on the issue, or a draft PR the Cloud opens from the files it changed, on a branch of its own, never on your main branch. The sandbox only ever reads your code. Only the **Memory Gardener** stays on your Mac: it works from your memory, which never leaves it. Mochis → Cloud: move a Mochi there with its switch
+- **brain 0.9.1** — a Mochi in the Cloud no longer runs on the Mac's schedule, **Run** sends it to the Cloud, and turning it on or off reaches the Cloud. `npm install -g coucou-brain`
+
+## 0.9.0 — December 1, 2026
+
+- **A brand-new first launch** — Mochi wakes up in the notch, asks your name and sets Coucou up with you: the agents on your Mac come out as orbs around him (lit when Coucou already sees them), you see exactly which lines plugging one in adds before anything is written, and you answer a real request in the notch. Then you dress your editors' Mochis, pick the four pills on the right of the notch and paste the keys the ones that need it use (kept in the Keychain), see each feature on a page of its own with a live preview, and hire ready-made Mochis. **Back** (⌘[) returns to the page before, **Skip** skips one page and leaves nothing behind. Replay it any time: Settings → App → Onboarding *(GitHub build)*
+- **Coucou Cloud: Mochis that work while your Mac sleeps** *(GitHub build)* — Mochis → Cloud: sign in with GitHub (a code shown in Coucou), give your Anthropic key, install the Coucou Cloud app on your repositories, and move a Mochi to the Cloud. For now the Cloud runs the Mochis that review new pull requests. What it made reaches your Mac like a Mochi's own run: in the notch, in Mochis → Results, and on GitHub only after your click (or right away for an Autonomous Mochi). The AI runs on your own Anthropic key: you pay Anthropic directly, and the Cloud is $9 a month, paid on Stripe in your browser (Coucou never sees your card), cancel any time. A Mochi only runs on repositories where you installed the app, with a token limited to that repository. Everything on your Mac stays free and open source
+- **Plans** *(GitHub build)* — the **Plans** button next to Coucou's name opens a page with the offers side by side, a table to compare them and answers to the usual questions. Solo, Pro and Max, with the AI included and no key to set up, are coming
+- **Settings in one place** — the sidebar keeps what Coucou does (Flow, Mail, Mochis, Memory), and every setting moves behind one **Settings** button at its foot, grouped by what it belongs to: General, Flow, Agents (a page per agent), Integrations, Mail, Memory. The search finds every setting on its new page. Mochi's room is no longer in the window
+- **Autonomous Mochis** *(GitHub build)* — a repo Mochi can now be Autonomous (its editor → What it may do): it does what is safe and can be undone on its own — opens the draft PR, posts the review as a comment, replies on the issue — and tells you after. It never merges, pushes to main, approves or sends a mail
+- **Mochis, the details** *(GitHub build)* — each run keeps what it cost (`brain mochi usage`); a review stops after 25 turns or 20 minutes and only runs the tests of the part the PR touches; a review is written in the PR's language; your sessions are read with Sonnet, and a usage limit no longer marks them failed. `npm install -g coucou-brain` updates the brain to 0.9.0
+
+## 0.8.0 — November 29, 2026
+
+- **Ready-made Mochis for your repositories** *(GitHub build)* — Mochis → Team → **Ready-made Mochis**: nine agents, each in its own outfit. **Night Shift** fixes the issues you label `mochi`, at night. **CI Fixer** looks into a failed CI run on your main branch. **PR Reviewer** reviews each new pull request. **Deps & Security** updates your dependencies once a week. **Issue Triage** answers new issues. **Ship Log** writes on Friday what shipped this week. **Release Prep** prepares the next version's changelog and number. **Memory Gardener** tidies your memory on Sunday. **Prod Watch** checks your sites every 15 minutes, with no AI, and only speaks when one goes down or comes back. Add one, pick its repository, turn it on
+- **Nothing leaves without your click** *(GitHub build)* — a repo Mochi works in its own copy of your repository (a git worktree) with Claude Code and no network: no push, no `gh`, no `curl`. What it made waits for you — a draft PR, a review, a reply — in the notch and in Mochis → Results: **Open the PR**, **Post the review** or **Post the reply** does it with your own `git` and `gh`, **Discard** drops it. What is posted is written in the repository's language, and the notes it leaves for you never leave Coucou. A repository is checked before a Mochi gets it, and a GitHub error shows in its results instead of a silent nothing
+- **Nine new outfits** — headlamp, hard hat, monocle, knight helm, deerstalker, captain hat, headset, aviator cap and straw hat, the outfits of the ready-made Mochis, are in Mochi's wardrobe too. Windows, Linux and Android draw them as well, from their next release
+- **Mochis, the details** *(GitHub build)* — a Mochi can run once a week; **Read** in the notch opens that very result; code in a Mochi's result shows as code; `brain mochi due` says what each GitHub Mochi did, and `brain mochi list` what starts it. `npm install -g coucou-brain` updates the brain to 0.8.0
+
+## 0.7.0 — November 29, 2026
+
+- **Memory** *(GitHub build, optional)* — a new section of the Coucou window that remembers your Claude Code sessions and your Claude conversations (import your Claude.ai export in Memory → Sources). **Search** finds a past discussion in a second, **Graph** shows your projects as a galaxy you fly through, **Patterns** spots the tasks you keep asking Claude and writes their skill, and **Usage** shows which memories help the most, which you never use, and archives those in a click. Claude Code reads it too, at the start of a session and through an MCP server, only what relates to what you ask (Memory → Sources → What Claude Code receives). Everything stays on your Mac, secrets masked. Install it once: `npm install -g coucou-brain`, then `brain index`
+- **Mochis, small agents that work from your memory** *(GitHub build)* — Mochis → Team → **New Mochi**: say what it writes and when (on demand, every day or on weekdays at a time you pick), and give it a colour and an outfit. The first one is ready to turn on: a **morning brief** of what moved on your projects, your open tasks and the memories that contradict each other. When a Mochi is done it shows up in the notch in its own colours, and **Read** opens its result in Mochis → Results. A Mochi can only write — no tools, no files, no internet — and it runs on your Claude subscription through Claude Code, or on an Anthropic API key kept in the Keychain, within a daily number of runs you set
+- **A Mochi that drafts your replies** *(GitHub build)* — When: *When a mail arrives*, for your VIPs, every mail, or mails containing a word. With Mail open, it writes the reply from what your memory knows of the sender and the project; **Open the draft** opens Mail's reply with the draft pasted in, and you send it yourself. A Mochi never sends anything
+- **Make a task into a Mochi** *(GitHub build)* — Memory → Patterns → **Make it a Mochi** on a task you keep asking Claude: Claude rereads those conversations and writes the Mochi, which opens in its editor for you to check before it's saved
+- **A shorter sidebar** — the sections of the Coucou window fold, one open at a time: the one of the page you're on
+- **Asleep, Mochi closes his eyes properly** — two small arcs, well apart, everywhere he sleeps (on a small Mochi they used to meet in the middle)
+
+## 0.6.2 — November 24, 2026
+
+- **Mochi's room** *(GitHub build)* — a new page at the top of the Notch section of the Coucou window, off by default: Mochi in a little room where every object is live data. He naps on the bed when nothing runs, sits at the desk while an agent works (code types itself on the screen) and runs to the door when one asks something: the permission request opens under the room with Deny, Always and Allow, each a click. The window is your weather: sun when the CI of your main branches and your last Vercel deploy are green, clouds while something builds, rain when a build fails, a storm when a deploy fails, stars at night. The frames on the wall are your connected tools with their logos — Stripe paid today, GitHub stars, the last Vercel deploy, n8n runs, your next Cal.com call — a click opens them. The clock gives the real time and the time coded with agents today, and the plant on the shelf grows with your streak. Under the room: time coded, approvals, deploys and streak for today, and the room's settings (door, weather, day and night, which tools hang on the wall). It only reads what Coucou already has, and draws nothing while it is off or the window is hidden. The idea came from the community
+
+## 0.6.1 — November 19, 2026
+
+- **Mochi no longer weighs down 120 Hz Macs** — on a ProMotion screen Mochi was redrawn 120 times a second, even folded in the notch: 35 to 60 % CPU, and as much again in WindowServer. He is now drawn at 60 fps while the island is open and 30 folded, the mini Mochis at 30, with the same motion on every screen; on a ProMotion Mac he also stops moving twice as fast (#1116, found by @liztim17)
+- **Botan, the founders list** — the "Your Coucou so far" step of the card shown after an update has one more line: *Botan: Mochi is leaving the notch. Join the founders ↗*, which opens [louisraille.fr/botan](https://louisraille.fr/botan). Botan is Mochi on a little device that snaps onto the back of your iPhone. The Coucou page has the same link
+- **No crash when Coucou asks for speech recognition** (#1128 by @luchdom)
+- **Flow on macOS 27** — Flow no longer crashes when it reads your keyboard layouts (#1110 by @chennurivarun)
+- **Flow pastes your words as heard** when the clean-up model answers or refuses instead of rewriting them (#1124 by @liztim17)
+- **Hermes approvals** also work when Hermes is installed as a shell script that starts Python (#1080 by @liztim17)
+- **Open terminal without VS Code** — the ↗ button opens the session's terminal when VS Code isn't installed, instead of nothing (#679, #1079 by @InesZenkri)
+- **Long pill names** no longer run under Mochi (#1058 by @pterisaur)
+- **Security hygiene** — the copied Android pairing link is marked as concealed for clipboard managers, and the editor fallback only opens a regular file (#1102 by @Ohualtex)
+- **iPhone** — the app no longer waits on "Connecting to iCloud" at every launch: it keeps what it last synced and fetches only the changes (#1096 by @Ohualtex, in the next iPhone build)
+
+## 0.6.0 — November 12, 2026
+
+- **Start a Claude Code session from the notch** *(GitHub build)* — the terminal tab in the island's header, or ⌃⌥N: pick the project (the folders your sessions ran in, or any folder), type or dictate what Claude should do, and your terminal opens there with Claude Code and your words. Terminal, iTerm2, Ghostty, kitty, WezTerm and Alacritty; the prompt is never written into a command line
+- **Drop a file on a session** *(GitHub build)* — drag a file over the notch (a ⌘⇧2 thumbnail, a capture, anything from Finder) and let go on one of the sessions listed on the right of the drop card: its terminal comes forward and the file lands in its prompt, as if dropped on the terminal itself
+- **Screenshot of the whole screen, copied** *(GitHub build)* — ⌘⇧2 takes the whole screen the pointer is on, with the Mac's shutter sound. The picture is on the clipboard right away, so ⌘V pastes it into a chat (⌃V in Claude Code's terminal), and a thumbnail shows in the bottom right corner like macOS's own: drag it into a chat, a folder or a mail, click it to open it in Preview, swipe it to the right to put it away. It leaves by itself after a few seconds, and stays while the pointer is on it. Both screenshot shortcuts, the whole screen and a zone (⌘⇧S), now have their own Screenshots box at the top of Settings → Shortcuts, to change or turn each off (GitHub build; not in the App Store build)
+- **Approve Antigravity commands from the notch** *(GitHub build, optional)* — turn on Settings → Antigravity → **Approve commands from the notch**, and a shell command that none of your Antigravity rules covers waits for you on the approval card, as with Claude Code: **Allow**, **Deny**, or **Reply in terminal** for Antigravity's own prompt (and its *Always allow*). Commands your rules allow or deny are left to Antigravity, and with no answer in 2 min, or Coucou closed, Antigravity asks in its terminal as before. Coucou can't see Antigravity's mode, so in Auto mode the notch also asks about commands Antigravity would have run on its own. Install the Antigravity hooks once more, then restart Antigravity: its command hook now waits up to 2 min (#934 by @Brendon20011007)
+- **Android phone link** — Coucou for Android can now pair with your Mac, the way it already does with Windows and Linux (Settings → Android phone, off by default). Scan the QR code on the same Wi-Fi, see your agent sessions, and allow or deny a permission request from the phone; Allow still needs the phone's fingerprint or screen lock. Optional switches show session details, let the phone answer Claude Code's questions and show your plan usage. Coucou listens on your local network only while the switch is on, the certificate and the pairing code stay in the Keychain, and nothing runs while it is off (GitHub build; not in the App Store build)
+- **Coucoudoro** — a work and rest timer in the notch: start, pause and stop from its card, lengths in Settings (#1055 by @PeachyCad)
+- **Flow: one press starts hands-free** — a new setting: a short press of the dictation key starts hands-free, a hold stays push-to-talk (#1063 by @Brezinben, on Windows and Linux too)
+- **Flow on your Claude plan** — with Claude's subscription switch on, clean-up, prompt mode and translation go through your own Claude Code, no API key (#971 by @NikitaBulichev)
+- **Flow hears better on macOS 26** — the Mac's newer speech model when its languages are installed (#968 by @lovyestar); the history keeps what was heard beside the rewrite, with its own copy button (#952 by @lovyestar)
+- **Mochi gets sleepy** after long hours with the agents, and fresh again after a break (#970 by @lovyestar)
+- **Voice speed** — a Speed slider for Coucou's voice (#967 by @BilliamsFluster)
+- **App Store build: a review, once in a while** — after a good moment (a few finished sessions on the Mac, a few decisions sent from the iPhone), never in the first days and once per version, Apple's own review request; macOS and iOS show it at most three times a year
+
+Fixes:
+
+- **Open terminal, ↗, Spotify and Music bring their app forward again on macOS 14+** (#678 by @orrrrli)
+- **No approval card for Codex requests its own automatic reviewer handles** (#767 by @Danielweng0902)
+- **The step ticker keeps moving after 20 steps** (#722 by @Arochell)
+- **Claude plan gauge**: a stale session no longer moves the numbers back (#672), labels fit on one line in every language (#673), a shorter Russian reset label (#674), by @orrrrli
+- **The finished card goes away when a new prompt comes** (#587 by @rollecode) and **the GitHub week strip is graded against its own week** (#611 by @rollecode)
+- **Open terminal for external agents** such as Hermes reaches the right app (#991 by @liztim17); **T3 Code** is recognised as a terminal (#1030 by @rafahenrique-prime)
+- **Mochi reads the memory pressure** as soon as he comes back on screen (#795 by @orrrrli)
+- **iPhone link**: the relay is sturdier (#1035) and no longer retries a bad device token forever (#1036), by @hasnain-amir
+
+## Windows and Linux 0.6.0 — November 21, 2026
+
+- **The n8n card fills in on start** and shows each new execution, with its sound (#1093, #1095 by @Ohualtex)
+- **Hardening** — the hook pipe only accepts your own account, Coucou's folders are restricted to you, and the hook relay is checked by its SHA-256 (#1076, #1100 by @Ohualtex)
+- **Start a Claude Code session from the island** — the terminal tab in the island's header: pick the project (the folders your sessions ran in, or any folder), say what Claude should do, and your terminal opens there with Claude Code and your words. Windows Terminal or PowerShell on Windows; your own terminal on Linux. The prompt is never written into a command line
+- **Drop a file on a session** — drag a file over the island and let go on one of the sessions listed on the right of the drop card: its window comes forward and the file's path lands in its prompt
+- **Approve Antigravity commands from the island** *(optional)* — the Mac's setting comes to Windows and Linux: turn on Settings → Agents → Antigravity → **Approve commands from the notch**, and a shell command that none of your Antigravity rules covers waits for you on the approval card: **Allow**, **Deny**, or **Reply in terminal** for Antigravity's own prompt. Commands your rules allow or deny are left to Antigravity, and with no answer in 2 min, or Coucou closed, Antigravity asks in its terminal as before. Reinstall the Antigravity hooks once, then restart Antigravity: its command hook now waits up to 2 min
+- **Relay settings for testers** — the *Away from home Wi-Fi* block in Settings → Android phone stays hidden until a relay is ready for everyone, but now shows when Coucou starts with `COUCOU_RELAY_SETTINGS=1` (or when a relay is already on), so the Android relay link can be tested; how in [docs/RELAY_DEPLOY.md](docs/RELAY_DEPLOY.md)
+- **Start a Claude Code session from your Android phone** *(optional, off by default)* — Settings → Android phone → **Let the phone start Claude Code sessions**: Coucou for Android 0.6.0 can then pick one of the projects of the island's own list and say what Claude should do, and your terminal opens here as from the island, through the same launcher (the prompt is never written into a command line). The phone is told the projects' folder names only, never a path, and cannot name a folder itself; it asks for its fingerprint or screen lock each time; at most 6 sessions in 10 minutes. A session started from the phone always starts in Claude Code's standard permission mode, whatever your own settings say, so it asks for approval. With the switch off the phone is offered nothing. Not on the Mac yet (by @Rhytam23)
+- **Approve OpenCode from the island** — OpenCode's permission requests get Allow and Deny on the island; with no click, OpenCode asks as usual (#442 by @ValentinoMartz)
+- **A card answered in the terminal goes away** — allow or deny in the terminal (or Claude's app) and the island's card closes by itself (#740 by @arnavaggarwal-dev)
+- **Flow: one press starts hands-free** (#1063 by @Brezinben)
+- **Flow: hide the pill until you dictate** *(optional, off by default)* — Flow → Settings → **Hide the pill until I dictate**: the pill shows only while you dictate, record a call or get a message, and the dictation key still works (by @Rhytam23)
+- **« OK Coucou » with a Brazilian or a Spanish accent** (#828 by @afpruivo, #791 by @alexisrja)
+- **Cal.com bookings in detail** — month, day, then the booking (#1006 by @lazarevtill); **notes exported where you choose** *(Windows)* (#1007 by @lazarevtill)
+- **WhatsApp's ↗ opens WhatsApp Desktop** at the open chat, else WhatsApp Web (#1070 by @Joshuabarradas234)
+- **PDFs in the Google AI and OpenAI chats** — their text goes along; and the island leaves the drop card when a drag goes out (#1038 by @Ohualtex)
+- **Open terminal selects the session's herdr pane** (#1062 by @Brezinben)
+- **NixOS** — a Nix flake to build and run Coucou (#954 by @DurianTheWAV)
+
+Fixes:
+
+- **Less memory** from the windows nobody is looking at *(Windows)* (#1022 by @CODEX-cpp)
+- **The island and its overlays stay off the taskbar and Alt+Tab** *(Windows)*, the upload bar moves with Mochi, and a background task's notification no longer shows as the session's prompt (#726, #731, #735 by @arnavaggarwal-dev)
+- **Settings → General follows changes made from the island**, and a failed drop's note no longer reopens a folded island (#695, #696 by @mahach666)
+- **Instant page switches in Settings** *(Linux)* (#906 by @RomainBrocheton)
+- **The finished card goes away when a new prompt comes** (#587) and **the GitHub week strip is graded against its own week** (#611), by @rollecode
+- **Botan, the founders list** — the second step of the card shown after an update has one more line, *Botan: Mochi is leaving the notch. Join the founders ↗*, which opens [louisraille.fr/botan](https://louisraille.fr/botan). The card is a little taller for it
+
+## Android 0.6.0 — November 21, 2026
+
+- **Coucou for Android 0.6.0**, by @Rhytam23 (versionCode 6)
+  - **Start a Claude Code session from your phone** — a row on Home, **New Claude Code session**: pick one of the projects your computer lists, write what Claude should do, and send. Your terminal opens on the computer with Claude Code and your words, and the session shows on the phone like any other. Sending asks for your fingerprint or screen lock, like Allow. The phone sees the projects' folder names only and cannot type a path; the sheet says whether it was sent, refused (and why) or got no answer. It needs Coucou 0.6.0 on Windows or Linux with Settings → Android phone → **Let the phone start Claude Code sessions** turned on (off by default); with an older computer or a Mac the phone says "Your computer doesn't offer this yet" and everything else works as before
+  - **Spoken alerts** *(optional, off by default)* — Settings → Sound → **Spoken alerts**: the phone says one short line with its own voice when an agent needs you or finishes, like "Claude Code needs your approval". It names the agent and the kind of event, never the command, a file name or the message, and it never answers anything. Silent in Do Not Disturb, on silent or vibrate, during a call, and when the phone has no offline voice for the app's language; a finish also follows the agents you muted and your quiet hours. No network, no microphone
+  - The texts of both are in the app's 16 languages (written by a machine, listed in `android/i18n/REVIEW.md` for a native speaker to check)
+  - **Quiet hours: "To" reads as the end of the hours** in Indonesian, Russian, Simplified Chinese, Bengali, Hindi, Spanish and Brazilian Portuguese; it was the "To" of a message's recipient
+  - **Settings → Vibration for a request: "Standard" is no longer cut to "Stan…"** on a narrow phone; the three choices keep their look with less space inside each pill
+
+## Android 0.5.0 — November 13, 2026
+
+- **Coucou for Android 0.5.0**, by @Rhytam23 (versionCode 5)
+  - **A steadier link through your own relay** — the connection no longer drops after a quiet moment (from #554 by @rollecode), and the phone reconnects at once when the computer comes back instead of waiting on a dead connection (from #1041 by @lazarevtill). The relay settings are still hidden on Windows and Linux, so this is for testers for now (see Windows and Linux 0.6.0)
+  - **Swipe the island up to put it away** — it goes back into the camera hole and stays there while the same thing goes on (the same agent working, the same request); anything new brings it back down. TalkBack has a *Dismiss the island* action for it
+  - **Nothing is lost with the swipe** — a finish, an error, a usage limit or a question becomes a quiet notification, and a permission request keeps its own notification with Deny and Allow
+  - **Hide the island in Do Not Disturb** *(optional, off by default)* — Settings → **Hide the island in Do Not Disturb**: while the phone is in Do Not Disturb, nothing drops from the top of the screen; requests still arrive as notifications, which Android handles by its own Do Not Disturb rules
+  - **The island fits again** when the phone is rotated or the screen resolution or font size changes while it is open
+  - **Six more languages** — German, Japanese, Korean, Traditional Chinese and Thai (from #1043 to #1047 by @Ohualtex) and Italian (from #974 by @roccordx); the app now has 16 translations
+
+## Android 0.4.0 — November 3, 2026
+
+- **The island sits in the middle again** when the screen resolution is set below the panel's (#900 by @pfTheTrial)
+- **Coucou for Android 0.4.0** — works with a Mac as well as with Windows and Linux: pair it the same way (Settings → Android phone on the Mac, then scan the QR code). The app itself does not change for this; the Mac speaks the same link as the PC. Needs the Mac release that carries the Android phone link
+
+## Windows and Linux 0.5.9 — November 3, 2026
+
+- **The island never disappears** — once closed, a small island stays at the top of the screen, as on a Mac without a notch: Mochi in it (he blinks and looks around), or the time, the date, your Claude usage or what's playing (Settings → General → Closed island shows). Hovering it brings the compact island, and it always wakes up again
+- **✕ folds the open island** — at the top right, as on the Mac, with the Mac's icons in the header; the Claude plan card fills its card again
+- **Dictation keeps your language** — it no longer starts in English and switches mid-sentence when you speak right away
+- **Your own dictation key** — Left Ctrl, Left Alt and Left Shift join the list, or record a shortcut of your own (Alt + Shift + F, F9…). On Windows its letter no longer reaches the app in front, and a held Alt or Win opens no menu
+- **Silence while you speak** *(Windows)* — videos, music and calls go quiet while Coucou listens to you, then come back (Flow → Settings → Microphone)
+- **The Coucou window comes alive on Windows** — the particles and the little Mochis of each page now show, on the deep black, and follow your voice while you dictate; thin scrollbars without arrows, one box for the settings search
+- **A forgotten call stops by itself** — the Notetaker stops recording after 15 minutes with nobody speaking, or after 4 hours
+- **Lighter on the processor** — the island no longer follows a cursor that is far from it, and the closed island polls nothing
+- **Claude API models** — the model picker lists your account's models and keeps your choice (#1000 by @lazarevtill)
+- **Flow keeps your edits** — a dictionary, snippet, style or history change that can't be saved says so and lets you retry (#1003 by @lazarevtill)
+
 ## 0.5.8 — October 31, 2026
 
 Fixes by @Ohualtex.

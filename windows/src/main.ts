@@ -43,6 +43,8 @@ async function main() {
   }
 
   const island = new Island(root);
+  // The dev previews (dev/*.html) drive the island from the console.
+  if (import.meta.env.DEV) Object.assign(window, { __island: island, __state: State });
 
   const boot = await Bridge.boot();
   if (boot) {
@@ -59,10 +61,14 @@ async function main() {
   island.applySettings();
   State.loadIntegrationTasks();
   if (boot && !boot.cursorPoll) island.followPageCursor();
+  island.setTopPanel(boot?.topPanel ?? 0);
   await island.desktop.init();
 
   await onEvent<{ x: number; y: number }>("cursor", ({ x, y }) => island.onCursor(x, y));
   await onEvent<boolean>("pointer-inside", (inside) => island.setPointerInside(inside));
+  // X11: the pointer off the island too, for Mochi's eyes (platform/linux.rs).
+  await onEvent<{ x: number; y: number }>("cursor-global", ({ x, y }) => island.onGlobalCursor(x, y));
+  await onEvent<null>("closed-hover", () => island.wakeFromClosed());
 
   /** Pause has to reach Rust too, or the pollers keep calling out. */
   const setPaused = (on: boolean) => {

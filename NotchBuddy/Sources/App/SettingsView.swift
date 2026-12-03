@@ -50,6 +50,8 @@ struct SettingsView: View {
     @State private var showAgyDiff: Bool = false
     @State private var pendingAgyJSON: String = ""
     @State private var agyPendingInstall: Bool = true
+    @AppStorage(HookServer.agyApprovalsKey) private var agyApprovalsEnabled = false
+    @State private var agyHookTimeout: Int? = HookServer.agyPreToolTimeout()
 
     @State private var codexHooksInstalled: Bool = HookServer.codexHooksInstalled()
     @State private var showCodexDiff: Bool = false
@@ -113,6 +115,8 @@ struct SettingsView: View {
     @AppStorage(CryptoSettings.coinsKey)        private var cryptoCoins = CryptoSettings.defaultCoins
     @AppStorage(CryptoSettings.alertKey)        private var cryptoAlert = false
     @AppStorage(CryptoSettings.alertPercentKey) private var cryptoAlertPercent = 5.0
+    @AppStorage(CoucoudoroSettings.workKey)     private var coucoudoroWork = CoucoudoroSettings.defaultWork
+    @AppStorage(CoucoudoroSettings.restKey)     private var coucoudoroRest = CoucoudoroSettings.defaultRest
 
     // Hotkey
     @State private var hotkeyFlags: UInt    = AppState.shared.hotkeyFlags
@@ -143,11 +147,22 @@ struct SettingsView: View {
     /// sidebar, as the window has its own.
     private var embeddedSection: String? = nil
     private var section: String { embeddedSection ?? selectedSection }
+    /// "agents" for "agents.codex": the section a part belongs to.
+    private var sectionBase: String { String(section.split(separator: ".").first ?? Substring(section)) }
+    /// Shown above the section, inside its scroll (the Coucou window's App card).
+    private var top: AnyView? = nil
+
+    /// Whether a part of a section shows: all of them when the whole section is asked for
+    /// ("agents"), only that one for a page of the Coucou window ("agents.codex").
+    private func shows(_ part: String) -> Bool {
+        section == part || !section.contains(".")
+    }
     // Active pills: the pill whose colour palette is open, if any
     @State private var colorPalettePill: String? = nil
     #if PHONE_LINK
     @AppStorage("iPhoneSyncEnabled") private var iPhoneSyncEnabled = false
     @AppStorage("iPhoneLiveActivityEnabled") private var iPhoneLiveActivityEnabled = false
+    @AppStorage(LiveActivityRelay.unlockedKey) private var iPhoneLiveActivityWhileUnlocked = false
     @AppStorage("iPhoneInstructionsEnabled") private var iPhoneInstructionsEnabled = false
     #endif
     @AppStorage(ClaudeHost.terminalCardsKey) private var terminalCardsEnabled = false
@@ -219,6 +234,7 @@ struct SettingsView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
+                            if let top { top }
                             sectionContent
                         }
                         .padding(.horizontal, embeddedSection == nil ? 20 : 28)
@@ -265,7 +281,7 @@ struct SettingsView: View {
     // MARK: - Section routing
 
     private var sectionTitle: String {
-        switch section {
+        switch sectionBase {
         case "general":      return String(localized: "General")
         case "activepills":  return String(localized: "Active pills")
         case "agents":       return String(localized: "Agents")
@@ -278,7 +294,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var sectionContent: some View {
-        switch section {
+        switch sectionBase {
         case "activepills":  activePillsSection
         case "agents":       agentsSection
         case "chat":         chatSection
@@ -294,6 +310,7 @@ struct SettingsView: View {
     // MARK: - General section
 
     @ViewBuilder private var generalSection: some View {
+        if shows("general.notch") {
         GroupBox(String(localized: "demo.groupbox.title")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(String(localized: "demo.description"))
@@ -456,7 +473,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("general.hotkey")
+        }
 
+        if shows("general.app") {
         GroupBox("Startup") {
             Toggle("Launch at Mac startup", isOn: $launchAtStartup)
                 .onChange(of: launchAtStartup) { _, on in toggleStartup(on) }
@@ -544,7 +563,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("general.language")
+        }
 
+        if shows("general.devices") {
         #if PHONE_LINK
         GroupBox("iPhone") {
             VStack(alignment: .leading, spacing: 6) {
@@ -557,6 +578,10 @@ struct SettingsView: View {
                 Toggle(String(localized: "iphone.live-activity.toggle"), isOn: $iPhoneLiveActivityEnabled)
                     .disabled(!iPhoneSyncEnabled)
                     .onChange(of: iPhoneLiveActivityEnabled) { _, on in LiveActivityRelay.shared.setEnabled(on) }
+                Toggle(String(localized: "iphone.live-activity.unlocked"), isOn: $iPhoneLiveActivityWhileUnlocked)
+                    .disabled(!iPhoneSyncEnabled || !iPhoneLiveActivityEnabled)
+                    .padding(.leading, 18)
+                    .onChange(of: iPhoneLiveActivityWhileUnlocked) { _, on in LiveActivityRelay.shared.setWhileUnlocked(on) }
                 Text(String(localized: "iphone.live-activity.description"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
@@ -575,6 +600,14 @@ struct SettingsView: View {
         }
             .settingsAnchor("general.iphone")
         #endif
+
+        #if !APPSTORE
+        AndroidLinkSettingsBox()
+            .settingsAnchor("general.android")
+        BotanLinkSettingsBox()
+            .settingsAnchor("general.botan")
+        #endif
+        }
     }
 
     private func refreshConnectedScreens() {
@@ -598,7 +631,7 @@ struct SettingsView: View {
                     .foregroundColor(state.activeIntegrations.count >= 4 ? .orange : .secondary)
 
                 Picker(String(localized: "settings.main-pill"), selection: $state.mainPillId) {
-                    ForEach(PillCatalog.available.filter { $0.category == .workspace && !$0.comingSoon }, id: \.id) { def in
+                    ForEach(PillCatalog.available.filter { $0.canBeMain }, id: \.id) { def in
                         Text(def.name).tag(def.id)
                     }
                 }
@@ -627,6 +660,7 @@ struct SettingsView: View {
     // MARK: - Agents section
 
     @ViewBuilder private var agentsSection: some View {
+        if shows("agents.claude") {
         GroupBox(String(localized: "hooks.claude-code.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 if hookNeedsUpdate {
@@ -693,11 +727,15 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.claude")
+        }
 
         #if !APPSTORE
+        if shows("agents.claude") {
         ClaudeDesktopChatSettingsSection()
             .settingsAnchor("agents.claude-desktop")
+        }
 
+        if shows("agents.gemini") {
         GroupBox(String(localized: "hooks.gemini.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(geminiHooksInstalled
@@ -731,7 +769,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.gemini")
+        }
 
+        if shows("agents.antigravity") {
         GroupBox(String(localized: "hooks.antigravity.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(agyHooksInstalled
@@ -761,11 +801,31 @@ struct SettingsView: View {
                             .buttonStyle(.bordered)
                     }
                 }
+
+                if agyHooksInstalled {
+                    Divider()
+                    Toggle(String(localized: "hooks.antigravity.approvals"), isOn: $agyApprovalsEnabled)
+                    Text(agyApprovalsEnabled
+                         ? String(localized: "hooks.antigravity.approvals.on")
+                         : String(localized: "hooks.antigravity.approvals.off"))
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // Hooks written by an older Coucou give Antigravity 10 s: too short to wait for a click.
+                    if agyApprovalsEnabled, (agyHookTimeout ?? 0) < HookServer.agyApprovalHookTimeout {
+                        Text(String(localized: "hooks.antigravity.approvals.update"))
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             .padding(6)
         }
             .settingsAnchor("agents.antigravity")
+        }
 
+        if shows("agents.codex") {
         GroupBox(String(localized: "hooks.codex.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(codexHooksInstalled
@@ -799,7 +859,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.codex")
+        }
 
+        if shows("agents.copilot") {
         GroupBox(String(localized: "hooks.copilot.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(copilotHooksInstalled
@@ -833,7 +895,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.copilot")
+        }
 
+        if shows("agents.muse") {
         GroupBox(String(localized: "hooks.muse.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(museHooksInstalled
@@ -867,7 +931,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.muse")
+        }
 
+        if shows("agents.opencode") {
         GroupBox(String(localized: "plugin.opencode.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(openCodePluginInstalled
@@ -901,7 +967,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.opencode")
+        }
 
+        if shows("agents.amp") {
         GroupBox(String(localized: "plugin.amp.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(ampPluginInstalled
@@ -935,7 +1003,9 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.amp")
+        }
 
+        if shows("agents.hermes") {
         GroupBox(String(localized: "plugin.hermes.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(hermesPluginInstalled
@@ -1017,7 +1087,9 @@ struct SettingsView: View {
             await MainActor.run { hermesSupportsApprovals = result }
         }
         #endif
+        }
 
+        if shows("agents.claude") {
         GroupBox(String(localized: "plan.title")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(String(localized: "plan.description"))
@@ -1088,6 +1160,7 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("agents.plan")
+        }
         #endif
     }
 
@@ -1492,6 +1565,25 @@ struct SettingsView: View {
                 .onChange(of: cryptoExchange) { _, _ in CryptoController.shared.settingsChanged() }
                 .onChange(of: cryptoCurrency) { _, _ in CryptoController.shared.settingsChanged() }
 
+                // Coucoudoro: a local countdown. Lengths are minutes and apply to the next phase.
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Circle().fill(Color(hex: "#0EA5E9")).frame(width: 8, height: 8)
+                        Text(verbatim: "Coucoudoro").font(.system(size: 12, weight: .semibold))
+                    }
+                    coucoudoroMinutes(String(localized: "coucoudoro.work", defaultValue: "Work"),
+                                 value: $coucoudoroWork, bounds: CoucoudoroSettings.workBounds)
+                    coucoudoroMinutes(String(localized: "coucoudoro.rest", defaultValue: "Rest"),
+                                 value: $coucoudoroRest, bounds: CoucoudoroSettings.restBounds)
+                    Text(String(localized: "coucoudoro.hint", defaultValue: "Work, then rest, on repeat, until you stop. Turn the Coucoudoro pill on to use it."))
+                        .font(.system(size: 10))
+                        .foregroundColor(Color(hex: "#8E939C"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .onAppear { applyCoucoudoroSettings() }
+                .onChange(of: coucoudoroWork) { _, _ in applyCoucoudoroSettings() }
+                .onChange(of: coucoudoroRest) { _, _ in applyCoucoudoroSettings() }
+
                 #if !APPSTORE
                 // Portfolio: exchange accounts + wallets (GitHub build, like its pill).
                 PortfolioSettingsSection()
@@ -1526,6 +1618,7 @@ struct SettingsView: View {
     @AppStorage("voiceElevenGender")   private var elevenGender: String = "female"
     @AppStorage("voicePitchFemale")    private var pitchFemale: Double = VoiceSettings.defaultPitchFemale
     @AppStorage("voicePitchMale")      private var pitchMale: Double = VoiceSettings.defaultPitchMale
+    @AppStorage(VoiceSettings.rateKey) private var speechRate: Double = VoiceSettings.defaultRate
     @State private var webKeySaved: Bool = !(KeychainStore.shared.get("anthropic-api-key") ?? "").isEmpty
     @State private var elevenKeyDraft: String = ""
     @State private var elevenKeySaved: Bool = KeychainStore.shared.get(ElevenLabsTTS.keyName) != nil
@@ -1676,6 +1769,15 @@ struct SettingsView: View {
                                in: 0.8...1.6, step: 0.05,
                                onEditingChanged: { editing in
                                    // Released: hear the new pitch right away.
+                                   if !editing { speakVoiceSample() }
+                               })
+                        .frame(maxWidth: 180)
+                    }
+                    HStack(spacing: 8) {
+                        Text(String(localized: "voice.tts-speed"))
+                        Slider(value: $speechRate, in: 0.7...1.5, step: 0.05,
+                               onEditingChanged: { editing in
+                                   // Released: hear the new speed right away.
                                    if !editing { speakVoiceSample() }
                                })
                         .frame(maxWidth: 180)
@@ -1986,6 +2088,7 @@ struct SettingsView: View {
             showAgyDiff = false
             pendingAgyJSON = ""
             agyHooksInstalled = agyPendingInstall
+            agyHookTimeout = HookServer.agyPreToolTimeout()
             statusMessage = agyPendingInstall
                 ? String(localized: "status.agy-hooks-installed")
                 : String(localized: "status.agy-hooks-removed")
@@ -2234,6 +2337,40 @@ struct SettingsView: View {
     }
     #endif
 
+    /// Pull each length into 1…60 minutes.
+    private func applyCoucoudoroSettings() {
+        let work = CoucoudoroSettings.clampWork(coucoudoroWork)
+        let rest = CoucoudoroSettings.clampRest(coucoudoroRest)
+        if coucoudoroWork != work { coucoudoroWork = work }
+        if coucoudoroRest != rest { coucoudoroRest = rest }
+        CoucoudoroController.shared.settingsChanged()
+    }
+
+    /// One minute per step, with the current length beside the slider. Same row as the volume slider.
+    private func coucoudoroMinutes(_ label: String, value: Binding<Int>, bounds: ClosedRange<Int>) -> some View {
+        let shown = min(max(value.wrappedValue, bounds.lowerBound), bounds.upperBound)
+        let minutes = Binding<Double>(
+            get: { Double(min(max(value.wrappedValue, bounds.lowerBound), bounds.upperBound)) },
+            set: { value.wrappedValue = Int($0.rounded()) }
+        )
+        let unit = String(localized: "coucoudoro.unit", defaultValue: "min")
+        return HStack(spacing: 8) {
+            Text(label)
+                .lineLimit(1)
+            Slider(value: minutes, in: Double(bounds.lowerBound)...Double(bounds.upperBound), step: 1)
+                .accessibilityLabel(Text(label))
+                .accessibilityValue(Text("\(shown) \(unit)"))
+            Text(verbatim: "\(shown)")
+                .monospacedDigit()
+                .foregroundColor(.secondary)
+                .frame(minWidth: 16, alignment: .trailing)
+            Text(unit)
+                .font(.system(size: 10))
+                .foregroundColor(.secondary)
+        }
+        .font(.system(size: 11))
+    }
+
     private func saveIntegrations() {
         saveKey("resend-api-key",  value: resendKey)
         saveKey("resend-from",     value: resendFrom)
@@ -2385,14 +2522,35 @@ struct SettingsView: View {
                 get: { colorPalettePill == def.id },
                 set: { open in if !open && colorPalettePill == def.id { colorPalettePill = nil } }
             ), arrowEdge: .bottom) {
-                PillColorPalette(
-                    current: def.color,
-                    isCustom: state.pillColors[def.id] != nil,
-                    pick: { hex in
-                        state.setPillColor(def.id, hex)
-                        colorPalettePill = nil
+                VStack(alignment: .leading, spacing: 0) {
+                    PillColorPalette(
+                        current: def.color,
+                        isCustom: state.pillColors[def.id] != nil,
+                        pick: { hex in
+                            state.setPillColor(def.id, hex)
+                            colorPalettePill = nil
+                        }
+                    )
+                    Divider()
+                    // its outfit, worn in the pill and on Mochi when the pill is open
+                    HStack(spacing: 8) {
+                        Text(String(localized: "hub.mochis.look-outfit"))
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                        Picker("", selection: Binding(
+                            get: { state.pillOutfits[def.id] ?? .none },
+                            set: { state.setPillOutfit(def.id, $0) }
+                        )) {
+                            ForEach(PillOutfits.choices, id: \.rawValue) { o in
+                                Text(o.displayName).tag(o)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
                     }
-                )
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                }
             }
             Text(def.name)
                 .font(.system(size: 12))
@@ -2610,8 +2768,9 @@ struct ShortcutRecorderButton: View {
 
 extension SettingsView {
     /// One section of Settings, for the Coucou Flow window.
-    init(embeddedSection: String) {
+    init(embeddedSection: String, top: AnyView? = nil) {
         self.init()
         self.embeddedSection = embeddedSection
+        self.top = top
     }
 }

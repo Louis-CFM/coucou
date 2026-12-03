@@ -55,16 +55,18 @@ class Rec {
     this.lineCap = "butt";
     this.lineJoin = "miter";
     this.globalAlpha = 1;
+    this.lineDash = [];
+    this.globalCompositeOperation = "source-over";
     this.skipRestore = false;
     this.scratchLog = null;
   }
   save() {
-    this.stack.push([this.fillStyle, this.strokeStyle, this.lineWidth, this.lineCap, this.lineJoin, this.globalAlpha]);
+    this.stack.push([this.fillStyle, this.strokeStyle, this.lineWidth, this.lineCap, this.lineJoin, this.globalAlpha, this.lineDash, this.globalCompositeOperation]);
     this.log.push(["save"]);
   }
   restore() {
     const s = this.stack.pop();
-    if (s) [this.fillStyle, this.strokeStyle, this.lineWidth, this.lineCap, this.lineJoin, this.globalAlpha] = s;
+    if (s) [this.fillStyle, this.strokeStyle, this.lineWidth, this.lineCap, this.lineJoin, this.globalAlpha, this.lineDash, this.globalCompositeOperation] = s;
     if (this.skipRestore) { this.skipRestore = false; return; }
     this.log.push(["restore"]);
   }
@@ -83,8 +85,18 @@ class Rec {
   arc(...a) { this.cur.arc(...a); }
   ellipse(...a) { this.cur.ellipse(...a); }
   closePath() { this.cur.closePath(); }
-  fill(p) { this.log.push(["fill", (p ?? this.cur).segs.slice(), styleOf(this.fillStyle)]); }
-  stroke(p) { this.log.push(["stroke", (p ?? this.cur).segs.slice(), styleOf(this.strokeStyle), this.lineWidth, this.lineCap, this.lineJoin]); }
+  setLineDash(d) { this.lineDash = d.slice(); }
+  // A dashed stroke and a "lighter" fill are written down as such (the plain ones keep their old shape).
+  fill(p) {
+    const op = ["fill", (p ?? this.cur).segs.slice(), styleOf(this.fillStyle)];
+    if (this.globalCompositeOperation === "lighter") op[0] = "fillAdditive";
+    this.log.push(op);
+  }
+  stroke(p) {
+    const op = ["stroke", (p ?? this.cur).segs.slice(), styleOf(this.strokeStyle), this.lineWidth, this.lineCap, this.lineJoin];
+    if (this.lineDash.length) { op[0] = "strokeDashed"; op.push(this.lineDash.slice()); }
+    this.log.push(op);
+  }
   clip(p, rule) { this.log.push(["clip", p.segs.slice(), rule === "evenodd"]); }
   fillRect(x, y, w, h) { this.log.push(["fill", [["R", x, y, w, h]], styleOf(this.fillStyle)]); }
   createLinearGradient(...a) { return gradient("lin", a); }
@@ -112,7 +124,10 @@ function newMain() {
 }
 
 // ── The cases ────────────────────────────────────────────────────────────────────
-export const OUTFITS = ["partyHat", "beanie", "crown", "sunglasses", "roundGlasses", "bow", "scarf", "witchHat", "pumpkin", "santaHat", "bunnyEars"];
+export const OUTFITS = [
+  "partyHat", "beanie", "crown", "sunglasses", "roundGlasses", "bow", "scarf", "witchHat", "pumpkin", "santaHat", "bunnyEars",
+  "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
+];
 const HEADS = [
   { R: 40, yaw: 0, pitch: 0, physDx: 0, physDy: 0 },
   { R: 60, yaw: 0.4, pitch: -0.2, physDx: 0.3, physDy: -0.2 },

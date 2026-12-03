@@ -2,7 +2,7 @@ import SwiftUI
 
 #if !APPSTORE
 
-// Search in the Coucou window: every setting of Flow, the notch and Mail, by its words in
+// Search in the Coucou window: every setting of Coucou (Flow, the notch, the agents, Mail…), by its words in
 // the app's language. A result opens its page, scrolls to its box and makes it glow.
 //
 // The index lists each box (a GroupBox of Settings, a card of a Flow or Mail page) with the
@@ -89,13 +89,13 @@ final class SettingsSearch: ObservableObject {
             e("flow.snippets", .snippets, "hub.page.snippets"),
             e("flow.styles", .styles, "hub.page.styles", ["hub.cleanup", "hub.style-default", "hub.style-apps"]),
             e("flow.keys", .settings, "hub.settings.keys",
-              ["flow.enable", "hub.settings.hold", "flow.edge", "hub.settings.handsfree", "hub.settings.paste-again", "hub.settings.cancel"]),
+              ["flow.enable", "hub.settings.hold", "flow.key-custom", "flow.shortcut.title", "flow.edge", "flow.mute-mac", "hub.settings.handsfree", "flow.one-tap", "hub.settings.paste-again", "hub.settings.cancel"]),
             e("flow.ai", .settings, "flow.ai.title", ["flow.prompt-mode", "flow.translate"]),
             e("flow.permission", .settings, "hub.settings.permission", ["flow.accessibility-open"]),
             e("flow.recognition", .settings, "hub.settings.recognition", ["Dictation language"]),
-            e("flow.summary", .settings, "hub.page.notes", ["notes.engine"]),
-            e("flow.app", .settings, "hub.settings.app", ["hub.settings.dock", "hub.settings.open-at-launch"]),
-            e("flow.privacy", .settings, "hub.settings.privacy", ["hub.settings.keep"]),
+            e("flow.summary", .notetakerSettings, "hub.page.notes", ["notes.engine"]),
+            e("flow.app", .app, "hub.settings.app", ["hub.settings.dock", "hub.settings.open-at-launch", "hub.settings.onboarding"]),
+            e("flow.privacy", .privacy, "hub.settings.privacy", ["hub.settings.keep"]),
             // Notch → General
             e("general.demo", .general, "demo.groupbox.title"),
             e("general.sound", .general, "Sound", ["Enable sounds", "Volume", "Open sounds folder", "Reload sounds"]),
@@ -105,38 +105,42 @@ final class SettingsSearch: ObservableObject {
                                                      "island.position.bottom-left", "island.position.bottom-right"]),
             e("general.vitals", .general, "vitals.title", ["vitals.toggle"]),
             e("general.hotkey", .general, "Hotkey", ["Show island with shortcut", "Shortcut"]),
-            e("general.startup", .general, "Startup", ["Launch at Mac startup"]),
-            e("general.update", .general, "update.settings.title"),
-            e("general.recap", .general, "Weekly recap",
+            e("general.startup", .app, "Startup", ["Launch at Mac startup"]),
+            e("general.update", .app, "update.settings.title"),
+            e("general.recap", .app, "Weekly recap",
               ["Keep a history of my coding sessions", "Hide project names in shared images", "Clear history"]),
-            e("general.language", .general, "Language", ["Restart Coucou"]),
-            e("general.iphone", .general, "iPhone", ["iphone.sync.toggle", "iphone.live-activity.toggle", "iphone.instruction.toggle"]),
+            e("general.language", .app, "Language", ["Restart Coucou"]),
+            e("general.iphone", .devices, "iPhone", ["iphone.sync.toggle", "iphone.live-activity.toggle", "iphone.instruction.toggle"]),
+            e("general.android", .devices, "Android phone", ["android.link.toggle", "android.link.details", "android.link.answers", "android.link.usage"]),
+            e("general.botan", .devices, "Botan", ["botan.link.toggle"]),
             // Notch → Active pills, Agents, Chat, Integrations
             e("pills.main", .pills, "settings.main-pill", ["Active pills"]),
-            e("agents.claude", .agents, "hooks.claude-code.title",
+            e("agents.claude", .agentClaude, "hooks.claude-code.title",
               ["Answer questions and permissions from terminal sessions in the notch"]),
-            e("agents.claude-desktop", .agents, "claude-desktop.chat.title"),
-            e("agents.gemini", .agents, "hooks.gemini.title"),
-            e("agents.antigravity", .agents, "hooks.antigravity.title"),
-            e("agents.codex", .agents, "hooks.codex.title"),
-            e("agents.copilot", .agents, "hooks.copilot.title"),
-            e("agents.muse", .agents, "hooks.muse.title"),
-            e("agents.opencode", .agents, "plugin.opencode.title"),
-            e("agents.amp", .agents, "plugin.amp.title"),
-            e("agents.hermes", .agents, "plugin.hermes.title", ["plugin.hermes.approvals"]),
-            e("agents.plan", .agents, "plan.title", ["plan.show-in-notch", "Show Codex plan in the notch"]),
+            e("agents.claude-desktop", .agentClaude, "claude-desktop.chat.title"),
+            e("agents.gemini", .agentGemini, "hooks.gemini.title"),
+            e("agents.antigravity", .agentAntigravity, "hooks.antigravity.title"),
+            e("agents.codex", .agentCodex, "hooks.codex.title"),
+            e("agents.copilot", .agentCopilot, "hooks.copilot.title"),
+            e("agents.muse", .agentMuse, "hooks.muse.title"),
+            e("agents.opencode", .agentOpenCode, "plugin.opencode.title"),
+            e("agents.amp", .agentAmp, "plugin.amp.title"),
+            e("agents.hermes", .agentHermes, "plugin.hermes.title", ["plugin.hermes.approvals"]),
+            e("agents.plan", .agentClaude, "plan.title", ["plan.show-in-notch", "Show Codex plan in the notch"]),
             e("chat.subscriptions", .chat, "chat.subscriptions.title", ["chat.subscriptions.use"]),
             e("chat.anthropic", .chat, "chat.anthropic-api.title", ["chat.model", "Anthropic", "Claude"]),
             e("chat.others", .chat, "chat.other-providers.title", ["Google AI", "OpenAI", "DeepSeek", "Gemini"]),
             e("chat.local", .chat, "chat.local.title", ["Ollama", "LM Studio"]),
             e("integrations.all", .integrations, "Integrations",
-              ["Stripe", "GitHub", "Vercel", "n8n", "Notion", "Resend", "Cal.com", "WhatsApp", "Spotify", "Crypto",
-               "crypto.exchange", "crypto.currency"]),
+              ["Stripe", "GitHub", "Vercel", "n8n", "Notion", "Resend", "Cal.com", "WhatsApp", "Spotify", "Crypto", "Coucoudoro",
+               "crypto.exchange", "crypto.currency", "coucoudoro.work", "coucoudoro.rest", "coucoudoro.hint"]),
             // Notch → Voice, Shortcuts
             e("voice.wake", .voice, "«\u{202F}OK Coucou\u{202F}» — voice wake word", ["Enable voice command", "Request permissions"]),
             e("voice.language", .voice, "Language", ["voice.listen-language", "voice.language"]),
             e("voice.tts", .voice, "voice.tts-engine", ["voice.tts-gender", "voice.tts-test"]),
             e("voice.history", .voice, "voice.history-title"),
+            e("shortcuts.screenshots", .shortcuts, "shortcut.group.screenshots",
+              ["shortcut.screenshot", "shortcut.capture", "shortcut.screenshot.detail"]),
             e("shortcuts.global", .shortcuts, "shortcut.group.global"),
             e("shortcuts.island", .shortcuts, "shortcut.group.island"),
             // Mail
@@ -144,9 +148,26 @@ final class SettingsSearch: ObservableObject {
             e("mail.rules", .mailRules, "hub.mail.rules", ["hub.mail.field.sender", "hub.mail.field.subject", "hub.mail.do.junk"]),
             e("mail.banned", .mailBanned, "hub.mail.banned"),
             e("mail.vip", .mailVIP, "hub.mail.vip"),
+            // Memory
+            e("memory.search", .memorySearch, "hub.page.memory-search", ["hub.memory.search.placeholder"]),
+            e("memory.graph", .memoryGraph, "hub.page.memory-graph"),
+            e("memory.recurrences", .memoryRecurrences, "hub.page.memory-recurrences"),
+            // Mochis
+            e("mochis.team", .mochisTeam, "hub.page.mochis-team", ["hub.mochis.run-now", "hub.mochis.turn-on"]),
+            e("mochis.results", .mochisResults, "hub.page.mochis-results", ["hub.mochis.result"]),
+            e("mochis.cloud", .mochisCloud, "hub.page.mochis-cloud", ["hub.cloud.sign-in", "hub.cloud.step-key", "hub.cloud.in-cloud"]),
+            e("mochis.telegram", .mochisTelegram, "hub.page.mochis-telegram", ["hub.telegram.bot-title", "hub.telegram.recap-at", "hub.telegram.who-title"]),
+            e("memory.usage", .memoryUsage, "hub.page.memory-usage", ["hub.memory.usage.useful", "hub.memory.usage.never", "hub.memory.usage.archived"]),
+            e("memory.settings", .memorySettings, "hub.page.memory-settings",
+              ["hub.memory.settings.sources", "hub.memory.settings.depth", "hub.memory.settings.privacy",
+               "hub.memory.settings.wipe", "hub.memory.settings.open-folder"]),
         ]
         #if !PHONE_LINK
         list.removeAll { $0.id == "general.iphone" }
+        #endif
+        #if APPSTORE
+        list.removeAll { $0.id == "general.android" }
+        list.removeAll { $0.id == "general.botan" }
         #endif
         return list
     }()
@@ -275,8 +296,7 @@ private struct HubSearchRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: hit.entry.page.symbol)
-                    .font(.system(size: 13, weight: .medium))
+                hit.entry.page.icon(size: 13)
                     .frame(width: 20)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 2) {

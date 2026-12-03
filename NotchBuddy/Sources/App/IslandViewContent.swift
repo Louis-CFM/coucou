@@ -57,6 +57,18 @@ struct IslandViewContent: View {
             #else
             EmptyView()
             #endif
+        case .launch:
+            #if !APPSTORE
+            LaunchView(state: state)
+            #else
+            EmptyView()
+            #endif
+        case .mochi:
+            #if !APPSTORE
+            MochiResultCardView()
+            #else
+            EmptyView()
+            #endif
         }
     }
 }
@@ -175,8 +187,10 @@ struct OverviewView: View {
             // ↗ jump button — last in ZStack so it renders on top; hidden while any detail is open
             #if !APPSTORE
             let hideJumpButton = showingN8nDetail || state.showingPlanDetail || activeDiffId != nil
+                || agent?.id == CoucoudoroController.pillId
             #else
             let hideJumpButton = showingN8nDetail || activeDiffId != nil
+                || agent?.id == CoucoudoroController.pillId
             #endif
             if !hideJumpButton {
                 Button(action: { openAgentTarget(agent) }) {
@@ -271,11 +285,13 @@ struct OverviewView: View {
         switch task.pill {
         case "integration_claude":
             if ClaudeHost.activate(task.hostApp) { return }
-            let vscodeBundleId = "com.microsoft.VSCode"
-            if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == vscodeBundleId }) {
-                app.activate(options: .activateIgnoringOtherApps)
-            } else {
-                NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Visual Studio Code.app"))
+            // openApplication also brings a running VS Code forward; activate() is ignored on macOS 14+.
+            // hostApp is nil right after a relaunch: without VS Code the hardcoded path opened
+            // nothing at all (#679), so fall back to the session's terminal like openSessionApp.
+            if let vscode = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode") {
+                NSWorkspace.shared.openApplication(at: vscode, configuration: .init(), completionHandler: nil)
+            } else if !TerminalTarget.activate(sessionBundleId: task.sessionBundleId) {
+                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
             }
         case "integration_resend":
             NSWorkspace.shared.open(URL(string: "https://resend.com/emails")!)
@@ -289,6 +305,8 @@ struct OverviewView: View {
                 NSWorkspace.shared.openApplication(at: url, configuration: .init(), completionHandler: nil)
             }
             #endif
+        case "integration_coucoudoro":
+            break
         case "integration_crypto":
             let exchange = CryptoSettings.exchange
             if let first = CryptoSettings.coins.first,
@@ -451,7 +469,13 @@ struct ApprovalView: View {
                         let hideAlways = asking == "agent_codex"
                             || asking == "agent_copilot"
                             || asking == "agent_muse"
-                        if !hideAlways {
+                        if asking == "agent_antigravity" {
+                            // Antigravity waits on the card: this hands it back to its own
+                            // prompt in the terminal, where "Always allow" lives.
+                            SecondaryButton("Reply in terminal") {
+                                HookServer.shared.sendApprovalDecision("ask", for: shownId)
+                            }
+                        } else if !hideAlways {
                             SecondaryButton("Always") {
                                 HookServer.shared.sendApprovalDecision("always", for: shownId)
                             }
@@ -764,7 +788,7 @@ struct ErrorView: View {
                             openClaudeDesktopApp()
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
                         }
-                    } else {
+                    } else if !isPhoneTask(task) {
                         PrimaryButton("Open terminal") {
                             openSessionApp(task)
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
@@ -785,6 +809,13 @@ struct ErrorView: View {
 
 /// The app a session runs in (its terminal, or VS Code), else any known terminal.
 /// Only brings apps to the front, so the App Store build has it too.
+/// A Claude Code run this Mac started for the iPhone: no window to open.
+@MainActor
+private func isPhoneTask(_ task: AgentTask?) -> Bool {
+    guard let id = task?.sessionId, !id.isEmpty else { return false }
+    return PhoneTaskSessions.ids.contains(id)
+}
+
 private func openSessionApp(_ task: AgentTask?) {
     if !(task?.pill == "integration_claude" && ClaudeHost.activate(task?.hostApp)),
        !TerminalTarget.activate(sessionBundleId: task?.sessionBundleId) {
@@ -826,7 +857,7 @@ struct FinishedView: View {
                             openClaudeDesktopApp()
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
                         }
-                    } else {
+                    } else if !isPhoneTask(state.focusTask) {
                         PrimaryButton("Open terminal") {
                             openSessionApp(state.focusTask)
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
@@ -932,7 +963,17 @@ struct DiffCardView: View {
             return
         }
         #endif
-        NSWorkspace.shared.open(URL(fileURLWithPath: path))
+        let fileURL = URL(fileURLWithPath: path)
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir),
+              !isDir.boolValue,
+              fileURL.pathExtension.lowercased() != "app",
+              let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true,
+              values.isSymbolicLink != true else {
+            return
+        }
+        NSWorkspace.shared.open(fileURL)
     }
 }
 
@@ -1400,7 +1441,7 @@ struct MailView: View {
 // MARK: - Prompt (chat)
 
 /// The mic's right-click menu: Automatic (the user's languages) or one fixed language.
-private struct DictationLanguageMenu: View {
+struct DictationLanguageMenu: View {
     @Bindable var dictation: MacDictation
 
     var body: some View {
@@ -2052,6 +2093,8 @@ struct IntegrationCardView: View {
             #endif
         case "integration_crypto":
             return true  // public market data: no key, nothing to set up
+        case "integration_coucoudoro":
+            return true  // a local countdown: nothing to connect
         case "integration_portfolio":
             return PortfolioSettings.hasAnyAccount
         case "ai_anthropic":  return KeychainStore.shared.get("anthropic-api-key") != nil || AppState.shared.subscriptionReady(.anthropic)
@@ -2309,6 +2352,9 @@ struct IntegrationCardView: View {
             // Its own card in every state (loading, no coins, prices).
             CryptoCardView()
                 .transition(.opacity)
+        } else if task.id == CoucoudoroController.pillId {
+            CoucoudoroCardView()
+                .transition(.opacity)
         } else if task.id == "integration_portfolio" {
             PortfolioCardView()
                 .transition(.opacity)
@@ -2558,10 +2604,11 @@ struct IntegrationCardView: View {
         }
 
         // No cwd: activate running instance or launch fresh
-        if let running = ids.compactMap({ id in
-            NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == id }
+        // openApplication, not activate(): macOS 14+ ignores activate() from the island.
+        if let runningURL = ids.compactMap({ id in
+            NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == id }?.bundleURL
         }).first {
-            running.activate(options: .activateIgnoringOtherApps)
+            NSWorkspace.shared.openApplication(at: runningURL, configuration: .init(), completionHandler: nil)
             return
         }
         if let appURL = appURL {
@@ -4059,7 +4106,10 @@ struct TickerView: View {
                 rowB = steps[min(idx, steps.count - 1)]
             }
         }
-        .onChange(of: task?.steps.count) { _, _ in
+        // Watch the steps themselves, not their count: appendStep keeps at most
+        // 20, so once full the count and stepIndex stop changing while new
+        // steps keep arriving.
+        .onChange(of: task?.steps) { _, _ in
             guard let task, !task.steps.isEmpty, !isTransitioning else { return }
             let newIdx = task.stepIndex
             if displayIndex < 0 {
@@ -4068,7 +4118,7 @@ struct TickerView: View {
                 rowB = steps[min(newIdx, steps.count - 1)]
                 return
             }
-            guard newIdx != displayIndex else { return }
+            guard newIdx != displayIndex || steps[min(newIdx, steps.count - 1)] != rowB else { return }
             tickerAnimate(to: newIdx)
         }
     }
@@ -4207,8 +4257,9 @@ struct TickerShimmerText: View {
     @Environment(\.islandViewActive) private var viewActive
 
     var body: some View {
-        // A 2.2 s sweep at display refresh rate. Paused when hidden.
-        TimelineView(.animation(paused: paused || !viewActive)) { tl in
+        // A 2.2 s sweep at 30 fps (#1116). Paused when hidden.
+        TimelineView(.animation(minimumInterval: MochiFrameClock.interval(fps: 30),
+                                paused: paused || !viewActive)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             let p = CGFloat(t.truncatingRemainder(dividingBy: 2.2) / 2.2)
             // phase sweeps -0.1 → 1.1 so white peak enters from left and exits right
@@ -4264,7 +4315,14 @@ struct AgentPillsView: View {
     @ViewBuilder
     private func pill(_ task: AgentTask) -> some View {
         #if !APPSTORE
-        if task.id == "integration_music" {
+        if task.id == CoucoudoroController.pillId {
+            CoucoudoroPill(task: task, state: state, swapping: $swapping) {
+                swapping = true
+                state.setFocus(task.id)
+                SoundEngine.shared.play("blip")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { swapping = false }
+            }
+        } else if task.id == "integration_music" {
             MusicPill(task: task, state: state, swapping: $swapping) {
                 swapping = true
                 state.setFocus(task.id)
@@ -4287,11 +4345,20 @@ struct AgentPillsView: View {
             }
         }
         #else
-        AgentPill(task: task, state: state, swapping: $swapping) {
-            swapping = true
-            state.setFocus(task.id)
-            SoundEngine.shared.play("blip")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { swapping = false }
+        if task.id == CoucoudoroController.pillId {
+            CoucoudoroPill(task: task, state: state, swapping: $swapping) {
+                swapping = true
+                state.setFocus(task.id)
+                SoundEngine.shared.play("blip")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { swapping = false }
+            }
+        } else {
+            AgentPill(task: task, state: state, swapping: $swapping) {
+                swapping = true
+                state.setFocus(task.id)
+                SoundEngine.shared.play("blip")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { swapping = false }
+            }
         }
         #endif
     }
@@ -4369,6 +4436,7 @@ struct AgentPill: View {
                                          : Color(hex: "#6B7079"))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .padding(.horizontal, 34)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 .frame(maxWidth: .infinity)
@@ -4928,7 +4996,9 @@ private func drawOutfitIcon(context: GraphicsContext, size: CGSize, outfit: Outf
 // MARK: - Card background
 
 struct CardBackground<Content: View>: View {
-    enum Wash { case red, green, pink, amber, cyan, indigo, soft }
+    enum Wash { case red, green, pink, amber, cyan, indigo, soft
+        /// Any colour (a Mochi's own, on its card)
+        case custom(Color) }
 
     let wash: Wash?
     let content: (() -> Content)?
@@ -4947,6 +5017,7 @@ struct CardBackground<Content: View>: View {
         case .cyan:   return Color(hex: "#22D3EE").opacity(0.38)
         case .indigo: return Color(hex: "#6366F1").opacity(0.5)
         case .soft:   return Color.white.opacity(0.08)
+        case .custom(let c): return c
         case nil:     return Color.clear
         }
     }

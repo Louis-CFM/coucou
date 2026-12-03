@@ -1,0 +1,29 @@
+{
+  "brainPath": "~/CoucouBrain",
+  "claudeProjectsPath": "~/.claude/projects",
+  "repoPaths": [
+    "~/Developer"
+  ],
+  "additionalRepoPaths": [
+    "~/Documents/Projets"
+  ],
+  "excludeProjectDirs": [],
+  "repoScanMaxDepth": 2,
+  "chunkModel": "sonnet",
+  "mergeModel": "opus",
+  "digestModel": "sonnet",
+  "cloudUrl": "https://coucou-cloud.raillelouis.workers.dev",
+  "cloudClientId": "Iv23liCnqKkyu6nGrhIF",
+  "cloudInstallUrl": "https://github.com/apps/coucou-cloud/installations/new",
+  "maxChunkTokens": 100000,
+  "repoAliases": {},
+  "activeSessionMinutes": 30,
+
+  "_depth_comment": "depth: search (Level 1, default) | live (Level 2: digest new on the fly) | full (Level 3: backfill all past)",
+  "depth": "search",
+  "claudeExportPath": "~/Downloads/conversations-000.zip",
+
+  "_level3_comment": "Level 3 backfill options (depth: full)",
+  "dailyLimit": 50,
+  "concurrency": 3
+}

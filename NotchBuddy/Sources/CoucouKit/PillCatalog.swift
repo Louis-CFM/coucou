@@ -38,6 +38,12 @@ struct PillDefinition {
         PillColors.color(for: id, catalogColor: defaultColor, in: PillColors.stored)
     }
 
+    /// Can be the always-on main pill: a place you code, or Claude Desktop for people who run
+    /// Claude Code only from the Claude app and use no editor.
+    var canBeMain: Bool {
+        !comingSoon && (category == .workspace || id == "agent_claude-desktop")
+    }
+
     init(id: String, name: String, color: String, category: PillCategory, subtitle: String,
          source: AgentSource, comingSoon: Bool = false, githubOnly: Bool = false) {
         self.id = id
@@ -129,6 +135,9 @@ enum PillCatalog {
         .init(id: "integration_whatsapp", name: "WhatsApp",  color: "#25D366",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         .init(id: "integration_crypto",    name: "Crypto",      color: "#F7931A",
+              category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
+        // Local countdown: work, then rest, until the user stops. No account, no network.
+        .init(id: "integration_coucoudoro", name: "Coucoudoro", color: "#0EA5E9",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
         // GitHub build only, as intended when it was added (exchange API keys: not worth an
         // App Review question for the store build).

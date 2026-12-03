@@ -9,7 +9,7 @@
 // scrolled out of sight.
 
 import { BotEngine, hexToRGB } from "../mochi/engine";
-import { onScreen, shouldAnimate } from "./frames";
+import { frameDue, frameInterval, onScreen, shouldAnimate } from "./frames";
 import type { BotEmoteName, BotStateName } from "../core/layout";
 import type { Outfit } from "../mochi/wardrobe";
 
@@ -23,20 +23,40 @@ interface Animated {
 
 const live = new Set<Animated>();
 let frame: number | null = null;
+/** The stand-in timer while the webview gives no animation frames (see `ask`). */
+let fallback: number | null = null;
+/** No animation frame came after the last ask: the timer drives the loop. */
+let starved = false;
 let last = performance.now();
+/** When the last frame was drawn: frames in between are skipped (`frameDue`). */
+let lastDrawn = -Infinity;
 const start = performance.now();
 /** The Coucou window is on screen, as Rust last said (`setWindowShown`). */
 let windowShown = true;
 
 function running(): boolean {
-  return shouldAnimate(live.size, document.visibilityState, windowShown);
+  // WebView2 can leave a window created hidden reporting "hidden" once shown:
+  // focused, it is in front of the user whatever the page thinks.
+  const visibility = document.hasFocus?.() ? "visible" : document.visibilityState;
+  return shouldAnimate(live.size, visibility, windowShown);
 }
 
 function loop(now: number) {
   frame = null;
-  const dt = Math.min(0.05, (now - last) / 1000);
+  if (fallback !== null) {
+    window.clearTimeout(fallback);
+    fallback = null;
+  }
+  if (!frameDue(now, lastDrawn, frameInterval(document.hasFocus?.() ?? true))) {
+    if (running()) ask();
+    return;
+  }
+  lastDrawn = now;
+  // Up to 0.12 s, so the walks and the drift keep their speed at 10 frames a second.
+  const dt = Math.min(0.12, (now - last) / 1000);
   last = now;
   const t = (now - start) / 1000;
+  stepVoice(dt, now);
   for (const a of live) {
     if (!a.el.isConnected) {
       // Built but not shown yet: wait for it (a few seconds at most).
@@ -46,27 +66,79 @@ function loop(now: number) {
     a.shown = true;
     if (onScreen(a.el.getBoundingClientRect(), window.innerWidth, window.innerHeight)) a.draw(dt, t);
   }
-  if (running()) frame = requestAnimationFrame(loop);
+  if (running()) ask();
+}
+
+/**
+ * The next frame. WebView2 gives a window created hidden no animation frames
+ * until something wakes its compositor, so a timer stands in when
+ * none comes: the bands stay alive at 30 frames a second instead of frozen,
+ * and the loop goes back to real frames the moment one arrives.
+ */
+function ask() {
+  frame = requestAnimationFrame((now) => {
+    starved = false;
+    loop(now);
+  });
+  fallback = window.setTimeout(() => {
+    fallback = null;
+    if (frame === null) return;
+    cancelAnimationFrame(frame);
+    starved = true;
+    loop(performance.now());
+  }, starved ? 33 : 250);
 }
 
 function wake() {
-  if (frame === null && running()) {
+  if (frame === null && fallback === null && running()) {
     last = performance.now();
-    frame = requestAnimationFrame(loop);
+    ask();
   }
 }
 
 document.addEventListener("visibilitychange", wake);
+window.addEventListener("focus", wake);
 
 /** The window was shown or hidden (the `hub-visible` event): hidden, the loop
  *  stops at once; shown, it starts again. */
 export function setWindowShown(shown: boolean) {
   windowShown = shown;
-  if (!shown && frame !== null) {
-    cancelAnimationFrame(frame);
+  if (!shown) {
+    if (frame !== null) cancelAnimationFrame(frame);
+    if (fallback !== null) window.clearTimeout(fallback);
     frame = null;
+    fallback = null;
   }
   wake();
+}
+
+// ── The voice ─────────────────────────────────────────────────────────────────
+
+/** How loud the dictation is, 0…1, as the bands last said (`flow-bands`). */
+let voiceGoal = 0;
+let voiceAt = 0;
+/** The level the bands draw with, eased towards the voice. */
+let voice = 0;
+
+/** While you dictate, the bands' light and particles follow your voice. */
+export function setVoiceLevel(level: number) {
+  voiceGoal = Math.max(0, Math.min(1, level));
+  voiceAt = performance.now();
+  wake();
+}
+
+/** One step of the eased level; the voice fades once the bands stop coming. */
+function stepVoice(dt: number, now: number) {
+  const goal = now - voiceAt > 250 ? 0 : voiceGoal;
+  voice += (goal - voice) * Math.min(1, dt * (goal > voice ? 14 : 4));
+  if (voice < 0.001) voice = 0;
+}
+
+/** Mochi's springs (the mouth's ω₀ is 2π/0.25) need steps under 0.08 s: a
+ *  frame drawn behind other windows (10 a second) is stepped in pieces. */
+function stepEngine(engine: BotEngine, dt: number) {
+  const MAX_STEP = 1 / 30;
+  for (let left = dt; left > 1e-6; left -= MAX_STEP) engine.update(Math.min(left, MAX_STEP));
 }
 
 function add(a: Animated) {
@@ -158,7 +230,8 @@ export function backdrop(canvas: HTMLCanvasElement, color: string, pointerFrom: 
       lin.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = lin;
       ctx.fillRect(0, 0, w, h);
-      const breath = 0.85 + 0.15 * Math.sin(t * 0.9);
+      // The voice brightens the glow and lifts the particles.
+      const breath = 0.85 + 0.15 * Math.sin(t * 0.9) + voice * 0.55;
       const rad = ctx.createRadialGradient(w * 0.92, -h * 0.15, 0, w * 0.92, -h * 0.15, Math.max(w, h) * 0.55 * breath);
       rad.addColorStop(0, rgba(color, 0.3 * breath));
       rad.addColorStop(0.5, rgba(color, 0.08));
@@ -168,10 +241,11 @@ export function backdrop(canvas: HTMLCanvasElement, color: string, pointerFrom: 
 
       for (const p of particles) {
         // Drift, always; the pointer pushes them away.
+        const lift = 1 + voice * 5;
         p.x += p.vx * dt * p.depth;
-        p.y += p.vy * dt * p.depth;
-        let alpha = (0.22 + 0.5 * (0.5 + 0.5 * Math.sin(t * (1.2 + p.depth) + p.phase))) * p.depth;
-        let r = p.r;
+        p.y += p.vy * dt * p.depth * lift;
+        let alpha = (0.22 + 0.5 * (0.5 + 0.5 * Math.sin(t * (1.2 + p.depth) + p.phase))) * p.depth + voice * 0.35;
+        let r = p.r * (1 + voice * 0.6);
         if (pointer && strength > 0.01) {
           const dx = p.x - pointer.x;
           const dy = p.y - pointer.y;
@@ -322,7 +396,7 @@ export function troupe(canvas: HTMLCanvasElement, cast: MochiSpec[], width: numb
           w.engine.lookX = w.dir * 0.5;
           w.engine.lookY = 0.1 + 0.1 * Math.sin(t + w.spec.start * 7);
         }
-        w.engine.update(dt);
+        stepEngine(w.engine, dt);
         // `size` is the drawing's square, as on the Mac; the body is about 0.68 of it.
         const box = s;
         const floor = ch - 8;
@@ -360,7 +434,7 @@ export function liveMochi(canvas: HTMLCanvasElement, color = "#F5F6F8", state: B
         engine.lookX = Math.max(-1, Math.min(1, mouse.x / 300));
         engine.lookY = Math.max(-1, Math.min(1, mouse.y / 300));
       }
-      engine.update(dt);
+      stepEngine(engine, dt);
       ctx.clearRect(0, 0, w, h);
       engine.draw(ctx, w, h);
     },
@@ -413,6 +487,8 @@ export function hero(page: string, title: string, subtitle: string | null, actio
   const el = document.createElement("div");
   el.className = compact ? "hub-hero compact" : "hub-hero";
   el.style.setProperty("--hero-line", rgba(theme.color, 0.16));
+  el.style.setProperty("--hero-glow", rgba(theme.color, 0.3));
+  el.style.setProperty("--hero-tint", rgba(theme.color, 0.1));
   const back = document.createElement("canvas");
   back.className = "backdrop";
   const mochis = document.createElement("canvas");
@@ -444,6 +520,8 @@ export function glowCard(color: string, ...content: (HTMLElement | string)[]): H
   const el = document.createElement("div");
   el.className = "hub-glow";
   el.style.setProperty("--glow-line", rgba(color, 0.18));
+  el.style.setProperty("--hero-glow", rgba(color, 0.3));
+  el.style.setProperty("--hero-tint", rgba(color, 0.1));
   const canvas = document.createElement("canvas");
   const inner = document.createElement("div");
   inner.className = "inner";
