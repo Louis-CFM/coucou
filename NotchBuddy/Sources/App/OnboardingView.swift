@@ -1149,7 +1149,7 @@ struct OnboardingView: View {
     /// A ready-made Mochi: in its outfit, its name, what it does, « Hire » (or hired).
     private func presetCard(_ p: BrainMochiPreset) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            HubLiveMochi(color: p.color, size: 30, state: .idle, outfit: Outfit(rawValue: p.outfit) ?? .none, wearsOutfit: true)
+            HubLiveMochi(color: p.color, size: 30, state: .idle, look: p.outfit)
                 .frame(width: 40, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: p.name).font(.system(size: 12.5, weight: .bold)).lineLimit(1)

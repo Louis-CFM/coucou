@@ -205,7 +205,7 @@ struct HubMochisTelegramPage: View {
             ForEach(link.mochis) { m in
                 HStack(spacing: 10) {
                     HubLiveMochi(color: m.color, size: 24, state: m.running ? .working : .idle,
-                                 outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                                 look: m.outfit)
                         .frame(width: 28, height: 26)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: m.name).font(.system(size: 13, weight: .semibold))

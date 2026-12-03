@@ -272,7 +272,7 @@ struct MochiImportSheet: View {
 
     private func row(_ item: Item) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            HubLiveMochi(color: item.color, size: 30, state: .idle, outfit: Outfit(rawValue: item.outfit) ?? .none, wearsOutfit: true)
+            HubLiveMochi(color: item.color, size: 30, state: .idle, look: item.outfit)
                 .frame(width: 38, height: 34)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {

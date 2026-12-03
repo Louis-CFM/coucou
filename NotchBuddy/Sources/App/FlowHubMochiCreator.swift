@@ -78,6 +78,7 @@ struct MochiCreator: View {
     @State private var lang = ""
     @State private var teamName = ""
     @State private var learns = false
+    @State private var services: [String] = []
     /// Tasks Memory saw you redo (brain patterns, from its cache): each one can become this Mochi
     @State private var ideas: [BrainPattern] = []
     @State private var ideaWorking: String?
@@ -111,7 +112,7 @@ struct MochiCreator: View {
         var d: [String: Any] = [
             "name": name.trimmingCharacters(in: .whitespaces), "instructions": instructions, "schedule": schedule,
             "color": color, "outfit": outfit, "budget": budget, "access": access, "kind": kind, "enabled": turnOn,
-            "tone": tone, "length": length, "lang": lang, "team": teamName, "learns": learns,
+            "tone": tone, "length": length, "lang": lang, "team": teamName, "learns": learns, "services": services,
         ]
         switch kind {
         case "mail":
@@ -190,7 +191,7 @@ struct MochiCreator: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 12) {
                 HubLiveMochi(color: color, size: 86, state: mochiState,
-                             outfit: Outfit(rawValue: outfit) ?? .none, wearsOutfit: true)
+                             look: outfit)
                     .frame(width: 120, height: 100)
                     .background(Circle().fill(Color(hex: color).opacity(0.12)).frame(width: 128, height: 128))
                     .padding(.top, 10)
@@ -570,6 +571,10 @@ struct MochiCreator: View {
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(HubTheme.card))
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                HubLabel(String(localized: "hub.mochis.services"))
+                MochiServicesField(services: $services)
+            }
             HStack(alignment: .top, spacing: 28) {
                 VStack(alignment: .leading, spacing: 8) {
                     HubLabel(String(localized: "hub.mochis.field-budget"))
@@ -615,33 +620,7 @@ struct MochiCreator: View {
                 }
                 .fixedSize()
             }
-            VStack(alignment: .leading, spacing: 8) {
-                HubLabel(String(localized: "hub.mochis.look-outfit"))
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 8), count: 6), alignment: .leading, spacing: 8) {
-                    ForEach(Self.outfits, id: \.self) { o in
-                        let picked = outfit == o
-                        Button { outfit = o } label: {
-                            VStack(spacing: 4) {
-                                HubLiveMochi(color: color, size: 30, state: .idle,
-                                             outfit: Outfit(rawValue: o) ?? .none, wearsOutfit: true)
-                                    .frame(width: 40, height: 36)
-                                Text((Outfit(rawValue: o) ?? .none).displayName)
-                                    .font(.system(size: 9.5, weight: .medium))
-                                    .foregroundColor(picked ? HubTheme.text : HubTheme.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                            }
-                            .frame(width: 78, height: 68)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(picked ? Color(hex: color).opacity(0.16) : HubTheme.card))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(picked ? Color(hex: color).opacity(0.7) : HubTheme.line))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
+            MochiOutfitComposer(color: color, outfit: $outfit)
             VStack(alignment: .leading, spacing: 8) {
                 HubLabel(String(localized: "hub.mochis.personality"))
                 MochiPersonalityFields(tone: $tone, length: $length, lang: $lang)
