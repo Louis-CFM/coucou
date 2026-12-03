@@ -400,6 +400,8 @@ struct MochiResultCardView: View {
         case "review": return String(format: String(localized: "mochi.card.proposal-review %@ %lld"), f.name, f.proposal?.pr ?? 0)
         case "issue-comment":
             return String(format: String(localized: "mochi.card.proposal-reply %@ %lld"), f.name, f.proposal?.issue ?? 0)
+        case "close":
+            return String(format: String(localized: "mochi.card.proposal-close %@ %lld"), f.name, f.proposal?.prs?.count ?? 0)
         default:       return String(format: String(localized: "mochi.card.title %@"), f.name)
         }
     }

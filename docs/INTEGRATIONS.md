@@ -373,6 +373,10 @@ Mochis → Telegram. L'utilisateur crée un bot avec @BotFather et colle son tok
 - **Où il rend compte** (éditeur du Mochi) : notch, iPhone, Telegram, WhatsApp, gardé par brain dans `quiet`.
 - Journal : `~/Library/Logs/NotchBuddy/nb.log`, lignes `[Telegram]`.
 
+## 6quater. PR Triage (Mochi, build GitHub uniquement)
+
+Un Mochi prêt à l'emploi pour les dépôts qui reçoivent plus de PR qu'on ne peut en lire. Chaque matin (`on: pr-queue`, 07:30 par défaut), brain lit toute la file avec `gh pr list` (500 au plus), en trie 80 (les nouvelles d'abord, puis le plus vieux du retard) avec le CLAUDE.md du dépôt et la liste de tous les titres pour repérer les doublons : prêtes, à corriger, doublons et hors règles, peut attendre. Ce qu'il propose de fermer (15 au plus, chacune avec son commentaire) est une seule proposition `close` : rien n'est fermé sans le clic, même pour un Mochi autonome. Il ne fusionne jamais. Il reste sur le Mac (pas de Cloud). Les PR déjà triées sont gardées dans `.state/mochis/<id>/triaged.json`.
+
 ## 7. Permissions macOS demandées (récapitulatif pour Louis)
 
 | Permission | Pourquoi | Quand |

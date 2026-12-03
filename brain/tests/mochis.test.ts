@@ -410,3 +410,28 @@ describe("talking to a Mochi: another time, a pause, its channels", () => {
     expect(() => setQuiet(config, "point", "fax", true)).toThrow();
   });
 });
+
+describe("PR Triage", () => {
+  it("sorts the new PRs first then the backlog, reads the model's JSON, and proposes closing only what it saw", async () => {
+    const { pickBatch, parseTriage, buildTriagePrompt } = await import("../src/triage.js");
+    const now = new Date("2026-12-03T10:00:00Z");
+    const pr = (n: number, created: string) => ({ number: n, title: `PR ${n}`, createdAt: created, isDraft: false, additions: 1, deletions: 0, changedFiles: 1 });
+    const queue = [pr(10, "2026-11-01T00:00:00Z"), pr(11, "2026-11-02T00:00:00Z"), pr(50, "2026-12-02T00:00:00Z"), pr(51, "2026-12-03T00:00:00Z")];
+    expect(pickBatch(queue, [10], now, 3).map(p => p.number)).toEqual([51, 50, 11]);
+    const prompt = buildTriagePrompt({ queue, batch: queue.slice(0, 2), rules: "Never rename a pill ID.", instructions: "Trie.", fr: true, now });
+    expect(prompt).toContain("Never rename a pill ID.");
+    expect(prompt).toContain("#51 PR 51");
+    const parsed = parseTriage('```json\n{"report":"## Prêtes\\n- #11","close":[{"number":10,"comment":"Duplicate of #11, thanks a lot!"},{"number":99,"comment":"not in the batch at all"},{"number":11,"comment":"short"}]}\n```', new Set([10, 11]));
+    expect(parsed!.report).toContain("#11");
+    expect(parsed!.close).toEqual([{ number: 10, comment: "Duplicate of #11, thanks a lot!" }]);
+    expect(parseTriage("no json", new Set([1]))).toBeNull();
+  });
+
+  it("runs as a ready-made Mochi on its schedule and never closes on its own", async () => {
+    const { addPreset, loadMochi, isDue } = await import("../src/mochis.js");
+    const m = addPreset(config, "pr-triage", { repo: dir });
+    expect(m).toMatchObject({ on: "pr-queue", schedule: "daily 07:30", team: "Qualité", kind: "repo" });
+    const on = { ...loadMochi(config, m.id)!, enabled: true };
+    expect(isDue(on, [], new Date("2026-12-03T08:00:00"))).toBe(true);
+  });
+});
