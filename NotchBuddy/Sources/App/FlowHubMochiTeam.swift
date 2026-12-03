@@ -109,7 +109,6 @@ enum MochiDates {
 struct MochiTeamBar: View {
     let mochis: [BrainMochi]
     @Binding var layout: MochiTeamLayout
-    @Binding var grouping: MochiGrouping
 
     var body: some View {
         HStack(spacing: 12) {
@@ -117,24 +116,6 @@ struct MochiTeamBar: View {
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundColor(HubTheme.secondary)
             Spacer(minLength: 8)
-            if layout != .day {
-                Menu {
-                    Picker("", selection: $grouping) {
-                        ForEach(MochiGrouping.allCases, id: \.rawValue) { g in Text(g.title).tag(g) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "square.stack.3d.up").font(.system(size: 11, weight: .semibold))
-                        Text(grouping.title).font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundColor(HubTheme.secondary)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.visible)
-                .fixedSize()
-            }
             HStack(spacing: 2) {
                 ForEach(MochiTeamLayout.allCases, id: \.rawValue) { l in
                     Button {
@@ -259,71 +240,134 @@ struct MochiWakeHeader: View {
     }
 }
 
-/// Above the team when there are a few: a search, and filters (on, Cloud, one repository).
-struct MochiTeamFilters: View {
-    let mochis: [BrainMochi]
-    @Binding var filter: String
-    @Binding var query: String
+/// A category of Mochis, as a pill above the cards.
+struct MochiCategory: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let symbol: String
+    let count: Int
+}
+
+/// The pills above the cards: All, then each category. A tap shows only that one; the orange
+/// capsule slides to the pill picked.
+struct MochiCategoryPills: View {
+    let categories: [MochiCategory]
+    @Binding var selection: String
+    @Namespace private var pill
 
     var body: some View {
-        let repos = Array(Set(mochis.compactMap(\.repo))).sorted()
-        HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundColor(HubTheme.muted)
-                TextField(String(localized: "hub.mochis.search"), text: $query)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12.5))
-            }
-            .padding(.horizontal, 10)
-            .frame(width: 200, height: 28)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(HubTheme.field))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    chip("all", String(localized: "hub.mochis.filter-all"))
-                    chip("on", String(localized: "hub.mochis.filter-on"))
-                    if mochis.contains(where: { $0.cloud == true }) { chip("cloud", String(localized: "hub.mochis.place-cloud")) }
-                    ForEach(repos, id: \.self) { r in
-                        chip("repo:" + r, URL(fileURLWithPath: r).lastPathComponent, mono: true)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(categories) { c in
+                    MochiCategoryPill(category: c, selected: selection == c.id, namespace: pill) {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) { selection = c.id }
                     }
                 }
             }
+            .padding(.vertical, 3)
+            .padding(.horizontal, 2)
         }
     }
+}
 
-    private func chip(_ id: String, _ text: String, mono: Bool = false) -> some View {
-        let on = filter == id
-        return Button {
-            withAnimation(.easeOut(duration: 0.15)) { filter = on && id != "all" ? "all" : id }
-        } label: {
-            Text(text)
-                .font(.system(size: 11.5, weight: .semibold, design: mono ? .monospaced : .default))
-                .foregroundColor(on ? HubTheme.onAccent : HubTheme.secondary)
-                .padding(.horizontal, 10)
-                .frame(height: 26)
-                .background(Capsule().fill(on ? HubTheme.accent : Color.white.opacity(0.05)))
-                .overlay(Capsule().strokeBorder(on ? Color.clear : Color.white.opacity(0.08)))
+private struct MochiCategoryPill: View {
+    let category: MochiCategory
+    let selected: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: category.symbol)
+                    .font(.system(size: 11, weight: .bold))
+                Text(category.title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                Text(verbatim: "\(category.count)")
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .padding(.horizontal, 6)
+                    .frame(minWidth: 18, minHeight: 17)
+                    .background(Capsule().fill(selected ? Color.black.opacity(0.18) : Color.white.opacity(0.08)))
+            }
+            .foregroundColor(selected ? HubTheme.onAccent : (hover ? HubTheme.text : HubTheme.secondary))
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background {
+                if selected {
+                    Capsule().fill(HubTheme.accent)
+                        .matchedGeometryEffect(id: "selected", in: namespace)
+                        .shadow(color: HubTheme.accent.opacity(0.35), radius: 8, y: 2)
+                } else {
+                    Capsule().fill(Color.white.opacity(hover ? 0.1 : 0.05))
+                }
+            }
+            .overlay(Capsule().strokeBorder(selected ? Color.clear : Color.white.opacity(hover ? 0.16 : 0.08)))
+            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MochiPillPressStyle())
+        .scaleEffect(hover && !selected ? 1.04 : 1)
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hover)
+        .onHover { hover = $0 }
+    }
+}
+
+/// A pill pressed in, then back with a little bounce.
+struct MochiPillPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// The search field next to the pills.
+struct MochiSearchField: View {
+    @Binding var query: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundColor(HubTheme.muted)
+            TextField(String(localized: "hub.mochis.search"), text: $query)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12.5))
+        }
+        .padding(.horizontal, 10)
+        .frame(width: 200, height: 32)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+    }
+}
+
+enum MochiCategories {
+    /// All, what wakes them (the ones there are), then the Cloud and the paused ones.
+    static func team(_ mochis: [BrainMochi]) -> [MochiCategory] {
+        var out = [MochiCategory(id: "all", title: String(localized: "hub.mochis.filter-all"), symbol: "square.grid.2x2", count: mochis.count)]
+        for w in MochiWake.allCases {
+            let n = mochis.filter { MochiWake($0) == w }.count
+            if n > 0 { out.append(MochiCategory(id: w.rawValue, title: w.title, symbol: w.symbol, count: n)) }
+        }
+        let cloud = mochis.filter { $0.cloud == true }.count
+        if cloud > 0 { out.append(MochiCategory(id: "cloud", title: String(localized: "hub.mochis.place-cloud"), symbol: "cloud", count: cloud)) }
+        let off = mochis.filter { !$0.enabled }.count
+        if off > 0 { out.append(MochiCategory(id: "off", title: String(localized: "hub.mochis.place-paused"), symbol: "pause.circle", count: off)) }
+        return out
     }
 
-    /// The Mochis the filter and the search leave.
-    static func apply(_ mochis: [BrainMochi], filter: String, query: String) -> [BrainMochi] {
-        var list = mochis
-        switch filter {
-        case "on":    list = list.filter(\.enabled)
-        case "cloud": list = list.filter { $0.cloud == true }
-        default:
-            if filter.hasPrefix("repo:") { list = list.filter { $0.repo == String(filter.dropFirst(5)) } }
+    static func apply(_ mochis: [BrainMochi], category: String, query: String) -> [BrainMochi] {
+        var list: [BrainMochi]
+        switch category {
+        case "all":   list = mochis
+        case "cloud": list = mochis.filter { $0.cloud == true }
+        case "off":   list = mochis.filter { !$0.enabled }
+        default:      list = mochis.filter { MochiWake($0).rawValue == category }
         }
         let q = query.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty {
-            list = list.filter { m in
-                m.name.localizedCaseInsensitiveContains(q) || (m.repo ?? "").localizedCaseInsensitiveContains(q)
-                    || HubMochisTeamPage.startText(m).localizedCaseInsensitiveContains(q)
-            }
+        guard !q.isEmpty else { return list }
+        return list.filter { m in
+            m.name.localizedCaseInsensitiveContains(q) || (m.repo ?? "").localizedCaseInsensitiveContains(q)
+                || HubMochisTeamPage.startText(m).localizedCaseInsensitiveContains(q)
         }
-        return list
     }
 }
 
@@ -460,12 +504,11 @@ struct MochiTile: View {
                     .font(.system(size: 11.5))
                     .foregroundColor(HubTheme.secondary)
                     .lineLimit(1)
-                if let repo = m.repo {
-                    Text(verbatim: URL(fileURLWithPath: repo).lastPathComponent)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundColor(Color(hex: m.color))
-                        .lineLimit(1)
-                }
+                // always there (empty without a repository): every tile is the same height
+                Text(verbatim: m.repo.map { URL(fileURLWithPath: $0).lastPathComponent } ?? " ")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundColor(Color(hex: m.color))
+                    .lineLimit(1)
             }
             HubDivider()
             HStack(spacing: 7) {
