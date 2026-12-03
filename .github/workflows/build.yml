@@ -13,6 +13,12 @@ on:
       - 'tests/**'
       - '.github/workflows/build.yml'
 
+# Only the newest build of a branch or a pull request is worth its ~30 min on macOS: a new push
+# cancels the one still waiting or running for the same ref (GitHub gives 5 macOS runners at once).
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
