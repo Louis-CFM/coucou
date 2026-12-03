@@ -969,7 +969,9 @@ struct HubWrap: Layout {
             rowHeight = max(rowHeight, size.height)
             widest = max(widest, x - spacing)
         }
-        return CGSize(width: proposal.width ?? widest, height: y + rowHeight)
+        // asked for its ideal size (no width, or an infinite one): its widest row, never infinity
+        let given = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: given ?? widest, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
