@@ -56,13 +56,12 @@ final class TelegramLink {
     /// The Mochis, as brain last listed them.
     private(set) var mochis: [BrainMochi] = []
 
-    var hasToken: Bool { token != nil }
+    /// Stored, so the page follows them as they change.
+    private(set) var hasToken = KeychainStore.shared.get("telegram-bot-token") != nil
+    private(set) var chatId: Int64? = UserDefaults.standard.string(forKey: "telegram.chat").flatMap { Int64($0) }
     var paired: Bool { chatId != nil }
 
     private var token: String? { KeychainStore.shared.get(Keys.token) }
-    private var chatId: Int64? {
-        UserDefaults.standard.string(forKey: Keys.chat).flatMap { Int64($0) }
-    }
     private var offset: Int {
         get { UserDefaults.standard.integer(forKey: Keys.offset) }
         set { UserDefaults.standard.set(newValue, forKey: Keys.offset) }
@@ -102,6 +101,7 @@ final class TelegramLink {
         do {
             let me = try await call("getMe", [:], as: TGUser.self, token: given)
             KeychainStore.shared.set(Keys.token, value: given)
+            hasToken = true
             botName = me.username
             UserDefaults.standard.set(me.username, forKey: Keys.bot)
             tokenProblem = nil
@@ -123,6 +123,8 @@ final class TelegramLink {
         stop()
         KeychainStore.shared.remove(Keys.token)
         for k in [Keys.bot, Keys.chat, Keys.owner, Keys.offset] { UserDefaults.standard.removeObject(forKey: k) }
+        hasToken = false
+        chatId = nil
         botName = nil
         ownerName = nil
         tokenProblem = nil
@@ -132,6 +134,7 @@ final class TelegramLink {
     /// Forgets the chat: a new /start with the code pairs again.
     func unpair() {
         UserDefaults.standard.removeObject(forKey: Keys.chat)
+        chatId = nil
         UserDefaults.standard.removeObject(forKey: Keys.owner)
         ownerName = nil
         log("unpaired")
@@ -213,6 +216,7 @@ final class TelegramLink {
 
     private func pair(_ m: TGMessage) async {
         UserDefaults.standard.set(String(m.chat.id), forKey: Keys.chat)
+        chatId = m.chat.id
         let name = m.from?.firstName ?? m.from?.username ?? ""
         UserDefaults.standard.set(name, forKey: Keys.owner)
         ownerName = name
