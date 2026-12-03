@@ -9,7 +9,7 @@ import {
 import {
   EXPANDED_CORNER, EXPANDED_W, NOTCH_W, PANEL_H, PANEL_W,
   ROUNDED_CORNER, VIEW_LAYOUTS, botGlowColor, botGlowOpacity, botPosition, chatPromptHeight,
-  islandSize,
+  islandSize, pointerAfterResize,
   QUESTION_PICKER_H,
   type BotEmoteName, type IslandMode, type IslandViewName,
 } from "../core/layout";
@@ -43,8 +43,14 @@ const UPDATE_BLUE_RGB = hexToRGB(UPDATE_BLUE);
 const CLAUDE_DESKTOP_ID = "agent_claude-desktop";
 /** Extra canvas on each side of Mochi, for the witch hat's brim and the Santa hat's tip. */
 const BOT_SIDE = 24;
+/** The smallest Mochi the island's canvas is made for (px): bigger than any he is in the island, so it is made once. */
+const BOT_CANVAS_MIN = 128;
 /** Same margin as the Rust hit test (src-tauri/src/island.rs). */
 const HIT_MARGIN = 14;
+/** After a resize, how long WebKit's own (wrong) enter and leave are left to pass before the pointer is placed again. */
+const RESIZE_SETTLE_MS = 60;
+/** A leave heard longer than this before a resize was a real one: the pointer is not put back. */
+const RESIZE_LEAVE_MS = 150;
 
 /** The views with a text field: the island takes the keyboard while one is on. */
 const TYPING_VIEWS: ReadonlySet<IslandViewName> = new Set(["prompt", "launch"]);
@@ -927,6 +933,11 @@ export class Island {
         this.collapseTimer = null;
         if (State.mode !== "hidden") return;
         this.collapsed = true;
+        // Rust parks the pointer watch with the window folded: its last word
+        // ("outside", the pointer having left before the fold) says nothing
+        // of a pointer that comes back, and would have onCursor throw away
+        // the very moves that wake the island.
+        this.pointerInside = null;
         this.sendCollapsedSize(true);
       }, 420);
     } else if (this.collapsed) {
@@ -1029,6 +1040,16 @@ export class Island {
     this.root.addEventListener("mouseover", () => {
       if (this.collapsed) wake();
     });
+    // WebKitGTK on a layer surface does not always say the pointer left
+    // (see setPointerInside), and then has no `mouseover` to send when it
+    // comes back: the closed island stayed shut under the pointer, and under
+    // a click. Folded, the window is the closed island and nothing else, so
+    // the pointer moving or pressing anywhere in it is the pointer on it.
+    for (const type of ["mousemove", "mousedown"] as const) {
+      window.addEventListener(type, () => {
+        if (this.collapsed && State.mode === "hidden") wake();
+      }, true);
+    }
 
     this.islandEl.addEventListener("mousedown", (e) => {
       Sound.resume();
@@ -1109,9 +1130,46 @@ export class Island {
    * reported as a cursor far away, which is what the poll would have said.
    */
   followPageCursor() {
-    window.addEventListener("mousemove", (e) => this.onCursor(e.clientX, e.clientY));
+    // The last place the pointer was heard, the window's width then, and when
+    // the page was last told it left (-1: it has not).
+    let heard: { x: number; y: number; w: number } | null = null;
+    let leftAt = -1;
+    // Where the pointer was heard last before the window changed size, until it really moves.
+    let stale: { x: number; y: number } | null = null;
+    window.addEventListener("mousemove", (e) => {
+      // WebKit replaying the place the pointer had before the window changed
+      // size (below): not a move, and not where the pointer is.
+      if (stale && e.clientX === stale.x && e.clientY === stale.y) return;
+      stale = null;
+      heard = { x: e.clientX, y: e.clientY, w: window.innerWidth };
+      leftAt = -1;
+      this.onCursor(e.clientX, e.clientY);
+    });
     window.addEventListener("mouseout", (e) => {
-      if (e.relatedTarget == null) this.onCursor(-10_000, -10_000);
+      if (e.relatedTarget != null) return;
+      if (leftAt < 0) leftAt = performance.now();
+      this.onCursor(-10_000, -10_000);
+    });
+    // The window growing or shrinking under a pointer at rest: no `mousemove`
+    // comes, WebKit says the pointer left and came back, and gives the place
+    // it had in the window of the old size — 40 px from the left of the
+    // closed island is off the open one, 320 px further right. So the island
+    // woke under the pointer and then took it for gone: no open on hover, and
+    // it folded again with the pointer still on it. The window is anchored by
+    // the middle of its top edge, so the pointer's place in the new one is
+    // known: the old place, moved by half of what the width changed.
+    window.addEventListener("resize", () => {
+      const before = heard;
+      const gone = leftAt >= 0 && performance.now() - leftAt > RESIZE_LEAVE_MS;
+      if (before && before.w !== window.innerWidth) stale = { x: before.x, y: before.y };
+      window.setTimeout(() => {
+        const w = window.innerWidth;
+        if (!before || gone) return;
+        const at = pointerAfterResize(before, w);
+        heard = { x: at.x, y: at.y, w };
+        leftAt = -1;
+        this.onCursor(at.x, at.y);
+      }, RESIZE_SETTLE_MS);
     });
   }
 
@@ -1123,6 +1181,29 @@ export class Island {
 
   setPointerInside(inside: boolean) {
     this.pointerInside = inside;
+  }
+
+  /**
+   * Where the pointer is on the desktop, for Mochi's eyes only: measured from
+   * the middle of the window's top edge, the one point that stays put while the
+   * window grows and shrinks. Null where nobody tells us (everywhere but
+   * Hyprland), and the eyes then make do with the cursor over the island.
+   */
+  private look: { x: number; y: number } | null = null;
+
+  /**
+   * Hyprland's pointer (Rust's `look`): the eyes follow it over the whole
+   * desktop while the island is out. Rust says nothing while it is folded.
+   */
+  onLook(x: number, y: number) {
+    this.look = { x, y };
+    this.ensureRunning();
+  }
+
+  /** The pointer the eyes follow, in window coordinates. */
+  private lookPoint(): { x: number; y: number } | null {
+    if (!this.look) return null;
+    return { x: this.look.x + window.innerWidth / 2, y: this.look.y };
   }
 
   /** Cursor in window-logical coordinates. */
@@ -1366,13 +1447,23 @@ export class Island {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     // Drawn at the current ratio, so a bitmap sized for another monitor's
     // would show Mochi too big and cut, or too small.
-    if (this.canvasPx !== w || this.canvasDpr !== dpr) {
-      this.canvasPx = w;
+    //
+    // The bitmap is made for the biggest Mochi seen so far and kept: he is
+    // drawn in its top-left corner at his size of the moment, the rest left
+    // clear. It used to be made again at every size he passed through while
+    // growing or shrinking, some sixty times in one fold — and WebKitGTK
+    // (2.54, on a layer surface) then went on showing a bitmap of an earlier
+    // size, stretched over the canvas, under the one being drawn: a second,
+    // bigger, frozen Mochi in the closed island after a session finished.
+    if (w > this.canvasPx || this.canvasDpr !== dpr) {
+      this.canvasPx = Math.max(BOT_CANVAS_MIN, Math.ceil(w / 32) * 32);
       this.canvasDpr = dpr;
-      this.botCanvas.width = Math.round(wCss * dpr);
-      this.botCanvas.height = Math.round(hCss * dpr);
-      this.botCanvas.style.width = `${wCss}px`;
-      this.botCanvas.style.height = `${hCss}px`;
+      const boxW = this.canvasPx + BOT_SIDE * 2;
+      const boxH = this.canvasPx + BOT_OVERHANG;
+      this.botCanvas.width = Math.round(boxW * dpr);
+      this.botCanvas.height = Math.round(boxH * dpr);
+      this.botCanvas.style.width = `${boxW}px`;
+      this.botCanvas.style.height = `${boxH}px`;
     }
     this.botCanvas.style.left = `${this.botCx.value - wCss / 2}px`;
     this.botCanvas.style.top = `${this.botCy.value - BOT_OVERHANG / 2 - hCss / 2}px`;
@@ -1443,11 +1534,16 @@ export class Island {
     if (State.mode === "hidden") return this.closedLook.x;
     const rect = this.islandRect();
     const botScreenX = rect.x + this.botCx.value;
+    // Told where the pointer is on the desktop (Hyprland), he follows it there too.
+    const seen = this.lookPoint();
+    if (seen) return Math.tanh((seen.x - botScreenX) / 260);
     return Math.tanh((State.mouse.x - botScreenX) / 260);
   }
 
   private lookY(): number {
     if (State.mode === "hidden") return this.closedLook.y;
+    const seen = this.lookPoint();
+    if (seen) return -Math.tanh((seen.y - (this.islandRect().y + this.botCy.value)) / 200);
     return -Math.tanh((State.mouse.y - this.botCy.value) / 200);
   }
 

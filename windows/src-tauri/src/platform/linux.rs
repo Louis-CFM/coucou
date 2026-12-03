@@ -9,6 +9,9 @@
 //     the compositor itself sends every other click to whatever is underneath;
 //   * the cursor comes from the page's own mouse events, which only fire over
 //     the island — Mochi's eyes follow the pointer there, not across the screen.
+//     Hyprland is the exception: its instance socket tells any client where the
+//     pointer is, so there the eyes follow it over the whole desktop (`hypr`,
+//     `spawn_look_feed`). Hover and click-through stay the compositor's own.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -439,6 +442,241 @@ pub fn cursor_physical() -> Option<(f64, f64)> {
     None
 }
 
+// ── Hyprland: the pointer, the layers and the windows, from its socket ──────────
+//
+// Wayland tells a client nothing about the pointer outside its own surfaces,
+// nor where a layer surface was put. Hyprland answers both on its instance
+// socket (`$XDG_RUNTIME_DIR/hypr/<signature>/.socket.sock`): one request per
+// connection, plain text or JSON back. Everything is in the compositor's
+// layout coordinates, which are logical pixels — the ones the page draws in.
+pub(crate) mod hypr {
+    use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    /// The socket found last, kept while it answers.
+    static SOCKET: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+    fn runtime_dir() -> Option<PathBuf> {
+        let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()).map(PathBuf::from);
+        dir.or_else(|| Some(PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }))))
+    }
+
+    /// Our compositor's socket, the one `HYPRLAND_INSTANCE_SIGNATURE` names, as
+    /// `hyprctl` finds it. Without that variable this is no Hyprland session.
+    fn find() -> Option<PathBuf> {
+        let sig = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").filter(|v| !v.is_empty())?;
+        let path = runtime_dir()?.join("hypr").join(sig).join(".socket.sock");
+        UnixStream::connect(&path).is_ok().then_some(path)
+    }
+
+    fn socket() -> Option<PathBuf> {
+        let mut cached = SOCKET.lock().unwrap();
+        if cached.is_none() {
+            *cached = find();
+        }
+        cached.clone()
+    }
+
+    /// True on a Hyprland session whose socket answers.
+    pub fn available() -> bool {
+        socket().is_some()
+    }
+
+    /// One request, its whole answer. A socket that stopped answering is
+    /// forgotten, so the next call looks for the compositor again.
+    pub fn request(req: &str) -> Option<Vec<u8>> {
+        let path = socket()?;
+        let answer = (|| {
+            let mut sock = UnixStream::connect(&path).ok()?;
+            sock.set_read_timeout(Some(Duration::from_millis(250))).ok()?;
+            sock.set_write_timeout(Some(Duration::from_millis(250))).ok()?;
+            sock.write_all(req.as_bytes()).ok()?;
+            let mut buf = Vec::with_capacity(256);
+            sock.read_to_end(&mut buf).ok()?;
+            Some(buf)
+        })();
+        if answer.is_none() {
+            *SOCKET.lock().unwrap() = None;
+        }
+        answer
+    }
+
+    fn json(req: &str) -> Option<serde_json::Value> {
+        serde_json::from_slice(&request(req)?).ok()
+    }
+
+    /// The pointer, in layout coordinates.
+    pub fn cursor() -> Option<(f64, f64)> {
+        cursor_from(&json("j/cursorpos")?)
+    }
+
+    pub(super) fn cursor_from(v: &serde_json::Value) -> Option<(f64, f64)> {
+        Some((v.get("x")?.as_f64()?, v.get("y")?.as_f64()?))
+    }
+
+    /// Where our layer surface `namespace` really is: x, y, width, height.
+    pub fn layer_rect(namespace: &str, pid: u32) -> Option<(f64, f64, f64, f64)> {
+        layer_rect_from(&json("j/layers")?, namespace, pid)
+    }
+
+    pub(super) fn layer_rect_from(v: &serde_json::Value, namespace: &str, pid: u32) -> Option<(f64, f64, f64, f64)> {
+        v.as_object()?.values().find_map(|output| {
+            output.get("levels")?.as_object()?.values().find_map(|level| {
+                level.as_array()?.iter().find_map(|l| {
+                    let ours = l.get("namespace")?.as_str()? == namespace
+                        && l.get("pid")?.as_u64()? == pid as u64;
+                    if !ours {
+                        return None;
+                    }
+                    let n = |k: &str| l.get(k)?.as_f64();
+                    Some((n("x")?, n("y")?, n("w")?, n("h")?))
+                })
+            })
+        })
+    }
+
+    /// A window as `j/clients` lists it.
+    pub struct Client {
+        pub address: String,
+        pub pid: u32,
+        pub title: String,
+    }
+
+    pub fn clients() -> Vec<Client> {
+        json("j/clients").map(|v| clients_from(&v)).unwrap_or_default()
+    }
+
+    pub(super) fn clients_from(v: &serde_json::Value) -> Vec<Client> {
+        v.as_array()
+            .map(|list| {
+                list.iter()
+                    .filter_map(|c| {
+                        if c.get("mapped").and_then(|m| m.as_bool()) == Some(false) {
+                            return None;
+                        }
+                        Some(Client {
+                            address: c.get("address")?.as_str()?.to_string(),
+                            pid: c.get("pid")?.as_u64()? as u32,
+                            title: c.get("title").and_then(|t| t.as_str()).unwrap_or_default().to_string(),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// An address as Hyprland writes it, and nothing else: it goes into a
+    /// request the compositor evaluates.
+    pub(super) fn is_address(s: &str) -> bool {
+        s.strip_prefix("0x").is_some_and(|h| !h.is_empty() && h.len() <= 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+    }
+
+    /// Brings a window forward, on its workspace. Hyprland 0.57 made its
+    /// dispatchers Lua (`hl.dsp.focus`); before, it was `focuswindow`.
+    pub fn focus(address: &str) -> bool {
+        if !is_address(address) {
+            return false;
+        }
+        let said_ok = |req: String| {
+            request(&req).is_some_and(|a| {
+                let a = String::from_utf8_lossy(&a);
+                let a = a.trim();
+                a.is_empty() || a == "ok"
+            })
+        };
+        said_ok(format!("/eval hl.dispatch(hl.dsp.focus({{ window = \"address:{address}\" }}))"))
+            || said_ok(format!("/dispatch focuswindow address:{address}"))
+    }
+}
+
+/// Namespace of the island's layer surface (`hyprctl layers`, layer rules).
+const ISLAND_NAMESPACE: &str = "coucou";
+
+/// While the pointer moves, how often it is read (ms): the island's own frame
+/// rate, so the eyes glide instead of stepping.
+const LOOK_PERIOD_MS: u64 = 16;
+/// Once it has been still for a second: often enough that the first frame of a
+/// new movement is not felt, rare enough to cost next to nothing.
+const LOOK_IDLE_PERIOD_MS: u64 = 100;
+/// How often the island's own place is asked again (ms): it moves when the
+/// display layout changes.
+const LOOK_LAYER_PERIOD_MS: u64 = 500;
+
+/// What the page is told: the pointer measured from the middle of the island
+/// window's top edge, in logical pixels. That point is where the layer surface
+/// is anchored, so it does not move when the window grows from the closed
+/// island to the full panel — an origin at the window's corner would jump by
+/// hundreds of pixels on every resize, before anyone could measure it again.
+#[derive(serde::Serialize, Clone, Copy)]
+struct Look {
+    x: f64,
+    y: f64,
+}
+
+fn look_from(cursor: (f64, f64), layer: (f64, f64, f64, f64)) -> Look {
+    Look { x: cursor.0 - (layer.0 + layer.2 / 2.0), y: cursor.1 - layer.1 }
+}
+
+/// Hyprland only: feeds the island the pointer wherever it is, as `look`
+/// events, so Mochi's eyes follow it over the whole desktop as they do on
+/// Windows and on the Mac. Only the eyes: hover, clicks and click-through stay
+/// with the page's own mouse events and the input region, which the compositor
+/// gets exactly right.
+///
+/// Parked with the cursor poll while the island is folded: the closed island
+/// follows no pointer, and costs nothing. A pointer at rest sends nothing.
+pub fn spawn_look_feed(app: AppHandle, gate: std::sync::Arc<crate::island::PollGate>) {
+    if !hypr::available() {
+        return;
+    }
+    crate::log::line("eyes follow the pointer across the desktop (Hyprland)");
+    std::thread::spawn(move || {
+        use std::time::{Duration, Instant};
+        use tauri::Emitter;
+        let pid = std::process::id();
+        loop {
+            gate.wait_until_active();
+            // The island is out again: it may have moved, and the page has
+            // heard nothing since it folded.
+            let mut layer: Option<(f64, f64, f64, f64)> = None;
+            let mut asked_layer: Option<Instant> = None;
+            let mut last: Option<(f64, f64)> = None;
+            let mut still: u32 = 0;
+            while gate.is_active() {
+                let period = if still > 60 { LOOK_IDLE_PERIOD_MS } else { LOOK_PERIOD_MS };
+                std::thread::sleep(Duration::from_millis(period));
+
+                if asked_layer.is_none_or(|at| at.elapsed() >= Duration::from_millis(LOOK_LAYER_PERIOD_MS)) {
+                    asked_layer = Some(Instant::now());
+                    let now = hypr::layer_rect(ISLAND_NAMESPACE, pid);
+                    let anchor = |l: Option<(f64, f64, f64, f64)>| l.map(|l| (l.0 + l.2 / 2.0, l.1));
+                    if anchor(now) != anchor(layer) {
+                        // Same pointer, another origin: the page must hear again.
+                        last = None;
+                    }
+                    layer = now;
+                }
+                // No layer (the compositor has not placed it yet) or no answer:
+                // nothing to say, and no hurry to ask again.
+                let (Some(rect), Some(cursor)) = (layer, hypr::cursor()) else {
+                    still = still.saturating_add(1);
+                    continue;
+                };
+                if last.is_some_and(|l| (l.0 - cursor.0).abs() < 0.5 && (l.1 - cursor.1).abs() < 0.5) {
+                    still = still.saturating_add(1);
+                    continue;
+                }
+                still = 0;
+                last = Some(cursor);
+                let _ = app.emit_to(crate::island::WINDOW_LABEL, "look", look_from(cursor, rect));
+            }
+        }
+    });
+}
+
 pub fn left_button_down() -> bool {
     false
 }
@@ -666,6 +904,22 @@ pub fn pin_to_monitor(win: &WebviewWindow, x: i32, y: i32) {
     let Some(monitor) = monitor else { return };
     let mon_ptr: *mut gtk::gdk::ffi::GdkMonitor = monitor.to_glib_none().0;
     unsafe { layer::gtk_layer_set_monitor(gtk_window_ptr(&gw), mon_ptr) };
+}
+
+/// Gives the island's layer surface its size, in logical pixels.
+///
+/// `set_size` ends in `gtk_window_resize`, and that alone does not resize a
+/// mapped layer surface: gtk-layer-shell asks the compositor for the window's
+/// size request (its header, "Forcing Window Size"). Without one, the island
+/// kept the full panel's 720×320 after folding, with the closed island's input
+/// region in its top-left corner instead of under the island drawn in its
+/// middle. A no-op for a regular window, which `set_size` already sizes.
+pub fn size_layer(win: &WebviewWindow, width: f64, height: f64) {
+    if !LAYER_SURFACE.load(Ordering::Relaxed) {
+        return;
+    }
+    let Ok(gw) = win.gtk_window() else { return };
+    gw.set_size_request(width.round().max(1.0) as i32, height.round().max(1.0) as i32);
 }
 
 /// Temporarily allow keyboard focus so a text field inside the island can be
@@ -908,6 +1162,50 @@ pub fn set_click_through(win: &WebviewWindow, ignore: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hyprland_answers_are_read() {
+        let v: serde_json::Value = serde_json::from_str(r#"{"x": 798, "y": 417}"#).unwrap();
+        assert_eq!(hypr::cursor_from(&v), Some((798.0, 417.0)));
+
+        let layers: serde_json::Value = serde_json::from_str(
+            r#"{"HDMI-A-1": {"levels": {"0": [], "2": [
+                {"address": "0x1", "x": 0, "y": 0, "w": 1920, "h": 51, "namespace": "bar", "pid": 7}],
+              "3": [
+                {"address": "0x2", "x": 2840, "y": 0, "w": 80, "h": 24, "namespace": "coucou", "pid": 99},
+                {"address": "0x3", "x": 920, "y": 0, "w": 80, "h": 24, "namespace": "coucou", "pid": 42}]}}}"#,
+        )
+        .unwrap();
+        // Ours, not another Coucou's (a test build next to the installed one).
+        assert_eq!(hypr::layer_rect_from(&layers, "coucou", 42), Some((920.0, 0.0, 80.0, 24.0)));
+        assert_eq!(hypr::layer_rect_from(&layers, "coucou-pill", 42), None);
+
+        let clients: serde_json::Value = serde_json::from_str(
+            r#"[{"address": "0x55aa", "mapped": true, "pid": 11622, "title": "nvim"},
+                {"address": "0x55bb", "mapped": false, "pid": 5, "title": "gone"}]"#,
+        )
+        .unwrap();
+        let list = hypr::clients_from(&clients);
+        assert_eq!(list.len(), 1);
+        assert_eq!((list[0].address.as_str(), list[0].pid, list[0].title.as_str()), ("0x55aa", 11622, "nvim"));
+    }
+
+    #[test]
+    fn only_an_address_goes_into_a_hyprland_request() {
+        assert!(hypr::is_address("0x561baf0899d0"));
+        for bad in ["", "0x", "561baf", "0x12\")) os.exit((\"", "0xZZ", "0x11112222333344445"] {
+            assert!(!hypr::is_address(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_look_is_measured_from_the_top_centre_of_the_island() {
+        // Closed (80 wide) or open (720 wide), the same pointer reads the same.
+        let closed = look_from((1000.0, 300.0), (920.0, 0.0, 80.0, 24.0));
+        let open = look_from((1000.0, 300.0), (600.0, 0.0, 720.0, 320.0));
+        assert_eq!((closed.x, closed.y), (40.0, 300.0));
+        assert_eq!((open.x, open.y), (40.0, 300.0));
+    }
 
     #[test]
     fn only_a_private_directory_of_ours_can_hold_the_relay_socket() {

@@ -771,6 +771,9 @@ What changes on Linux:
   gives no app the cursor position anywhere else. On the desktop, likewise,
   they follow it only while it is over him, and "the cursor is far away" (so
   he may fall asleep) means it hasn't been over him for a few seconds.
+  **Hyprland** is the exception: its socket tells a client where the pointer
+  is, so while the island is out his eyes follow it over the whole desktop,
+  as on Windows. Folded, he looks around by himself there too.
 - **Mochi on the desktop** is a layer-shell surface on the island's display
   (KDE Plasma, COSMIC, Hyprland, Sway…), placed with margins and dragged within
   that display; on X11 it is an ordinary always-on-top window that goes
@@ -856,6 +859,8 @@ What changes on Linux:
   - **KDE Plasma on Wayland**: a few lines of KWin script, loaded over D-Bus
     from `$XDG_RUNTIME_DIR`, activate the window by process ID and are unloaded
     right after; Plasma 5 and 6.
+  - **Hyprland**: its socket lists every window with its process ID, native or
+    XWayland, and focuses the session's one on its workspace.
   - **kitty**, anywhere: its tab is selected too when remote control listens on
     a socket (`allow_remote_control` and `listen_on` in kitty.conf).
   - **GNOME on Wayland** and other Wayland compositors let no app bring another

@@ -104,6 +104,7 @@ fn linked_chain(owners: &[u32], procs: &[Option<Proc>]) -> Vec<(u32, String)> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Method {
+    Hyprland,
     KWin,
     X11,
 }
@@ -111,11 +112,15 @@ enum Method {
 /// Best first. On Plasma's Wayland session KWin sees every window, native or
 /// XWayland; elsewhere EWMH is the standard way, with KWin's script as a
 /// second try on Plasma's X11 session.
-fn methods(session_type: &str, wayland_display: &str, display: &str, desktop: &str) -> Vec<Method> {
+fn methods(session_type: &str, wayland_display: &str, display: &str, desktop: &str, hyprland: bool) -> Vec<Method> {
     let wayland = session_type.eq_ignore_ascii_case("wayland") || !wayland_display.trim().is_empty();
     let x11 = !display.trim().is_empty();
     let kde = desktop.split(':').any(|d| d.eq_ignore_ascii_case("kde"));
     let mut out = Vec::new();
+    // Hyprland lists every window, native or XWayland, and focuses any of them.
+    if hyprland {
+        out.push(Method::Hyprland);
+    }
     if kde && wayland {
         out.push(Method::KWin);
     }
@@ -144,10 +149,12 @@ pub fn focus_session_window(owners: &[u32], folder: &str) -> bool {
         &env("WAYLAND_DISPLAY"),
         &env("DISPLAY"),
         &env("XDG_CURRENT_DESKTOP"),
+        super::linux::hypr::available(),
     )
     .into_iter()
     .any(|method| {
         let done = match method {
+            Method::Hyprland => hyprland::activate(&pids, folder),
             Method::KWin => kwin::activate(&pids, folder),
             Method::X11 => x11::activate(&pids, folder),
         };
@@ -174,6 +181,26 @@ fn run_quietly(cmd: &mut Command, limit: Duration) -> bool {
                 let _ = child.wait();
                 return false;
             }
+        }
+    }
+}
+
+// ── Hyprland: its own socket ──────────────────────────────────────────────────
+
+mod hyprland {
+    use super::super::linux::hypr;
+    use crate::session_window;
+
+    /// The session's window among Hyprland's, brought forward on its workspace.
+    pub fn activate(ancestors: &[u32], folder: &str) -> bool {
+        let windows: Vec<(String, u32, String)> = hypr::clients()
+            .into_iter()
+            .filter(|c| ancestors.contains(&c.pid))
+            .map(|c| (c.address, c.pid, c.title))
+            .collect();
+        match session_window::choose_window(ancestors, &windows, folder) {
+            Some(address) => hypr::focus(address),
+            None => false,
         }
     }
 }
@@ -503,16 +530,18 @@ mod tests {
     fn the_best_way_comes_first_for_each_desktop() {
         use Method::*;
         // Plasma on Wayland: KWin sees everything; XWayland as a second try.
-        assert_eq!(methods("wayland", "wayland-0", ":0", "KDE"), [KWin, X11]);
-        assert_eq!(methods("", "wayland-0", "", "KDE"), [KWin]);
+        assert_eq!(methods("wayland", "wayland-0", ":0", "KDE", false), [KWin, X11]);
+        assert_eq!(methods("", "wayland-0", "", "KDE", false), [KWin]);
         // Plasma on X11: EWMH, then KWin.
-        assert_eq!(methods("x11", "", ":0", "KDE"), [X11, KWin]);
+        assert_eq!(methods("x11", "", ":0", "KDE", false), [X11, KWin]);
         // Any X11 session.
-        assert_eq!(methods("x11", "", ":0", "XFCE"), [X11]);
+        assert_eq!(methods("x11", "", ":0", "XFCE", false), [X11]);
         // GNOME on Wayland: only XWayland windows can be reached.
-        assert_eq!(methods("wayland", "wayland-0", ":0", "ubuntu:GNOME"), [X11]);
-        assert_eq!(methods("wayland", "wayland-0", "", "GNOME"), []);
-        assert_eq!(methods("tty", "", "", ""), []);
+        assert_eq!(methods("wayland", "wayland-0", ":0", "ubuntu:GNOME", false), [X11]);
+        assert_eq!(methods("wayland", "wayland-0", "", "GNOME", false), []);
+        assert_eq!(methods("tty", "", "", "", false), []);
+        // Hyprland: its socket reaches every window; XWayland as a second try.
+        assert_eq!(methods("wayland", "wayland-1", ":0", "Hyprland", true), [Hyprland, X11]);
     }
 
     #[test]
