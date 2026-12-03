@@ -15,6 +15,9 @@ import {
 } from "../core/layout";
 import { Sound } from "../core/sound";
 import { State } from "../core/state";
+import {
+  type IslandEdge, type PlacedIsland, SIDE_COLUMN_W, isSideEdge, islandEdge, placeIsland, sideCardWidth, sideChatHeight, sideColumn, sideColumnHeight, standsUp,
+} from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting } from "../mochi/greeting";
@@ -57,6 +60,22 @@ const UPLOAD_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading"
 
 /** Seconds between the drop and the moment the progress bar starts filling. */
 const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
+
+/** The compact plan gauge's distance from the island's end: past the agents' dots, or alone. */
+const PLAN_INSET_WITH_DOTS = 58;
+const PLAN_INSET = 20;
+
+/** Standing up on a side edge, the clock between Mochi and what sits at the bottom. */
+const UPRIGHT_CLOCK = {
+  /** Mochi ends this far down the island. */
+  top: 50,
+  /** The agents' dots take the island's last 56 px. */
+  bottomDots: 56,
+  /** Nothing at the bottom: as much room as above, so the clock is centred. */
+  bottom: 50,
+  /** Between the clock and the plan gauge. */
+  gap: 6,
+};
 
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
 
@@ -881,7 +900,67 @@ export class Island {
     return closedIsland(State.settings.closedIsland) !== "hidden";
   }
 
+  /**
+   * On the left or right edge the closed and compact island stand up
+   * (core/position.ts): the class turns their text, the sizes swap.
+   */
+  private get upright(): boolean {
+    return standsUp(this.shownEdge, State.mode);
+  }
+
+  /** Puts the island's class in step, before anything is measured or sized. */
+  private syncUpright(): boolean {
+    const up = this.upright;
+    this.islandEl.classList.toggle("upright", up);
+    return up;
+  }
+
+  /** On the left or right edge the open overview is a column (core/position.ts). */
+  private get sideColumn(): boolean {
+    return sideColumn(this.shownEdge, State.mode, State.view);
+  }
+
+  /** The column's height, as last measured from what its view holds. */
+  private sideH = 0;
+  /** The island's height on a side, as last fitted to its view (refitSide). */
+  private sideFitH = 0;
+
   private targetSize(): { w: number; h: number; r: number } {
+    const flat = this.flatSize();
+    if (this.syncUpright()) return { w: flat.h, h: flat.w, r: flat.r };
+    // The column's CSS must be on before its view is measured.
+    const column = this.sideColumn;
+    this.islandEl.classList.toggle("side", column);
+    if (!column) {
+      return { ...flat, w: this.cardWidth(this.shownEdge, flat.w), h: this.cardHeight(this.shownEdge, flat.h) };
+    }
+    this.sideH = this.measureSideColumn();
+    return { w: SIDE_COLUMN_W, h: this.sideH, r: flat.r };
+  }
+
+  /**
+   * The open card's width on `edge` (core/position.ts sideCardWidth). A file
+   * being dragged in is drawn by src/upload for the full 640 px (USC.W): the
+   * card is full width again for it.
+   */
+  private cardWidth(edge: IslandEdge, w: number): number {
+    return sideCardWidth(edge, State.mode, this.uploadActive ? "uploading" : State.view, w);
+  }
+
+  /** The open card's height on `edge`: the empty chat is lower on a side (core/position.ts sideChatHeight). */
+  private cardHeight(edge: IslandEdge, h: number): number {
+    return sideChatHeight(edge, State.mode, State.view, h, this.views.get("prompt")?.bare?.() ?? true);
+  }
+
+  /** The column's height: its view as drawn, with the header and padding. */
+  private measureSideColumn(): number {
+    const viewH = window.innerHeight > 0 ? window.innerHeight : PANEL_H;
+    const content = this.views.get(State.view)?.el.offsetHeight ?? 0;
+    return sideColumnHeight(content > 0 ? content : VIEW_LAYOUTS[State.view].height - 52, viewH);
+  }
+
+  /** The island's size lying along the top edge. */
+  private flatSize(): { w: number; h: number; r: number } {
     if (State.mode === "hidden" && this.closedShows) {
       return { w: this.closedW, h: CLOSED_H, r: 10 };
     }
@@ -922,20 +1001,24 @@ export class Island {
     this.islandEl.style.width = `${w}px`;
     this.islandEl.style.height = `${hh + inset}px`;
     this.islandEl.style.borderTop = inset > 0 ? `${inset}px solid #000` : "";
-    this.islandEl.style.borderRadius = `0 0 ${r}px ${r}px`;
-    this.islandEl.style.transform = `translateX(-50%)`;
+    const placed = this.placed(w, hh + inset, r);
+    this.islandEl.style.borderRadius = placed.radius;
+    this.islandEl.style.left = `${placed.x}px`;
+    this.islandEl.style.top = `${placed.y}px`;
     // These follow the island as it resizes, so they belong here rather than in
     // the state-driven DOM sync.
-    this.miniGrid.style.left = `${w - 40 - 14.5}px`;
-    this.miniGrid.style.top = `${hh / 2 - 14.5}px`;
-    this.clockEl.style.height = `${hh}px`;
+    const upright = this.syncUpright();
+    this.miniGrid.style.left = `${upright ? w / 2 - 14.5 : w - 40 - 14.5}px`;
+    this.miniGrid.style.top = `${upright ? hh - 40 - 14.5 : hh / 2 - 14.5}px`;
+    this.clockEl.style.height = upright ? "" : `${hh}px`;
+    this.clockEl.style.width = upright ? `${w}px` : "";
     this.greetingCanvas.style.left = `${(w - EXPANDED_W) / 2}px`;
     this.uploadCanvas.el.style.left = `${(w - EXPANDED_W) / 2}px`;
 
-    const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    const rect = { x: (viewportW - w) / 2, y: 0, w, h: hh + inset };
+    const rect = { x: placed.x, y: placed.y, w, h: hh + inset };
     const p = this.pushedRect;
-    if (Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
+    const moved = Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.y - rect.y) > 0.5;
+    if (moved || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
       this.pushedRect = rect;
       void Bridge.setIslandRect(rect.x, rect.y, rect.w, rect.h);
     }
@@ -945,8 +1028,208 @@ export class Island {
   private islandRect(): { x: number; y: number; w: number; h: number } {
     const w = this.width.value;
     const hh = this.height.value;
-    const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    return { x: (viewportW - w) / 2, y: this.contentTop(), w, h: hh };
+    const { x, y } = this.placed(w, hh, this.radius.value);
+    return { x, y: y + this.contentTop(), w, h: hh };
+  }
+
+  /** How long the CSS glide of `#island.edge-moving` lasts (style.css, GLIDE_MS in island.rs). */
+  private edgeGlide: number | null = null;
+  /** The edge the island is drawn against: the setting's, except during the leap. */
+  private shownEdge: IslandEdge = "top";
+  /** While Mochi leaps to the new edge: the timer that brings the island out if Rust never does. */
+  private edgeJump: number | null = null;
+  /** Mochi is out of the island, leaping (desktop::desktop_mochi_leap): not drawn here. */
+  private leaping = false;
+  /** The edge the island leaps to (edge-jump "retract:from:to"). */
+  private jumpTo: IslandEdge | null = null;
+  /** Hides the folded island once its fold is over (class edge-away). */
+  private edgeAway: number | null = null;
+  /** Mochi is drawn in the island right now (updateBotTargets). */
+  private botShown = false;
+
+  private showEdge(edge: IslandEdge) {
+    this.shownEdge = edge;
+    document.documentElement.dataset.edge = edge;
+  }
+
+  /**
+   * Mochi's leap between edges (desktop::desktop_mochi_leap): "retract" folds
+   * the island into the edge it is on, "emerge" brings it out of the new one
+   * with a bounce. The island stays folded at most a few seconds, whatever
+   * Rust says or does not say.
+   */
+  edgeJumpPhase(phase: string) {
+    if (phase.startsWith("retract")) {
+      // "retract:top:bottom": the edge it leaves and the one it goes to.
+      // settings-changed comes after this, or may have come first.
+      const [, from, to] = phase.split(":");
+      if (from != null) this.showEdge(islandEdge(from));
+      this.jumpTo = to != null ? islandEdge(to) : null;
+      if (this.edgeJump != null) window.clearTimeout(this.edgeJump);
+      this.edgeJump = window.setTimeout(() => {
+        this.edgeJumpPhase("emerge");
+        this.edgeJumpPhase("land");
+      }, 3000);
+      this.islandEl.classList.remove("edge-moving", "edge-emerge", "edge-away");
+      this.applyGeometry();
+      const leap = this.leapPoints();
+      // It folds at once, before Rust moves the window to the new edge
+      // (LEAP_CROUCH_MS), and stays out of sight until it emerges there: never
+      // seen on the old edge's spot in the moved window.
+      this.islandEl.classList.add("edge-retract");
+      if (this.edgeAway != null) window.clearTimeout(this.edgeAway);
+      this.edgeAway = window.setTimeout(() => {
+        this.edgeAway = null;
+        if (this.islandEl.classList.contains("edge-retract")) this.islandEl.classList.add("edge-away");
+      }, 170);
+      void Bridge.desktopLeap(leap.from, leap.to).then((ok) => {
+        // He is out, at his very spot: the island stops drawing him.
+        if (ok && this.edgeJump != null) this.leaping = true;
+        // No leap (Rust could not find the island window): it has moved the
+        // window on its own, and the island comes straight out.
+        if (!ok && this.edgeJump != null) {
+          window.setTimeout(() => {
+            if (this.edgeJump == null) return;
+            this.edgeJumpPhase("emerge");
+            this.edgeJumpPhase("land");
+          }, 200);
+        }
+        this.ensureRunning();
+      });
+      return;
+    }
+    if (phase === "emerge") {
+      if (this.edgeJump == null && !this.islandEl.classList.contains("edge-retract")) return;
+      this.showEdge(this.jumpTo ?? islandEdge(State.settings.islandPosition));
+      this.settleOnEdge();
+      if (this.edgeAway != null) window.clearTimeout(this.edgeAway);
+      this.edgeAway = null;
+      this.islandEl.classList.remove("edge-retract", "edge-away");
+      // Restarted even if the class was there: the animation plays from its start.
+      void this.islandEl.offsetWidth;
+      this.islandEl.classList.add("edge-emerge");
+      window.setTimeout(() => this.islandEl.classList.remove("edge-emerge"), 600);
+      this.ensureRunning();
+      return;
+    }
+    if (phase === "land") {
+      if (this.edgeJump != null) window.clearTimeout(this.edgeJump);
+      this.edgeJump = null;
+      this.jumpTo = null;
+      // A settings change that came during the leap.
+      const edge = islandEdge(State.settings.islandPosition);
+      if (edge !== this.shownEdge) {
+        this.showEdge(edge);
+        this.settleOnEdge();
+      } else {
+        this.applyGeometry();
+      }
+      if (!this.leaping) return;
+      this.leaping = false;
+      this.engine.squash();
+      Sound.play("pop");
+      this.ensureRunning();
+    }
+  }
+
+  /**
+   * Where Mochi's body centre is drawn now and where it will be once the window
+   * is on the new edge (island-window logical px), with his width. With no
+   * Mochi in the island, he pops out of the middle of its edge, small.
+   */
+  private leapPoints(): { from: [number, number, number]; to: [number, number, number] } {
+    const w = this.width.value;
+    const hh = this.height.value;
+    const r = this.radius.value;
+    const viewW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
+    const viewH = window.innerHeight > 0 ? window.innerHeight : PANEL_H;
+    const toEdge = this.jumpTo ?? islandEdge(State.settings.islandPosition);
+    const now = placeIsland(this.shownEdge, viewW, viewH, w, hh, r);
+    // On the new edge the island may stand up, lie down again, or be a column.
+    const upThere = standsUp(toEdge, State.mode);
+    const columnThere = sideColumn(toEdge, State.mode, State.view);
+    const flat = this.flatSize();
+    const cardThere = this.cardWidth(toEdge, flat.w);
+    const cardHThere = this.cardHeight(toEdge, flat.h);
+    const same =
+      upThere === this.upright &&
+      columnThere === this.sideColumn &&
+      cardThere === this.cardWidth(this.shownEdge, flat.w) &&
+      cardHThere === this.cardHeight(this.shownEdge, flat.h);
+    const [tw, th] = same
+      ? [w, hh]
+      : upThere
+        ? [flat.h, flat.w]
+        : columnThere
+          ? [SIDE_COLUMN_W, this.sideH > 0 ? this.sideH : flat.h]
+          : [cardThere, cardHThere];
+    const next = placeIsland(toEdge, viewW, viewH, tw, th, r);
+    const size = this.botSize.value;
+    if (this.botShown && size > 4) {
+      // The engine draws his body centre 0.018 × his width under the canvas middle.
+      const lift = 0.018 * size;
+      const there = same ? { cx: this.botCx.value, cy: this.botCy.value } : this.botSpot(upThere, tw, columnThere ? flat.h : th);
+      return {
+        from: [now.x + this.botCx.value, now.y + this.botCy.value + lift, size],
+        to: [next.x + there.cx, next.y + there.cy + lift, size],
+      };
+    }
+    const SMALL = 24;
+    // The middle of the island's side against the screen's edge, half of him in.
+    const onEdge = (p: PlacedIsland, e: IslandEdge): [number, number, number] => {
+      const half = SMALL / 2;
+      switch (e) {
+        case "bottom": return [p.x + w / 2, p.y + hh - half, SMALL];
+        case "left": return [p.x + half, p.y + hh / 2, SMALL];
+        case "right": return [p.x + w - half, p.y + hh / 2, SMALL];
+        default: return [p.x + w / 2, p.y + half, SMALL];
+      }
+    };
+    return { from: onEdge(now, this.shownEdge), to: onEdge(next, toEdge) };
+  }
+
+  /** Mochi's spot in an island of `w` × `h`, standing up or not (as updateBotTargets). */
+  private botSpot(upright: boolean, w: number, h: number): { cx: number; cy: number } {
+    if (State.mode === "hidden" && closedIsland(State.settings.closedIsland) === "mochi") {
+      return { cx: w / 2, cy: h / 2 };
+    }
+    const p = botPosition(State.mode, State.view, upright ? w : h, State.uploadProgress);
+    return upright ? { cx: p.cy, cy: p.cx } : { cx: p.cx, cy: p.cy };
+  }
+
+  /**
+   * The island has just come out of a new edge: it takes its shape there at
+   * once, standing up or lying down, Mochi in his place in it.
+   */
+  private settleOnEdge() {
+    this.closedKey = "";
+    this.updateClosed();
+    const { w, h, r } = this.targetSize();
+    this.width.jump(w);
+    this.height.jump(h);
+    this.radius.jump(r);
+    this.updateBotTargets();
+    this.botCx.set(this.botCx.target);
+    this.botCy.set(this.botCy.target);
+    this.applyGeometry();
+    this.placeUprightClock(claudeCompactPillVisible());
+    if (this.collapsed) this.sendCollapsedSize(true);
+  }
+
+  private glideToEdge() {
+    this.islandEl.classList.add("edge-moving");
+    if (this.edgeGlide != null) window.clearTimeout(this.edgeGlide);
+    this.edgeGlide = window.setTimeout(() => {
+      this.edgeGlide = null;
+      this.islandEl.classList.remove("edge-moving");
+    }, 460);
+  }
+
+  /** The island against its screen edge (Settings → General → Position). */
+  private placed(w: number, h: number, r: number): PlacedIsland {
+    const viewW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
+    const viewH = window.innerHeight > 0 ? window.innerHeight : PANEL_H;
+    return placeIsland(this.shownEdge, viewW, viewH, w, h, r);
   }
 
   /** GNOME's top panel height (see setTopPanel). */
@@ -1021,7 +1304,9 @@ export class Island {
 
   /** Tells Rust the folded window's size: the closed island's, or none (the strip). */
   private sendCollapsedSize(force = false) {
-    const size = this.closedShows ? { w: this.closedW, h: CLOSED_H } : { w: 0, h: 0 };
+    const flat = this.closedShows ? { w: this.closedW, h: CLOSED_H } : { w: 0, h: 0 };
+    // Standing up on a side edge: the window stands up with it.
+    const size = this.upright && flat.w > 0 ? { w: flat.h, h: flat.w } : flat;
     if (!force && size.w === this.collapsedTo.w && size.h === this.collapsedTo.h) return;
     this.collapsedTo = size;
     if (size.w > 0) void Bridge.setCollapsed(true, size.w, size.h);
@@ -1055,7 +1340,9 @@ export class Island {
     if (content?.dot) this.closedDot.style.background = content.dot;
     // Measured as drawn: the font and the language decide the width.
     const extras = (content?.dot ? 12 : 0) + (content?.note ? 16 : 0);
-    const w = closedWidth(content ? this.closedText.scrollWidth : 0, extras);
+    // Standing up, the text runs down the island: its length is its height.
+    const length = this.syncUpright() ? this.closedText.scrollHeight : this.closedText.scrollWidth;
+    const w = closedWidth(content ? length : 0, extras);
     if (w !== this.closedW) {
       this.closedW = w;
       if (State.mode === "hidden") {
@@ -1250,7 +1537,7 @@ export class Island {
 
   private isBotHit(x: number, y: number): boolean {
     // Out on the desktop, the island's Mochi is invisible: nothing to hit.
-    if (State.mochiOnDesktop) return false;
+    if (State.mochiOnDesktop || this.leaping) return false;
     const rect = this.islandRect();
     const cx = rect.x + this.botCx.value;
     const cy = rect.y + this.botCy.value;
@@ -1343,6 +1630,9 @@ export class Island {
           this.greetingCanvas.height = Math.round(150 * dpr);
         }
         gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Narrower on a side: its card fits the island (core/position.ts SIDE_WIDTHS).
+        this.greeting.side = isSideEdge(this.shownEdge);
+        this.greeting.width = sideCardWidth(this.shownEdge, "expanded", "greeting", EXPANDED_W);
         this.greeting.draw(gctx);
       }
     } else {
@@ -1397,7 +1687,11 @@ export class Island {
   };
 
   private updateBotTargets() {
-    let p = botPosition(State.mode, State.view, this.height.value, State.uploadProgress);
+    // In the column the left card is where it is at the top: so is Mochi.
+    const islandH = this.sideColumn ? VIEW_LAYOUTS[State.view].height : this.upright ? this.width.value : this.height.value;
+    let p = botPosition(State.mode, State.view, islandH, State.uploadProgress);
+    // Standing up, he is at the top of the island instead of its left.
+    if (this.upright) p = { ...p, cx: p.cy, cy: p.cx };
     // The closed island with Mochi in it, as on a Mac without a notch.
     if (State.mode === "hidden" && closedIsland(State.settings.closedIsland) === "mochi") {
       p = { cx: this.width.value / 2, cy: this.height.value / 2, diameter: CLOSED_BOT_D, opacity: 1 };
@@ -1414,8 +1708,9 @@ export class Island {
     const greetingActive = State.mode === "expanded" && State.view === "greeting";
     // The drop canvas draws its own Mochi; two of them would overlap. Out on the
     // desktop, he isn't here at all.
-    const away = State.mochiOnDesktop;
-    const visible = p.opacity > 0 && !greetingActive && !this.uploadActive && !away;
+    const away = State.mochiOnDesktop || this.leaping;
+    this.botShown = p.opacity > 0 && !greetingActive && !this.uploadActive && !State.mochiOnDesktop;
+    const visible = this.botShown && !away;
     this.botCanvas.style.opacity = visible ? "1" : "0";
 
     if (State.mode === "expanded" && State.view !== "uploading" && !greetingActive && !this.uploadActive && !away) {
@@ -1532,7 +1827,8 @@ export class Island {
 
   private lookY(): number {
     if (State.mode === "hidden" && !this.globalCursor) return this.closedLook.y;
-    return -Math.tanh((State.mouse.y - this.contentTop() - this.botCy.value) / 200);
+    // In window coordinates: at the bottom of the screen the island is not at the window's top.
+    return -Math.tanh((State.mouse.y - (this.islandRect().y + this.botCy.value)) / 200);
   }
 
   private updateCountdown(nowMs: number) {
@@ -1613,14 +1909,17 @@ export class Island {
     this.compactPlan.style.pointerEvents = showPlan ? "auto" : "none";
     if (showPlan) {
       const others = State.otherTasks.slice(0, 4);
-      this.compactPlan.style.right = others.length > 0 ? "58px" : "20px";
+      const offset = `${others.length > 0 ? PLAN_INSET_WITH_DOTS : PLAN_INSET}px`;
+      this.compactPlan.style.right = this.upright ? "" : offset;
+      this.compactPlan.style.bottom = this.upright ? offset : "";
       const pct = dominantPct(State.planUsage);
       const color = planColor(pct);
       this.compactPlan.style.setProperty("--plan", color);
       this.compactPlanLabel.textContent = pct != null ? `${Math.round(pct)}%` : "—";
     }
-    // The clock ends where the plan pill starts.
-    this.clockEl.style.right = showPlan
+    this.placeUprightClock(showPlan);
+    // Lying down, the clock ends where the plan pill starts.
+    this.clockEl.style.right = showPlan && !this.upright
       ? `${parseFloat(this.compactPlan.style.right) + this.compactPlan.offsetWidth + 8}px`
       : "";
 
@@ -1628,6 +1927,47 @@ export class Island {
 
     syncMiniBotStates(State.tasks);
     this.engine.setState(State.effectiveState);
+
+    this.refitSide();
+  }
+
+  /**
+   * On a side edge the island's height follows what its view holds once drawn:
+   * the overview's column a pill or a row more, the empty chat its first
+   * message, a file's chip or the model picker.
+   */
+  private refitSide() {
+    const column = this.sideColumn && this.islandEl.classList.contains("side");
+    const chat = State.mode === "expanded" && State.view === "prompt" && isSideEdge(this.shownEdge);
+    if (!column && !chat) {
+      this.sideFitH = 0;
+      return;
+    }
+    const h = column ? this.measureSideColumn() : this.cardHeight(this.shownEdge, this.flatSize().h);
+    if (Math.abs(h - this.sideFitH) <= 1) return;
+    this.sideFitH = h;
+    if (column) this.sideH = h;
+    this.animateGeometry(h < this.height.value);
+  }
+
+  /**
+   * Standing up on a side edge, the clock runs down the middle of the island:
+   * between Mochi at the top and what sits at the bottom (the agent dots, the
+   * plan gauge), centred in the room they leave.
+   */
+  private placeUprightClock(plan: boolean) {
+    if (!this.upright) {
+      this.clockEl.style.top = "";
+      this.clockEl.style.bottom = "";
+      return;
+    }
+    const others = State.otherTasks.length > 0;
+    let bottom = others ? UPRIGHT_CLOCK.bottomDots : UPRIGHT_CLOCK.bottom;
+    if (plan) {
+      bottom = (others ? PLAN_INSET_WITH_DOTS : PLAN_INSET) + this.compactPlan.offsetHeight + UPRIGHT_CLOCK.gap;
+    }
+    this.clockEl.style.top = `${UPRIGHT_CLOCK.top}px`;
+    this.clockEl.style.bottom = `${bottom}px`;
   }
 
   /** The clock sits in the middle of the compact island, where the notch is on a Mac. */
@@ -1645,12 +1985,28 @@ export class Island {
 
   /** Applies settings coming from Rust at boot. */
   applySettings() {
+    // The wake strip and the countdown follow the island's edge (style.css).
+    // During Mochi's leap the island stays on its old edge, folded away, until
+    // Rust says it can come out of the new one (edgeJump).
+    const edge = islandEdge(State.settings.islandPosition);
+    if (this.edgeJump == null && edge !== this.shownEdge) {
+      const first = document.documentElement.dataset.edge == null;
+      this.showEdge(edge);
+      // Without the leap (Mochi out on the desktop): the island glides inside
+      // its window while Rust glides the window, on the same curve. Not at boot.
+      if (!first) this.glideToEdge();
+    }
+    this.applyGeometry();
     // The closed island may have changed: what it shows, or whether it shows.
     this.closedKey = "";
     this.updateClosed();
     if (State.mode === "hidden") {
       this.animateGeometry(true);
-      if (this.collapsed) this.sendCollapsedSize();
+      // Forced: on another edge the closed island may stand the other way.
+      if (this.collapsed) this.sendCollapsedSize(true);
+    } else {
+      // Standing up or lying down, on another edge.
+      this.animateGeometry(false);
     }
     this.scheduleClosedLife();
     Sound.setEnabled(State.settings.soundEnabled);

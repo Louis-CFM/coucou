@@ -10,6 +10,7 @@
 import { Bridge, emitToWindow, onEvent, type DesktopMode } from "../core/bridge";
 import type { BotEmoteName } from "../core/layout";
 import { Sound } from "../core/sound";
+import { Ease } from "../core/anim";
 import { BotEngine } from "../mochi/engine";
 import { loadUserSkins } from "../mochi/skin-loader";
 import {
@@ -19,6 +20,14 @@ import {
 } from "../mochi/desktop-logic";
 
 const ISLAND = "island";
+
+/** desktop::LeapPlan: his scale against his desktop size at both ends, and the timing. */
+interface LeapPlan {
+  from: number;
+  to: number;
+  crouch: number;
+  flight: number;
+}
 
 // The user's own skins (<config>/skins), for a skin chosen in the wardrobe: read
 // now and every half minute, so one dropped there later is found too.
@@ -56,6 +65,10 @@ class DesktopMochi {
 
   private timer: number | null = null;
   private lastDraw = 0;
+
+  /** While he leaps between edges (desktop-leap), and since when. */
+  private leapPlan: LeapPlan | null = null;
+  private leapStart = 0;
 
   /** Canvas offset inside the window: non-zero only in a layer-shell drag. */
   private offset: Point = { x: 0, y: 0 };
@@ -102,7 +115,45 @@ class DesktopMochi {
       this.canvas.style.transition = "";
       this.canvas.style.opacity = "1";
     });
+    await onEvent<LeapPlan>("desktop-leap", (plan) => this.leap(plan));
     await emitToWindow(ISLAND, DESKTOP_EVENTS.ready);
+  }
+
+  // ── The leap between edges (desktop::desktop_mochi_leap) ─────────────────────
+
+  /**
+   * The island's own Mochi, taken over at his spot and size (plan.from). He
+   * crouches as the island folds, springs out growing to his desktop size,
+   * flips once across the screen, then shrinks to his size in the island
+   * (plan.to) as it bursts out to catch him. The island draws him again on
+   * landing, and this window hides.
+   */
+  private leap(plan: LeapPlan) {
+    this.wake();
+    const engine = this.engine;
+    this.leapPlan = plan;
+    this.leapStart = performance.now();
+    this.canvas.style.transition = "none";
+    this.canvas.style.opacity = "1";
+    engine.triggerEmote("surprised", 0.9);
+    engine.anim("sy", [[0.72, plan.crouch, Ease.out], [1.22, 120, Ease.out], [1.08, 260, Ease.inOut], [1, 300, Ease.inOut]]);
+    engine.anim("sx", [[1.22, plan.crouch, Ease.out], [0.84, 120, Ease.out], [0.94, 260, Ease.inOut], [1, 300, Ease.inOut]]);
+    window.setTimeout(() => engine.doRoll(Math.round(plan.flight * 0.8), 1), plan.crouch);
+    // Past the landing, he is drawn at his desktop size again.
+    window.setTimeout(() => {
+      if (this.leapPlan === plan) this.leapPlan = null;
+    }, plan.crouch + plan.flight + 400);
+    this.schedule();
+  }
+
+  /** His scale during the leap: the island's size, then his own, then the island's. */
+  private leapScale(now: number): number {
+    const plan = this.leapPlan;
+    if (!plan) return 1;
+    const u = (now - this.leapStart - plan.crouch) / plan.flight;
+    if (u <= 0) return plan.from;
+    if (u < 0.6) return plan.from + (1 - plan.from) * Ease.out(Math.min(1, u / 0.3));
+    return 1 + (plan.to - 1) * Ease.inOut(Math.min(1, (u - 0.6) / 0.4));
   }
 
   // ── State ───────────────────────────────────────────────────────────────────
@@ -224,6 +275,15 @@ class DesktopMochi {
     ctx.setTransform(dpr, 0, 0, dpr, SIDE * dpr, 0);
     ctx.clearRect(-SIDE, 0, PANEL_SIZE, PANEL_SIZE);
     ctx.save();
+    const k = this.leapScale(now);
+    if (k !== 1) {
+      // Around his body centre: the engine draws it 0.018 × his width under the middle.
+      const cx = DRAW_W / 2;
+      const cy = PANEL_SIZE / 2 + 0.018 * DRAW_W;
+      ctx.translate(cx, cy);
+      ctx.scale(k, k);
+      ctx.translate(-cx, -cy);
+    }
     engine.applyDance(ctx, DRAW_W, PANEL_SIZE);
     engine.draw(ctx, DRAW_W, PANEL_SIZE);
     ctx.restore();

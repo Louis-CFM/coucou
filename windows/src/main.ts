@@ -70,6 +70,8 @@ async function main() {
   // X11: the pointer off the island too, for Mochi's eyes (platform/linux.rs).
   await onEvent<{ x: number; y: number }>("cursor-global", ({ x, y }) => island.onGlobalCursor(x, y));
   await onEvent<null>("closed-hover", () => island.wakeFromClosed());
+  // Settings → General → Position: Mochi leaps to the new edge (desktop::leap_between_edges).
+  await onEvent<string>("edge-jump", (phase) => island.edgeJumpPhase(phase));
 
   /** Pause has to reach Rust too, or the pollers keep calling out. */
   const setPaused = (on: boolean) => {
