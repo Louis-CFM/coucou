@@ -1675,6 +1675,41 @@ mochi
     if (r.status === "ok") console.log(r.output); else { console.error(`✗ ${r.error}`); process.exitCode = 1; }
   });
 
+const team = program.command("team").description("The team lead: a mission for your Mochis, planned by Claude, run on your click");
+
+team
+  .command("plan")
+  .description("Which Mochis do a mission, in what order (nothing runs)")
+  .requiredOption("--goal <base64>", "The mission, in base64")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { goal: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { planTeam } = await import("./team.js");
+    const { runClaude } = await import("./digest.js");
+    try {
+      const plan = planTeam(config, Buffer.from(opts.goal, "base64").toString("utf8"), (p, model) => runClaude(p, model));
+      if (opts.json) { console.log(JSON.stringify(plan)); return; }
+      console.log(plan.steps.map((s, i) => `${i + 1}. ${s.id} — ${s.why}`).join("\n") + (plan.note ? `\n\n${plan.note}` : ""));
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+team
+  .command("run")
+  .description("Run a mission: the Mochis given, one after the other")
+  .requiredOption("--goal <base64>", "The mission, in base64")
+  .requiredOption("--ids <ids>", "The Mochis, in order, comma-separated")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { goal: string; ids: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { runTeam } = await import("./team.js");
+    const steps = runTeam(config, Buffer.from(opts.goal, "base64").toString("utf8"), opts.ids.split(",").map(s => s.trim()).filter(Boolean));
+    if (opts.json) { console.log(JSON.stringify({ steps })); return; }
+    for (const s of steps) console.log(`${s.status === "ok" ? "✓" : "✗"} ${s.id}${s.error ? ` — ${s.error}` : ""}`);
+  });
+
 mochi
   .command("remove <id>")
   .description("Remove a Mochi (its file goes to .state/mochis-trash/)")

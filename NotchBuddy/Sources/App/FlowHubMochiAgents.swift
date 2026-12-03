@@ -84,6 +84,8 @@ struct BrainMochi: Decodable, Identifiable {
     var repo: String? = nil
     /// What starts it: schedule, manual, issue-label, ci-failed, pr-opened, issue-opened, watch
     var on: String? = nil
+    /// on "after": the Mochi it follows
+    var after: String? = nil
     var label: String? = nil
     var urls: [String]? = nil
     /// Proposals waiting for a click, newest first
@@ -141,6 +143,7 @@ struct BrainMochiFull: Decodable {
     var tone: String? = nil
     var length: String? = nil
     var lang: String? = nil
+    var after: String? = nil
 }
 
 struct BrainMochiList: Decodable {
@@ -196,6 +199,7 @@ struct HubMochisTeamPage: View {
                 }
                 if !list.mochis.isEmpty {
                     MochiTeamBar(mochis: list.mochis, layout: layout)
+                    MochiTeamLead(mochis: list.mochis) { Task { await load() } }
                     HStack(spacing: 12) {
                         MochiCategoryPills(categories: MochiCategories.team(list.mochis), selection: $category)
                         if list.mochis.count > 3 { MochiSearchField(query: $query) }
@@ -362,6 +366,7 @@ struct HubMochisTeamPage: View {
     private func load() async {
         do {
             let l = try await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self)
+            Self.names = Dictionary(l.mochis.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             list = l
             failed = false
         } catch {
@@ -430,9 +435,13 @@ struct HubMochisTeamPage: View {
         case "pr-opened":    return String(localized: "hub.mochis.on-pr-opened")
         case "issue-opened": return String(localized: "hub.mochis.on-issue-opened")
         case "watch":        return String(localized: "hub.mochis.on-watch")
+        case "after":        return String(format: String(localized: "hub.mochis.on-after %@"), names[m.after ?? ""] ?? m.after ?? "?")
         default:             return scheduleText(m.schedule)
         }
     }
+
+    /// The Mochis' names by id, for "After Night Shift" (kept by the last list).
+    nonisolated(unsafe) static var names: [String: String] = [:]
 
     private func run(_ m: BrainMochi) {
         running.insert(m.id)
@@ -1028,6 +1037,8 @@ struct MochiDraft: Identifiable {
     var level = "demander"
     /// A repo Mochi: "read" or "write", kept as it is
     var tools: String?
+    /// on "after": the Mochi it follows, kept as it is
+    var after: String?
     /// How it writes: "dry", "fun", "warm" or plain; "short", "long" or normal; a language or Coucou's
     var tone = ""
     var length = ""
@@ -1057,6 +1068,7 @@ struct MochiDraft: Identifiable {
         on = m.on; repo = m.repo; urls = (m.urls ?? []).joined(separator: ", ")
         level = m.level == "autonome" ? "autonome" : "demander"
         tools = m.tools
+        after = m.after
         tone = m.tone ?? ""; length = m.length ?? ""; lang = m.lang ?? ""
         if m.kind == "mail" {
             when = .mail
@@ -1102,6 +1114,7 @@ struct MochiDraft: Identifiable {
         if kind == "repo" { d["level"] = level }
         // a copy keeps what wakes it and what it may do (an edit keeps them anyway)
         if let on { d["on"] = on }
+        if on == "after", let after { d["after"] = after }
         if kind == "repo", let tools { d["tools"] = tools }
         d["tone"] = tone; d["length"] = length; d["lang"] = lang
         if kind == "watch" { d["urls"] = urls }

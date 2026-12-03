@@ -48,7 +48,7 @@ struct MochiCreator: View {
         }
     }
 
-    enum Wake: String, CaseIterable { case schedule, github, mail, manual }
+    enum Wake: String, CaseIterable { case schedule, github, after, mail, manual }
     enum Power: String, CaseIterable { case memory, read, write, auto }
 
     static let outfits = ["none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses", "bow", "scarf",
@@ -79,6 +79,9 @@ struct MochiCreator: View {
     /// Tasks Memory saw you redo (brain patterns, from its cache): each one can become this Mochi
     @State private var ideas: [BrainPattern] = []
     @State private var ideaWorking: String?
+    /// The Mochis it can follow (wake-up "after another Mochi")
+    @State private var team: [BrainMochi] = []
+    @State private var afterId: String?
 
     @State private var drafting = false
     @State private var drafted = false
@@ -113,13 +116,15 @@ struct MochiCreator: View {
             d["level"] = "brouillon"
             d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
         case "repo":
-            d["on"] = wake == .github ? githubOn : wake == .manual ? "manual" : "schedule"
+            d["on"] = wake == .github ? githubOn : wake == .after ? "after" : wake == .manual ? "manual" : "schedule"
             d["tools"] = power == .read ? "read" : "write"
             d["level"] = power == .auto ? "autonome" : "demander"
             if let repo { d["repo"] = repo }
         default:
             d["level"] = "lire"
+            if wake == .after { d["on"] = "after" }
         }
+        if wake == .after, let afterId { d["after"] = afterId }
         return d
     }
 
@@ -133,7 +138,8 @@ struct MochiCreator: View {
     private func ready(_ s: Step) -> Bool {
         switch s {
         case .job:   return !instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .wake:  return wake != .mail || mailFilter != .words || !mailWords.trimmingCharacters(in: .whitespaces).isEmpty
+        case .wake:  return (wake != .mail || mailFilter != .words || !mailWords.trimmingCharacters(in: .whitespaces).isEmpty)
+                         && (wake != .after || afterId != nil)
         case .power: return kind != "repo" || repo != nil
         case .look:  return !name.trimmingCharacters(in: .whitespaces).isEmpty
         }
@@ -170,6 +176,9 @@ struct MochiCreator: View {
         .background(HubTheme.panel)
         .preferredColorScheme(.dark)
         .task {
+            if let l = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) {
+                team = l.mochis.filter { $0.kind != "watch" }
+            }
             await SkillDetection.shared.load()
             ideas = Array((SkillDetection.shared.result?.patterns ?? []).prefix(4))
         }
@@ -426,6 +435,13 @@ struct MochiCreator: View {
                     wake = .github
                     if power == .memory { power = .read }
                 }
+                if !team.isEmpty {
+                    choice(selected: wake == .after, symbol: "arrow.turn.down.right", title: String(localized: "hub.mochis.wake-after"),
+                           detail: String(localized: "hub.mochis.wake-after-detail")) {
+                        wake = .after
+                        if afterId == nil { afterId = team.first?.id }
+                    }
+                }
                 choice(selected: wake == .mail, symbol: "envelope", title: String(localized: "hub.mochis.wake-mail"),
                        detail: String(localized: "hub.mochis.wake-mail-detail")) { wake = .mail }
                 choice(selected: wake == .manual, symbol: "hand.tap", title: String(localized: "hub.mochis.wake-manual"),
@@ -462,6 +478,21 @@ struct MochiCreator: View {
                         radio(selected: githubOn == on, text: MochiEditor.startText(on)) { githubOn = on }
                     }
                     Text(String(localized: "hub.mochis.create-github-note"))
+                        .font(.system(size: 11.5))
+                        .foregroundColor(HubTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            case .after:
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Text(String(localized: "hub.mochis.create-after-label")).font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                        Picker("", selection: $afterId) {
+                            ForEach(team) { m in Text(verbatim: m.name).tag(Optional(m.id)) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    Text(String(localized: "hub.mochis.create-after-note"))
                         .font(.system(size: 11.5))
                         .foregroundColor(HubTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)

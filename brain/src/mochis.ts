@@ -73,8 +73,11 @@ export interface Mochi {
   preset?: string;
   /** repo and Ship Log Mochis: the local git repository they work on */
   repo?: string;
-  /** What starts it: its schedule, a click, or something on GitHub (issue labelled, CI failed, new PR, new issue) */
+  /** What starts it: its schedule, a click, something on GitHub (issue labelled, CI failed, new PR,
+   *  new issue), or another Mochi finishing ("after") */
   on: PresetOn;
+  /** on "after": the Mochi it follows (it runs when that one ends well, with what it wrote) */
+  after?: string;
   /** issue-label: the label it picks up */
   label: string;
   /** repo Mochis: may change files and run commands ("write"), or only read ("read") */
@@ -115,7 +118,7 @@ export interface MailInput {
 
 export interface MochiRun {
   t: string;                // start, ISO
-  trigger: "schedule" | "manual" | "mail" | "github" | "watch";
+  trigger: "schedule" | "manual" | "mail" | "github" | "watch" | "chain" | "team";
   /** What it worked on (an issue, a PR, a CI run) */
   item?: { type: WorkItem["type"]; number?: number; title: string; url?: string };
   /** What waits for the click (open the PR, post the review, post the reply) */
@@ -254,8 +257,9 @@ function readMochi(file: string): Mochi | null {
       kind: (["mail", "repo", "watch"] as const).find(k => k === data.kind) ?? "brief",
       preset: typeof data.preset === "string" ? data.preset : undefined,
       repo: typeof data.repo === "string" && data.repo.trim() ? expandHome(data.repo.trim()) : undefined,
-      on: (["manual", "issue-label", "ci-failed", "pr-opened", "issue-opened", "watch"] as const).find(k => k === data.on)
+      on: (["manual", "issue-label", "ci-failed", "pr-opened", "issue-opened", "watch", "after"] as const).find(k => k === data.on)
         ?? (data.kind === "watch" ? "watch" : "schedule"),
+      after: typeof data.after === "string" && data.after.trim() ? data.after.trim() : undefined,
       label: String(data.label ?? "mochi"),
       tools: data.tools === "write" ? "write" : "read",
       urls: (Array.isArray(data.urls) ? data.urls : String(data.urls ?? "").split(/[\s,]+/))
@@ -341,6 +345,8 @@ export interface MochiInput {
   tone?: string;
   length?: string;
   lang?: string;
+  /** on "after": the Mochi it follows */
+  after?: string;
 }
 
 /** What a Mochi of this kind may be: a mail Mochi only drafts; only a repo Mochi can be autonomous. */
@@ -399,6 +405,13 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   if (kind === "repo" && !repo) throw new Error(fr0 ? "ce Mochi travaille sur un dépôt : choisis-le" : "this Mochi works on a repository: pick one");
   const on = input.on ?? old?.on ?? (kind === "watch" ? "watch" : "schedule");
   if (on !== "schedule") fm.on = on;
+  if (on === "after") {
+    const after = (input.after ?? old?.after ?? "").trim();
+    if (!after || !loadMochi(config, after)) throw new Error(fr0 ? "choisis le Mochi qu'il suit" : "pick the Mochi it follows");
+    if (after === id) throw new Error(fr0 ? "un Mochi ne peut pas se suivre lui-même" : "a Mochi can't follow itself");
+    fm.after = after;
+    fm.schedule = "manual";
+  }
   if (on === "issue-label") fm.label = (input.label ?? old?.label ?? "mochi").trim() || "mochi";
   if (kind === "repo") fm.tools = input.tools ?? old?.tools ?? "read";
   if (kind === "watch") {
@@ -739,14 +752,45 @@ export function repoSystemPrompt(config: BrainConfig): string {
   return repoSystem(french(config) ? "fr" : "en");
 }
 
-export function runMochi(config: BrainConfig, id: string, opts: {
+export interface RunOpts {
   trigger?: MochiRun["trigger"]; now?: Date; llm?: MochiLLM; mail?: MailInput;
   item?: WorkItem | null; repoRun?: RepoRunner; sh?: Sh;
-} = {}): RunResult {
+  /** What it gets to work from, besides its instructions: what another Mochi just wrote, a mission */
+  context?: { title: string; text: string };
+  /** The Mochis already run in this chain (a Mochi runs once per chain: no loop) */
+  chain?: string[];
+  /** Don't wake the Mochis that follow it (a team run wakes them in its own order) */
+  alone?: boolean;
+}
+
+/** Runs a Mochi, then the Mochis that follow it ("after"), with what it wrote. */
+export function runMochi(config: BrainConfig, id: string, opts: RunOpts = {}): RunResult {
+  const r = runOnce(config, id, opts);
+  if (r.status !== "ok" || opts.alone) return r;
+  const chain = [...(opts.chain ?? []), id];
+  const leader = loadMochi(config, id);
+  const followers = loadMochis(config).filter(f => f.enabled && !f.cloud && f.on === "after" && f.after === id && !chain.includes(f.id));
+  for (const f of followers) {
+    try {
+      runMochi(config, f.id, {
+        llm: opts.llm, repoRun: opts.repoRun, sh: opts.sh, trigger: "chain", chain,
+        context: { title: french(config) ? `Ce que ${leader?.name ?? id} vient de faire` : `What ${leader?.name ?? id} just did`,
+                   text: (r.output ?? "").slice(0, 6000) },
+      });
+    } catch { /* a follower that can't run (mail, watch) is skipped */ }
+  }
+  return r;
+}
+
+function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
   const now = opts.now ?? new Date();
   const trigger = opts.trigger ?? (opts.mail ? "mail" : "manual");
-  const m = loadMochi(config, id);
-  if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  const found = loadMochi(config, id);
+  if (!found) throw new Error(`Mochi introuvable : ${id}`);
+  // what another Mochi wrote, or the team lead's mission: part of its instructions for this run
+  const m: Mochi = opts.context?.text.trim()
+    ? { ...found, instructions: `${found.instructions}\n\n# ${opts.context.title}\n${opts.context.text.trim()}` }
+    : found;
   // a mail Mochi without a mail is a mistake of the caller, not a run: nothing is logged or counted
   if (m.kind === "mail" && !opts.mail) {
     throw new Error(french(config) ? "ce Mochi répond aux mails : il se lance quand un mail arrive" : "this Mochi answers mails: it runs when a mail arrives");

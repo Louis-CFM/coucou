@@ -8,7 +8,7 @@ import SwiftUI
 
 /// What wakes a Mochi up: the groups of the Team page.
 enum MochiWake: String, CaseIterable, Identifiable {
-    case schedule, github, mail, watch, manual
+    case schedule, github, after, mail, watch, manual
     var id: String { rawValue }
 
     static let githubTriggers: Set<String> = ["issue-label", "ci-failed", "pr-opened", "issue-opened"]
@@ -17,6 +17,7 @@ enum MochiWake: String, CaseIterable, Identifiable {
         if m.kind == "mail" { self = .mail }
         else if m.kind == "watch" || m.on == "watch" { self = .watch }
         else if Self.githubTriggers.contains(m.on ?? "") { self = .github }
+        else if m.on == "after" { self = .after }
         else if m.schedule != "manual" { self = .schedule }
         else { self = .manual }
     }
@@ -25,6 +26,7 @@ enum MochiWake: String, CaseIterable, Identifiable {
         switch self {
         case .schedule: return String(localized: "hub.mochis.wake-schedule")
         case .github:   return String(localized: "hub.mochis.wake-github")
+        case .after:    return String(localized: "hub.mochis.wake-after")
         case .mail:     return String(localized: "hub.mochis.wake-mail")
         case .watch:    return String(localized: "hub.mochis.wake-watch")
         case .manual:   return String(localized: "hub.mochis.wake-manual")
@@ -35,6 +37,7 @@ enum MochiWake: String, CaseIterable, Identifiable {
         switch self {
         case .schedule: return String(localized: "hub.mochis.wake-schedule-detail")
         case .github:   return String(localized: "hub.mochis.wake-github-detail")
+        case .after:    return String(localized: "hub.mochis.wake-after-detail")
         case .mail:     return String(localized: "hub.mochis.wake-mail-detail")
         case .watch:    return String(localized: "hub.mochis.wake-watch-detail")
         case .manual:   return String(localized: "hub.mochis.wake-manual-detail")
@@ -45,6 +48,7 @@ enum MochiWake: String, CaseIterable, Identifiable {
         switch self {
         case .schedule: return "alarm"
         case .github:   return "arrow.triangle.branch"
+        case .after:    return "arrow.turn.down.right"
         case .mail:     return "envelope"
         case .watch:    return "eye"
         case .manual:   return "hand.tap"
@@ -565,6 +569,7 @@ enum MochiStatusText {
         if let next = m.next { return String(format: String(localized: "hub.mochis.tile-next %@"), HubMochisTeamPage.when(next)) }
         switch MochiWake(m) {
         case .github: return String(localized: "hub.mochis.tile-listening")
+        case .after:  return HubMochisTeamPage.startText(m)
         case .watch:  return String(localized: "hub.mochis.tile-watching")
         case .mail:   return String(localized: "hub.mochis.tile-mail")
         default:      return String(localized: "hub.mochis.tile-manual")
@@ -741,6 +746,8 @@ enum MochiRunText {
         case "github":   return String(localized: "hub.mochis.trigger-github")
         case "mail":     return String(localized: "hub.mochis.trigger-mail")
         case "watch":    return String(localized: "hub.mochis.trigger-watch")
+        case "chain":    return String(localized: "hub.mochis.trigger-chain")
+        case "team":     return String(localized: "hub.mochis.trigger-team")
         default:         return String(localized: "hub.mochis.trigger-manual")
         }
     }
@@ -946,6 +953,208 @@ struct MochiSheet: View {
             cost = u.totalUsd
         }
         loaded = true
+    }
+}
+#endif
+
+#if !APPSTORE
+// MARK: - The team lead
+
+/// The team lead, at the top of the team: a mission in a sentence, Claude picks which Mochis do it
+/// and in what order (`brain team plan`), you see the plan and change it, and on your click they
+/// run one after the other, each reading the mission and what the ones before wrote (`brain team run`).
+struct MochiTeamLead: View {
+    let mochis: [BrainMochi]
+    let changed: () -> Void
+
+    struct Plan: Decodable {
+        struct Step: Decodable, Identifiable, Equatable {
+            let id: String
+            let why: String
+        }
+        var steps: [Step]
+        var note: String
+    }
+
+    private struct PlanReply: Decodable {
+        var steps: [Plan.Step]? = nil
+        var note: String? = nil
+        var error: String? = nil
+    }
+
+    private struct RunReply: Decodable {
+        struct Step: Decodable { let id: String; let status: String; var error: String? = nil; var file: String? = nil }
+        let steps: [Step]
+    }
+
+    @State private var goal = ""
+    @State private var plan: Plan?
+    @State private var planning = false
+    @State private var running = false
+    @State private var working: Set<String> = []
+    @State private var done: [String: RunReply.Step] = [:]
+    @State private var error: String?
+
+    var body: some View {
+        HubCard(padding: 16) {
+            HStack(alignment: .center, spacing: 12) {
+                HubLiveMochi(color: "#FF7A1A", size: 34, state: planning ? .thinking : running ? .working : .idle,
+                             outfit: .captainHat, wearsOutfit: true)
+                    .frame(width: 42, height: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(localized: "hub.mochis.lead-title")).font(.system(size: 14, weight: .bold))
+                    Text(String(localized: "hub.mochis.lead-detail"))
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                TextField(String(localized: "hub.mochis.lead-placeholder"), text: $goal)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .padding(.horizontal, 12)
+                    .frame(height: 34)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+                    .onSubmit { makePlan() }
+                    .disabled(running)
+                Button {
+                    makePlan()
+                } label: {
+                    HStack(spacing: 6) {
+                        if planning { ProgressView().controlSize(.small) } else { Image(systemName: "list.number").font(.system(size: 11)) }
+                        Text(planning ? String(localized: "hub.mochis.lead-planning") : String(localized: "hub.mochis.lead-plan"))
+                    }
+                }
+                .buttonStyle(HubButtonStyle(primary: plan == nil))
+                .disabled(planning || running || goal.trimmingCharacters(in: .whitespaces).count < 3)
+            }
+            if let plan {
+                if !plan.note.isEmpty {
+                    Text(plan.note)
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(Array(plan.steps.enumerated()), id: \.element.id) { i, step in
+                    stepRow(i, step)
+                }
+                if !plan.steps.isEmpty {
+                    HStack(spacing: 10) {
+                        Spacer()
+                        if !running {
+                            Button(String(localized: "hub.memory.settings.wipe.cancel")) {
+                                withAnimation(.easeOut(duration: 0.2)) { self.plan = nil; done = [:] }
+                            }
+                            .buttonStyle(HubButtonStyle())
+                        }
+                        Button {
+                            launch(plan)
+                        } label: {
+                            HStack(spacing: 6) {
+                                if running { ProgressView().controlSize(.small) } else { Image(systemName: "play.fill").font(.system(size: 10)) }
+                                Text(running ? String(localized: "hub.mochis.lead-running") : String(localized: "hub.mochis.lead-run"))
+                            }
+                        }
+                        .buttonStyle(HubButtonStyle(primary: true))
+                        .disabled(running)
+                    }
+                }
+            }
+            if let error {
+                Text(error).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+            }
+        }
+    }
+
+    private func stepRow(_ i: Int, _ step: Plan.Step) -> some View {
+        let m = mochis.first { $0.id == step.id }
+        let result = done[step.id]
+        return HStack(spacing: 10) {
+            Text(verbatim: "\(i + 1)")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(HubTheme.secondary)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Color.white.opacity(0.07)))
+            if let m {
+                HubLiveMochi(color: m.color, size: 24, state: working.contains(step.id) ? .working : .idle,
+                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                    .frame(width: 28, height: 26)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: m?.name ?? step.id).font(.system(size: 13, weight: .semibold))
+                Text(verbatim: result?.error ?? step.why)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(result?.status == "error" ? Color(hex: "#FF6B6B") : HubTheme.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 6)
+            if let result {
+                if result.status == "ok", let file = result.file {
+                    Button(String(localized: "hub.mochis.lead-open")) { NSWorkspace.shared.open(URL(fileURLWithPath: file)) }
+                        .buttonStyle(MochiSmallButtonStyle(tint: HubTheme.green))
+                }
+                Image(systemName: result.status == "ok" ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    .foregroundColor(result.status == "ok" ? HubTheme.green : Color(hex: "#FF6B6B"))
+            } else if working.contains(step.id) {
+                ProgressView().controlSize(.small)
+            } else if !running {
+                HubIconButton(symbol: "xmark", help: String(localized: "hub.mochis.lead-remove")) {
+                    withAnimation(.easeOut(duration: 0.2)) { plan?.steps.removeAll { $0.id == step.id } }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func makePlan() {
+        let text = goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 3, !planning else { return }
+        planning = true
+        error = nil
+        done = [:]
+        Task {
+            defer { planning = false }
+            let r = try? await BrainRunner.shared.run(["team", "plan", "--json", "--goal", Data(text.utf8).base64EncodedString()], as: PlanReply.self)
+            if let steps = r?.steps {
+                withAnimation(.easeOut(duration: 0.25)) { plan = Plan(steps: steps, note: r?.note ?? "") }
+            } else {
+                error = r?.error ?? String(localized: "hub.mochis.create-old-brain")
+            }
+        }
+    }
+
+    private func launch(_ plan: Plan) {
+        let text = goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ids = plan.steps.map(\.id)
+        guard !ids.isEmpty else { return }
+        running = true
+        error = nil
+        done = [:]
+        // which one works right now: the list's running flags, every few seconds
+        let watch = Task {
+            while !Task.isCancelled {
+                if let l = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) {
+                    working = Set(l.mochis.filter { $0.running && ids.contains($0.id) }.map(\.id))
+                }
+                try? await Task.sleep(for: .seconds(4))
+            }
+        }
+        Task {
+            let r = try? await BrainRunner.shared.run(["team", "run", "--json", "--goal", Data(text.utf8).base64EncodedString(),
+                                                       "--ids", ids.joined(separator: ",")], as: RunReply.self)
+            watch.cancel()
+            working = []
+            running = false
+            if let r {
+                withAnimation(.easeOut(duration: 0.25)) { done = Dictionary(r.steps.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+            } else {
+                error = String(localized: "hub.mochis.create-old-brain")
+            }
+            changed()
+        }
     }
 }
 #endif

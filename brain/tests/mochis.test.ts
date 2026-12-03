@@ -271,3 +271,36 @@ describe("a Mochi's personality", () => {
     expect(withStyle(again, true)).toBe("Écris le point.");
   });
 });
+
+describe("Mochis that follow another, and the team lead", () => {
+  it("wakes the Mochis that follow one, with what it wrote, once per chain", async () => {
+    const { saveMochi, runMochi, readRuns } = await import("../src/mochis.js");
+    saveMochi(config, { name: "Premier", instructions: "Écris A.", enabled: true });
+    saveMochi(config, { name: "Second", instructions: "Relis.", on: "after", after: "premier", enabled: true });
+    // a loop back to the first one is not followed
+    saveMochi(config, { id: "premier", name: "Premier", instructions: "Écris A.", enabled: true });
+    const { llm, prompts } = fake("## Fait\n- A");
+    const r = runMochi(config, "premier", { llm });
+    expect(r.status).toBe("ok");
+    expect(readRuns(config, "second").at(-1)).toMatchObject({ status: "ok", trigger: "chain" });
+    expect(prompts.at(-1)).toContain("Ce que Premier vient de faire");
+    expect(prompts.at(-1)).toContain("## Fait");
+    expect(() => saveMochi(config, { name: "Seul", instructions: "x", on: "after", after: "personne" })).toThrow();
+  });
+
+  it("plans a mission from the team, and runs it in order with what came before", async () => {
+    const { saveMochi, readRuns } = await import("../src/mochis.js");
+    const { parseTeamPlan, runTeam, teamMembers } = await import("../src/team.js");
+    saveMochi(config, { name: "Notes", instructions: "Écris les notes.", enabled: true });
+    saveMochi(config, { name: "Blog", instructions: "Écris l'article.", enabled: true });
+    const members = teamMembers(config);
+    const plan = parseTeamPlan('{"steps":[{"id":"notes","why":"les notes"},{"id":"inconnu","why":"x"},{"id":"blog","why":"l\'article"},{"id":"notes","why":"encore"}],"note":"ok"}', members);
+    expect(plan!.steps.map(s => s.id)).toEqual(["notes", "blog"]);
+    const { llm, prompts } = fake("## Résultat\n- fait");
+    const steps = runTeam(config, "Prépare la release", ["notes", "blog"], { llm });
+    expect(steps.map(s => s.status)).toEqual(["ok", "ok"]);
+    expect(prompts[0]).toContain("Prépare la release");
+    expect(prompts[1]).toContain("Ce que Notes vient de faire");
+    expect(readRuns(config, "blog").at(-1)?.trigger).toBe("team");
+  });
+});

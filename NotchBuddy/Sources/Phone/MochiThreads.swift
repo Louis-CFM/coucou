@@ -163,6 +163,8 @@ final class MochiThreads {
         case "schedule": return "My scheduled run"
         case "github":   return "Something on GitHub"
         case "mail":     return "A mail"
+        case "chain":    return "Right after another Mochi"
+        case "team":     return "A team mission"
         default:         return "The run you asked for"
         }
     }
