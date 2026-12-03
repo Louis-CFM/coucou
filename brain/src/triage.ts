@@ -50,9 +50,31 @@ function writeTriaged(config: BrainConfig, id: string, numbers: number[]): void 
   fs.writeFileSync(triagedFile(config, id), JSON.stringify([...new Set(numbers)].slice(-3000)), "utf8");
 }
 
+/** The whole open queue, light: asked for 500 PRs at once, the heavy fields (body, mergeable,
+ *  review) made GitHub answer 502. Those come for the batch only (`readDetails`). A 502 or a
+ *  timeout is tried again once. */
 export function readQueue(repo: string, sh: Sh = realSh): QueuePR[] {
-  return ghJson<QueuePR[]>(sh, repo, ["pr", "list", "--state", "open", "--limit", "500", "--json",
-    "number,title,author,createdAt,isDraft,additions,deletions,changedFiles,mergeable,reviewDecision,body"]);
+  const args = ["pr", "list", "--state", "open", "--limit", "500", "--json", "number,title,author,createdAt,isDraft,additions,deletions,changedFiles"];
+  try {
+    return ghJson<QueuePR[]>(sh, repo, args);
+  } catch (e) {
+    if (!/50[234]|timed? ?out|timeout/i.test((e as Error).message)) throw e;
+    return ghJson<QueuePR[]>(sh, repo, args);
+  }
+}
+
+/** What the batch needs to be judged: its text, whether it merges, its review; and weekly, the
+ *  files it changes that the repository no longer has. One small question per PR. */
+function readDetails(repo: string, batch: QueuePR[], sh: Sh, files: boolean): void {
+  for (const p of batch) {
+    try {
+      const v = ghJson<{ body?: string; mergeable?: string; reviewDecision?: string; files?: { path: string }[] }>(sh, repo,
+        ["pr", "view", String(p.number), "--json", `body,mergeable,reviewDecision${files ? ",files" : ""}`]);
+      p.body = v.body ?? ""; p.mergeable = v.mergeable; p.reviewDecision = v.reviewDecision;
+      const gone = files ? (v.files ?? []).map(f => f.path).filter(f => !fs.existsSync(path.join(repo, f))) : [];
+      if (gone.length) p.gone = gone.slice(0, 5);
+    } catch { /* judged on its title and size */ }
+  }
 }
 
 /** This run's slice: the new ones first (not seen yet, newest), then the oldest of the backlog. */
@@ -68,17 +90,6 @@ export function pickBatch(queue: QueuePR[], triaged: number[], now: Date, batch 
 export function pickWeek(queue: QueuePR[], now: Date, max = TRIAGE_WEEK_MAX): QueuePR[] {
   return queue.filter(p => now.getTime() - Date.parse(p.createdAt) < 7 * 86_400_000)
     .sort((a, b) => a.number - b.number).slice(0, max);
-}
-
-/** The files each PR changes that the repository no longer has (the code moved since). */
-function markGone(repo: string, batch: QueuePR[], sh: Sh): void {
-  for (const p of batch) {
-    try {
-      const v = ghJson<{ files?: { path: string }[] }>(sh, repo, ["pr", "view", String(p.number), "--json", "files"]);
-      const gone = (v.files ?? []).map(f => f.path).filter(f => !fs.existsSync(path.join(repo, f)));
-      if (gone.length) p.gone = gone.slice(0, 5);
-    } catch { /* unknown: said nothing */ }
-  }
 }
 
 export function buildTriagePrompt(opts: {
@@ -142,7 +153,7 @@ export function triageRun(config: BrainConfig, m: Mochi, llm: MochiLLM, opts: { 
       ? (fr ? `## Rien cette semaine\nAucune PR ouverte la semaine dernière (${queue.length} ouvertes en tout).` : `## Nothing this week\nNo PR opened last week (${queue.length} open in all).`)
       : (fr ? `## Rien de nouveau\n${queue.length} PR ouvertes, toutes déjà triées.` : `## Nothing new\n${queue.length} open PRs, all sorted already.`), proposal: null };
   }
-  if (weekly) markGone(m.repo, batch, sh);
+  readDetails(m.repo, batch, sh, weekly);
   let rules = "";
   try { rules = fs.readFileSync(path.join(m.repo, "CLAUDE.md"), "utf8").slice(0, 8000); } catch { /* none */ }
   const said = llm(buildTriagePrompt({ queue, batch, rules, instructions: m.instructions, fr, now, weekly }), m);

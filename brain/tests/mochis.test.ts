@@ -430,6 +430,31 @@ describe("PR Triage", () => {
     expect(parseTriage("no json", new Set([1]))).toBeNull();
   });
 
+  it("reads the queue light, then each PR of the batch, and tries a 502 again", async () => {
+    const { addPreset, loadMochi } = await import("../src/mochis.js");
+    const { triageRun } = await import("../src/triage.js");
+    const m = addPreset(config, "pr-triage", { repo: dir });
+    let lists = 0;
+    const sh = (_c: string, args: string[]) => {
+      const a = args.join(" ");
+      const ok = (o: unknown) => ({ status: 0, stdout: JSON.stringify(o), stderr: "" });
+      if (a.startsWith("pr list")) {
+        if (a.includes("body")) return { status: 1, stdout: "", stderr: "HTTP 502: 502 Bad Gateway" };
+        if (++lists === 1) return { status: 1, stdout: "", stderr: "HTTP 502: 502 Bad Gateway (https://api.github.com/graphql)" };
+        return ok([{ number: 5, title: "Fix", createdAt: new Date().toISOString(), isDraft: false, additions: 3, deletions: 1, changedFiles: 1 }]);
+      }
+      if (a.startsWith("pr view")) return ok({ body: "Fixes the crash", mergeable: "CONFLICTING", files: [{ path: "gone.swift" }] });
+      return { status: 0, stdout: "", stderr: "" };
+    };
+    let prompt = "";
+    const r = triageRun(config, loadMochi(config, m.id)!, (p) => { prompt = p; return '{"report":"## Prêtes\\n- #5","close":[]}'; }, { sh });
+    expect(lists).toBe(2);
+    expect(prompt).toContain("Fixes the crash");
+    expect(prompt).toContain("conflicts with the default branch");
+    expect(prompt).toContain("gone.swift");
+    expect(r.output).toContain("#5");
+  });
+
   it("runs as a ready-made Mochi on its schedule and never closes on its own", async () => {
     const { addPreset, loadMochi, isDue } = await import("../src/mochis.js");
     const m = addPreset(config, "pr-triage", { repo: dir });
