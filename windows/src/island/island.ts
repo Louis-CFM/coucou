@@ -1312,8 +1312,10 @@ export class Island {
     const botMoving = !this.botCx.settled || !this.botCy.settled || !this.botSize.settled;
     // Closed, only the folding — and Mochi reaching his place in the closed island.
     const busy = State.mode === "hidden"
-      ? settling || (closedIsland(State.settings.closedIsland) === "mochi" &&
-        (botMoving || nowMs < this.closedAwakeUntil))
+      // Mochi always finishes shrinking: stopped half-way, whatever the closed
+      // island shows, he stayed big over the closed island.
+      ? settling || botMoving ||
+        (closedIsland(State.settings.closedIsland) === "mochi" && nowMs < this.closedAwakeUntil)
       : settling ||
         !this.botCx.settled || !this.botCy.settled || !this.botSize.settled ||
         greetingActive || this.engine.busy || UploadSeq.isActive || viewAnimating;
