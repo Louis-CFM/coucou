@@ -7593,6 +7593,66 @@
       "tr": "Telefondan son projelerinden birini seçer ve Claude'un ne yapacağını söylersin; terminalin burada Claude Code ile açılır, adadan olduğu gibi. Telefon yalnızca projelerin klasör adlarını görür ve her seferinde parmak izini veya ekran kilidini ister.",
       "ko": "휴대폰에서 최근 프로젝트 중 하나를 고르고 Claude가 할 일을 말하면, 아일랜드에서처럼 이 컴퓨터에서 터미널이 Claude Code와 함께 열려요. 휴대폰에는 프로젝트의 폴더 이름만 보이고, 매번 지문이나 화면 잠금으로 확인해요.",
       "ja": "スマートフォンで最近のプロジェクトを選び、Claude にしてほしいことを伝えると、アイランドからと同じように、このコンピュータでターミナルが Claude Code とともに開きます。スマートフォンに見えるのはプロジェクトのフォルダ名だけで、毎回、指紋認証か画面ロックで確認します。"
+    },
+    "Open Deezer": {
+      "zh-Hans": "打开 Deezer",
+      "hi": "Deezer खोलें",
+      "es": "Abrir Deezer",
+      "ar": "فتح Deezer",
+      "fr": "Ouvrir Deezer",
+      "bn": "Deezer খুলুন",
+      "pt-BR": "Abrir o Deezer",
+      "ru": "Открыть Deezer",
+      "id": "Buka Deezer",
+      "de": "Deezer öffnen",
+      "tr": "Deezer'i aç",
+      "ko": "Deezer 열기",
+      "ja": "Deezer を開く"
+    },
+    "Get Deezer": {
+      "zh-Hans": "获取 Deezer",
+      "hi": "Deezer पाएँ",
+      "es": "Descargar Deezer",
+      "ar": "احصل على Deezer",
+      "fr": "Obtenir Deezer",
+      "bn": "Deezer নিন",
+      "pt-BR": "Baixar o Deezer",
+      "ru": "Скачать Deezer",
+      "id": "Dapatkan Deezer",
+      "de": "Deezer herunterladen",
+      "tr": "Deezer'i edin",
+      "ko": "Deezer 받기",
+      "ja": "Deezer を入手"
+    },
+    "Deezer not installed": {
+      "zh-Hans": "未安装 Deezer",
+      "hi": "Deezer इंस्टॉल नहीं है",
+      "es": "Deezer no está instalado",
+      "ar": "Deezer غير مثبت",
+      "fr": "Deezer n'est pas installé",
+      "bn": "Deezer ইনস্টল নেই",
+      "pt-BR": "Deezer não está instalado",
+      "ru": "Deezer не установлен",
+      "id": "Deezer belum terpasang",
+      "de": "Deezer nicht installiert",
+      "tr": "Deezer kurulu değil",
+      "ko": "Deezer가 설치돼 있지 않아요",
+      "ja": "Deezer がインストールされていません"
+    },
+    "{0} — open Deezer": {
+      "zh-Hans": "{0} — 打开 Deezer",
+      "hi": "{0} — Deezer खोलें",
+      "es": "{0} — abrir Deezer",
+      "ar": "{0} — فتح Deezer",
+      "fr": "{0} — ouvrir Deezer",
+      "bn": "{0} — Deezer খুলুন",
+      "pt-BR": "{0} — abrir o Deezer",
+      "ru": "{0} — открыть Deezer",
+      "id": "{0} — buka Deezer",
+      "de": "{0} — Deezer öffnen",
+      "tr": "{0} — Deezer'i aç",
+      "ko": "{0} — Deezer 열기",
+      "ja": "{0} — Deezer を開く"
     }
   }
 }
