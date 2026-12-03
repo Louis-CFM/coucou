@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { BrainConfig } from "./config.js";
-import { loadMochi, saveMochi, type Mochi, type MochiInput } from "./mochis.js";
+import { loadMochi, loadMochis, saveMochi, type Mochi, type MochiInput } from "./mochis.js";
 
 export const SHARE_FORMAT = "coucou-mochis";
 
@@ -33,6 +33,8 @@ export interface SharedMochi {
   length?: string;
   lang?: string;
   team?: string;
+  /** Leads its team */
+  lead?: boolean;
   learns?: boolean;
   services?: string[];
   preset?: string;
@@ -59,7 +61,7 @@ export function exportMochis(config: BrainConfig, ids: string[]): SharedFile {
       ...(m.kind === "watch" ? { urls: m.urls } : {}),
       ...(m.kind === "mail" ? { mail: m.mail } : {}),
       ...(m.tone ? { tone: m.tone } : {}), ...(m.length ? { length: m.length } : {}), ...(m.lang ? { lang: m.lang } : {}),
-      ...(m.team ? { team: m.team } : {}), ...(m.learns ? { learns: true } : {}), ...(m.preset ? { preset: m.preset } : {}),
+      ...(m.team ? { team: m.team } : {}), ...(m.lead ? { lead: true } : {}), ...(m.learns ? { learns: true } : {}), ...(m.preset ? { preset: m.preset } : {}),
       ...(m.services.length ? { services: m.services } : {}),
     });
   }
@@ -122,7 +124,7 @@ export function importShared(config: BrainConfig, f: SharedFile, opts: { repo?: 
       // never autonomous until the user says so here
       level: m.level === "autonome" ? "demander" : m.level,
       budget: m.budget, model: m.model, tone: m.tone, length: m.length, lang: m.lang,
-      team: m.team, learns: m.learns, services: Array.isArray(m.services) ? m.services.map(String) : undefined, enabled: false,
+      team: m.team, lead: m.lead === true && !!m.team?.trim() && !loadMochis(config).some(x => x.lead && x.team === m.team?.trim()), learns: m.learns, services: Array.isArray(m.services) ? m.services.map(String) : undefined, enabled: false,
       ...(m.kind === "repo" ? { repo: opts.repo } : {}),
     };
     return saveMochi(config, input).id;

@@ -491,6 +491,10 @@ struct MochiTile: View {
     let busy: Bool
     let open: () -> Void
     let setEnabled: (Bool) -> Void
+    /// In its team's section: the team is the section's title, not a tag
+    var showTeam = true
+    /// Its team's lead: a Mochi started by a click is also sent by it
+    var ledBy: String? = nil
     @State private var hover = false
 
     var body: some View {
@@ -503,7 +507,7 @@ struct MochiTile: View {
                     .frame(maxWidth: .infinity)
                 HStack(spacing: 6) {
                     if m.cloud == true { CloudBadge() }
-                    if let team = m.team, !team.isEmpty { MochiTeamTag(team: team) }
+                    if showTeam, let team = m.team, !team.isEmpty { MochiTeamTag(team: team) }
                     Spacer()
                     if let n = m.waiting?.count, n > 0 {
                         Text(verbatim: "\(n)")
@@ -519,7 +523,7 @@ struct MochiTile: View {
                 Text(verbatim: m.name)
                     .font(.system(size: 14, weight: .bold))
                     .lineLimit(1)
-                Text(HubMochisTeamPage.startText(m))
+                Text(start)
                     .font(.system(size: 11.5))
                     .foregroundColor(HubTheme.secondary)
                     .lineLimit(1)
@@ -554,6 +558,15 @@ struct MochiTile: View {
         .onTapGesture(perform: open)
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.15), value: hover)
+    }
+
+    /// What starts it; "When its lead sends it" for one only a click starts, in a led team.
+    private var start: String {
+        if let ledBy, mochi.on == "manual" || ((mochi.on ?? "schedule") == "schedule" && mochi.schedule == "manual"),
+           mochi.kind != "mail", mochi.kind != "watch" {
+            return String(format: String(localized: "hub.teams.when-sent %@"), ledBy)
+        }
+        return HubMochisTeamPage.startText(mochi)
     }
 
     private var state: BotState {
@@ -1036,6 +1049,11 @@ struct MochiSheet: View {
 /// run one after the other, each reading the mission and what the ones before wrote (`brain team run`).
 struct MochiTeamLead: View {
     let mochis: [BrainMochi]
+    /// One team's mission, given to its lead (in the lead's card): only that team's Mochis
+    var team: String? = nil
+    var lead: BrainMochi? = nil
+    /// Inside the lead's card: no card and no title of its own
+    var embedded = false
     let changed: () -> Void
 
     struct Plan: Decodable {
@@ -1067,7 +1085,16 @@ struct MochiTeamLead: View {
     @State private var error: String?
 
     var body: some View {
-        HubCard(padding: 16) {
+        if embedded {
+            VStack(alignment: .leading, spacing: 10) { content }
+        } else {
+            HubCard(padding: 16) { content }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !embedded {
             HStack(alignment: .center, spacing: 12) {
                 HubLiveMochi(color: "#FF7A1A", size: 34, state: planning ? .thinking : running ? .working : .idle,
                              outfit: .captainHat, wearsOutfit: true)
@@ -1081,64 +1108,68 @@ struct MochiTeamLead: View {
                 }
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 10) {
-                TextField(String(localized: "hub.mochis.lead-placeholder"), text: $goal)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .padding(.horizontal, 12)
-                    .frame(height: 34)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
-                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
-                    .onSubmit { makePlan() }
+        }
+        HStack(spacing: 10) {
+            TextField(lead.map { String(format: String(localized: "hub.teams.mission-placeholder %@"), $0.name) }
+                      ?? String(localized: "hub.mochis.lead-placeholder"), text: $goal)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1)))
+                .onSubmit { makePlan() }
+                .disabled(running)
+            Button {
+                makePlan()
+            } label: {
+                HStack(spacing: 6) {
+                    if planning { ProgressView().controlSize(.small) } else { Image(systemName: "list.number").font(.system(size: 11)) }
+                    Text(planning ? String(localized: "hub.mochis.lead-planning") : String(localized: "hub.mochis.lead-plan"))
+                }
+            }
+            .buttonStyle(HubButtonStyle(primary: plan == nil))
+            .disabled(planning || running || goal.trimmingCharacters(in: .whitespaces).count < 3)
+        }
+        if let plan {
+            if !plan.note.isEmpty {
+                Text(plan.note)
+                    .font(.system(size: 12))
+                    .foregroundColor(HubTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(plan.steps.enumerated()), id: \.element.id) { i, step in
+                stepRow(i, step)
+            }
+            if !plan.steps.isEmpty {
+                HStack(spacing: 10) {
+                    Spacer()
+                    if !running {
+                        Button(String(localized: "hub.memory.settings.wipe.cancel")) {
+                            withAnimation(.easeOut(duration: 0.2)) { self.plan = nil; done = [:] }
+                        }
+                        .buttonStyle(HubButtonStyle())
+                    }
+                    Button {
+                        launch(plan)
+                    } label: {
+                        HStack(spacing: 6) {
+                            if running { ProgressView().controlSize(.small) } else { Image(systemName: "play.fill").font(.system(size: 10)) }
+                            Text(running ? String(localized: "hub.mochis.lead-running") : String(localized: "hub.mochis.lead-run"))
+                        }
+                    }
+                    .buttonStyle(HubButtonStyle(primary: true))
                     .disabled(running)
-                Button {
-                    makePlan()
-                } label: {
-                    HStack(spacing: 6) {
-                        if planning { ProgressView().controlSize(.small) } else { Image(systemName: "list.number").font(.system(size: 11)) }
-                        Text(planning ? String(localized: "hub.mochis.lead-planning") : String(localized: "hub.mochis.lead-plan"))
-                    }
                 }
-                .buttonStyle(HubButtonStyle(primary: plan == nil))
-                .disabled(planning || running || goal.trimmingCharacters(in: .whitespaces).count < 3)
-            }
-            if let plan {
-                if !plan.note.isEmpty {
-                    Text(plan.note)
-                        .font(.system(size: 12))
-                        .foregroundColor(HubTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach(Array(plan.steps.enumerated()), id: \.element.id) { i, step in
-                    stepRow(i, step)
-                }
-                if !plan.steps.isEmpty {
-                    HStack(spacing: 10) {
-                        Spacer()
-                        if !running {
-                            Button(String(localized: "hub.memory.settings.wipe.cancel")) {
-                                withAnimation(.easeOut(duration: 0.2)) { self.plan = nil; done = [:] }
-                            }
-                            .buttonStyle(HubButtonStyle())
-                        }
-                        Button {
-                            launch(plan)
-                        } label: {
-                            HStack(spacing: 6) {
-                                if running { ProgressView().controlSize(.small) } else { Image(systemName: "play.fill").font(.system(size: 10)) }
-                                Text(running ? String(localized: "hub.mochis.lead-running") : String(localized: "hub.mochis.lead-run"))
-                            }
-                        }
-                        .buttonStyle(HubButtonStyle(primary: true))
-                        .disabled(running)
-                    }
-                }
-            }
-            if let error {
-                Text(error).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
             }
         }
+        if let error {
+            Text(error).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
+        }
     }
+
+    /// The team the mission is for, for brain.
+    private var teamArgs: [String] { team.map { ["--team", $0] } ?? [] }
 
     private func stepRow(_ i: Int, _ step: Plan.Step) -> some View {
         let m = mochis.first { $0.id == step.id }
@@ -1188,7 +1219,7 @@ struct MochiTeamLead: View {
         done = [:]
         Task {
             defer { planning = false }
-            let r = try? await BrainRunner.shared.run(["team", "plan", "--json", "--goal", Data(text.utf8).base64EncodedString()], as: PlanReply.self)
+            let r = try? await BrainRunner.shared.run(["team", "plan", "--json", "--goal", Data(text.utf8).base64EncodedString()] + teamArgs, as: PlanReply.self)
             if let steps = r?.steps {
                 withAnimation(.easeOut(duration: 0.25)) { plan = Plan(steps: steps, note: r?.note ?? "") }
             } else {
@@ -1215,7 +1246,7 @@ struct MochiTeamLead: View {
         }
         Task {
             let r = try? await BrainRunner.shared.run(["team", "run", "--json", "--goal", Data(text.utf8).base64EncodedString(),
-                                                       "--ids", ids.joined(separator: ",")], as: RunReply.self)
+                                                       "--ids", ids.joined(separator: ",")] + teamArgs, as: RunReply.self)
             watch.cancel()
             working = []
             running = false

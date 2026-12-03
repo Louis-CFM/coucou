@@ -1685,13 +1685,14 @@ team
   .command("plan")
   .description("Which Mochis do a mission, in what order (nothing runs)")
   .requiredOption("--goal <base64>", "The mission, in base64")
+  .option("--team <name>", "Only this team's Mochis (its lead plans)")
   .option("--json", "Output JSON (Coucou app)")
-  .action(async (opts: { goal: string; json?: boolean }) => {
+  .action(async (opts: { goal: string; team?: string; json?: boolean }) => {
     const config = loadConfig();
     const { planTeam } = await import("./team.js");
     const { runClaude } = await import("./digest.js");
     try {
-      const plan = planTeam(config, Buffer.from(opts.goal, "base64").toString("utf8"), (p, model) => runClaude(p, model));
+      const plan = planTeam(config, Buffer.from(opts.goal, "base64").toString("utf8"), (p, model) => runClaude(p, model), opts.team);
       if (opts.json) { console.log(JSON.stringify(plan)); return; }
       console.log(plan.steps.map((s, i) => `${i + 1}. ${s.id} — ${s.why}`).join("\n") + (plan.note ? `\n\n${plan.note}` : ""));
     } catch (e) {
@@ -1705,13 +1706,53 @@ team
   .description("Run a mission: the Mochis given, one after the other")
   .requiredOption("--goal <base64>", "The mission, in base64")
   .requiredOption("--ids <ids>", "The Mochis, in order, comma-separated")
+  .option("--team <name>", "Only this team's Mochis (sent by its lead)")
   .option("--json", "Output JSON (Coucou app)")
-  .action(async (opts: { goal: string; ids: string; json?: boolean }) => {
+  .action(async (opts: { goal: string; ids: string; team?: string; json?: boolean }) => {
     const config = loadConfig();
     const { runTeam } = await import("./team.js");
-    const steps = runTeam(config, Buffer.from(opts.goal, "base64").toString("utf8"), opts.ids.split(",").map(s => s.trim()).filter(Boolean));
+    const steps = runTeam(config, Buffer.from(opts.goal, "base64").toString("utf8"), opts.ids.split(",").map(s => s.trim()).filter(Boolean), {}, opts.team);
     if (opts.json) { console.log(JSON.stringify({ steps })); return; }
     for (const s of steps) console.log(`${s.status === "ok" ? "✓" : "✗"} ${s.id}${s.error ? ` — ${s.error}` : ""}`);
+  });
+
+team
+  .command("set <name>")
+  .description("Put Mochis in a team: --ids (exactly these), or --add (these too); --was renames a team. An empty name takes them out")
+  .option("--ids <ids>", "The team's Mochis, comma-separated: the others leave it")
+  .option("--add <ids>", "Mochis to add to it, comma-separated")
+  .option("--was <name>", "The team's name before (to rename it)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (name: string, opts: { ids?: string; add?: string; was?: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { setTeam } = await import("./mochis.js");
+    const list = (s?: string) => s === undefined ? undefined : s.split(",").map(x => x.trim()).filter(Boolean);
+    try {
+      const r = setTeam(config, name, { ids: list(opts.ids), add: list(opts.add), was: opts.was });
+      if (opts.json) { console.log(JSON.stringify({ ok: true, ...r })); return; }
+      console.log(`✓ ${name || "—"} : ${r.members.join(", ") || "—"}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+team
+  .command("lead <name>")
+  .description("Give a team its lead: a Mochi that looks at the team's work, sends the right Mochis and writes one report (added off)")
+  .option("--schedule <s>", "When it runs: \"weekdays 08:00\", \"daily 08:00\"")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (name: string, opts: { schedule?: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { addPreset } = await import("./mochis.js");
+    try {
+      const m = addPreset(config, "team-lead", { team: name, schedule: opts.schedule });
+      if (opts.json) { console.log(JSON.stringify({ id: m.id })); return; }
+      console.log(`✓ ${m.name} (${m.id}), éteint : « brain mochi enable ${m.id} on » pour le lancer`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
   });
 
 mochi

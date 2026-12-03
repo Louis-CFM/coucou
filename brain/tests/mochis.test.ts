@@ -435,3 +435,87 @@ describe("PR Triage", () => {
     expect(isDue(on, [], new Date("2026-12-03T08:00:00"))).toBe(true);
   });
 });
+
+describe("team leads", () => {
+  const sh = (prs: number[]) => (cmd: string, args: string[]) => {
+    const a = args.join(" ");
+    const ok = (o: unknown) => ({ status: 0, stdout: JSON.stringify(o), stderr: "" });
+    if (a.startsWith("pr list")) return ok(prs.map(n => ({ number: n, title: `PR ${n}`, author: { login: "dev" }, createdAt: "2026-12-01T10:00:00Z" })));
+    if (a.startsWith("issue list")) return ok([{ number: 7, title: "Bug", createdAt: "2026-12-01T10:00:00Z" }]);
+    if (a.startsWith("run list")) return ok([{ conclusion: "success", status: "completed", workflowName: "CI", createdAt: "2026-12-02T10:00:00Z" }]);
+    if (a.startsWith("pr view")) return ok({ number: Number(args[2]), title: "PR", body: "b", url: "u", headRefOid: "abc", state: "OPEN" });
+    if (a.startsWith("repo view")) return ok({ defaultBranchRef: { name: "main" } });
+    return { status: 0, stdout: "", stderr: "" };
+  };
+
+  it("keeps a Mochi's time when it is paused or moved to a team", async () => {
+    const { saveMochi, snoozeMochi, setTeam } = await import("../src/mochis.js");
+    const m = saveMochi(config, { name: "Matin", instructions: "x", schedule: "daily 07:30" });
+    snoozeMochi(config, m.id, "2099-01-01T00:00:00Z");
+    setTeam(config, "Coucou", { add: [m.id] });
+    expect(loadMochi(config, m.id)).toMatchObject({ schedule: "daily 07:30", team: "Coucou" });
+  });
+
+  it("puts Mochis in a team, renames it, and a lead without a team is turned off", async () => {
+    const { saveMochi, setTeam, addPreset, setEnabled } = await import("../src/mochis.js");
+    saveMochi(config, { name: "A", instructions: "x", team: "Code" });
+    saveMochi(config, { name: "B", instructions: "x", team: "Code" });
+    saveMochi(config, { name: "C", instructions: "x" });
+    const lead = addPreset(config, "team-lead", { team: "Code" });
+    expect(lead).toMatchObject({ lead: true, team: "Code", enabled: false, schedule: "weekdays 08:00" });
+    expect(() => addPreset(config, "team-lead", { team: "Code" })).toThrow();
+    expect(setTeam(config, "Coucou", { ids: ["a", "c"], was: "Code" }).members.sort()).toEqual(["a", "c", lead.id].sort());
+    expect(loadMochi(config, "b")!.team).toBe("");
+    setEnabled(config, lead.id, true);
+    setTeam(config, "", { ids: [], was: "Coucou" });
+    expect(loadMochi(config, lead.id)).toMatchObject({ team: "", enabled: false });
+    const { presetList } = await import("../src/mochis.js");
+    expect(presetList(config).some(p => p.id === "team-lead")).toBe(false);
+  });
+
+  it("looks at its team, sends the Mochis that can go with a precise ask, and writes one report", async () => {
+    const { saveMochi, addPreset, readRuns } = await import("../src/mochis.js");
+    const { leadRun } = await import("../src/lead.js");
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "repo"));
+    saveMochi(config, { name: "Notes", instructions: "Écris les notes.", team: "Coucou", enabled: true });
+    saveMochi(config, { name: "Reviewer", kind: "repo", repo, on: "pr-opened", instructions: "Relis.", team: "Coucou", enabled: true, level: "demander" });
+    saveMochi(config, { name: "Dort", instructions: "x", team: "Coucou", enabled: false });
+    saveMochi(config, { name: "Ailleurs", instructions: "x", team: "Site", enabled: true });
+    const lead = addPreset(config, "team-lead", { team: "Coucou" });
+    let leadPrompt = "";
+    const llm = (p: string) => {
+      leadPrompt = p;
+      return JSON.stringify({ summary: "Calme.", for_you: ["Décide pour #12"], orders: [
+        { id: "reviewer", ask: "Relis la PR 12.", pr: 12 }, { id: "notes", ask: "Résume la semaine." },
+        { id: "dort", ask: "x" }, { id: "ailleurs", ask: "x" }, { id: "reviewer", ask: "encore" },
+      ] });
+    };
+    const asks: string[] = [];
+    const memberLlm = (p: string) => { asks.push(p); return "## Fait\n- la semaine"; };
+    const items: number[] = [];
+    const repoRun = (_m: Mochi, item: { number?: number }) => { items.push(item.number ?? 0); return { summary: "Review écrite.", proposal: { type: "review" as const, pr: 12, body: "ok" } }; };
+    const r = leadRun(config, loadMochi(config, lead.id)!, llm, { sh: sh([12, 13]), memberLlm, repoRun });
+    expect(leadPrompt).toContain("#12 PR 12");
+    expect(leadPrompt).toContain("CAN'T BE SENT (éteint)");
+    expect(leadPrompt).not.toContain("Ailleurs");
+    expect(r.sent.sort()).toEqual(["notes", "reviewer"]);
+    expect(items).toEqual([12]);
+    expect(asks[0]).toContain("Ta mission, de la part de Chef d'équipe · Coucou");
+    expect(asks[0]).toContain("Résume la semaine.");
+    expect(r.output).toContain("## Envoyés (2)");
+    expect(r.output).toContain("review prête, attend ton clic");
+    expect(r.output).toContain("Décide pour #12");
+    expect(r.output).toContain("Reviewer : 1 en attente de ton clic");
+    expect(r.output).toContain("Éteints, je ne peux pas les envoyer : Dort.");
+    expect(readRuns(config, "reviewer").at(-1)?.trigger).toBe("team");
+  });
+
+  it("a mission for one team uses only that team's Mochis", async () => {
+    const { saveMochi, addPreset } = await import("../src/mochis.js");
+    const { teamMembers } = await import("../src/team.js");
+    saveMochi(config, { name: "A", instructions: "x", team: "Coucou" });
+    saveMochi(config, { name: "B", instructions: "x", team: "Site" });
+    addPreset(config, "team-lead", { team: "Coucou" });
+    expect(teamMembers(config, "Coucou").map(m => m.id)).toEqual(["a"]);
+  });
+});

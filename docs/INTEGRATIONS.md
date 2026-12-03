@@ -377,6 +377,12 @@ Mochis → Telegram. L'utilisateur crée un bot avec @BotFather et colle son tok
 
 Un Mochi prêt à l'emploi pour les dépôts qui reçoivent plus de PR qu'on ne peut en lire. Chaque matin (`on: pr-queue`, 07:30 par défaut), brain lit toute la file avec `gh pr list` (500 au plus), en trie 80 (les nouvelles d'abord, puis le plus vieux du retard) avec le CLAUDE.md du dépôt et la liste de tous les titres pour repérer les doublons : prêtes, à corriger, doublons et hors règles, peut attendre. Ce qu'il propose de fermer (15 au plus, chacune avec son commentaire) est une seule proposition `close` : rien n'est fermé sans le clic, même pour un Mochi autonome. Il ne fusionne jamais. Il reste sur le Mac (pas de Cloud). Les PR déjà triées sont gardées dans `.state/mochis/<id>/triaged.json`.
 
+## 6quinquies. Équipes et chefs d'équipe (Mochis, build GitHub uniquement)
+
+Une équipe, c'est un projet : le champ `team` d'un Mochi. La page Team range les Mochis par équipe (tuiles ou liste) : le titre de l'équipe et ses dépôts, son chef en haut, puis les Mochis qu'il envoie sous une ligne à la couleur de l'équipe. Une équipe se crée ou se change dans une seule feuille (nom, couleur, Mochis, chef à son heure) : `brain team set <nom> --ids a,b [--was ancien]` puis `brain team lead <nom> --schedule "weekdays 08:00"`. Clic droit sur un Mochi › Mettre dans une équipe (`team set <nom> --add id`).
+
+Le chef (`lead: true`, prêt à l'emploi `team-lead`, absent de la galerie) est un Mochi de type brief. À chaque passage, il lit ce que chaque Mochi de son équipe a fait, ce qui attend un clic, et l'état des dépôts de l'équipe (PR et issues ouvertes, CI de la branche par défaut, avec `gh`). Claude répond en JSON : un résumé, au plus 4 ordres (`id`, demande précise, numéro de PR ou d'issue pour un Mochi de code), ce que seul le mainteneur peut faire. Il n'envoie que les Mochis allumés, ni en pause, ni dans le Cloud, avec du budget ce jour-là ; chacun tourne avec `trigger: team` et la demande dans ses instructions. Son compte rendu (Envoyés, Pour toi) part sur Telegram et WhatsApp comme les autres ; un Mochi envoyé par son chef n'écrit lui-même que s'il a quelque chose qui attend un clic. Rien n'est fusionné, fermé ni posté sans le clic. La mission de la page (`brain team plan|run --team`) passe par le chef de l'équipe dès qu'une équipe en a un. Un chef laissé sans équipe est éteint.
+
 ## 7. Permissions macOS demandées (récapitulatif pour Louis)
 
 | Permission | Pourquoi | Quand |

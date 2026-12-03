@@ -22,6 +22,8 @@ export interface Preset {
   needsRepo: boolean;
   budget: number;
   model: string;
+  /** Team Lead: runs its team (a team's own Mochi, added from the team, not from the gallery) */
+  lead?: boolean;
   instructions: { fr: string; en: string };
 }
 
@@ -101,7 +103,7 @@ End with:
       fr: "Chaque matin, toute la file des PR triée : prêtes, à corriger, doublons. Tu fermes en un clic.",
       en: "Every morning, the whole PR queue sorted: ready, needs work, duplicates. Close them in one click.",
     },
-    color: "#F7B32B", outfit: "deerstalker", kind: "repo", on: "pr-queue", schedule: "daily 07:30",
+    color: "#F7B32B", outfit: "roundGlasses", kind: "repo", on: "pr-queue", schedule: "daily 07:30",
     tools: "read", needsRepo: true, budget: 2, model: "sonnet",
     instructions: {
       fr: `Tu tries la file des pull requests du projet pour son mainteneur, qui ne peut pas tout lire.
@@ -360,6 +362,38 @@ Lessons and decisions that come back and deserve a line in their project's CLAUD
 What no longer seems true.
 
 Be short; if a section is empty, write "Nothing".`,
+    },
+  }),
+  P({
+    id: "team-lead",
+    name: { fr: "Chef d'équipe", en: "Team Lead" },
+    pitch: {
+      fr: "Il dirige une équipe : chaque matin il regarde le travail, envoie les bons Mochis et t'écrit un seul compte rendu.",
+      en: "It runs a team: every morning it looks at the work, sends the right Mochis and writes you one report.",
+    },
+    color: "#FF7A1A", outfit: "crown", kind: "brief", on: "schedule", schedule: "weekdays 08:00",
+    tools: "read", needsRepo: false, budget: 3, model: "sonnet", lead: true,
+    instructions: {
+      fr: `Tu es le chef de cette équipe de Mochis. Ton travail : que le projet avance sans que son mainteneur ait à tout lire.
+
+À chaque passage :
+- regarde ce que chaque Mochi a fait depuis la dernière fois, ce qui attend un clic, et l'état du dépôt (PR, issues, CI) ;
+- envoie les Mochis qui ont quelque chose d'utile à faire maintenant, avec une demande précise (une PR, une issue, un sujet) ;
+- n'envoie personne pour rien : si tout est calme, dis-le.
+
+Mes priorités (change-les quand tu veux) :
+- d'abord ce qui casse (CI rouge, site en panne), puis les PR prêtes à relire, puis les issues nouvelles ;
+- les PR de contributeurs réguliers avant les autres.`,
+      en: `You lead this team of Mochis. Your job: keep the project moving without its maintainer having to read everything.
+
+At each run:
+- look at what each Mochi did since last time, what waits for a click, and the state of the repository (PRs, issues, CI);
+- send the Mochis that have something useful to do now, with a precise ask (a PR, an issue, a topic);
+- don't send anyone for nothing: if all is calm, say so.
+
+My priorities (change them whenever you like):
+- first what breaks (red CI, site down), then PRs ready for review, then new issues;
+- PRs from regular contributors before the others.`,
     },
   }),
 ];

@@ -31,6 +31,7 @@ import { maskSecrets } from "./mask.js";
 import { searchFts } from "./fts.js";
 import { findPreset, PRESETS, type Preset, type PresetOn } from "./presets.js";
 import { triageRun } from "./triage.js";
+import { leadRun } from "./lead.js";
 import {
   addUsage, applyProposal, checkUrls, commitsSince, discardProposal, GitHubError, UsageError, usageOf, markSeen, nextItem, readProposalStates, readSeen, runInRepo,
   setProposalState, watchReport, type Fetcher, type Proposal, type ProposalState, type RunUsage, type Sh, type WorkItem,
@@ -102,8 +103,10 @@ export interface Mochi {
   tone: string;
   length: string;
   lang: string;
-  /** The team it belongs to on the Mochis page ("Code", "Release"…; empty = none) */
+  /** The team it belongs to on the Mochis page ("Coucou", "Site"…; empty = none) */
   team: string;
+  /** Leads its team: its run looks at the team's work, sends the right Mochis, writes one report */
+  lead: boolean;
   /** Keeps a notebook: one line it chose to remember after a run, read again at the next ones */
   learns: boolean;
   /** The services it may read (github, stripe, vercel…): what Coucou knows of them, at each run */
@@ -289,6 +292,7 @@ function readMochi(file: string): Mochi | null {
       length: MOCHI_LENGTHS.includes(String(data.length)) ? String(data.length) : "",
       lang: /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(String(data.lang ?? "")) ? String(data.lang) : "",
       team: String(data.team ?? "").trim().slice(0, 30),
+      lead: data.lead === true,
       learns: data.learns === true,
       services: (Array.isArray(data.services) ? data.services : []).map(String).filter((x: string) => MOCHI_SERVICES.includes(x)),
       pausedUntil: isoOrUndefined(data.pausedUntil),
@@ -365,6 +369,8 @@ export interface MochiInput {
   after?: string;
   /** Its team on the Mochis page; "" takes it out of its team */
   team?: string;
+  /** Leads its team (a brief Mochi only) */
+  lead?: boolean;
   /** Keeps a notebook of what it learns from its runs */
   learns?: boolean;
   /** The services it may read */
@@ -393,12 +399,14 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   const instructions = input.instructions.trim()
     || (kind === "mail" ? defaultMailInstructions(config) : preset ? (fr0 ? preset.instructions.fr : preset.instructions.en) : "");
   if (!instructions) throw new Error("un Mochi a besoin d'instructions");
-  const schedule = kind === "mail" || kind === "watch" ? "manual"
-    : input.schedule && (parseSchedule(input.schedule) || input.schedule === "manual") ? input.schedule : "manual";
   ensureDefaults(config);
   const dir = mochisDir(config);
   const old = input.id ? loadMochi(config, input.id) : null;
   if (input.id && !old) throw new Error(`Mochi introuvable : ${input.id}`);
+  // a change that doesn't say when it runs keeps its time (a pause, a channel, a team)
+  const wanted = input.schedule ?? old?.schedule;
+  const schedule = kind === "mail" || kind === "watch" ? "manual"
+    : wanted && (parseSchedule(wanted) || wanted === "manual") ? wanted : "manual";
   let id = old?.id ?? (toSlug(name) || "mochi");
   if (!old) {
     const base = id;
@@ -425,6 +433,7 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   if (/^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(lang)) fm.lang = lang;
   const team = (input.team ?? old?.team ?? "").trim().slice(0, 30);
   if (team) fm.team = team;
+  if (kind === "brief" && (input.lead ?? old?.lead)) fm.lead = true;
   if (input.learns ?? old?.learns) fm.learns = true;
   const services = (input.services ?? old?.services ?? []).filter(x => MOCHI_SERVICES.includes(x));
   if (services.length) fm.services = [...new Set(services)];
@@ -497,6 +506,30 @@ export function setMochiTime(config: BrainConfig, id: string, hhmm: string): Moc
   const parts = m.schedule.split(" ");
   const schedule = parseSchedule(m.schedule) ? [...parts.slice(0, -1), time].join(" ") : `daily ${time}`;
   return updateMochi(config, id, { schedule, ...(m.on === "manual" ? { on: "schedule" as const } : {}) });
+}
+
+/** Puts Mochis in a team. `ids`: exactly these (the others leave it); `add`: these too; `was`: the
+ *  team's old name (renamed). A lead left without a team is turned off: it has no one to lead. */
+export function setTeam(config: BrainConfig, name: string, opts: { ids?: string[]; add?: string[]; was?: string }): { members: string[] } {
+  const team = name.trim().slice(0, 30);
+  const was = (opts.was ?? "").trim();
+  const all = loadMochis(config);
+  for (const id of [...(opts.ids ?? []), ...(opts.add ?? [])]) {
+    if (!all.some(m => m.id === id)) throw new Error(`Mochi introuvable : ${id}`);
+  }
+  // a team has one lead: a second one keeps its own team
+  const keepLead = all.find(m => m.lead && team && m.team === team && m.team !== was);
+  for (const m of all) {
+    const listed = (opts.ids ?? []).includes(m.id) || (opts.add ?? []).includes(m.id);
+    const inOld = (was && m.team === was) || (team && m.team === team);
+    let next = m.team;
+    if (listed) next = m.lead && keepLead && keepLead.id !== m.id ? m.team : team;
+    else if (opts.ids && inOld) next = m.lead && team ? team : "";   // its lead follows the rename
+    else if (was && m.team === was) next = team;
+    if (next === m.team) continue;
+    updateMochi(config, m.id, { team: next, ...(m.lead && !next ? { enabled: false } : {}) });
+  }
+  return { members: loadMochis(config).filter(m => team && m.team === team).map(m => m.id) };
 }
 
 /** Asleep until a date (or awake again with ""). */
@@ -983,7 +1016,7 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
   }
   const input = opts.mail ? (({ text: _t, ...meta }) => meta)(opts.mail) : undefined;
   const runs = readRuns(config, id);
-  if (isRunning(config, id, now, m.kind === "repo" ? REPO_LOCK_MINUTES : LOCK_MINUTES)) return { t: now.toISOString(), trigger, status: "skipped", ms: 0, error: "déjà en cours" };
+  if (isRunning(config, id, now, m.kind === "repo" || m.lead ? REPO_LOCK_MINUTES : LOCK_MINUTES)) return { t: now.toISOString(), trigger, status: "skipped", ms: 0, error: "déjà en cours" };
   // a GitHub Mochi needs something to work on: none, nothing is logged
   let item: WorkItem | null = opts.item ?? null;
   if (m.kind === "repo" && !item) {
@@ -992,7 +1025,7 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
       const fr = french(config);
       const before = readSeen(config, m.id);
       try {
-        item = nextItem(config, m.id, m.on, m.repo!, m.label, opts.sh, trigger !== "manual");
+        item = nextItem(config, m.id, m.on, m.repo!, m.label, opts.sh, trigger !== "manual" && trigger !== "team");
       } catch (e) {
         if (!(e instanceof GitHubError)) throw e;
         // GitHub could not be asked: one error in the runs (not one every 15 minutes), nothing marked seen
@@ -1038,6 +1071,11 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
       const res = triageRun(config, m, opts.llm ?? claudeLLM(config), { sh: opts.sh, now });
       output = res.output.trim();
       proposal = res.proposal;
+      usage = res.usage;
+    } else if (m.lead) {
+      // a Team Lead: looks at its team's work, sends the right Mochis, writes one report
+      const res = leadRun(config, m, opts.llm ?? claudeLLM(config), { now, sh: opts.sh, repoRun: opts.repoRun, memberLlm: opts.llm });
+      output = res.output.trim();
       usage = res.usage;
     } else if (m.kind === "repo") {
       const res = (opts.repoRun ?? repoRunner(config, opts.sh))(m, item!, stamp);
@@ -1188,7 +1226,7 @@ export interface PresetInfo {
 export function presetList(config: BrainConfig): PresetInfo[] {
   const fr = french(config);
   const mine = loadMochis(config);
-  return PRESETS.map(p => ({
+  return PRESETS.filter(p => !p.lead).map(p => ({
     id: p.id, name: fr ? p.name.fr : p.name.en, pitch: fr ? p.pitch.fr : p.pitch.en,
     color: p.color, outfit: p.outfit, kind: p.kind, on: p.on, schedule: p.schedule, needsRepo: p.needsRepo,
     added: mine.find(m => m.preset === p.id)?.id ?? null,
@@ -1207,15 +1245,28 @@ export function presetTeam(presetId: string, fr: boolean): string {
   return t ? (fr ? t[0] : t[1]) : "";
 }
 
-/** Add a ready-made Mochi (off): an ordinary Mochi file the user can read and change. */
-export function addPreset(config: BrainConfig, presetId: string, opts: { repo?: string; urls?: string[] | string } = {}): Mochi {
+/** Add a ready-made Mochi (off): an ordinary Mochi file the user can read and change. A Team Lead
+ *  is added for a team: it takes the team's name, and its schedule if one is given. */
+export function addPreset(config: BrainConfig, presetId: string, opts: { repo?: string; urls?: string[] | string; team?: string; schedule?: string } = {}): Mochi {
   const p = findPreset(presetId);
   if (!p) throw new Error(french(config) ? `Mochi prêt à l'emploi inconnu : ${presetId}` : `unknown ready-made Mochi: ${presetId}`);
   const fr = french(config);
+  const team = (opts.team ?? "").trim().slice(0, 30);
+  if (p.lead) {
+    if (!team) throw new Error(fr ? "un chef d'équipe dirige une équipe : donne son nom" : "a Team Lead runs a team: give its name");
+    if (loadMochis(config).some(m => m.lead && m.team === team)) throw new Error(fr ? `l'équipe ${team} a déjà un chef` : `team ${team} already has a lead`);
+    return saveMochi(config, {
+      name: `${fr ? p.name.fr : p.name.en} · ${team}`,
+      instructions: fr ? p.instructions.fr : p.instructions.en,
+      team, lead: true, kind: "brief", preset: p.id, on: "schedule",
+      schedule: opts.schedule && parseSchedule(opts.schedule) ? opts.schedule : p.schedule,
+      color: p.color, outfit: p.outfit, budget: p.budget, model: p.model, level: "lire", enabled: false,
+    });
+  }
   return saveMochi(config, {
     name: fr ? p.name.fr : p.name.en,
     instructions: fr ? p.instructions.fr : p.instructions.en,
-    team: presetTeam(p.id, fr),
+    team: team || presetTeam(p.id, fr),
     kind: p.kind, preset: p.id, repo: opts.repo, on: p.on, tools: p.tools, urls: opts.urls,
     schedule: p.schedule, color: p.color, outfit: p.outfit, budget: p.budget, model: p.model,
     level: p.kind === "brief" ? "lire" : "demander", enabled: false,
@@ -1489,7 +1540,7 @@ export function tryMochi(config: BrainConfig, input: MochiInput, opts: {
     tools: "read", urls: [], mail: "vip", color: input.color ?? "#22D3EE", outfit: input.outfit ?? "none",
     schedule: input.schedule ?? "manual", level: "lire", budget: 1, model: input.model ?? "sonnet",
     access: input.access ?? "subscription", enabled: false, cloud: false,
-    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", team: "", learns: false, services: input.services ?? [], quiet: [], instructions, file: "",
+    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", team: "", lead: false, learns: false, services: input.services ?? [], quiet: [], instructions, file: "",
   };
   const t0 = Date.now();
   try {
