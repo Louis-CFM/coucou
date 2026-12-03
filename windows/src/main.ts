@@ -6,6 +6,7 @@ import { Sound } from "./core/sound";
 import { State, type Settings } from "./core/state";
 import { Island } from "./island/island";
 import { registerHookHandlers } from "./island/hooks";
+import { registerOnboardingTry } from "./island/onboarding-try";
 import { registerPhoneLink } from "./island/phone-link";
 import { registerIntegrationHandlers, refreshConfigured } from "./island/integrations";
 import { registerShortcutHandlers } from "./island/shortcuts";
@@ -159,6 +160,7 @@ async function main() {
   });
 
   registerHookHandlers(island);
+  await registerOnboardingTry(island);
   registerPhoneLink(island);
   registerIntegrationHandlers(island);
   registerShortcutHandlers(island, () => setPaused(false));
@@ -177,11 +179,16 @@ async function main() {
   // What's new, once after an update: when the greeting is over, or a few
   // seconds in when there is no greeting (the card waits for a quiet island).
   const whatsNew = () => void WhatsNew.launch(island);
+  // A first launch: once Mochi has said hello in the island, the Coucou window
+  // opens on the onboarding (Rust decided at launch; it opens once at most).
+  const onboarding = () => void Bridge.onboardingLaunch();
   island.onGreetingDone = () => {
     checkRecap();
     whatsNew();
+    window.setTimeout(onboarding, 500);
   };
   window.setTimeout(whatsNew, 8000);
+  window.setTimeout(onboarding, 8000);
   island.onWake = checkRecap;
   await onEvent<null>("recap-check", checkRecap);
 

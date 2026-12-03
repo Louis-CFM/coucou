@@ -2,6 +2,7 @@
 // Mirrors IslandRootView.swift + IslandWindowController.swift.
 
 import { Tracked, Spring, clamp } from "../core/anim";
+import { isPretend, pretendAnswered } from "./onboarding-try";
 import { Bridge, IS_TAURI, onDragDrop, type DragDropPayload } from "../core/bridge";
 import {
   CLOSED_BOT_D, CLOSED_H, closedContent, closedIsland, closedWidth, type ClosedContent,
@@ -175,7 +176,7 @@ export class Island {
   }
 
   /** The request has its answer: the card goes and the session carries on. */
-  private closeApproval() {
+  closeApproval() {
     State.endApproval();
     if (State.pendingApproval) {
       const view = State.pendingApproval.questions ? "question" : "approval";
@@ -251,6 +252,8 @@ export class Island {
         void Bridge.log(`decide ${d} req=${req?.requestId ?? "none"}`);
         if (!req) return;
         Sound.play(d === "deny" ? "blip" : "approve");
+        // The onboarding's « try it » card: nothing waits behind it.
+        if (isPretend(req)) return pretendAnswered(this, d);
         void Bridge.approvalDecision(req.requestId, d);
         this.closeApproval();
       },
@@ -265,6 +268,7 @@ export class Island {
         const req = State.pendingApproval;
         if (!req) return;
         Sound.play("blip");
+        if (isPretend(req)) return pretendAnswered(this, "deny");
         void Bridge.approvalDecline(req.requestId);
         this.closeApproval();
       },

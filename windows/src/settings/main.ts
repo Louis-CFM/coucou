@@ -23,6 +23,7 @@ import { startHub, type PageId } from "../hub/shell";
 import { FLOW_PAGE_RENDERERS } from "../hub/pages";
 import { claudeModelControl } from "./claude-models";
 import { agentsSection } from "./agents";
+import { openOnboarding, type OnboardingHost } from "../onboarding/view";
 import { phoneSection } from "./phone";
 import { whatsappSection } from "./whatsapp";
 import { WHATSAPP_ID } from "../core/whatsapp";
@@ -1461,6 +1462,37 @@ function applyDirection() {
   document.title = "Coucou";
 }
 
+// ── Onboarding ────────────────────────────────────────────────────────────────
+
+/** What the onboarding (../onboarding/view.ts) reads and writes through this window. */
+const ONBOARDING_HOST: OnboardingHost = {
+  settings: () => settings,
+  setDeclared: async (active) => {
+    settings = { ...settings, ...sanitizeDeclared({ ...settings, activeIntegrations: active }) };
+    for (const redraw of declaredViews) redraw();
+    await save();
+  },
+  // The pages under it show what was just plugged in and turned on.
+  finished: () => hub?.redraw(),
+};
+
+/** Settings → General: Mochi gives the tour again (Mac: Settings › App). */
+function onboardingSection(): HTMLElement {
+  return h(
+    "section",
+    {},
+    h("h2", {}, h("span", { text: t("See the onboarding again") })),
+    h("div", { class: "row" },
+      h("span", { class: "hint", text: t("Mochi gives you the tour again, starting from what's already set up.") }),
+      h("span", { class: "spacer" }),
+      h("button", {
+        text: t("Start"),
+        onclick: () => void openOnboarding(ONBOARDING_HOST, { resume: false, replay: true }),
+      }),
+    ),
+  );
+}
+
 // ── Boot ──────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -1484,6 +1516,15 @@ async function main() {
     applyDirection();
     hub?.redraw();
   });
+
+  // A first launch: the island asks for the onboarding once Mochi has said hello.
+  const openAtLaunch = (resume: boolean) => void openOnboarding(ONBOARDING_HOST, { resume, replay: false });
+  void onEvent<{ resume: boolean }>("onboarding-open", (o) => {
+    void Bridge.onboardingTakePending();
+    openAtLaunch(o.resume);
+  });
+  const pending = await Bridge.onboardingTakePending();
+  if (pending) openAtLaunch(pending.resume);
 
   void onEvent<ShortcutsReport>("shortcuts-status", (fresh) => shortcutsListener?.report(fresh));
   void onEvent<UpdateStatus>("update-status", (fresh) => updatesListener?.(fresh));
@@ -1548,7 +1589,7 @@ async function render() {
   generalSync = null;
   clear(root);
   const sections: Partial<Record<PageId, () => HTMLElement[]>> = {
-    general: () => [generalSection()],
+    general: () => [generalSection(), onboardingSection()],
     pills: () => [activePillsSection(connected)],
     agents: () => [claudeSection(status), agentsSection(agents), planSection(status)],
     chat: () => [subscriptionsSection(), apiSection(hasKey, claudeRelay), chatProvidersSection(chatKeys, keyChanged), localSection(customKey)],

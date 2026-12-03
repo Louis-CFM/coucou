@@ -6,6 +6,7 @@
 // Rust (which answers the waiting hook) and only the card on the island is
 // closed here. While the link is off nothing is computed and no timer runs.
 
+import { isPretend } from "./onboarding-try";
 import { Bridge, onEvent, type PhoneLinkPlan, type PhoneLinkUsage, type PhoneLinkApproval, type PhoneLinkDiff, type PhoneLinkFile, type PhoneLinkQuestion, type PhoneLinkSession } from "../core/bridge";
 import { fileName, parseDiffStep, type FileDiff } from "../core/diff";
 import { Launch } from "../core/launch";
@@ -115,7 +116,8 @@ export function linkSnapshot(): LinkSnapshot {
 
   // Permission requests (Allow / Deny) go to every phone. A question goes only to a phone that has the `answers`
   // capability (Rust decides), as its own message: the options with their labels, nothing else of the request.
-  const a = State.pendingApproval;
+  // The onboarding's « try it » card is for this screen only.
+  const a = isPretend(State.pendingApproval) ? null : State.pendingApproval;
   const approval =
     a && !a.questions && a.requestId
       ? { requestId: a.requestId, sessionId: a.sessionId, pillId: a.pillId, tool: a.tool, command: bareCommand(a.tool, a.command) }

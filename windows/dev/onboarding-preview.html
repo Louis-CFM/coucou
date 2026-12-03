@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Coucou — onboarding preview</title></head>
+  <body class="settings-window hub-window" style="background: #000; color: #f5f6f8; margin:0">
+    <div id="hub"></div>
+    <!--
+      The first-launch onboarding over the Coucou window, with made-up answers:
+      ?resume starts where a first one stopped (the pills), ?lang=fr shows it in French.
+      Nothing is written: the "Plug in" and "Connect" commands answer from here.
+    -->
+    <script>
+      const params = new URLSearchParams(location.search);
+      const diff = [
+        "  {",
+        "+   \"hooks\": {",
+        "+     \"PreToolUse\": [{ \"hooks\": [{ \"type\": \"command\", \"command\": \"coucou-hook.exe --event PreToolUse\" }] }]",
+        "+   },",
+        "    \"model\": \"opus\"",
+        "  }",
+      ].join("\n");
+      window.__answers = {
+        hub_shown: true,
+        boot: { settings: { language: params.get("lang") ?? "", activeIntegrations: ["integration_github", "integration_spotify"], mainPill: "integration_claude" }, version: "dev" },
+        onboarding_take_pending: { resume: params.has("resume") },
+        onboarding_state: { step: params.has("resume") ? "pills" : "", name: "" },
+        onboarding_set_name: ({ name }) => name.trim(),
+        onboarding_agents: [
+          { id: "claude", name: "Claude Code", found: true, installed: false, path: "C:\\Users\\you\\.claude\\settings.json" },
+          { id: "codex", name: "Codex", found: true, installed: true, path: "C:\\Users\\you\\.codex\\hooks.json" },
+          { id: "gemini", name: "Gemini CLI", found: false, installed: false, path: "C:\\Users\\you\\.gemini\\settings.json" },
+          { id: "copilot", name: "GitHub Copilot CLI", found: false, installed: false, path: "C:\\Users\\you\\.copilot\\hooks\\coucou.json" },
+        ],
+        hooks_preview: { diff, backup: "C:\\Users\\you\\.claude\\settings.json.2026-12-03-1830.bak", settingsPath: "", fingerprint: "f" },
+        agent_hooks_preview: { diff, backup: "", path: "", fingerprint: "f" },
+        hooks_apply: "C:\\Users\\you\\.claude\\settings.json.2026-12-03-1830.bak",
+        agent_hooks_apply: "",
+        secret_present: false,
+        hooks_status: { installed: false, planRelayInstalled: false, settingsPath: "", hookPath: "", hookReady: true },
+      };
+    </script>
+    <script type="module">
+      import "./tauri-mock.ts";
+      await import("/src/settings/main.ts");
+      // The island's side of the « try it » card: it comes up, then Allow is clicked.
+      window.__tryIt = (decision = "allow") => {
+        window.__emit("onboarding-try-shown", true);
+        setTimeout(() => window.__emit("onboarding-try-answered", decision), 800);
+      };
+    </script>
+  </body>
+</html>
