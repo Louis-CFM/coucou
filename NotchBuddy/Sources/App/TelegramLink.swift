@@ -795,9 +795,10 @@ final class TelegramLink {
                 waChat = chat
                 log("WhatsApp paired")
                 start()
-                Task {
+                let name = message.senderName.isEmpty ? (ownerName ?? "") : message.senderName
+                Task { [self] in
                     await MochiChatRoute.$channel.withValue(.whatsapp) {
-                        await send(String(format: String(localized: "tg.welcome %@"), "") + "\n\n" + esc(String(localized: "tg.help")))
+                        await send(String(format: String(localized: "tg.welcome %@"), esc(name)) + "\n\n" + esc(String(localized: "tg.help")))
                     }
                 }
             }
@@ -805,7 +806,7 @@ final class TelegramLink {
         }
         guard chat == paired else { return }
         if let i = waSent.firstIndex(of: text) { waSent.remove(at: i); return }
-        Task {
+        Task { [self] in
             await MochiChatRoute.$channel.withValue(.whatsapp) {
                 if let p = waOptions[text] {
                     waOptions = [:]
