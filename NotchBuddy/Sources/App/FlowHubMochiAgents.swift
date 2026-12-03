@@ -190,6 +190,8 @@ struct HubMochisTeamPage: View {
     /// Pinned Mochis (shown first) and the order set by hand: ids, comma-separated
     @AppStorage("mochisPinned") private var pinnedRaw = ""
     @AppStorage("mochisOrder") private var orderRaw = ""
+    /// The teams folded on the page, by name ("" = No team), one per line
+    @AppStorage("mochisTeamsFolded") private var foldedRaw = ""
     @State private var category = "all"
     @State private var query = ""
     @State private var importing = false
@@ -370,7 +372,9 @@ struct HubMochisTeamPage: View {
                                      edit: { teamSheet = TeamSheetRef(editing: g.team) },
                                      addLead: { addLead(g.team) },
                                      ungroup: { ungroup(g.team) },
-                                     changed: { Task { await load() } }) { members in
+                                     changed: { Task { await load() } },
+                                     folded: foldedTeams.contains(Self.foldKey(g.team)),
+                                     toggleFold: { toggleFold(g.team) }) { members in
                         flat(members, showTeam: g.team.isEmpty, ledBy: g.lead?.name)
                     }
                     .transition(.opacity)
@@ -401,12 +405,23 @@ struct HubMochisTeamPage: View {
         }
     }
 
+    private var foldedTeams: [String] { foldedRaw.split(separator: "\n").map(String.init) }
+    /// "No team" has no name: it is kept as "-"
+    private static func foldKey(_ team: String) -> String { team.isEmpty ? "-" : team }
+
+    private func toggleFold(_ team: String) {
+        var folded = foldedTeams
+        let key = Self.foldKey(team)
+        if let i = folded.firstIndex(of: key) { folded.remove(at: i) } else { folded.append(key) }
+        withAnimation(.easeOut(duration: 0.2)) { foldedRaw = folded.joined(separator: "\n") }
+    }
+
     /// A lead for a team, at its usual time, off like any new Mochi.
     private func addLead(_ team: String) {
         notice = nil
         Task {
             struct Reply: Decodable { let id: String?; let error: String? }
-            let r = try? await BrainRunner.shared.run(["team", "lead", team, "--json"], as: Reply.self)
+            let r = try? await BrainRunner.shared.run(["team", "lead", team, "--color", MochiTeams.color(team), "--json"], as: Reply.self)
             if let e = r?.error { notice = e } else if r?.id == nil { notice = String(localized: "hub.mochis.create-old-brain") }
             await load()
         }

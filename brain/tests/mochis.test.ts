@@ -510,6 +510,20 @@ describe("team leads", () => {
     expect(readRuns(config, "reviewer").at(-1)?.trigger).toBe("team");
   });
 
+  it("a lead takes its team's colour, and turned on wakes its team", async () => {
+    const { saveMochi, addPreset, setTeam, enableTeamOf, setEnabled } = await import("../src/mochis.js");
+    saveMochi(config, { name: "A", instructions: "x", team: "Site" });
+    saveMochi(config, { name: "B", instructions: "x", team: "Autre" });
+    const lead = addPreset(config, "team-lead", { team: "Site", color: "#3B9EFF" });
+    expect(lead.color).toBe("#3B9EFF");
+    setTeam(config, "Site", { add: [], color: "#34D399" });
+    expect(loadMochi(config, lead.id)!.color).toBe("#34D399");
+    setEnabled(config, lead.id, true);
+    expect(enableTeamOf(config, lead.id)).toEqual(["a"]);
+    expect(loadMochi(config, "a")!.enabled).toBe(true);
+    expect(loadMochi(config, "b")!.enabled).toBe(false);
+  });
+
   it("a mission for one team uses only that team's Mochis", async () => {
     const { saveMochi, addPreset } = await import("../src/mochis.js");
     const { teamMembers } = await import("../src/team.js");

@@ -188881,97 +188881,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يُضاف متوقفًا مثل أي Mochi جديد: شغّله من بطاقته. لا يرسل إلا الـ Mochi المشغّلين."
+            "value" : "يُضاف متوقفًا: شغّله من بطاقته فيعمل فريقه كله معه (يمكن إيقاف كل Mochi من جديد)."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "যেকোনো নতুন Mochi-র মতো বন্ধ অবস্থায় যোগ হয়: এর কার্ডে চালু করো। এটি শুধু চালু Mochi-দের পাঠায়।"
+            "value" : "বন্ধ অবস্থায় যোগ হয়: এর কার্ডে চালু করো, পুরো দল সঙ্গে চালু হবে (যেকোনো Mochi আবার বন্ধ করা যায়)।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird ausgeschaltet hinzugefügt, wie jeder neue Mochi: Schalte ihn in seiner Karte ein. Er schickt nur eingeschaltete Mochis los."
+            "value" : "Wird ausgeschaltet hinzugefügt: Schalte ihn in seiner Karte ein, dann geht sein ganzes Team mit an (jeder Mochi lässt sich wieder ausschalten)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added off, like any new Mochi: turn it on in its card. It only sends the Mochis that are on."
+            "value" : "Added off: turn it on in its card and its whole team turns on with it (each Mochi can be turned off again)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se añade apagado, como cualquier Mochi nuevo: enciéndelo en su tarjeta. Solo envía a los Mochis encendidos."
+            "value" : "Se añade apagado: enciéndelo en su tarjeta y todo su equipo se enciende con él (cada Mochi se puede volver a apagar)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouté éteint, comme tout nouveau Mochi : allume-le dans sa carte. Il n'envoie que les Mochis allumés."
+            "value" : "Ajouté éteint : allume-le dans sa carte et toute son équipe s'allume avec lui (chaque Mochi peut être réteint)."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "हर नए Mochi की तरह बंद जोड़ा जाता है: उसके कार्ड में चालू करो। वह सिर्फ़ चालू Mochi भेजता है।"
+            "value" : "बंद जोड़ा जाता है: उसके कार्ड में चालू करो, उसकी पूरी टीम साथ में चालू हो जाएगी (हर Mochi फिर से बंद किया जा सकता है)।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ditambahkan dalam keadaan mati, seperti Mochi baru lainnya: nyalakan di kartunya. Ia hanya mengirim Mochi yang menyala."
+            "value" : "Ditambahkan dalam keadaan mati: nyalakan di kartunya dan seluruh timnya ikut menyala (tiap Mochi bisa dimatikan lagi)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新しい Mochi と同じくオフで追加されます。カードでオンにしてください。オンの Mochi だけを送り出します。"
+            "value" : "オフで追加されます。カードでオンにすると、チーム全員も一緒にオンになります（Mochi ごとにまたオフにできます）。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다른 새 Mochi처럼 꺼진 채로 추가돼요: 카드에서 켜 주세요. 켜진 Mochi만 보내요."
+            "value" : "꺼진 채로 추가돼요: 카드에서 켜면 팀 전체가 함께 켜져요 (Mochi마다 다시 끌 수 있어요)."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adicionado desligado, como qualquer Mochi novo: ligue-o no cartão dele. Ele só envia os Mochis ligados."
+            "value" : "Adicionado desligado: ligue-o no cartão dele e toda a equipe liga junto (cada Mochi pode ser desligado de novo)."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавляется выключенным, как любой новый Mochi: включи его в карточке. Он отправляет только включённых Mochi."
+            "value" : "Добавляется выключенным: включи его в карточке, и вся команда включится вместе с ним (любого Mochi можно снова выключить)."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เพิ่มแบบปิดไว้ก่อน เหมือน Mochi ใหม่ทุกตัว: เปิดได้ที่การ์ดของมัน มันจะส่งเฉพาะ Mochi ที่เปิดอยู่"
+            "value" : "เพิ่มแบบปิดไว้ก่อน: เปิดที่การ์ดของมัน แล้วทั้งทีมจะเปิดตามไปด้วย (ปิด Mochi แต่ละตัวอีกครั้งได้)"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Her yeni Mochi gibi kapalı eklenir: kartından aç. Yalnızca açık Mochi'leri gönderir."
+            "value" : "Kapalı eklenir: kartından aç, tüm ekibi onunla birlikte açılır (her Mochi yeniden kapatılabilir)."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和所有新 Mochi 一样，添加时是关闭的：在它的卡片里打开。它只派出已打开的 Mochi。"
+            "value" : "添加时是关闭的：在它的卡片里打开，整个团队会一起打开（每个 Mochi 都可以再单独关闭）。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和所有新 Mochi 一樣，新增時是關閉的：在它的卡片裡打開。它只派出已打開的 Mochi。"
+            "value" : "新增時是關閉的：在它的卡片裡打開，整個團隊會一起打開（每個 Mochi 都可以再單獨關閉）。"
           }
         }
       }
@@ -189881,6 +189881,208 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全不選"
+          }
+        }
+      }
+    },
+    "hub.teams.fold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طيّ الفريق"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "দল গুটিয়ে নিন"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team einklappen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fold the team"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plegar el equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replier l'équipe"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीम समेटें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciutkan tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームを折りたたむ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀 접기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recolher a equipe"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть команду"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย่อทีม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekibi daralt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起团队"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收合團隊"
+          }
+        }
+      }
+    },
+    "hub.teams.unfold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح الفريق"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "দল খুলুন"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team aufklappen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unfold the team"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desplegar el equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplier l'équipe"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीम खोलें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bentangkan tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームを展開"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀 펼치기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expandir a equipe"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть команду"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขยายทีม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekibi genişlet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开团队"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開團隊"
           }
         }
       }

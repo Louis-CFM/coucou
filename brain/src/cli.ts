@@ -1557,18 +1557,20 @@ mochi
   .option("--json", "Output JSON (Coucou app)")
   .action(async (id: string, state: string, opts: { json?: boolean }) => {
     const config = loadConfig();
-    const { setEnabled, syncScheduler } = await import("./mochis.js");
+    const { setEnabled, syncScheduler, enableTeamOf } = await import("./mochis.js");
     const ok = setEnabled(config, id, state === "on");
+    // a lead turned on wakes its team
+    const woken = ok && state === "on" ? enableTeamOf(config, id) : [];
     // a Cloud Mochi turned on or off here: the Cloud too
     const { loadMochi } = await import("./mochis.js");
-    if (ok && loadMochi(config, id)?.cloud) {
+    if (ok && [id, ...woken].some(x => loadMochi(config, x)?.cloud)) {
       const { syncCloudMochis } = await import("./cloud-client.js");
       await syncCloudMochis(config).catch(() => { /* shown on the Cloud page */ });
     }
     let scheduler = false, error: string | undefined;
     try { scheduler = syncScheduler(config, cliPath()); } catch (e) { error = (e as Error).message; }
-    if (opts.json) { console.log(JSON.stringify({ ok, scheduler, error })); return; }
-    console.log(ok ? `✓ ${id} : ${state}${scheduler ? " · planification active" : ""}` : `Mochi introuvable : ${id}`);
+    if (opts.json) { console.log(JSON.stringify({ ok, scheduler, error, woken })); return; }
+    console.log(ok ? `✓ ${id} : ${state}${woken.length ? ` (+ ${woken.join(", ")})` : ""}${scheduler ? " · planification active" : ""}` : `Mochi introuvable : ${id}`);
     if (error) console.error(`⚠️  ${error}`);
   });
 
@@ -1722,13 +1724,14 @@ team
   .option("--ids <ids>", "The team's Mochis, comma-separated: the others leave it")
   .option("--add <ids>", "Mochis to add to it, comma-separated")
   .option("--was <name>", "The team's name before (to rename it)")
+  .option("--color <hex>", "The team's colour: its lead takes it")
   .option("--json", "Output JSON (Coucou app)")
-  .action(async (name: string, opts: { ids?: string; add?: string; was?: string; json?: boolean }) => {
+  .action(async (name: string, opts: { ids?: string; add?: string; was?: string; color?: string; json?: boolean }) => {
     const config = loadConfig();
     const { setTeam } = await import("./mochis.js");
     const list = (s?: string) => s === undefined ? undefined : s.split(",").map(x => x.trim()).filter(Boolean);
     try {
-      const r = setTeam(config, name, { ids: list(opts.ids), add: list(opts.add), was: opts.was });
+      const r = setTeam(config, name, { ids: list(opts.ids), add: list(opts.add), was: opts.was, color: opts.color });
       if (opts.json) { console.log(JSON.stringify({ ok: true, ...r })); return; }
       console.log(`✓ ${name || "—"} : ${r.members.join(", ") || "—"}`);
     } catch (e) {
@@ -1741,12 +1744,13 @@ team
   .command("lead <name>")
   .description("Give a team its lead: a Mochi that looks at the team's work, sends the right Mochis and writes one report (added off)")
   .option("--schedule <s>", "When it runs: \"weekdays 08:00\", \"daily 08:00\"")
+  .option("--color <hex>", "The team's colour, for the lead")
   .option("--json", "Output JSON (Coucou app)")
-  .action(async (name: string, opts: { schedule?: string; json?: boolean }) => {
+  .action(async (name: string, opts: { schedule?: string; color?: string; json?: boolean }) => {
     const config = loadConfig();
     const { addPreset } = await import("./mochis.js");
     try {
-      const m = addPreset(config, "team-lead", { team: name, schedule: opts.schedule });
+      const m = addPreset(config, "team-lead", { team: name, schedule: opts.schedule, color: opts.color });
       if (opts.json) { console.log(JSON.stringify({ id: m.id })); return; }
       console.log(`✓ ${m.name} (${m.id}), éteint : « brain mochi enable ${m.id} on » pour le lancer`);
     } catch (e) {

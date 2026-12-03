@@ -58,6 +58,9 @@ struct MochiTeamSection<Members: View>: View {
     let addLead: () -> Void
     let ungroup: () -> Void
     let changed: () -> Void
+    /// Folded: only its title, and its Mochis' faces
+    var folded = false
+    var toggleFold: () -> Void = {}
     /// Its Mochis, in the page's layout (tiles or list)
     @ViewBuilder let members: ([BrainMochi]) -> Members
 
@@ -66,11 +69,13 @@ struct MochiTeamSection<Members: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            if let lead = group.lead {
+            if !folded, let lead = group.lead {
                 MochiLeadCard(lead: lead, members: group.members, busy: busy.contains(lead.id) || lead.running,
                               open: { open(lead) }, run: { run(lead) }, setEnabled: { setEnabled(lead, $0) }, changed: changed)
             }
-            if group.members.isEmpty {
+            if folded {
+                // its title is enough
+            } else if group.members.isEmpty {
                 Text(String(localized: "hub.teams.empty"))
                     .font(.system(size: 12))
                     .foregroundColor(HubTheme.secondary)
@@ -98,10 +103,22 @@ struct MochiTeamSection<Members: View>: View {
             }
         }
         .padding(.top, 8)
+        .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.2), value: folded)
     }
 
     private var header: some View {
         HStack(alignment: .center, spacing: 9) {
+            Button(action: toggleFold) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(HubTheme.secondary)
+                    .rotationEffect(.degrees(folded ? 0 : 90))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(folded ? String(localized: "hub.teams.unfold") : String(localized: "hub.teams.fold"))
             Circle().fill(color).frame(width: 10, height: 10)
                 .shadow(color: color.opacity(0.6), radius: 4)
             Text(verbatim: group.team.isEmpty ? String(localized: "hub.teams.none") : group.team)
@@ -118,6 +135,18 @@ struct MochiTeamSection<Members: View>: View {
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .foregroundColor(HubTheme.muted)
                     .lineLimit(1)
+            }
+            if folded {
+                // who's in it, at a glance: the lead first, the ones that are off faded
+                HStack(spacing: -4) {
+                    ForEach(([group.lead].compactMap { $0 } + group.members).prefix(12)) { m in
+                        HubLiveMochi(color: m.color, size: 20, state: m.enabled ? .idle : .sleeping, look: m.outfit)
+                            .frame(width: 24, height: 22)
+                            .opacity(m.enabled ? 1 : 0.55)
+                            .help(m.name)
+                    }
+                }
+                .padding(.leading, 4)
             }
             Spacer(minLength: 8)
             if !group.team.isEmpty {
@@ -514,7 +543,7 @@ struct MochiTeamSheet: View {
         error = nil
         MochiTeams.set(team, color: color)
         let ids = candidates.filter { picked.contains($0.id) }.map(\.id).joined(separator: ",")
-        var args = ["team", "set", team, "--ids", ids, "--json"]
+        var args = ["team", "set", team, "--ids", ids, "--color", color, "--json"]
         if let editing, editing != team { args += ["--was", editing] }
         let hm = Calendar.current.dateComponents([.hour, .minute], from: time)
         let schedule = "\(everyDay ? "daily" : "weekdays") \(String(format: "%02d:%02d", hm.hour ?? 8, hm.minute ?? 0))"
@@ -524,7 +553,7 @@ struct MochiTeamSheet: View {
             let r = try? await BrainRunner.shared.run(args, as: Reply.self)
             guard r?.ok == true else { error = r?.error ?? String(localized: "hub.mochis.create-old-brain"); return }
             if addLead {
-                let l = try? await BrainRunner.shared.run(["team", "lead", team, "--schedule", schedule, "--json"], as: Reply.self)
+                let l = try? await BrainRunner.shared.run(["team", "lead", team, "--schedule", schedule, "--color", color, "--json"], as: Reply.self)
                 if l?.id == nil { error = l?.error ?? String(localized: "hub.mochis.create-old-brain"); return }
             }
             done(true)
