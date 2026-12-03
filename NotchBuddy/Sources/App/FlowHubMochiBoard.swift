@@ -207,6 +207,51 @@ struct MochiBoardView: View {
     }
 }
 
+// MARK: - Where it reports
+
+/// The notch, the iPhone, Telegram, WhatsApp: a lit chip reports there (brain keeps the others in `quiet`).
+struct MochiChannelsField: View {
+    @Binding var quiet: [String]
+
+    private static let channels: [(id: String, symbol: String, title: String)] = [
+        ("notch", "macbook", String(localized: "hub.mochis.channel-notch")),
+        ("phone", "iphone", "iPhone"),
+        ("telegram", "paperplane", "Telegram"),
+        ("whatsapp", "message", "WhatsApp"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(Self.channels, id: \.id) { c in
+                    let on = !quiet.contains(c.id)
+                    Button {
+                        withAnimation(.easeOut(duration: 0.12)) {
+                            if on { quiet.append(c.id) } else { quiet.removeAll { $0 == c.id } }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: on ? "checkmark" : c.symbol).font(.system(size: 10.5, weight: .bold))
+                            Text(verbatim: c.title).font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundColor(on ? HubTheme.onAccent : HubTheme.secondary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 28)
+                        .background(Capsule().fill(on ? HubTheme.accent : Color.white.opacity(0.05)))
+                        .overlay(Capsule().strokeBorder(on ? Color.clear : Color.white.opacity(0.1)))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text(String(localized: "hub.mochis.channels-detail"))
+                .font(.system(size: 11.5))
+                .foregroundColor(HubTheme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 // MARK: - Its tools: the services it may read
 //
 // A Mochi can be given what Coucou already knows of your services (GitHub, Stripe, Vercel,

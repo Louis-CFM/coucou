@@ -684,13 +684,15 @@ final class PhoneLink {
     }
 
     /// A Mochi of the Mac: run it, turn it on or off, open its PR / post its review, or drop it.
-    func sendMochiCommand(_ action: MochiCommandAction, mochi: String, proposal t: String? = nil) async -> Bool {
+    func sendMochiCommand(_ action: MochiCommandAction, mochi: String, proposal t: String? = nil, value: String? = nil) async -> Bool {
         guard !isDemo else { return true }
         let record = CKRecord(recordType: MochiCommand.recordType,
                               recordID: CKRecord.ID(recordName: "mochi-command-\(UUID().uuidString)", zoneID: Self.zoneID))
         record["mochiId"] = mochi
         record["action"] = action.rawValue
         if let t { record["t"] = t }
+        // a time, a date, a mission or the Mochis of a plan: encrypted like the rest
+        if let value { record.encryptedValues["value"] = value }
         record["createdAt"] = Date()
         record["deviceName"] = UIDevice.current.name
         do {

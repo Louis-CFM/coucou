@@ -113,6 +113,10 @@ struct BrainMochi: Decodable, Identifiable {
     var learns: Bool? = nil
     /// The services it may read (github, stripe…)
     var services: [String]? = nil
+    /// Asleep until then (ISO), a click still runs it
+    var pausedUntil: String? = nil
+    /// Where it doesn't report: notch, phone, telegram, whatsapp
+    var quiet: [String]? = nil
     /// Today's runs, for the Day view (absent from a brain older than 0.10)
     var today: [BrainMochiTodayRun]? = nil
 }
@@ -153,6 +157,7 @@ struct BrainMochiFull: Decodable {
     var team: String? = nil
     var learns: Bool? = nil
     var services: [String]? = nil
+    var quiet: [String]? = nil
 }
 
 struct BrainMochiList: Decodable {
@@ -1100,6 +1105,8 @@ struct MochiDraft: Identifiable {
     var learns = false
     /// The services it may read
     var services: [String] = []
+    /// Where it doesn't report
+    var quiet: [String] = []
 
     private static let days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
@@ -1127,7 +1134,7 @@ struct MochiDraft: Identifiable {
         tools = m.tools
         after = m.after
         tone = m.tone ?? ""; length = m.length ?? ""; lang = m.lang ?? ""
-        team = m.team ?? ""; learns = m.learns ?? false; services = m.services ?? []
+        team = m.team ?? ""; learns = m.learns ?? false; services = m.services ?? []; quiet = m.quiet ?? []
         if m.kind == "mail" {
             when = .mail
             switch (m.mail ?? "vip").lowercased() {
@@ -1175,7 +1182,7 @@ struct MochiDraft: Identifiable {
         if on == "after", let after { d["after"] = after }
         if kind == "repo", let tools { d["tools"] = tools }
         d["tone"] = tone; d["length"] = length; d["lang"] = lang
-        d["team"] = team; d["learns"] = learns; d["services"] = services
+        d["team"] = team; d["learns"] = learns; d["services"] = services; d["quiet"] = quiet
         if kind == "watch" { d["urls"] = urls }
         if when == .mail {
             d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
@@ -1398,6 +1405,9 @@ struct MochiEditor: View {
                         field(String(localized: "hub.mochis.services")) {
                             MochiServicesField(services: $draft.services)
                         }
+                    }
+                    field(String(localized: "hub.mochis.channels")) {
+                        MochiChannelsField(quiet: $draft.quiet)
                     }
                     HStack(alignment: .top, spacing: 24) {
                         field(String(localized: "hub.mochis.field-budget")) {

@@ -361,13 +361,16 @@ Pas d'API WhatsApp pour un compte perso : Coucou parle à une **passerelle local
 
 ---
 
-## 6ter. Telegram (Mochis, build GitHub uniquement)
+## 6ter. Telegram et WhatsApp (Mochis, build GitHub uniquement)
 
 Mochis → Telegram. L'utilisateur crée un bot avec @BotFather et colle son token : il est vérifié par `getMe` puis rangé dans le trousseau (`telegram-bot-token`). Coucou interroge ensuite `getUpdates` en long poll (50 s, aucun port ouvert sur le Mac) et ne répond qu'à un seul chat : celui qui a envoyé `/start <code>`, avec le code à 6 chiffres affiché sur la page (nouveau à chaque lancement, jamais stocké). Les autres chats sont ignorés. Appels réseau : `api.telegram.org` uniquement, et seulement quand un token est réglé.
 
 - **Ce qui arrive dans le chat** : après chaque passage d'un Mochi, un récap d'équipe le matin (24 dernières heures, à l'heure choisie), ou les deux. Un Mochi éteint sur la page n'écrit pas et n'apparaît pas dans le récap.
 - **Ce qu'on peut dire** : `/mochis`, `/waiting`, `/recap`, `/team <mission>` (le chef d'équipe propose un plan, bouton « Lancer l'équipe »), `/run`, `/last`, `/pause`, `/wake <nom>`, `@Nom <message>` ou une réponse à un message d'un Mochi. Une question (finie par « ? ») est répondue par Claude (même chemin que Flow) à partir des derniers passages ; une autre phrase propose deux boutons : lancer le Mochi avec cette consigne (`brain mochi run <id> --ask <base64>`) ou juste répondre.
 - **Propositions** : une PR, une review ou une réponse ne part sur GitHub qu'au toucher de son bouton (`brain mochi apply`), vérifiée juste avant contre ce que brain a encore en attente. Un bouton ne sert qu'une fois ; après un redémarrage de Coucou, les anciens boutons sont refusés.
+- **WhatsApp** : même chat, par l'intégration WhatsApp de Coucou (passerelle locale). On envoie `/start <code>` dans son propre chat (« Message à vous-même ») depuis son compte : ce chat devient celui des Mochis. Seuls les messages écrits depuis son propre compte, dans ce chat, sont lus. Pas de boutons sur WhatsApp : les choix arrivent numérotés, on répond par le numéro. L'écho des messages envoyés par Coucou n'est jamais relu comme une commande.
+- **Phrases** (Telegram, WhatsApp, Botan sur l'iPhone, `@Nom` dans le tchat du notch) : « passe à 2 h », « every day at 7:30 » → `brain mochi schedule <id> --at HH:MM` ; « pause cette semaine », « pause jusqu'à lundi », « sleep for 3 days » → `brain mochi snooze <id> --until <date>` (un clic le lance quand même).
+- **Où il rend compte** (éditeur du Mochi) : notch, iPhone, Telegram, WhatsApp, gardé par brain dans `quiet`.
 - Journal : `~/Library/Logs/NotchBuddy/nb.log`, lignes `[Telegram]`.
 
 ## 7. Permissions macOS demandées (récapitulatif pour Louis)

@@ -86,6 +86,13 @@ struct ChatView: View {
                                 .padding(.bottom, 8)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
+                        if current == nil, let plan = link.macMochis?.team,
+                           Date().timeIntervalSince(plan.at) < 3 * 3600, threads.teamDismissed != plan.at {
+                            TeamPlanCard(plan: plan, mochis: mochis)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 8)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
                         if !mochis.isEmpty {
                             pillsRow.padding(.bottom, 8)
                         }
@@ -308,6 +315,7 @@ struct ChatView: View {
         SlashCommand(name: "/today", detail: "What happened today", symbol: "sun.max", says: "What happened today?"),
         SlashCommand(name: "/waiting", detail: "Anything waiting for me", symbol: "hand.raised", says: "Anything waiting for me?"),
         SlashCommand(name: "/mochi", detail: "Talk to one of your Mochis", symbol: "at", says: ""),
+        SlashCommand(name: "/team", detail: "Give your team a mission", symbol: "person.3", says: ""),
     ]
 
     static let mochiCommands = [
@@ -426,6 +434,7 @@ struct ChatView: View {
     private func runCommand(_ c: SlashCommand) {
         switch c.name {
         case "/mochi": text = "@"
+        case "/team":  text = "/team "
         case "/botan":
             text = ""
             threads.selected = nil
@@ -642,6 +651,16 @@ struct ChatView: View {
     private func ask(_ question: String) {
         dictation.stop()
         let typed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "/team <mission>": the Mac's team lead makes a plan, shown above the field
+        if current == nil, typed.lowercased().hasPrefix("/team ") {
+            let goal = String(typed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+            guard goal.count >= 3 else { return }
+            text = ""
+            focused = false
+            Haptics.impact()
+            Task { _ = await threads.plan(goal) }
+            return
+        }
         if typed.hasPrefix("/"), !typed.contains(" ") {
             let all = current == nil ? Self.botanCommands : Self.mochiCommands
             if let c = all.first(where: { $0.name == typed.lowercased() }) ?? all.first(where: { $0.name.hasPrefix(typed.lowercased()) }) {

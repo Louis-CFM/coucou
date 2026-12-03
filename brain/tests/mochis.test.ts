@@ -376,3 +376,37 @@ describe("a Mochi's tools", () => {
     }
   });
 });
+
+describe("talking to a Mochi: another time, a pause, its channels", () => {
+  it("changes its time, keeps its days, and a clicked Mochi starts every day", async () => {
+    const { saveMochi, setMochiTime } = await import("../src/mochis.js");
+    saveMochi(config, { name: "Point", instructions: "x", schedule: "weekdays 08:30" });
+    expect(setMochiTime(config, "point", "2:05").schedule).toBe("weekdays 02:05");
+    saveMochi(config, { name: "Clic", instructions: "x", schedule: "manual", on: "manual" });
+    expect(setMochiTime(config, "clic", "07:00")).toMatchObject({ schedule: "daily 07:00", on: "schedule" });
+    expect(() => setMochiTime(config, "point", "25:00")).toThrow();
+  });
+
+  it("sleeps until a date: not due, nothing on its own, a click still runs it", async () => {
+    const { saveMochi, snoozeMochi, isDue, runMochi, loadMochi } = await import("../src/mochis.js");
+    saveMochi(config, { name: "Point", instructions: "x", schedule: "daily 08:30", enabled: true });
+    const until = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const m = snoozeMochi(config, "point", until);
+    expect(m.pausedUntil).toBe(until);
+    expect(isDue(m, [], new Date(Date.now() + 86_400_000))).toBe(false);
+    const { llm } = fake();
+    expect(runMochi(config, "point", { llm, trigger: "schedule" }).status).toBe("skipped");
+    expect(runMochi(config, "point", { llm }).status).toBe("ok");
+    expect(snoozeMochi(config, "point", "").pausedUntil).toBeUndefined();
+    expect(loadMochi(config, "point")!.enabled).toBe(true);
+  });
+
+  it("goes quiet on a channel and back", async () => {
+    const { saveMochi, setQuiet } = await import("../src/mochis.js");
+    saveMochi(config, { name: "Point", instructions: "x" });
+    expect(setQuiet(config, "point", "telegram", true).quiet).toEqual(["telegram"]);
+    expect(setQuiet(config, "point", "notch", true).quiet).toEqual(["telegram", "notch"]);
+    expect(setQuiet(config, "point", "telegram", false).quiet).toEqual(["notch"]);
+    expect(() => setQuiet(config, "point", "fax", true)).toThrow();
+  });
+});
