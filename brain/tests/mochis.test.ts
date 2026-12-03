@@ -418,6 +418,9 @@ describe("PR Triage", () => {
     const pr = (n: number, created: string) => ({ number: n, title: `PR ${n}`, createdAt: created, isDraft: false, additions: 1, deletions: 0, changedFiles: 1 });
     const queue = [pr(10, "2026-11-01T00:00:00Z"), pr(11, "2026-11-02T00:00:00Z"), pr(50, "2026-12-02T00:00:00Z"), pr(51, "2026-12-03T00:00:00Z")];
     expect(pickBatch(queue, [10], now, 3).map(p => p.number)).toEqual([51, 50, 11]);
+    const { pickWeek } = await import("../src/triage.js");
+    // weekly: every PR of the 7 days before, oldest first, sorted before or not
+    expect(pickWeek(queue, now).map(p => p.number)).toEqual(queue.filter(p => now.getTime() - Date.parse(p.createdAt) < 7 * 86_400_000).map(p => p.number).sort((a, b) => a - b));
     const prompt = buildTriagePrompt({ queue, batch: queue.slice(0, 2), rules: "Never rename a pill ID.", instructions: "Trie.", fr: true, now });
     expect(prompt).toContain("Never rename a pill ID.");
     expect(prompt).toContain("#51 PR 51");
@@ -430,9 +433,9 @@ describe("PR Triage", () => {
   it("runs as a ready-made Mochi on its schedule and never closes on its own", async () => {
     const { addPreset, loadMochi, isDue } = await import("../src/mochis.js");
     const m = addPreset(config, "pr-triage", { repo: dir });
-    expect(m).toMatchObject({ on: "pr-queue", schedule: "daily 07:30", team: "Qualité", kind: "repo" });
+    expect(m).toMatchObject({ on: "pr-queue", schedule: "weekly mon 07:30", team: "Qualité", kind: "repo" });
     const on = { ...loadMochi(config, m.id)!, enabled: true };
-    expect(isDue(on, [], new Date("2026-12-03T08:00:00"))).toBe(true);
+    expect(isDue(on, [], new Date("2026-11-30T08:00:00"))).toBe(true);
   });
 });
 
