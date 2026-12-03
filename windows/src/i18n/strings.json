@@ -6737,6 +6737,21 @@
    "ko": "매주 {0} {1}",
    "ja": "毎週{0} {1}"
   },
+  "Everyone who built Coucou, one commit at a time. Thank you.": {
+   "zh-Hans": "一个提交接一个提交，打造了 Coucou 的每一个人。谢谢。",
+   "hi": "वे सब जिन्होंने Coucou को एक-एक commit से बनाया। धन्यवाद।",
+   "es": "Todas las personas que construyeron Coucou, commit a commit. Gracias.",
+   "ar": "كل من بنى Coucou، commit بعد commit. شكرًا.",
+   "fr": "Tous ceux qui ont construit Coucou, un commit après l'autre. Merci.",
+   "bn": "যারা একটার পর একটা commit দিয়ে Coucou বানিয়েছে, সবাইকে ধন্যবাদ।",
+   "pt-BR": "Todo mundo que construiu o Coucou, um commit de cada vez. Obrigado.",
+   "ru": "Все, кто построил Coucou, коммит за коммитом. Спасибо.",
+   "id": "Semua yang membangun Coucou, satu commit demi satu commit. Terima kasih.",
+   "de": "Alle, die Coucou gebaut haben, Commit für Commit. Danke.",
+   "tr": "Coucou'yu commit commit inşa eden herkes. Teşekkürler.",
+   "ko": "커밋 하나하나로 Coucou를 만든 모든 분께. 고마워요.",
+   "ja": "コミットひとつずつ Coucou を作ってくれたみんなへ。ありがとう。"
+  },
   "Everything on your Mac (notch, agents, Flow, Memory, Mochis)": {
    "zh-Hans": "Mac 上的一切（刘海、代理、Flow、记忆、Mochi）",
    "hi": "Mac पर सब कुछ (नॉच, एजेंट, Flow, मेमोरी, Mochi)",
@@ -7591,6 +7606,21 @@
    "tr": "GitHub'a ulaşılamadı. Birazdan tekrar dene.",
    "ko": "GitHub에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
    "ja": "GitHub に接続できませんでした。少ししてからもう一度お試しください。"
+  },
+  "GitHub couldn't be reached: the crew will be here next time.": {
+   "zh-Hans": "无法连接 GitHub：下次船员们就会在这里。",
+   "hi": "GitHub तक नहीं पहुँच पाए: क्रू अगली बार यहाँ होगी।",
+   "es": "No se pudo contactar con GitHub: la tripulación estará aquí la próxima vez.",
+   "ar": "تعذّر الوصول إلى GitHub: سيكون الطاقم هنا في المرة القادمة.",
+   "fr": "GitHub n'a pas répondu : l'équipage sera là la prochaine fois.",
+   "bn": "GitHub-এ পৌঁছানো গেল না: পরের বার ক্রু এখানে থাকবে।",
+   "pt-BR": "Não foi possível falar com o GitHub: a tripulação estará aqui da próxima vez.",
+   "ru": "Не удалось связаться с GitHub: команда будет здесь в следующий раз.",
+   "id": "GitHub tidak bisa dijangkau: para kru akan ada di sini lain kali.",
+   "de": "GitHub war nicht erreichbar: Die Crew ist beim nächsten Mal da.",
+   "tr": "GitHub'a ulaşılamadı: ekip bir dahaki sefere burada olacak.",
+   "ko": "GitHub에 연결할 수 없어요: 다음엔 크루가 여기 있을 거예요.",
+   "ja": "GitHub に接続できませんでした。次はクルーがここにいます。"
   },
   "Give me a sec — back to work in three seconds.": {
    "zh-Hans": "给我一秒钟——三秒后恢复工作。",
@@ -10771,6 +10801,21 @@
    "tr": "Mac sesi",
    "ko": "Mac 음성",
    "ja": "Mac の声"
+  },
+  "Made Coucou": {
+   "zh-Hans": "创造了 Coucou",
+   "hi": "Coucou बनाया",
+   "es": "Creó Coucou",
+   "ar": "صنع Coucou",
+   "fr": "A créé Coucou",
+   "bn": "Coucou বানিয়েছে",
+   "pt-BR": "Criou o Coucou",
+   "ru": "Создал Coucou",
+   "id": "Membuat Coucou",
+   "de": "Hat Coucou erschaffen",
+   "tr": "Coucou'yu yarattı",
+   "ko": "Coucou를 만든 사람",
+   "ja": "Coucou の生みの親"
   },
   "Mail": {
    "zh-Hans": "邮件",
@@ -19952,6 +19997,21 @@
    "ko": "클립보드를 지켜보지 않고 있어요. 위에서 켜거나 직접 보관하세요.",
    "ja": "クリップボードは監視していません。上でオンにするか、手動で残してください。"
   },
+  "The crew": {
+   "zh-Hans": "船员",
+   "hi": "क्रू",
+   "es": "La tripulación",
+   "ar": "الطاقم",
+   "fr": "L'équipage",
+   "bn": "ক্রু",
+   "pt-BR": "A tripulação",
+   "ru": "Команда",
+   "id": "Para kru",
+   "de": "Die Crew",
+   "tr": "Ekip",
+   "ko": "크루",
+   "ja": "クルー"
+  },
   "The desk: Mochi works there while an agent runs.": {
    "zh-Hans": "书桌：有智能体在运行时，Mochi 就在这里工作。",
    "hi": "डेस्क: जब कोई एजेंट चल रहा हो, मोची वहाँ काम करता है।",
@@ -25232,6 +25292,21 @@
    "ko": "{0}이(가) 이슈 #{1}에 답했어요",
    "ja": "{0} がissue #{1} に返信しました"
   },
+  "{0} commits": {
+   "zh-Hans": "{0} 次提交",
+   "hi": "{0} कमिट",
+   "es": "{0} commits",
+   "ar": "{0} commit",
+   "fr": "{0} commits",
+   "bn": "{0} কমিট",
+   "pt-BR": "{0} commits",
+   "ru": "Коммитов: {0}",
+   "id": "{0} commit",
+   "de": "{0} Commits",
+   "tr": "{0} commit",
+   "ko": "커밋 {0}개",
+   "ja": "{0} コミット"
+  },
   "{0} contains “{1}” → {2}": {
    "zh-Hans": "{0}包含“{1}”→ {2}",
    "hi": "{0} में “{1}” → {2}",
@@ -25876,6 +25951,21 @@
    "tr": "{0} taslak PR açtı",
    "ko": "{0}이(가) 초안 PR을 열었어요",
    "ja": "{0} がドラフトPRを作成しました"
+  },
+  "{0} people made Coucou": {
+   "zh-Hans": "{0} 人打造了 Coucou",
+   "hi": "{0} लोगों ने Coucou बनाया",
+   "es": "{0} personas hicieron Coucou",
+   "ar": "صنع Coucou {0} شخصًا",
+   "fr": "{0} personnes ont fait Coucou",
+   "bn": "{0} জন মিলে Coucou বানিয়েছে",
+   "pt-BR": "{0} pessoas fizeram o Coucou",
+   "ru": "Coucou сделали {0} человек",
+   "id": "{0} orang membuat Coucou",
+   "de": "{0} Menschen haben Coucou gemacht",
+   "tr": "Coucou'yu {0} kişi yaptı",
+   "ko": "{0}명이 Coucou를 만들었어요",
+   "ja": "{0} 人が Coucou を作りました"
   },
   "{0} posted its review on PR #{1}": {
    "zh-Hans": "{0} 已在 PR #{1} 发布评审",
