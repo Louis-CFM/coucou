@@ -1535,6 +1535,24 @@ mochi
   });
 
 mochi
+  .command("stats <id>")
+  .description("What a Mochi got done: PRs opened and merged, reviews and replies posted, PRs closed, time saved (estimate)")
+  .option("--days <n>", "How many days back", "30")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { days: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { mochiStats } = await import("./mochis.js");
+    try {
+      const s = mochiStats(config, id, Math.max(1, Number(opts.days) || 30));
+      if (opts.json) { console.log(JSON.stringify(s)); return; }
+      console.log(`PR ${s.prsOpened} (${s.prsMerged} merged) · reviews ${s.reviews} · replies ${s.replies} · closed ${s.closed} · ~${Math.round(s.savedMinutes / 60 * 10) / 10} h saved`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
   .command("usage")
   .description("What each Mochi cost over the last days: runs, average and total, at API rates")
   .option("--days <n>", "How many days back", "30")
