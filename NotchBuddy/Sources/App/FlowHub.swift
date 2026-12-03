@@ -246,8 +246,14 @@ extension HubPage {
 @MainActor
 final class HubRouter: ObservableObject {
     @Published var page: HubPage = .dictation {
-        didSet { if page.isSettings { lastSettings = page } else { lastContent = page } }
+        didSet {
+            // The crew's page covers the whole window: it remembers the page under it, and the rest forget it.
+            if page == .crew { if oldValue != .crew { beforeCrew = oldValue }; return }
+            if page.isSettings { lastSettings = page } else { lastContent = page }
+        }
     }
+    /// The page the crew's page was opened from, where it closes to.
+    private(set) var beforeCrew: HubPage = .dictation
     /// Where the Settings menu's back arrow returns, and where its button opens.
     private(set) var lastContent: HubPage = .dictation
     private(set) var lastSettings: HubPage = .app
@@ -323,9 +329,38 @@ struct FlowHubView: View {
     @ObservedObject var router: HubRouter
     @ObservedObject var windowState: HubWindowState
 
+    private var crew: Bool { router.page == .crew }
+
     var body: some View {
+        ZStack {
+            app
+                // the crew bursts in: the app is blown away behind it
+                .scaleEffect(crew ? 0.86 : 1)
+                .blur(radius: crew ? 24 : 0)
+                .opacity(crew ? 0 : 1)
+                .allowsHitTesting(!crew)
+            #if !APPSTORE
+            if crew {
+                HubCrewPage { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { router.page = router.beforeCrew } }
+                    .transition(.asymmetric(insertion: .scale(scale: 1.25).combined(with: .opacity),
+                                            removal: .scale(scale: 0.9).combined(with: .opacity)))
+                    .zIndex(1)
+            }
+            #endif
+        }
+        .animation(.spring(response: 0.5, dampingFraction: 0.72), value: crew)
+        .background(HubTheme.window)
+        .foregroundColor(HubTheme.text)
+        .preferredColorScheme(.dark)
+        .tint(HubTheme.accent)
+        .environment(\.hubVisible, windowState.visible)
+        .environment(\.hubPage, router.page)
+    }
+
+    private var app: some View {
         HStack(spacing: 0) {
             HubSidebar(router: router)
+                .offset(x: crew ? -260 : 0)
             // The pages sit in one big card, like Wispr Flow's window.
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -339,16 +374,11 @@ struct FlowHubView: View {
                 .padding(.bottom, 10)
                 .padding(.trailing, 10)
         }
-        .background(HubTheme.window)
-        .foregroundColor(HubTheme.text)
-        .preferredColorScheme(.dark)
-        .tint(HubTheme.accent)
-        .environment(\.hubVisible, windowState.visible)
-        .environment(\.hubPage, router.page)
     }
 
     @ViewBuilder private var page: some View {
-        switch router.page {
+        // under the crew's page, the page it was opened from
+        switch crew ? router.beforeCrew : router.page {
         case .dictation:  HubHomePage(router: router)
         case .notes:      HubNotesPage()
         case .insights:   HubInsightsPage()
@@ -373,7 +403,6 @@ struct FlowHubView: View {
         case .mochisCloud:       HubMochisCloudPage(router: router)
         case .mochisTelegram:    HubMochisTelegramPage()
         case .plans:             HubPlansPage(router: router)
-        case .crew:              HubCrewPage()
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()
         #endif
@@ -412,18 +441,10 @@ private struct HubSidebar: View {
 
     private var inSettings: Bool { router.page.isSettings }
 
-    @State private var taps: [Date] = []
-
-    private func secretTap() {
-        let now = Date()
-        taps = taps.filter { now.timeIntervalSince($0) < 3 } + [now]
-        guard taps.count >= 7 else { return }
-        taps = []
-        #if !APPSTORE
-        NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.proud)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { router.page = .crew }
-        #endif
-    }
+    #if !APPSTORE
+    /// Seven clicks in a row on Mochi and the name open the crew's page.
+    @State private var knock = HubSecretKnock()
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -438,9 +459,16 @@ private struct HubSidebar: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
-                .contentShape(Rectangle())
-                // seven clicks in a row on Mochi and the name: the crew's page
-                .onTapGesture { secretTap() }
+                #if !APPSTORE
+                // seven clicks in a row on Mochi and the name: the crew's page. Counted from the
+                // window's clicks (Mochi answers his own clicks, and the top of the window is the
+                // title bar's), whoever gets them.
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { knock.frame = geo.frame(in: .global) }
+                        .onChange(of: geo.frame(in: .global)) { knock.frame = geo.frame(in: .global) }
+                })
+                #endif
                 #if !APPSTORE
                 Spacer(minLength: 6)
                 HubPlansButton(router: router)
@@ -484,6 +512,15 @@ private struct HubSidebar: View {
         .frame(maxHeight: .infinity)
         .background(HubTheme.sidebar)
         .animation(HubSidebarMotion.slide, value: inSettings)
+        #if !APPSTORE
+        .onAppear {
+            knock.start {
+                NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.proud)
+                router.page = .crew
+            }
+        }
+        .onDisappear { knock.stop() }
+        #endif
         .onChange(of: openSection) { UserDefaults.standard.set(openSection, forKey: "hub.sidebar.open-section") }
         .onChange(of: openGroup) { UserDefaults.standard.set(openGroup, forKey: "hub.sidebar.open-settings-group") }
         .onChange(of: router.page, initial: true) {

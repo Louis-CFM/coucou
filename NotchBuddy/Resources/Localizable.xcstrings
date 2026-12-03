@@ -192410,107 +192410,6 @@
         }
       }
     },
-    "hub.crew.detail" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كل من بنى Coucou، commit بعد commit. شكرًا."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "যারা একটার পর একটা commit দিয়ে Coucou বানিয়েছে, সবাইকে ধন্যবাদ।"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle, die Coucou gebaut haben, Commit für Commit. Danke."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everyone who built Coucou, one commit at a time. Thank you."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todas las personas que construyeron Coucou, commit a commit. Gracias."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous ceux qui ont construit Coucou, un commit après l'autre. Merci."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "वे सब जिन्होंने Coucou को एक-एक commit से बनाया। धन्यवाद।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Semua yang membangun Coucou, satu commit demi satu commit. Terima kasih."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コミットひとつずつ Coucou を作ってくれたみんなへ。ありがとう。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "커밋 하나하나로 Coucou를 만든 모든 분께. 고마워요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo mundo que construiu o Coucou, um commit de cada vez. Obrigado."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Все, кто построил Coucou, коммит за коммитом. Спасибо."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ทุกคนที่สร้าง Coucou ทีละ commit ขอบคุณครับ"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coucou'yu commit commit inşa eden herkes. Teşekkürler."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一个提交接一个提交，打造了 Coucou 的每一个人。谢谢。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一個提交接一個提交，打造了 Coucou 的每一個人。謝謝。"
-          }
-        }
-      }
-    },
     "hub.crew.count %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -192911,6 +192810,612 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 次提交"
+          }
+        }
+      }
+    },
+    "hub.crew.kicker" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لقد وجدت الصفحة السرية"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তুমি গোপন পাতাটা খুঁজে পেয়েছ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast die geheime Seite gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You found the secret page"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontraste la página secreta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu as trouvé la page secrète"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपने गुप्त पेज ढूँढ लिया"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamu menemukan halaman rahasia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "秘密のページを見つけたね"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비밀 페이지를 찾았어요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você achou a página secreta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ты нашёл секретную страницу"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณเจอหน้าลับแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli sayfayı buldun"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你发现了秘密页面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你發現了秘密頁面"
+          }
+        }
+      }
+    },
+    "hub.crew.thanks.crew" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل Mochi يقفز هنا يعود لشخص ساهم في بناء Coucou: إصلاح، ميزة، ترجمة، commit في الثالثة فجرًا. Coucou هو ما هو عليه اليوم بفضل كل واحد منكم. شكرًا من أعماق قلبي."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এখানে লাফিয়ে বেড়ানো প্রতিটা Mochi এমন কারও, যে Coucou বানিয়েছে: একটা ফিক্স, একটা ফিচার, একটা অনুবাদ, রাত ৩টার একটা commit। Coucou আজ যা, তা তোমাদের প্রত্যেকের জন্যই। মন থেকে ধন্যবাদ।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Mochi, der hier herumspringt, gehört jemandem, der Coucou mitgebaut hat: ein Fix, ein Feature, eine Übersetzung, ein Commit um 3 Uhr morgens. Coucou ist heute, was es ist, dank jedem Einzelnen von euch. Danke, von ganzem Herzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every Mochi jumping around here belongs to someone who built Coucou: a fix, a feature, a translation, a commit at 3 a.m. Coucou is what it is today because of each one of you. Thank you, from the bottom of my heart."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada Mochi que salta por aquí pertenece a alguien que construyó Coucou: un arreglo, una función, una traducción, un commit a las 3 de la madrugada. Coucou es lo que es hoy gracias a cada uno de vosotros. Gracias, de todo corazón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque Mochi qui saute ici appartient à quelqu'un qui a construit Coucou : un fix, une fonctionnalité, une traduction, un commit à 3 h du matin. Coucou est ce qu'il est aujourd'hui grâce à chacun de vous. Merci, du fond du cœur."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यहाँ उछल रहा हर Mochi किसी ऐसे इंसान का है जिसने Coucou बनाया: एक फ़िक्स, एक फ़ीचर, एक अनुवाद, रात 3 बजे का एक commit। Coucou आज जो है, आप सब की वजह से है। दिल से शुक्रिया।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setiap Mochi yang melompat di sini milik seseorang yang membangun Coucou: sebuah perbaikan, fitur, terjemahan, commit jam 3 pagi. Coucou menjadi seperti sekarang berkat kalian semua. Terima kasih, dari lubuk hatiku."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここで跳ね回っている Mochi は、みんな Coucou を作ってくれた誰かのもの。修正、機能、翻訳、深夜3時のコミット。今の Coucou があるのは、ひとりひとりのおかげです。心からありがとう。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기서 뛰어다니는 Mochi는 모두 Coucou를 만든 누군가의 것이에요. 버그 수정, 기능, 번역, 새벽 3시의 커밋까지. 지금의 Coucou는 여러분 한 명 한 명 덕분이에요. 진심으로 고마워요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada Mochi pulando por aqui pertence a alguém que construiu o Coucou: uma correção, uma funcionalidade, uma tradução, um commit às 3 da manhã. O Coucou é o que é hoje graças a cada um de vocês. Obrigado, do fundo do coração."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каждый Мочи, который здесь прыгает, принадлежит тому, кто строил Coucou: фикс, функция, перевод, коммит в 3 часа ночи. Coucou стал таким, какой он есть, благодаря каждому из вас. Спасибо от всего сердца."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi ทุกตัวที่กระโดดอยู่ตรงนี้เป็นของคนที่ช่วยสร้าง Coucou ไม่ว่าจะเป็นการแก้บั๊ก ฟีเจอร์ คำแปล หรือ commit ตอนตีสาม Coucou เป็นอย่างทุกวันนี้ได้ก็เพราะพวกคุณทุกคน ขอบคุณจากใจจริง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Burada zıplayan her Mochi, Coucou'yu inşa eden birine ait: bir düzeltme, bir özellik, bir çeviri, gece 3'te atılmış bir commit. Coucou bugün ne ise her biriniz sayesinde. Kalbimin derinliklerinden teşekkürler."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里每一个蹦来蹦去的 Mochi，都属于一位打造了 Coucou 的人：一次修复、一个功能、一段翻译、一次凌晨三点的提交。Coucou 能有今天，靠的是你们每一个人。发自内心地感谢。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡每一個蹦來蹦去的 Mochi，都屬於一位打造了 Coucou 的人：一次修復、一個功能、一段翻譯、一次凌晨三點的提交。Coucou 能有今天，靠的是你們每一個人。發自內心地感謝。"
+          }
+        }
+      }
+    },
+    "hub.crew.thanks.you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وأنت، يا من تجوّلت حتى هنا: شكرًا لاستكشافك كل زاوية، ولاستخدامك Coucou. أنت أيضًا جزء من الطاقم."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আর তুমি, যে ঘুরতে ঘুরতে এখানে চলে এসেছ: প্রতিটা কোণ ঘুরে দেখার জন্য আর Coucou ব্যবহার করার জন্য ধন্যবাদ। তুমিও এই ক্রুর একজন।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Und du, der du bis hierher gestöbert hast: Danke, dass du jede Ecke erkundest und Coucou benutzt. Du gehörst auch zur Crew."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "And you, who wandered all the way here: thank you for exploring every corner, and for using Coucou. You're part of the crew too."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Y tú, que has curioseado hasta aquí: gracias por explorar cada rincón y por usar Coucou. Tú también eres parte de la tripulación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et toi, qui t'es baladé jusqu'ici : merci de fouiller dans chaque recoin, et merci d'utiliser Coucou. Tu fais partie de l'équipage, toi aussi."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "और आप, जो घूमते-घूमते यहाँ तक आ पहुँचे: हर कोना छानने और Coucou इस्तेमाल करने के लिए शुक्रिया। आप भी इस क्रू का हिस्सा हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dan kamu, yang sudah menjelajah sampai ke sini: terima kasih sudah menelusuri setiap sudut, dan sudah memakai Coucou. Kamu juga bagian dari kru."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そして、ここまでたどり着いたあなたへ。隅々まで探検してくれて、Coucou を使ってくれてありがとう。あなたもクルーの一員です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그리고 여기까지 둘러보러 온 당신, 구석구석 살펴봐 주고 Coucou를 써 줘서 고마워요. 당신도 크루의 일원이에요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E você, que passeou até aqui: obrigado por explorar cada cantinho e por usar o Coucou. Você também faz parte da tripulação."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "И тебе, кто добрался сюда: спасибо, что заглядываешь в каждый уголок и пользуешься Coucou. Ты тоже часть команды."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "และคุณที่เดินเล่นมาถึงตรงนี้ ขอบคุณที่สำรวจทุกซอกทุกมุม และขอบคุณที่ใช้ Coucou คุณก็เป็นหนึ่งในลูกเรือเหมือนกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ve buraya kadar gezinen sen: her köşeyi keşfettiğin ve Coucou'yu kullandığın için teşekkürler. Sen de ekibin bir parçasısın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有一路逛到这里的你：谢谢你探索每一个角落，也谢谢你使用 Coucou。你也是船员的一员。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有一路逛到這裡的你：謝謝你探索每一個角落，也謝謝你使用 Coucou。你也是船員的一員。"
+          }
+        }
+      }
+    },
+    "hub.crew.you.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তুমি"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tú"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toi"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "당신"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ты"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你"
+          }
+        }
+      }
+    },
+    "hub.crew.you.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شكرًا لوجودك هنا"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এখানে থাকার জন্য ধন্যবাদ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danke, dass du da bist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thanks for being here"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gracias por estar aquí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci d'être là"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यहाँ होने के लिए शुक्रिया"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terima kasih sudah di sini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここにいてくれてありがとう"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기 있어 줘서 고마워요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrigado por estar aqui"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спасибо, что ты здесь"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอบคุณที่อยู่ตรงนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Burada olduğun için teşekkürler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谢谢你在这里"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "謝謝你在這裡"
+          }
+        }
+      }
+    },
+    "hub.crew.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى Coucou"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou-তে ফিরে যাও"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zu Coucou"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to Coucou"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a Coucou"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour à Coucou"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou पर वापस जाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kembali ke Coucou"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou に戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou로 돌아가기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar ao Coucou"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вернуться в Coucou"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กลับไปที่ Coucou"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coucou'ya dön"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回 Coucou"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回 Coucou"
           }
         }
       }
