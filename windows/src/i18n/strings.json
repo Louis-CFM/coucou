@@ -257,6 +257,36 @@
    "ko": "클라우드의 Mochi는 Mac을 닫아도 일해요. Mac은 그 Mochi를 위해 GitHub를 지켜보지 않아요.",
    "ja": "クラウドの Mochi は Mac を閉じていても働きます。その Mochi のために Mac が GitHub を監視することはなくなります。"
   },
+  "A Mochi sleeps until something wakes it up. It only uses your plan then.": {
+   "zh-Hans": "Mochi 会一直睡，直到有东西唤醒它。只有那时才会用你的套餐。",
+   "hi": "Mochi तब तक सोता है जब तक कुछ उसे जगाता नहीं। तभी यह आपका प्लान इस्तेमाल करता है।",
+   "es": "Un Mochi duerme hasta que algo lo despierta. Solo entonces usa tu plan.",
+   "ar": "ينام Mochi حتى يوقظه شيء. لا يستخدم اشتراكك إلا حينها.",
+   "fr": "Un Mochi dort jusqu'à ce que quelque chose le réveille. Il n'utilise ton forfait qu'à ce moment-là.",
+   "bn": "কিছু না জাগানো পর্যন্ত Mochi ঘুমায়। তখনই এটি আপনার প্ল্যান ব্যবহার করে।",
+   "pt-BR": "Um Mochi dorme até algo acordá-lo. Só então ele usa seu plano.",
+   "ru": "Mochi спит, пока его что-то не разбудит. Только тогда он тратит твой тариф.",
+   "id": "Mochi tidur sampai sesuatu membangunkannya. Baru saat itu dia memakai paketmu.",
+   "de": "Ein Mochi schläft, bis ihn etwas weckt. Nur dann nutzt er dein Abo.",
+   "tr": "Bir Mochi, onu bir şey uyandırana kadar uyur. Planını yalnızca o zaman kullanır.",
+   "ko": "Mochi는 무언가가 깨울 때까지 자요. 그때만 요금제를 써요.",
+   "ja": "Mochi は何かに起こされるまで眠っています。プランを使うのはその時だけ。"
+  },
+  "A PR, an issue or a failing CI wakes it.": {
+   "zh-Hans": "PR、issue 或失败的 CI 会唤醒它。",
+   "hi": "कोई PR, issue या फेल हुआ CI इसे जगाता है।",
+   "es": "Un PR, un issue o una CI que falla lo despierta.",
+   "ar": "يوقظه PR أو issue أو CI فاشل.",
+   "fr": "Une PR, une issue ou une CI qui échoue le réveille.",
+   "bn": "একটি PR, issue বা ব্যর্থ CI একে জাগায়।",
+   "pt-BR": "Um PR, uma issue ou uma CI que falha o acorda.",
+   "ru": "Его будит PR, issue или упавший CI.",
+   "id": "PR, issue, atau CI yang gagal membangunkannya.",
+   "de": "Ein PR, ein Issue oder eine fehlschlagende CI weckt ihn.",
+   "tr": "Bir PR, bir issue ya da başarısız bir CI onu uyandırır.",
+   "ko": "PR, 이슈, 실패한 CI가 깨워요.",
+   "ja": "PR、Issue、失敗した CI で起きます。"
+  },
   "A build failed": {
    "zh-Hans": "有构建失败",
    "hi": "एक बिल्ड फ़ेल हुआ",
@@ -316,6 +346,21 @@
    "tr": "Birkaç hapın bir anahtara ihtiyacı var. Yapıştır, bir şey olunca sana haber veririm.",
    "ko": "몇몇 필에는 키가 필요해요. 붙여 넣으면 무슨 일이 생길 때 알려 줄게요.",
    "ja": "いくつかのピルにはキーが必要です。貼り付ければ、何かあったときにお知らせします。"
+  },
+  "A mail that arrives wakes it.": {
+   "zh-Hans": "收到的邮件会唤醒它。",
+   "hi": "आने वाला मेल इसे जगाता है।",
+   "es": "Un correo que llega lo despierta.",
+   "ar": "يوقظه بريد يصل.",
+   "fr": "Un mail qui arrive le réveille.",
+   "bn": "আসা মেইল একে জাগায়।",
+   "pt-BR": "Um e-mail que chega o acorda.",
+   "ru": "Его будит входящее письмо.",
+   "id": "Email yang masuk membangunkannya.",
+   "de": "Eine ankommende Mail weckt ihn.",
+   "tr": "Gelen bir e-posta onu uyandırır.",
+   "ko": "도착한 메일이 깨워요.",
+   "ja": "届いたメールで起きます。"
   },
   "A message whose sender, subject or text holds one of these words or addresses goes straight to Junk. Whole words only: “sale” does not catch “Salesforce”.": {
    "zh-Hans": "发件人、主题或正文包含这些词或地址的邮件会直接移到垃圾邮件。只匹配完整单词：“sale”不会匹配“Salesforce”。",
@@ -571,6 +616,21 @@
    "tr": "API anahtarı (sk-…)",
    "ko": "API 키 (sk-…)",
    "ja": "API キー（sk-…）"
+  },
+  "API value · 30 d": {
+   "zh-Hans": "API 价值 · 30 天",
+   "hi": "API मूल्य · 30 दि",
+   "es": "Valor API · 30 d",
+   "ar": "قيمة API · 30 ي",
+   "fr": "Valeur API · 30 j",
+   "bn": "API মূল্য · ৩০ দি",
+   "pt-BR": "Valor API · 30 d",
+   "ru": "Цена API · 30 д",
+   "id": "Nilai API · 30 h",
+   "de": "API-Wert · 30 T",
+   "tr": "API değeri · 30 g",
+   "ko": "API 가치 · 30일",
+   "ja": "API換算 · 30日"
   },
   "AUTO": {
    "zh-Hans": "自动",
@@ -947,6 +1007,21 @@
    "ko": "개발 환경을 위한 에이전트예요. 하나를 추가하고 저장소를 고른 뒤 켜세요. 클릭하기 전에는 아무것도 푸시하거나 게시하지 않아요.",
    "ja": "開発環境のためのエージェント。追加してリポジトリを選び、オンにするだけ。あなたがクリックするまで何もプッシュも投稿もされません。"
   },
+  "Agents that wake up on their own. They work, you approve.": {
+   "zh-Hans": "会自己醒来的智能体。它们干活，你来批准。",
+   "hi": "एजेंट जो खुद जाग जाते हैं। वे काम करते हैं, आप मंज़ूरी देते हैं।",
+   "es": "Agentes que se despiertan solos. Ellos trabajan, tú apruebas.",
+   "ar": "وكلاء يستيقظون وحدهم. هم يعملون، وأنت توافق.",
+   "fr": "Des agents qui se réveillent tout seuls. Ils bossent, tu valides.",
+   "bn": "এজেন্ট যারা নিজে থেকেই জাগে। তারা কাজ করে, আপনি অনুমোদন দেন।",
+   "pt-BR": "Agentes que acordam sozinhos. Eles trabalham, você aprova.",
+   "ru": "Агенты, которые просыпаются сами. Они работают, ты одобряешь.",
+   "id": "Agen yang bangun sendiri. Mereka bekerja, kamu menyetujui.",
+   "de": "Agenten, die von selbst aufwachen. Sie arbeiten, du gibst frei.",
+   "tr": "Kendi kendine uyanan ajanlar. Onlar çalışır, sen onaylarsın.",
+   "ko": "스스로 깨어나는 에이전트. 일은 그들이, 승인은 당신이.",
+   "ja": "自分で起きるエージェント。彼らが働き、あなたが承認する。"
+  },
   "Alert me when a coin moves {0} %": {
    "zh-Hans": "币价变动 {0} % 时提醒我",
    "hi": "कोई कॉइन {0} % हिले तो सूचित करें",
@@ -964,13 +1039,13 @@
   },
   "All": {
    "zh-Hans": "全部",
-   "hi": "सब",
-   "es": "Todo",
+   "hi": "सभी",
+   "es": "Todos",
    "ar": "الكل",
-   "fr": "Tout",
+   "fr": "Tous",
    "bn": "সব",
-   "pt-BR": "Tudo",
-   "ru": "Всё",
+   "pt-BR": "Todos",
+   "ru": "Все",
    "id": "Semua",
    "de": "Alle",
    "tr": "Tümü",
@@ -1186,6 +1261,21 @@
    "tr": "Her zaman",
    "ko": "항상",
    "ja": "常に許可"
+  },
+  "Always first.": {
+   "zh-Hans": "始终排在最前。",
+   "hi": "हमेशा सबसे पहले।",
+   "es": "Siempre primero.",
+   "ar": "دائمًا أولًا.",
+   "fr": "Toujours en premier.",
+   "bn": "সবসময় প্রথমে।",
+   "pt-BR": "Sempre primeiro.",
+   "ru": "Всегда первыми.",
+   "id": "Selalu paling atas.",
+   "de": "Immer zuerst.",
+   "tr": "Her zaman ilk sırada.",
+   "ko": "항상 맨 앞에.",
+   "ja": "常に先頭に。"
   },
   "Always ignore this sender": {
    "zh-Hans": "始终忽略此发件人",
@@ -2252,6 +2342,36 @@
    "ko": "모찌에게 커피 사 주기",
    "ja": "Mochi にコーヒーをおごる"
   },
+  "By hand": {
+   "zh-Hans": "手动",
+   "hi": "हाथ से",
+   "es": "A mano",
+   "ar": "يدويًا",
+   "fr": "À la main",
+   "bn": "হাতে",
+   "pt-BR": "Manual",
+   "ru": "Вручную",
+   "id": "Manual",
+   "de": "Von Hand",
+   "tr": "Elle",
+   "ko": "직접",
+   "ja": "手動"
+  },
+  "By place": {
+   "zh-Hans": "按位置",
+   "hi": "जगह के अनुसार",
+   "es": "Por lugar",
+   "ar": "حسب المكان",
+   "fr": "Par lieu",
+   "bn": "স্থান অনুযায়ী",
+   "pt-BR": "Por lugar",
+   "ru": "По месту",
+   "id": "Per lokasi",
+   "de": "Nach Ort",
+   "tr": "Yere göre",
+   "ko": "위치별",
+   "ja": "場所別"
+  },
   "By project": {
    "zh-Hans": "按项目",
    "hi": "प्रोजेक्ट के अनुसार",
@@ -2266,6 +2386,21 @@
    "tr": "Projeye göre",
    "ko": "프로젝트별",
    "ja": "プロジェクト別"
+  },
+  "By wake-up": {
+   "zh-Hans": "按唤醒方式",
+   "hi": "जगाने के अनुसार",
+   "es": "Por despertar",
+   "ar": "حسب ما يوقظه",
+   "fr": "Par réveil",
+   "bn": "জাগানো অনুযায়ী",
+   "pt-BR": "Por despertar",
+   "ru": "По пробуждению",
+   "id": "Per pemicu",
+   "de": "Nach Weckruf",
+   "tr": "Uyandırana göre",
+   "ko": "깨우는 것별",
+   "ja": "起動別"
   },
   "COMMANDS": {
    "zh-Hans": "命令",
@@ -2507,6 +2642,36 @@
    "ko": "단축키 변경…",
    "ja": "ショートカットを変更…"
   },
+  "Change the code and propose a PR": {
+   "zh-Hans": "修改代码并提议 PR",
+   "hi": "कोड बदले और PR सुझाए",
+   "es": "Cambiar el código y proponer un PR",
+   "ar": "تعديل الكود واقتراح PR",
+   "fr": "Modifier le code et proposer une PR",
+   "bn": "কোড বদলে PR প্রস্তাব করবে",
+   "pt-BR": "Mudar o código e propor um PR",
+   "ru": "Менять код и предлагать PR",
+   "id": "Mengubah kode dan mengusulkan PR",
+   "de": "Code ändern und einen PR vorschlagen",
+   "tr": "Kodu değiştir ve PR öner",
+   "ko": "코드를 수정하고 PR 제안",
+   "ja": "コードを変更して PR を提案"
+  },
+  "Change the code on its own": {
+   "zh-Hans": "自己修改代码",
+   "hi": "खुद ही कोड बदले",
+   "es": "Cambiar el código por su cuenta",
+   "ar": "تعديل الكود وحده",
+   "fr": "Modifier le code tout seul",
+   "bn": "নিজে নিজেই কোড বদলাবে",
+   "pt-BR": "Mudar o código sozinho",
+   "ru": "Менять код самостоятельно",
+   "id": "Mengubah kode sendiri",
+   "de": "Den Code selbstständig ändern",
+   "tr": "Kodu kendi başına değiştir",
+   "ko": "혼자서 코드 수정",
+   "ja": "自分でコードを変更"
+  },
   "Change…": {
    "zh-Hans": "更改…",
    "hi": "बदलें…",
@@ -2716,6 +2881,21 @@
    "tr": "Bir alan seç (pencere için Boşluk): Mochi onu adaya alır; yapıştırabilir, not ekleyebilir ya da Claude'a sorabilirsin.",
    "ko": "영역을 고르세요(창은 스페이스): Mochi가 아일랜드로 가져가 붙여넣기, 주석, Claude에게 질문할 수 있어요.",
    "ja": "範囲を選択（ウインドウはスペースキー）：Mochi がアイランドに取り込み、ペースト・注釈・Claude への質問ができます。"
+  },
+  "Choose how far it goes. Whatever it does, you see it in its sheet.": {
+   "zh-Hans": "选择它能做到哪一步。它做的一切都能在它的详情里看到。",
+   "hi": "चुनें कि यह कितना आगे जाए। यह जो भी करे, उसकी शीट में दिखेगा।",
+   "es": "Elige hasta dónde llega. Todo lo que hace aparece en su ficha.",
+   "ar": "اختر إلى أي حد يذهب. كل ما يفعله تراه في بطاقته.",
+   "fr": "Choisis jusqu'où il va. Tout ce qu'il fait, tu le vois dans sa fiche.",
+   "bn": "বেছে নিন এটি কতদূর যাবে। যা করে, সব এর শিটে দেখবেন।",
+   "pt-BR": "Escolha até onde ele vai. Tudo o que ele faz aparece na ficha dele.",
+   "ru": "Выбери, как далеко он заходит. Всё, что он делает, видно в его карточке.",
+   "id": "Pilih seberapa jauh dia bertindak. Semua yang dia lakukan terlihat di kartunya.",
+   "de": "Wähle, wie weit er geht. Alles, was er tut, siehst du in seinem Steckbrief.",
+   "tr": "Ne kadar ileri gideceğini seç. Yaptığı her şeyi kartında görürsün.",
+   "ko": "어디까지 맡길지 고르세요. 한 일은 모두 상세 화면에서 볼 수 있어요.",
+   "ja": "どこまで任せるか選んでください。やったことはすべて詳細画面で見られます。"
   },
   "Choose the repository this Mochi works on": {
    "zh-Hans": "选择这个 Mochi 工作的仓库",
@@ -2942,6 +3122,21 @@
    "ko": "Claude가 말한 내용을 지금 쓰는 앱 분위기에 맞춰 다듬어 줘요.",
    "ja": "Claude があなたの話した内容を、書いているアプリのスタイルに合わせて整えます。"
   },
+  "Claude couldn't answer, try again": {
+   "zh-Hans": "Claude 没能回复，请重试",
+   "hi": "Claude जवाब नहीं दे पाया, फिर कोशिश करें",
+   "es": "Claude no pudo responder, inténtalo de nuevo",
+   "ar": "لم يتمكن Claude من الرد، حاول مجددًا",
+   "fr": "Claude n'a pas pu répondre, réessaie",
+   "bn": "Claude উত্তর দিতে পারেনি, আবার চেষ্টা করুন",
+   "pt-BR": "O Claude não conseguiu responder, tente de novo",
+   "ru": "Claude не смог ответить, попробуй ещё раз",
+   "id": "Claude tidak bisa menjawab, coba lagi",
+   "de": "Claude konnte nicht antworten, versuch es nochmal",
+   "tr": "Claude yanıt veremedi, tekrar dene",
+   "ko": "Claude가 답하지 못했어요. 다시 시도하세요",
+   "ja": "Claude が応答できませんでした。もう一度お試しください"
+  },
   "Claude is overloaded. Try again in a moment.": {
    "zh-Hans": "Claude 当前负载过高，请稍后再试。",
    "hi": "Claude पर अभी बहुत भार है। थोड़ी देर में फिर कोशिश करें।",
@@ -3031,6 +3226,21 @@
    "tr": "Claude skill'i yazıyor…",
    "ko": "Claude가 스킬을 쓰는 중…",
    "ja": "Claude がスキルを書いています…"
+  },
+  "Claude is writing…": {
+   "zh-Hans": "Claude 正在写…",
+   "hi": "Claude लिख रहा है…",
+   "es": "Claude está escribiendo…",
+   "ar": "Claude يكتب…",
+   "fr": "Claude écrit…",
+   "bn": "Claude লিখছে…",
+   "pt-BR": "O Claude está escrevendo…",
+   "ru": "Claude пишет…",
+   "id": "Claude sedang menulis…",
+   "de": "Claude schreibt …",
+   "tr": "Claude yazıyor…",
+   "ko": "Claude가 쓰는 중…",
+   "ja": "Claude が書いています…"
   },
   "Claude plan": {
    "zh-Hans": "Claude 计划",
@@ -3182,6 +3392,21 @@
    "ko": "인덱스를 지울까요?",
    "ja": "インデックスを消去しますか？"
   },
+  "Click": {
+   "zh-Hans": "点击",
+   "hi": "क्लिक",
+   "es": "Clic",
+   "ar": "نقرة",
+   "fr": "Clic",
+   "bn": "ক্লিক",
+   "pt-BR": "Clique",
+   "ru": "Клик",
+   "id": "Klik",
+   "de": "Klick",
+   "tr": "Tıklama",
+   "ko": "클릭",
+   "ja": "クリック"
+  },
   "Click Install hooks once more, then restart Antigravity: hooks from an older Coucou don't let it wait for your answer.": {
    "zh-Hans": "请再点一次“安装 Hooks”，然后重启 Antigravity：旧版 Coucou 写入的 hooks 无法让它等待你的回答。",
    "hi": "हुक इंस्टॉल करें पर एक बार और क्लिक करें, फिर Antigravity रीस्टार्ट करें: Coucou के पुराने संस्करण के हुक उसे आपके उत्तर की प्रतीक्षा नहीं करने देते।",
@@ -3248,7 +3473,7 @@
    "es": "Cerrar",
    "ar": "إغلاق",
    "fr": "Fermer",
-   "bn": "বন্ধ",
+   "bn": "বন্ধ করুন",
    "pt-BR": "Fechar",
    "ru": "Закрыть",
    "id": "Tutup",
@@ -3557,6 +3782,21 @@
    "ko": "연결",
    "ja": "接続"
   },
+  "Connect Claude in Settings → Chat to summarize or correct": {
+   "zh-Hans": "在 设置 → 聊天 中连接 Claude 以总结或更正",
+   "hi": "सारांश या सुधार के लिए सेटिंग्स → चैट में Claude जोड़ें",
+   "es": "Conecta Claude en Ajustes → Chat para resumir o corregir",
+   "ar": "اربط Claude في الإعدادات ← الدردشة للتلخيص أو التصحيح",
+   "fr": "Branche Claude dans Réglages → Chat pour résumer ou corriger",
+   "bn": "সারাংশ বা সংশোধনের জন্য সেটিংস → চ্যাট-এ Claude যুক্ত করুন",
+   "pt-BR": "Conecte o Claude em Ajustes → Chat para resumir ou corrigir",
+   "ru": "Подключи Claude в Настройки → Чат, чтобы сокращать или исправлять",
+   "id": "Hubungkan Claude di Pengaturan → Chat untuk meringkas atau mengoreksi",
+   "de": "Verbinde Claude unter Einstellungen → Chat, um zusammenzufassen oder zu korrigieren",
+   "tr": "Özetlemek ya da düzeltmek için Claude'u Ayarlar → Sohbet'ten bağla",
+   "ko": "요약하거나 교정하려면 설정 → 채팅에서 Claude를 연결하세요",
+   "ja": "要約・修正するには 設定 → チャット で Claude を接続してください"
+  },
   "Connect GitHub": {
    "zh-Hans": "连接 GitHub",
    "hi": "GitHub कनेक्ट करें",
@@ -3812,13 +4052,28 @@
    "ko": "복사됨: ⌘V로 세션에 붙여 넣으세요 (Coucou가 대신하려면 손쉬운 사용 권한이 필요합니다).",
    "ja": "コピーしました：⌘V でセッションに貼り付けてください（Coucou が代わりに行うにはアクセシビリティが必要です）。"
   },
+  "Copies": {
+   "zh-Hans": "复制内容",
+   "hi": "कॉपी",
+   "es": "Copias",
+   "ar": "النسخ",
+   "fr": "Copies",
+   "bn": "কপি",
+   "pt-BR": "Cópias",
+   "ru": "Копии",
+   "id": "Salinan",
+   "de": "Kopien",
+   "tr": "Kopyalar",
+   "ko": "복사한 글",
+   "ja": "コピー"
+  },
   "Copy": {
-   "zh-Hans": "拷贝",
+   "zh-Hans": "复制",
    "hi": "कॉपी करें",
    "es": "Copiar",
    "ar": "نسخ",
    "fr": "Copier",
-   "bn": "কপি",
+   "bn": "কপি করুন",
    "pt-BR": "Copiar",
    "ru": "Копировать",
    "id": "Salin",
@@ -3826,6 +4081,21 @@
    "tr": "Kopyala",
    "ko": "복사",
    "ja": "コピー"
+  },
+  "Copy a text: it shows up here.": {
+   "zh-Hans": "复制一段文字，它会出现在这里。",
+   "hi": "कोई टेक्स्ट कॉपी करें: यहाँ दिखेगा।",
+   "es": "Copia un texto: aparece aquí.",
+   "ar": "انسخ نصًا: سيظهر هنا.",
+   "fr": "Copie un texte : il apparaît ici.",
+   "bn": "টেক্সট কপি করুন: এখানে দেখাবে।",
+   "pt-BR": "Copie um texto: ele aparece aqui.",
+   "ru": "Скопируй текст — он появится здесь.",
+   "id": "Salin teks: akan muncul di sini.",
+   "de": "Kopiere einen Text: Er erscheint hier.",
+   "tr": "Bir metin kopyala: burada görünür.",
+   "ko": "글을 복사하면 여기에 나타나요.",
+   "ja": "テキストをコピーするとここに表示されます。"
   },
   "Copy and open GitHub": {
    "zh-Hans": "复制并打开 GitHub",
@@ -3887,6 +4157,21 @@
    "ko": "링크 복사",
    "ja": "リンクをコピー"
   },
+  "Correct": {
+   "zh-Hans": "更正",
+   "hi": "सुधारें",
+   "es": "Corregir",
+   "ar": "تصحيح",
+   "fr": "Corriger",
+   "bn": "সংশোধন",
+   "pt-BR": "Corrigir",
+   "ru": "Исправить",
+   "id": "Koreksi",
+   "de": "Korrigieren",
+   "tr": "Düzelt",
+   "ko": "교정",
+   "ja": "修正"
+  },
   "Correct the transcript again": {
    "zh-Hans": "重新校正转录",
    "hi": "ट्रांसक्रिप्ट फिर से सुधारें",
@@ -3901,6 +4186,21 @@
    "tr": "Dökümü yeniden düzelt",
    "ko": "녹취록 다시 교정",
    "ja": "文字起こしをもう一度修正"
+  },
+  "Corrected": {
+   "zh-Hans": "已更正",
+   "hi": "सुधारा गया",
+   "es": "Corregido",
+   "ar": "مصحَّح",
+   "fr": "Corrigé",
+   "bn": "সংশোধিত",
+   "pt-BR": "Corrigido",
+   "ru": "Исправлено",
+   "id": "Diperbaiki",
+   "de": "Korrigiert",
+   "tr": "Düzeltildi",
+   "ko": "교정됨",
+   "ja": "修正版"
   },
   "Coucou Cloud reads your pull requests and posts what you approve, nothing else.": {
    "zh-Hans": "Coucou Cloud 读取你的拉取请求，只发布你批准的内容。",
@@ -4021,6 +4321,21 @@
    "tr": "Coucou mikrofonu kullanamıyor. Sistem Ayarları → Gizlilik ve Güvenlik → Mikrofon bölümünden izin ver.",
    "ko": "앗, Coucou가 마이크를 쓸 수 없어요. 시스템 설정 → 개인정보 보호 및 보안 → 마이크에서 허용해 주세요.",
    "ja": "Coucou がマイクを使えません。システム設定 → プライバシーとセキュリティ → マイクで許可してください。"
+  },
+  "Coucou checks GitHub every 15 minutes, with your own gh login.": {
+   "zh-Hans": "Coucou 每 15 分钟用你的 gh 登录检查一次 GitHub。",
+   "hi": "Coucou हर 15 मिनट में आपके gh लॉगिन से GitHub देखता है।",
+   "es": "Coucou revisa GitHub cada 15 minutos, con tu propio inicio de sesión de gh.",
+   "ar": "يتحقق Coucou من GitHub كل 15 دقيقة، بتسجيل دخولك إلى gh.",
+   "fr": "Coucou regarde GitHub toutes les 15 minutes, avec ta connexion gh.",
+   "bn": "Coucou প্রতি ১৫ মিনিটে আপনার gh লগইন দিয়ে GitHub দেখে।",
+   "pt-BR": "O Coucou verifica o GitHub a cada 15 minutos, com o seu login do gh.",
+   "ru": "Coucou проверяет GitHub каждые 15 минут через твой вход в gh.",
+   "id": "Coucou memeriksa GitHub setiap 15 menit dengan login gh milikmu.",
+   "de": "Coucou prüft GitHub alle 15 Minuten mit deinem eigenen gh-Login.",
+   "tr": "Coucou, kendi gh girişinle GitHub'ı 15 dakikada bir kontrol eder.",
+   "ko": "Coucou는 내 gh 로그인으로 15분마다 GitHub를 확인해요.",
+   "ja": "Coucou はあなたの gh ログインで15分ごとに GitHub を確認します。"
   },
   "Coucou could not read the plan: {0}": {
    "zh-Hans": "Coucou 无法读取计划：{0}",
@@ -4247,6 +4562,21 @@
    "ko": "Coucou! 나는 Mochi야. 네 노치에서 살 거야.",
    "ja": "Coucou! ぼくは Mochi。きみのノッチに住むよ。"
   },
+  "Coucou's language": {
+   "zh-Hans": "Coucou 的语言",
+   "hi": "Coucou की भाषा",
+   "es": "Idioma de Coucou",
+   "ar": "لغة Coucou",
+   "fr": "Langue de Coucou",
+   "bn": "Coucou-এর ভাষা",
+   "pt-BR": "Idioma do Coucou",
+   "ru": "Язык Coucou",
+   "id": "Bahasa Coucou",
+   "de": "Sprache von Coucou",
+   "tr": "Coucou'nun dili",
+   "ko": "Coucou 언어",
+   "ja": "Coucou の言語"
+  },
   "Coucoudoro · Rest": {
    "zh-Hans": "Coucoudoro · 休息",
    "hi": "Coucoudoro · आराम",
@@ -4456,6 +4786,21 @@
    "tr": "Mac'inde hesaplanır, hiçbir yere gönderilmez.",
    "ko": "Mac에서만 세고, 어디로도 안 보내요.",
    "ja": "Mac 上で集計し、どこにも送信しません。"
+  },
+  "Create": {
+   "zh-Hans": "创建",
+   "hi": "बनाएं",
+   "es": "Crear",
+   "ar": "إنشاء",
+   "fr": "Créer",
+   "bn": "তৈরি করুন",
+   "pt-BR": "Criar",
+   "ru": "Создать",
+   "id": "Buat",
+   "de": "Erstellen",
+   "tr": "Oluştur",
+   "ko": "만들기",
+   "ja": "作成"
   },
   "Create the skill": {
    "zh-Hans": "创建技能",
@@ -4674,7 +5019,7 @@
    "ar": "حذف",
    "fr": "Supprimer",
    "bn": "মুছুন",
-   "pt-BR": "Apagar",
+   "pt-BR": "Excluir",
    "ru": "Удалить",
    "id": "Hapus",
    "de": "Löschen",
@@ -4816,6 +5161,66 @@
    "tr": "Bugünkü dağıtımlar",
    "ko": "오늘 배포",
    "ja": "今日のデプロイ"
+  },
+  "Describe it in one sentence": {
+   "zh-Hans": "用一句话描述",
+   "hi": "एक वाक्य में बताइए",
+   "es": "Descríbelo en una frase",
+   "ar": "صِفه في جملة واحدة",
+   "fr": "Décris-le en une phrase",
+   "bn": "এক বাক্যে বর্ণনা দিন",
+   "pt-BR": "Descreva em uma frase",
+   "ru": "Опиши одной фразой",
+   "id": "Jelaskan dalam satu kalimat",
+   "de": "Beschreibe ihn in einem Satz",
+   "tr": "Tek cümleyle anlat",
+   "ko": "한 문장으로 설명",
+   "ja": "一文で説明"
+  },
+  "Describe it in one sentence and Claude writes the rest, or write its instructions yourself.": {
+   "zh-Hans": "用一句话描述，剩下的由 Claude 来写；也可以自己写指令。",
+   "hi": "एक वाक्य में बताइए, बाकी Claude लिखेगा, या निर्देश खुद लिखिए।",
+   "es": "Descríbelo en una frase y Claude escribe el resto, o escribe tú sus instrucciones.",
+   "ar": "صِفه في جملة واحدة ويكتب Claude الباقي، أو اكتب تعليماته بنفسك.",
+   "fr": "Décris-le en une phrase et Claude écrit le reste, ou écris ses consignes toi-même.",
+   "bn": "এক বাক্যে বর্ণনা দিন, বাকিটা Claude লিখবে, অথবা নির্দেশনা নিজেই লিখুন।",
+   "pt-BR": "Descreva em uma frase e o Claude escreve o resto, ou escreva você as instruções.",
+   "ru": "Опиши его одной фразой — Claude напишет остальное. Или напиши инструкции сам.",
+   "id": "Jelaskan dalam satu kalimat dan Claude menulis sisanya, atau tulis instruksinya sendiri.",
+   "de": "Beschreibe ihn in einem Satz und Claude schreibt den Rest, oder schreib seine Anweisungen selbst.",
+   "tr": "Tek cümleyle anlat, gerisini Claude yazsın; ya da talimatlarını kendin yaz.",
+   "ko": "한 문장으로 설명하면 나머지는 Claude가 써요. 지시를 직접 써도 돼요.",
+   "ja": "一文で説明すれば残りは Claude が書きます。指示を自分で書いてもOK。"
+  },
+  "Detailed": {
+   "zh-Hans": "详细",
+   "hi": "विस्तृत",
+   "es": "Detallado",
+   "ar": "مفصّل",
+   "fr": "Détaillé",
+   "bn": "বিস্তারিত",
+   "pt-BR": "Detalhado",
+   "ru": "Подробно",
+   "id": "Detail",
+   "de": "Ausführlich",
+   "tr": "Ayrıntılı",
+   "ko": "자세히",
+   "ja": "詳しく"
+  },
+  "Details": {
+   "zh-Hans": "详情",
+   "hi": "विवरण",
+   "es": "Ficha",
+   "ar": "التفاصيل",
+   "fr": "Fiche",
+   "bn": "বিস্তারিত",
+   "pt-BR": "Ficha",
+   "ru": "Карточка",
+   "id": "Detail",
+   "de": "Details",
+   "tr": "Ayrıntılar",
+   "ko": "상세",
+   "ja": "詳細"
   },
   "Devices": {
    "zh-Hans": "设备",
@@ -5057,6 +5462,21 @@
    "ko": "연결 해제",
    "ja": "切断"
   },
+  "Dismiss": {
+   "zh-Hans": "忽略",
+   "hi": "छोड़ें",
+   "es": "Descartar",
+   "ar": "تجاهل",
+   "fr": "Ignorer",
+   "bn": "বাদ দিন",
+   "pt-BR": "Descartar",
+   "ru": "Отклонить",
+   "id": "Abaikan",
+   "de": "Verwerfen",
+   "tr": "Yoksay",
+   "ko": "무시",
+   "ja": "閉じる"
+  },
   "Display": {
    "zh-Hans": "显示",
    "hi": "डिस्प्ले",
@@ -5101,6 +5521,21 @@
    "tr": "Tamamlandı",
    "ko": "완료",
    "ja": "完了"
+  },
+  "Done in {0} s. Nothing was saved.": {
+   "zh-Hans": "用时 {0} 秒。没有保存任何内容。",
+   "hi": "{0} से. में हुआ। कुछ भी सेव नहीं हुआ।",
+   "es": "Hecho en {0} s. No se guardó nada.",
+   "ar": "تم في {0} ث. لم يُحفظ شيء.",
+   "fr": "Fait en {0} s. Rien n'a été enregistré.",
+   "bn": "{0} সে.-এ শেষ। কিছুই সেভ হয়নি।",
+   "pt-BR": "Feito em {0} s. Nada foi salvo.",
+   "ru": "Готово за {0} с. Ничего не сохранено.",
+   "id": "Selesai dalam {0} dtk. Tidak ada yang disimpan.",
+   "de": "Fertig in {0} s. Nichts wurde gespeichert.",
+   "tr": "{0} sn'de bitti. Hiçbir şey kaydedilmedi.",
+   "ko": "{0}초 만에 완료. 아무것도 저장되지 않았어요.",
+   "ja": "{0} 秒で完了。何も保存されていません。"
   },
   "Double-click me: back to the notch": {
    "zh-Hans": "双击我：回到刘海",
@@ -5207,6 +5642,21 @@
    "ko": "초안 PR 준비됨: {0}",
    "ja": "ドラフトPRの準備完了：{0}"
   },
+  "Draft a reply": {
+   "zh-Hans": "起草回复",
+   "hi": "जवाब का ड्राफ्ट",
+   "es": "Preparar una respuesta",
+   "ar": "تحضير رد",
+   "fr": "Préparer une réponse",
+   "bn": "উত্তরের খসড়া",
+   "pt-BR": "Preparar uma resposta",
+   "ru": "Готовить ответ",
+   "id": "Menyiapkan balasan",
+   "de": "Eine Antwort entwerfen",
+   "tr": "Yanıt taslağı hazırla",
+   "ko": "답장 초안 작성",
+   "ja": "返信の下書き"
+  },
   "Drafts": {
    "zh-Hans": "草稿",
    "hi": "ड्राफ़्ट",
@@ -5297,20 +5747,50 @@
    "ko": "버림",
    "ja": "破棄"
   },
+  "Dry": {
+   "zh-Hans": "干脆",
+   "hi": "रूखा",
+   "es": "Seco",
+   "ar": "جاف",
+   "fr": "Sec",
+   "bn": "শুষ্ক",
+   "pt-BR": "Seco",
+   "ru": "Сухой",
+   "id": "Lugas",
+   "de": "Trocken",
+   "tr": "Kuru",
+   "ko": "건조하게",
+   "ja": "ドライ"
+  },
+  "Dry run": {
+   "zh-Hans": "试运行",
+   "hi": "ट्रायल रन",
+   "es": "Prueba en seco",
+   "ar": "تشغيل تجريبي",
+   "fr": "Essai à blanc",
+   "bn": "ট্রায়াল রান",
+   "pt-BR": "Teste a seco",
+   "ru": "Пробный запуск",
+   "id": "Uji coba",
+   "de": "Probelauf",
+   "tr": "Deneme çalıştırması",
+   "ko": "시험 실행",
+   "ja": "試運転"
+  },
   "Duplicate": {
-   "zh-Hans": "重复",
-   "hi": "डुप्लीकेट",
-   "es": "Duplicado",
-   "ar": "مكرر",
-   "fr": "Doublon",
+   "zh-Hans": "复制一份",
+   "hi": "डुप्लिकेट",
+   "es": "Duplicar",
+   "ar": "تكرار",
+   "fr": "Dupliquer",
    "bn": "ডুপ্লিকেট",
-   "pt-BR": "Duplicado",
-   "ru": "Дублирующийся",
+   "pt-BR": "Duplicar",
+   "ru": "Дублировать",
    "id": "Duplikat",
-   "de": "Doppelt",
-   "tr": "Yinelenen",
-   "ko": "중복",
-   "ja": "重複"
+   "de": "Duplizieren",
+   "tr": "Çoğalt",
+   "ko": "복제",
+   "ja": "複製"
   },
   "Each one has its job and its schedule": {
    "zh-Hans": "每个都有自己的任务和时间表",
@@ -5567,6 +6047,21 @@
    "ko": "Esc, Return, Caps Lock은 포함할 수 없습니다.",
    "ja": "Esc、Return、Caps Lock は使えません。"
   },
+  "Every 15 min": {
+   "zh-Hans": "每 15 分钟",
+   "hi": "हर 15 मिनट",
+   "es": "Cada 15 min",
+   "ar": "كل 15 دقيقة",
+   "fr": "Toutes les 15 min",
+   "bn": "প্রতি ১৫ মিনিটে",
+   "pt-BR": "A cada 15 min",
+   "ru": "Каждые 15 мин",
+   "id": "Setiap 15 mnt",
+   "de": "Alle 15 Min.",
+   "tr": "15 dk'da bir",
+   "ko": "15분마다",
+   "ja": "15分ごと"
+  },
   "Every 15 minutes": {
    "zh-Hans": "每 15 分钟",
    "hi": "हर 15 मिनट",
@@ -5581,6 +6076,36 @@
    "tr": "Her 15 dakikada",
    "ko": "15분마다",
    "ja": "15分ごと"
+  },
+  "Every Friday, find dead code in my repo": {
+   "zh-Hans": "每周五，找出我仓库里的无用代码",
+   "hi": "हर शुक्रवार, मेरे repo में बेकार कोड ढूँढो",
+   "es": "Cada viernes, encuentra código muerto en mi repo",
+   "ar": "كل جمعة، ابحث عن الكود غير المستخدم في مستودعي",
+   "fr": "Chaque vendredi, trouve le code mort de mon repo",
+   "bn": "প্রতি শুক্রবার, আমার repo-তে অব্যবহৃত কোড খোঁজো",
+   "pt-BR": "Toda sexta, encontre código morto no meu repo",
+   "ru": "Каждую пятницу ищи мёртвый код в моём репо",
+   "id": "Setiap Jumat, cari kode mati di repo-ku",
+   "de": "Finde jeden Freitag toten Code in meinem Repo",
+   "tr": "Her cuma repomdaki ölü kodu bul",
+   "ko": "매주 금요일, 내 저장소에서 죽은 코드를 찾아 줘",
+   "ja": "毎週金曜、リポジトリの使われていないコードを探して"
+  },
+  "Every Monday, recap what moved in my projects": {
+   "zh-Hans": "每周一，总结我的项目有哪些变化",
+   "hi": "हर सोमवार, मेरे प्रोजेक्ट्स में क्या बदला उसका सार दो",
+   "es": "Cada lunes, resume lo que cambió en mis proyectos",
+   "ar": "كل يوم اثنين، لخّص ما تغيّر في مشاريعي",
+   "fr": "Chaque lundi, fais le point sur mes projets",
+   "bn": "প্রতি সোমবার, আমার প্রজেক্টে কী বদলেছে তার সারাংশ দাও",
+   "pt-BR": "Toda segunda, resuma o que mudou nos meus projetos",
+   "ru": "Каждый понедельник подводи итоги по моим проектам",
+   "id": "Setiap Senin, rangkum perubahan di proyek-proyekku",
+   "de": "Fasse jeden Montag zusammen, was sich in meinen Projekten getan hat",
+   "tr": "Her pazartesi projelerimde neler değiştiğini özetle",
+   "ko": "매주 월요일, 내 프로젝트에서 바뀐 것을 정리해 줘",
+   "ja": "毎週月曜、プロジェクトの動きをまとめて"
   },
   "Every day": {
    "zh-Hans": "每天",
@@ -6227,6 +6752,21 @@
    "ko": "완전한 문장과 문단으로 깔끔하게. 메일 쓸 때 딱이에요.",
    "ja": "メール向けの、整った文と段落。"
   },
+  "Fun": {
+   "zh-Hans": "风趣",
+   "hi": "मज़ेदार",
+   "es": "Divertido",
+   "ar": "مرح",
+   "fr": "Drôle",
+   "bn": "মজার",
+   "pt-BR": "Divertido",
+   "ru": "Весёлый",
+   "id": "Lucu",
+   "de": "Lustig",
+   "tr": "Eğlenceli",
+   "ko": "재밌게",
+   "ja": "楽しく"
+  },
   "Gemini CLI hooks": {
    "zh-Hans": "Gemini CLI 钩子",
    "hi": "Gemini CLI हुक",
@@ -6346,6 +6886,21 @@
    "tr": "Kurulum",
    "ko": "시작하기",
    "ja": "はじめに"
+  },
+  "GitHub": {
+   "zh-Hans": "GitHub",
+   "hi": "GitHub",
+   "es": "GitHub",
+   "ar": "GitHub",
+   "fr": "GitHub",
+   "bn": "GitHub",
+   "pt-BR": "GitHub",
+   "ru": "GitHub",
+   "id": "GitHub",
+   "de": "GitHub",
+   "tr": "GitHub",
+   "ko": "GitHub",
+   "ja": "GitHub"
   },
   "GitHub Copilot CLI hooks": {
    "zh-Hans": "GitHub Copilot CLI 钩子",
@@ -6797,6 +7352,36 @@
    "ko": "요금제 숨기기",
    "ja": "プランを隠す"
   },
+  "Hire": {
+   "zh-Hans": "招募",
+   "hi": "भर्ती करें",
+   "es": "Contratar",
+   "ar": "توظيف",
+   "fr": "Recruter",
+   "bn": "নিয়োগ দিন",
+   "pt-BR": "Contratar",
+   "ru": "Нанять",
+   "id": "Rekrut",
+   "de": "Einstellen",
+   "tr": "İşe al",
+   "ko": "채용",
+   "ja": "採用"
+  },
+  "Hire a Mochi": {
+   "zh-Hans": "招募一个 Mochi",
+   "hi": "एक Mochi भर्ती करें",
+   "es": "Contratar un Mochi",
+   "ar": "وظّف Mochi",
+   "fr": "Recruter un Mochi",
+   "bn": "একটি Mochi নিয়োগ দিন",
+   "pt-BR": "Contratar um Mochi",
+   "ru": "Нанять Mochi",
+   "id": "Rekrut Mochi",
+   "de": "Einen Mochi einstellen",
+   "tr": "Bir Mochi işe al",
+   "ko": "Mochi 채용하기",
+   "ja": "Mochi を採用"
+  },
   "History": {
    "zh-Hans": "历史记录",
    "hi": "इतिहास",
@@ -7232,6 +7817,21 @@
    "ko": "설치했어요",
    "ja": "インストールしました"
   },
+  "Ideas from your memory": {
+   "zh-Hans": "来自你记忆的点子",
+   "hi": "आपकी मेमोरी से आइडिया",
+   "es": "Ideas de tu memoria",
+   "ar": "أفكار من ذاكرتك",
+   "fr": "Idées tirées de ta mémoire",
+   "bn": "আপনার মেমরি থেকে আইডিয়া",
+   "pt-BR": "Ideias da sua memória",
+   "ru": "Идеи из твоей памяти",
+   "id": "Ide dari memorimu",
+   "de": "Ideen aus deinem Gedächtnis",
+   "tr": "Hafızandan fikirler",
+   "ko": "메모리에서 나온 아이디어",
+   "ja": "メモリーからのアイデア"
+  },
   "If": {
    "zh-Hans": "如果",
    "hi": "अगर",
@@ -7307,20 +7907,35 @@
    "ko": "모서리에 두면 Coucou가 데스크톱 위에 떠 있고 그 자리에서 열려요. Mochi를 화면 모서리 근처로 끌어다 놓거나 상단 가운데로 다시 옮길 수도 있어요.",
    "ja": "隅に置くと、Coucou はデスクトップの上に浮かび、そこから開きます。Mochi を画面の隅の近くへドラッグしたり、上部中央へ戻したりすることもできます。"
   },
+  "In memory only, gone when Coucou quits": {
+   "zh-Hans": "仅在内存中，退出 Coucou 后消失",
+   "hi": "सिर्फ़ मेमोरी में, Coucou बंद होने पर मिट जाती हैं",
+   "es": "Solo en memoria, se borran al cerrar Coucou",
+   "ar": "في الذاكرة فقط، تُمحى عند إغلاق Coucou",
+   "fr": "En mémoire vive seulement, effacées quand Coucou quitte",
+   "bn": "শুধু মেমরিতে, Coucou বন্ধ হলে মুছে যায়",
+   "pt-BR": "Só na memória, somem quando o Coucou fecha",
+   "ru": "Только в памяти, исчезают при выходе из Coucou",
+   "id": "Hanya di memori, hilang saat Coucou ditutup",
+   "de": "Nur im Arbeitsspeicher, weg, wenn Coucou beendet wird",
+   "tr": "Yalnızca bellekte, Coucou kapanınca silinir",
+   "ko": "메모리에만 있고 Coucou를 끄면 사라져요",
+   "ja": "メモリ上だけ。Coucou を終了すると消えます"
+  },
   "In the Cloud": {
-   "zh-Hans": "在云端",
-   "hi": "क्लाउड में",
+   "zh-Hans": "在 Cloud",
+   "hi": "Cloud में",
    "es": "En la nube",
-   "ar": "في السحابة",
+   "ar": "في Cloud",
    "fr": "Dans le Cloud",
-   "bn": "ক্লাউডে",
+   "bn": "Cloud-এ",
    "pt-BR": "Na nuvem",
-   "ru": "В облаке",
+   "ru": "В Cloud",
    "id": "Di Cloud",
    "de": "In der Cloud",
-   "tr": "Bulutta",
-   "ko": "클라우드에서",
-   "ja": "クラウドで実行"
+   "tr": "Cloud'da",
+   "ko": "Cloud에서",
+   "ja": "Cloud で"
   },
   "In the room": {
    "zh-Hans": "房间设置",
@@ -7727,6 +8342,36 @@
    "ko": "“{0}” 라벨이 붙은 이슈",
    "ja": "ラベル「{0}」のissue"
   },
+  "It checks your addresses every 15 minutes, without AI.": {
+   "zh-Hans": "每 15 分钟检查你的地址，不用 AI。",
+   "hi": "यह हर 15 मिनट में आपके पते जाँचता है, बिना AI के।",
+   "es": "Revisa tus direcciones cada 15 minutos, sin IA.",
+   "ar": "يتحقق من عناوينك كل 15 دقيقة، دون ذكاء اصطناعي.",
+   "fr": "Il vérifie tes adresses toutes les 15 minutes, sans IA.",
+   "bn": "এটি প্রতি ১৫ মিনিটে আপনার ঠিকানা দেখে, AI ছাড়া।",
+   "pt-BR": "Verifica seus endereços a cada 15 minutos, sem IA.",
+   "ru": "Проверяет твои адреса каждые 15 минут, без ИИ.",
+   "id": "Dia memeriksa alamatmu setiap 15 menit, tanpa AI.",
+   "de": "Er prüft deine Adressen alle 15 Minuten, ohne KI.",
+   "tr": "Adreslerini 15 dakikada bir, yapay zekâ olmadan kontrol eder.",
+   "ko": "AI 없이 15분마다 주소를 확인해요.",
+   "ja": "AI を使わず、15分ごとにアドレスを確認します。"
+  },
+  "It drafts the reply in Mail; you read it and send it.": {
+   "zh-Hans": "它在 Mail 里起草，你读完后发送。",
+   "hi": "यह Mail में ड्राफ्ट बनाता है; आप पढ़कर भेजते हैं।",
+   "es": "Prepara el borrador en Mail; tú lo lees y lo envías.",
+   "ar": "يحضّر المسودة في Mail؛ تقرأها وترسلها أنت.",
+   "fr": "Il prépare le brouillon dans Mail ; tu le relis et tu l'envoies.",
+   "bn": "এটি Mail-এ খসড়া তৈরি করে; আপনি পড়ে পাঠান।",
+   "pt-BR": "Ele prepara o rascunho no Mail; você lê e envia.",
+   "ru": "Он готовит черновик в Mail, а ты читаешь и отправляешь.",
+   "id": "Dia menyiapkan draf di Mail; kamu membaca dan mengirimnya.",
+   "de": "Er entwirft die Antwort in Mail; du liest sie und sendest sie.",
+   "tr": "Taslağı Mail'de hazırlar; sen okuyup gönderirsin.",
+   "ko": "Mail에 초안을 만들어요. 읽고 보내는 건 당신이에요.",
+   "ja": "Mail に下書きを作ります。読んで送るのはあなたです。"
+  },
   "It listens only while Mail is open, to mails that arrive after you turn it on. It writes a draft; you open it in Mail and send it yourself.": {
    "zh-Hans": "只在 Mail 打开时监听开启后到达的邮件。它只写草稿；由你在 Mail 中打开并发送。",
    "hi": "यह सिर्फ़ Mail खुला रहने पर, चालू करने के बाद आए मेल सुनता है। यह ड्राफ़्ट लिखता है; आप Mail में खोलकर खुद भेजते हैं।",
@@ -7757,6 +8402,21 @@
    "ko": "초안 PR을 열고, 리뷰를 댓글로 게시하고, 이슈에 스스로 답한 뒤 알려 줘요. 병합, main 푸시, 승인은 절대 하지 않아요.",
    "ja": "ドラフトPRの作成、コメントとしてのレビュー投稿、issueへの返信を自分で行い、あとで知らせます。マージ、mainへのプッシュ、承認は決してしません。"
   },
+  "It opens its PR or posts its review without waiting for you. Never a merge, never a push to main.": {
+   "zh-Hans": "它会直接开 PR 或发布审查，不等你。绝不合并，绝不推送到 main。",
+   "hi": "यह आपका इंतज़ार किए बिना PR खोलता है या review पोस्ट करता है। कभी merge नहीं, कभी main पर push नहीं।",
+   "es": "Abre su PR o publica su revisión sin esperarte. Nunca un merge, nunca un push a main.",
+   "ar": "يفتح طلب الدمج أو ينشر المراجعة دون انتظارك. لا دمج أبدًا ولا دفع إلى main.",
+   "fr": "Il ouvre sa PR ou poste sa review sans t'attendre. Jamais de merge, jamais de push sur main.",
+   "bn": "আপনার অপেক্ষা না করেই PR খোলে বা review পোস্ট করে। কখনো merge নয়, কখনো main-এ push নয়।",
+   "pt-BR": "Abre o PR ou publica a revisão sem esperar você. Nunca um merge, nunca um push na main.",
+   "ru": "Открывает PR или публикует ревью, не дожидаясь тебя. Никаких merge и push в main.",
+   "id": "Dia membuka PR atau memposting review tanpa menunggumu. Tidak pernah merge, tidak pernah push ke main.",
+   "de": "Er öffnet seinen PR oder postet sein Review, ohne auf dich zu warten. Nie ein Merge, nie ein Push auf main.",
+   "tr": "PR'ını açar ya da incelemesini seni beklemeden paylaşır. Asla merge yapmaz, asla main'e push etmez.",
+   "ko": "기다리지 않고 PR을 열거나 리뷰를 올려요. merge나 main 푸시는 절대 하지 않아요.",
+   "ja": "あなたを待たずに PR を開いたりレビューを投稿したりします。マージや main への push は絶対にしません。"
+  },
   "It prepares its work (a draft PR, a review, a reply) and waits for your click to post it.": {
    "zh-Hans": "它准备好工作（草稿 PR、评审、回复），等你点击后再发布。",
    "hi": "यह अपना काम तैयार करता है (ड्राफ़्ट PR, रिव्यू, जवाब) और पोस्ट करने के लिए आपके क्लिक का इंतज़ार करता है।",
@@ -7771,6 +8431,51 @@
    "tr": "İşini hazırlar (taslak PR, review, yanıt) ve paylaşmak için tıklamanı bekler.",
    "ko": "작업(초안 PR, 리뷰, 답변)을 준비하고 게시는 내 클릭을 기다려요.",
    "ja": "作業(ドラフトPR、レビュー、返信)を用意し、投稿はあなたのクリックを待ちます。"
+  },
+  "It reads the code in a copy and writes a report, a review or an issue reply. Posting waits for your click.": {
+   "zh-Hans": "它在副本中阅读代码，写报告、审查或 issue 回复。发布要等你点击。",
+   "hi": "यह कॉपी में कोड पढ़कर रिपोर्ट, review या issue का जवाब लिखता है। पोस्ट करना आपके क्लिक का इंतज़ार करता है।",
+   "es": "Lee el código en una copia y escribe un informe, una revisión o una respuesta a un issue. Publicar espera tu clic.",
+   "ar": "يقرأ الكود في نسخة ويكتب تقريرًا أو مراجعة أو ردًا على issue. النشر ينتظر نقرتك.",
+   "fr": "Il lit le code dans une copie et écrit un rapport, une review ou une réponse d'issue. La publication attend ton clic.",
+   "bn": "এটি একটি কপিতে কোড পড়ে রিপোর্ট, review বা issue-এর উত্তর লেখে। পোস্ট করা আপনার ক্লিকের অপেক্ষায় থাকে।",
+   "pt-BR": "Lê o código numa cópia e escreve um relatório, uma revisão ou uma resposta de issue. Publicar espera seu clique.",
+   "ru": "Читает код в копии и пишет отчёт, ревью или ответ на issue. Публикация ждёт твоего клика.",
+   "id": "Dia membaca kode di salinan dan menulis laporan, review, atau balasan issue. Posting menunggu klikmu.",
+   "de": "Er liest den Code in einer Kopie und schreibt einen Bericht, ein Review oder eine Issue-Antwort. Das Posten wartet auf deinen Klick.",
+   "tr": "Kodu bir kopyada okur ve rapor, inceleme ya da issue yanıtı yazar. Paylaşmak senin tıklamanı bekler.",
+   "ko": "복사본에서 코드를 읽고 보고서, 리뷰, 이슈 답변을 써요. 게시는 클릭을 기다려요.",
+   "ja": "コピー上でコードを読み、レポート・レビュー・Issue への返信を書きます。投稿はあなたのクリック待ち。"
+  },
+  "It reads your repository in a copy that goes away after. Nothing is changed or posted.": {
+   "zh-Hans": "它在之后会删除的副本中阅读你的仓库。不会修改或发布任何东西。",
+   "hi": "यह आपकी repository को एक कॉपी में पढ़ता है जो बाद में हट जाती है। कुछ बदलता या पोस्ट नहीं होता।",
+   "es": "Lee tu repositorio en una copia que luego desaparece. No se cambia ni publica nada.",
+   "ar": "يقرأ مستودعك في نسخة تُحذف بعدها. لا يتغير ولا يُنشر شيء.",
+   "fr": "Il lit ton dépôt dans une copie qui disparaît ensuite. Rien n'est modifié ni publié.",
+   "bn": "এটি একটি কপিতে আপনার repository পড়ে, যা পরে মুছে যায়। কিছুই বদলায় বা পোস্ট হয় না।",
+   "pt-BR": "Ele lê seu repositório numa cópia que some depois. Nada é alterado nem publicado.",
+   "ru": "Читает репозиторий в копии, которая потом удаляется. Ничего не меняется и не публикуется.",
+   "id": "Dia membaca repositorimu di salinan yang dihapus setelahnya. Tidak ada yang diubah atau diposting.",
+   "de": "Er liest dein Repository in einer Kopie, die danach verschwindet. Nichts wird geändert oder gepostet.",
+   "tr": "Deponu sonradan silinen bir kopyada okur. Hiçbir şey değiştirilmez ya da paylaşılmaz.",
+   "ko": "나중에 사라지는 복사본에서 저장소를 읽어요. 아무것도 바뀌거나 게시되지 않아요.",
+   "ja": "後で消えるコピー上でリポジトリを読みます。何も変更・投稿されません。"
+  },
+  "It sleeps until you click Run on its card.": {
+   "zh-Hans": "它会一直睡，直到你在它的卡片上点击运行。",
+   "hi": "जब तक आप इसके कार्ड पर Run नहीं दबाते, यह सोता रहता है।",
+   "es": "Duerme hasta que pulses Ejecutar en su tarjeta.",
+   "ar": "ينام حتى تضغط تشغيل على بطاقته.",
+   "fr": "Il dort jusqu'à ce que tu cliques sur Lancer, sur sa carte.",
+   "bn": "এর কার্ডে Run চাপা পর্যন্ত এটি ঘুমিয়ে থাকে।",
+   "pt-BR": "Ele dorme até você clicar em Executar no cartão dele.",
+   "ru": "Он спит, пока ты не нажмёшь «Запустить» на его карточке.",
+   "id": "Dia tidur sampai kamu klik Jalankan di kartunya.",
+   "de": "Er schläft, bis du auf seiner Karte auf Starten klickst.",
+   "tr": "Kartındaki Çalıştır'a tıklayana kadar uyur.",
+   "ko": "카드에서 실행을 누를 때까지 잠들어 있어요.",
+   "ja": "カードの「実行」を押すまで眠っています。"
   },
   "It stops running. Its file stays in .state/mochis-trash, its results in Results.": {
    "zh-Hans": "它将不再运行。文件保留在 .state/mochis-trash，结果保留在“结果”中。",
@@ -7787,6 +8492,36 @@
    "ko": "더 이상 실행되지 않아요. 파일은 .state/mochis-trash에, 결과는 ‘결과’에 남아요.",
    "ja": "今後は実行されません。ファイルは .state/mochis-trash に、結果は「結果」に残ります。"
   },
+  "It waits for your click.": {
+   "zh-Hans": "它等你点击。",
+   "hi": "यह आपके क्लिक का इंतज़ार करता है।",
+   "es": "Espera tu clic.",
+   "ar": "ينتظر نقرتك.",
+   "fr": "Il attend ton clic.",
+   "bn": "এটি আপনার ক্লিকের অপেক্ষা করে।",
+   "pt-BR": "Ele aguarda seu clique.",
+   "ru": "Он ждёт твоего клика.",
+   "id": "Dia menunggu klikmu.",
+   "de": "Er wartet auf deinen Klick.",
+   "tr": "Tıklamanı bekler.",
+   "ko": "클릭을 기다려요.",
+   "ja": "クリックを待ちます。"
+  },
+  "It wakes at its time.": {
+   "zh-Hans": "到点就醒。",
+   "hi": "यह अपने समय पर जागता है।",
+   "es": "Despierta a su hora.",
+   "ar": "يستيقظ في وقته.",
+   "fr": "Il se réveille à son heure.",
+   "bn": "এটি নিজের সময়ে জাগে।",
+   "pt-BR": "Acorda no horário dele.",
+   "ru": "Просыпается в своё время.",
+   "id": "Dia bangun pada waktunya.",
+   "de": "Er wacht zu seiner Zeit auf.",
+   "tr": "Zamanı gelince uyanır.",
+   "ko": "정해진 시간에 깨어나요.",
+   "ja": "決まった時間に起きます。"
+  },
   "It will be copied to ~/.claude/skills/{0}. A skill with the same name is backed up first.": {
    "zh-Hans": "它会被复制到 ~/.claude/skills/{0}。同名技能会先备份。",
    "hi": "इसे ~/.claude/skills/{0} में कॉपी किया जाएगा। उसी नाम की स्किल हो तो पहले उसका बैकअप बनेगा।",
@@ -7801,6 +8536,96 @@
    "tr": "~/.claude/skills/{0} konumuna kopyalanacak. Aynı adlı bir skill önce yedeklenir.",
    "ko": "~/.claude/skills/{0}에 복사돼요. 같은 이름의 스킬이 있으면 먼저 백업해요.",
    "ja": "~/.claude/skills/{0} にコピーされます。同じ名前のスキルは先にバックアップされます。"
+  },
+  "It works on its own branch; the PR opens when you click.": {
+   "zh-Hans": "它在自己的分支上工作；你点击后才会开 PR。",
+   "hi": "यह अपनी branch पर काम करता है; PR आपके क्लिक पर खुलता है।",
+   "es": "Trabaja en su propia rama; el PR se abre cuando haces clic.",
+   "ar": "يعمل على فرعه الخاص؛ يُفتح الـ PR عندما تنقر.",
+   "fr": "Il travaille sur sa propre branche ; la PR s'ouvre quand tu cliques.",
+   "bn": "এটি নিজের branch-এ কাজ করে; আপনি ক্লিক করলে PR খোলে।",
+   "pt-BR": "Ele trabalha no próprio branch; o PR abre quando você clica.",
+   "ru": "Работает в своей ветке; PR открывается по твоему клику.",
+   "id": "Dia bekerja di branch sendiri; PR terbuka saat kamu klik.",
+   "de": "Er arbeitet auf seinem eigenen Branch; der PR öffnet sich, wenn du klickst.",
+   "tr": "Kendi dalında çalışır; PR sen tıklayınca açılır.",
+   "ko": "자기 브랜치에서 작업하고, 클릭하면 PR이 열려요.",
+   "ja": "自分のブランチで作業し、クリックすると PR が開きます。"
+  },
+  "It's reading the code: a few minutes…": {
+   "zh-Hans": "正在阅读代码：需要几分钟…",
+   "hi": "कोड पढ़ रहा है: कुछ मिनट…",
+   "es": "Está leyendo el código: unos minutos…",
+   "ar": "يقرأ الكود: بضع دقائق…",
+   "fr": "Il lit le code : quelques minutes…",
+   "bn": "কোড পড়ছে: কয়েক মিনিট…",
+   "pt-BR": "Ele está lendo o código: alguns minutos…",
+   "ru": "Читает код: несколько минут…",
+   "id": "Sedang membaca kode: beberapa menit…",
+   "de": "Er liest den Code: ein paar Minuten …",
+   "tr": "Kodu okuyor: birkaç dakika…",
+   "ko": "코드를 읽는 중: 몇 분 걸려요…",
+   "ja": "コードを読んでいます：数分かかります…"
+  },
+  "It's writing…": {
+   "zh-Hans": "正在写…",
+   "hi": "लिख रहा है…",
+   "es": "Está escribiendo…",
+   "ar": "يكتب…",
+   "fr": "Il écrit…",
+   "bn": "লিখছে…",
+   "pt-BR": "Ele está escrevendo…",
+   "ru": "Пишет…",
+   "id": "Sedang menulis…",
+   "de": "Er schreibt …",
+   "tr": "Yazıyor…",
+   "ko": "쓰는 중…",
+   "ja": "書いています…"
+  },
+  "Its job": {
+   "zh-Hans": "工作",
+   "hi": "इसका काम",
+   "es": "Su trabajo",
+   "ar": "مهمته",
+   "fr": "Son job",
+   "bn": "এর কাজ",
+   "pt-BR": "O trabalho",
+   "ru": "Работа",
+   "id": "Tugasnya",
+   "de": "Sein Job",
+   "tr": "İşi",
+   "ko": "하는 일",
+   "ja": "仕事"
+  },
+  "Its look": {
+   "zh-Hans": "外观",
+   "hi": "इसका रूप",
+   "es": "Su aspecto",
+   "ar": "مظهره",
+   "fr": "Son look",
+   "bn": "এর চেহারা",
+   "pt-BR": "A aparência",
+   "ru": "Внешность",
+   "id": "Tampilannya",
+   "de": "Sein Look",
+   "tr": "Görünüşü",
+   "ko": "모습",
+   "ja": "見た目"
+  },
+  "Its name, its colour, its outfit: it's yours.": {
+   "zh-Hans": "名字、颜色、装扮：它是你的。",
+   "hi": "नाम, रंग, पहनावा: यह आपका है।",
+   "es": "Su nombre, su color, su atuendo: es tuyo.",
+   "ar": "اسمه ولونه وزيّه: إنه لك.",
+   "fr": "Son nom, sa couleur, sa tenue : il est à toi.",
+   "bn": "নাম, রং, পোশাক: এটা আপনার।",
+   "pt-BR": "Nome, cor e roupa: ele é seu.",
+   "ru": "Имя, цвет, наряд — он твой.",
+   "id": "Nama, warna, pakaiannya: dia milikmu.",
+   "de": "Sein Name, seine Farbe, sein Outfit: Er gehört dir.",
+   "tr": "Adı, rengi, kıyafeti: o senin.",
+   "ko": "이름, 색, 옷: 이제 당신의 Mochi예요.",
+   "ja": "名前、色、衣装。あなただけの Mochi です。"
   },
   "Join the founders": {
    "zh-Hans": "加入创始成员",
@@ -7862,6 +8687,21 @@
    "ko": "정크",
    "ja": "迷惑メール"
   },
+  "Keep": {
+   "zh-Hans": "保留",
+   "hi": "रखें",
+   "es": "Guardar",
+   "ar": "احتفظ",
+   "fr": "Garder",
+   "bn": "রাখুন",
+   "pt-BR": "Guardar",
+   "ru": "Сохранить",
+   "id": "Simpan",
+   "de": "Behalten",
+   "tr": "Sakla",
+   "ko": "보관",
+   "ja": "残す"
+  },
   "Keep a history of my coding sessions": {
    "zh-Hans": "保留我的编程会话历史记录",
    "hi": "मेरे कोडिंग सत्रों का इतिहास रखें",
@@ -7891,6 +8731,36 @@
    "tr": "Geçmişi sakla",
    "ko": "기록 보관",
    "ja": "履歴を保存"
+  },
+  "Keep what's copied": {
+   "zh-Hans": "保留当前复制",
+   "hi": "कॉपी किया हुआ रखें",
+   "es": "Guardar lo copiado",
+   "ar": "احتفظ بما نُسخ",
+   "fr": "Garder ce qui est copié",
+   "bn": "কপি করা রাখুন",
+   "pt-BR": "Guardar o copiado",
+   "ru": "Сохранить скопированное",
+   "id": "Simpan yang disalin",
+   "de": "Kopiertes behalten",
+   "tr": "Kopyalananı sakla",
+   "ko": "복사한 글 보관",
+   "ja": "コピー中を残す"
+  },
+  "Kept": {
+   "zh-Hans": "已保留",
+   "hi": "रखी गईं",
+   "es": "Guardadas",
+   "ar": "المحفوظة",
+   "fr": "Gardées",
+   "bn": "রাখা",
+   "pt-BR": "Guardadas",
+   "ru": "Сохранённые",
+   "id": "Disimpan",
+   "de": "Behalten",
+   "tr": "Saklananlar",
+   "ko": "보관함",
+   "ja": "残したもの"
   },
   "Key": {
    "zh-Hans": "按键",
@@ -8042,6 +8912,21 @@
    "ko": "언어",
    "ja": "言語"
   },
+  "Last copies": {
+   "zh-Hans": "最近复制",
+   "hi": "हाल की कॉपी",
+   "es": "Últimas copias",
+   "ar": "آخر النسخ",
+   "fr": "Dernières copies",
+   "bn": "সাম্প্রতিক কপি",
+   "pt-BR": "Últimas cópias",
+   "ru": "Последние копии",
+   "id": "Salinan terakhir",
+   "de": "Letzte Kopien",
+   "tr": "Son kopyalar",
+   "ko": "최근 복사",
+   "ja": "最近のコピー"
+  },
   "Last dictation pasted": {
    "zh-Hans": "已粘贴上一次听写",
    "hi": "पिछला डिक्टेशन चिपकाया गया",
@@ -8071,6 +8956,21 @@
    "tr": "Son sonuç",
    "ko": "마지막 결과",
    "ja": "最新の結果"
+  },
+  "Last run failed": {
+   "zh-Hans": "上次运行失败",
+   "hi": "पिछला रन विफल",
+   "es": "Falló la última ejecución",
+   "ar": "فشل آخر تشغيل",
+   "fr": "Dernier passage en erreur",
+   "bn": "শেষ রান ব্যর্থ",
+   "pt-BR": "A última execução falhou",
+   "ru": "Последний запуск с ошибкой",
+   "id": "Proses terakhir gagal",
+   "de": "Letzter Lauf fehlgeschlagen",
+   "tr": "Son çalışma başarısız",
+   "ko": "마지막 실행 실패",
+   "ja": "前回の実行は失敗"
   },
   "Last run failed: {0}": {
    "zh-Hans": "上次运行失败：{0}",
@@ -8191,6 +9091,21 @@
    "tr": "Sol",
    "ko": "왼쪽",
    "ja": "左"
+  },
+  "Length": {
+   "zh-Hans": "长度",
+   "hi": "लंबाई",
+   "es": "Longitud",
+   "ar": "الطول",
+   "fr": "Longueur",
+   "bn": "দৈর্ঘ্য",
+   "pt-BR": "Tamanho",
+   "ru": "Длина",
+   "id": "Panjang",
+   "de": "Länge",
+   "tr": "Uzunluk",
+   "ko": "길이",
+   "ja": "長さ"
   },
   "Lesson": {
    "zh-Hans": "教训",
@@ -8417,6 +9332,21 @@
    "ko": "연결",
    "ja": "リンク"
   },
+  "List": {
+   "zh-Hans": "列表",
+   "hi": "सूची",
+   "es": "Lista",
+   "ar": "قائمة",
+   "fr": "Liste",
+   "bn": "তালিকা",
+   "pt-BR": "Lista",
+   "ru": "Список",
+   "id": "Daftar",
+   "de": "Liste",
+   "tr": "Liste",
+   "ko": "목록",
+   "ja": "リスト"
+  },
   "Listening on port {0}": {
    "zh-Hans": "正在监听端口 {0}",
    "hi": "पोर्ट {0} पर सुन रहा है",
@@ -8446,6 +9376,21 @@
    "tr": "Dinleniyor…",
    "ko": "귀 기울이는 중…",
    "ja": "聞いています…"
+  },
+  "Listens to GitHub": {
+   "zh-Hans": "监听 GitHub",
+   "hi": "GitHub सुन रहा है",
+   "es": "Escucha GitHub",
+   "ar": "يستمع إلى GitHub",
+   "fr": "À l'écoute de GitHub",
+   "bn": "GitHub শুনছে",
+   "pt-BR": "Ouve o GitHub",
+   "ru": "Слушает GitHub",
+   "id": "Memantau GitHub",
+   "de": "Hört auf GitHub",
+   "tr": "GitHub'ı dinliyor",
+   "ko": "GitHub 대기 중",
+   "ja": "GitHub を監視中"
   },
   "Lists": {
    "zh-Hans": "列出",
@@ -8627,6 +9572,21 @@
    "ko": "로컬 모델",
    "ja": "ローカルモデル"
   },
+  "Log": {
+   "zh-Hans": "日志",
+   "hi": "लॉग",
+   "es": "Bitácora",
+   "ar": "السجل",
+   "fr": "Carnet de bord",
+   "bn": "লগ",
+   "pt-BR": "Diário de bordo",
+   "ru": "Журнал",
+   "id": "Log",
+   "de": "Logbuch",
+   "tr": "Kayıt defteri",
+   "ko": "기록",
+   "ja": "ログ"
+  },
   "Login redirect moved into the middleware": {
    "zh-Hans": "登录重定向移到了中间件",
    "hi": "लॉगिन रीडायरेक्ट मिडलवेयर में ले जाया गया",
@@ -8751,14 +9711,14 @@
    "zh-Hans": "邮件",
    "hi": "मेल",
    "es": "Correo",
-   "ar": "البريد",
+   "ar": "بريد",
    "fr": "Mail",
-   "bn": "মেল",
+   "bn": "মেইল",
    "pt-BR": "E-mail",
    "ru": "Почта",
    "id": "Email",
    "de": "Mail",
-   "tr": "Posta",
+   "tr": "E-posta",
    "ko": "메일",
    "ja": "メール"
   },
@@ -9662,6 +10622,21 @@
    "ko": "Mac이 잠기면 모찌를 iPhone의 Dynamic Island로 이사시키기",
    "ja": "Mac がロックされたら Mochi を iPhone の Dynamic Island に移す"
   },
+  "Move down": {
+   "zh-Hans": "下移",
+   "hi": "नीचे ले जाएँ",
+   "es": "Bajar",
+   "ar": "نقل للأسفل",
+   "fr": "Descendre",
+   "bn": "নিচে সরান",
+   "pt-BR": "Mover para baixo",
+   "ru": "Опустить",
+   "id": "Pindah ke bawah",
+   "de": "Nach unten",
+   "tr": "Aşağı taşı",
+   "ko": "아래로",
+   "ja": "下へ移動"
+  },
   "Move to Junk": {
    "zh-Hans": "移到垃圾邮件",
    "hi": "जंक में भेजें",
@@ -9706,6 +10681,21 @@
    "tr": "{0} klasörüne taşı",
    "ko": "{0}(으)로 이동",
    "ja": "{0} へ移動"
+  },
+  "Move up": {
+   "zh-Hans": "上移",
+   "hi": "ऊपर ले जाएँ",
+   "es": "Subir",
+   "ar": "نقل للأعلى",
+   "fr": "Monter",
+   "bn": "ওপরে সরান",
+   "pt-BR": "Mover para cima",
+   "ru": "Поднять",
+   "id": "Pindah ke atas",
+   "de": "Nach oben",
+   "tr": "Yukarı taşı",
+   "ko": "위로",
+   "ja": "上へ移動"
   },
   "Moved to Junk": {
    "zh-Hans": "已移到垃圾邮件",
@@ -9813,7 +10803,7 @@
    "ja": "マイウォレット"
   },
   "Name": {
-   "zh-Hans": "名字",
+   "zh-Hans": "名称",
    "hi": "नाम",
    "es": "Nombre",
    "ar": "الاسم",
@@ -9947,7 +10937,7 @@
    "ko": "새 Claude Code 세션",
    "ja": "新しい Claude Code セッション"
   },
-  "New Mochi": {
+  "New Mochis": {
    "zh-Hans": "新建 Mochi",
    "hi": "नया Mochi",
    "es": "Nuevo Mochi",
@@ -10031,7 +11021,7 @@
    "bn": "পরবর্তী",
    "pt-BR": "Próximo",
    "ru": "Далее",
-   "id": "Lanjut",
+   "id": "Berikutnya",
    "de": "Weiter",
    "tr": "İleri",
    "ko": "다음",
@@ -10097,6 +11087,21 @@
    "ko": "다음 곡",
    "ja": "次の曲"
   },
+  "Next wake": {
+   "zh-Hans": "下次唤醒",
+   "hi": "अगली बार जागेगा",
+   "es": "Próximo despertar",
+   "ar": "الاستيقاظ التالي",
+   "fr": "Prochain réveil",
+   "bn": "পরের জাগরণ",
+   "pt-BR": "Próximo despertar",
+   "ru": "Следующий подъём",
+   "id": "Bangun berikutnya",
+   "de": "Nächstes Wecken",
+   "tr": "Sonraki uyanış",
+   "ko": "다음 깨어남",
+   "ja": "次の起床"
+  },
   "Nice to meet you, {0}!": {
    "zh-Hans": "很高兴认识你，{0}！",
    "hi": "मिलकर खुशी हुई, {0}!",
@@ -10156,6 +11161,36 @@
    "tr": "Bulutta henüz Anthropic anahtarı yok",
    "ko": "클라우드에 아직 Anthropic 키가 없어요",
    "ja": "クラウドにはまだ Anthropic キーがありません"
+  },
+  "No Mochi is on today.": {
+   "zh-Hans": "今天没有开启的 Mochi。",
+   "hi": "आज कोई Mochi चालू नहीं है।",
+   "es": "Hoy no hay ningún Mochi activo.",
+   "ar": "لا يوجد Mochi يعمل اليوم.",
+   "fr": "Aucun Mochi n'est allumé aujourd'hui.",
+   "bn": "আজ কোনো Mochi চালু নেই।",
+   "pt-BR": "Nenhum Mochi está ligado hoje.",
+   "ru": "Сегодня ни один Mochi не включён.",
+   "id": "Tidak ada Mochi yang aktif hari ini.",
+   "de": "Heute ist kein Mochi an.",
+   "tr": "Bugün açık Mochi yok.",
+   "ko": "오늘 켜진 Mochi가 없어요.",
+   "ja": "今日はオンの Mochi がありません。"
+  },
+  "No Mochi matches.": {
+   "zh-Hans": "没有匹配的 Mochi。",
+   "hi": "कोई Mochi मेल नहीं खाता।",
+   "es": "Ningún Mochi coincide.",
+   "ar": "لا يوجد Mochi مطابق.",
+   "fr": "Aucun Mochi ne correspond.",
+   "bn": "কোনো Mochi মেলেনি।",
+   "pt-BR": "Nenhum Mochi corresponde.",
+   "ru": "Нет подходящих Mochi.",
+   "id": "Tidak ada Mochi yang cocok.",
+   "de": "Kein Mochi passt.",
+   "tr": "Eşleşen Mochi yok.",
+   "ko": "일치하는 Mochi가 없어요.",
+   "ja": "一致する Mochi はありません。"
   },
   "No Mochi yet.": {
    "zh-Hans": "还没有 Mochi。",
@@ -10517,6 +11552,21 @@
    "ko": "아직 반복되는 작업을 찾지 못했어요.",
    "ja": "繰り返しの作業はまだ見つかっていません。"
   },
+  "No repository chosen": {
+   "zh-Hans": "未选择仓库",
+   "hi": "कोई repository नहीं चुनी",
+   "es": "Ningún repositorio elegido",
+   "ar": "لم يُختر مستودع",
+   "fr": "Aucun dépôt choisi",
+   "bn": "কোনো repository বাছা হয়নি",
+   "pt-BR": "Nenhum repositório escolhido",
+   "ru": "Репозиторий не выбран",
+   "id": "Belum ada repositori dipilih",
+   "de": "Kein Repository gewählt",
+   "tr": "Depo seçilmedi",
+   "ko": "선택한 저장소 없음",
+   "ja": "リポジトリ未選択"
+  },
   "No results": {
    "zh-Hans": "无结果",
    "hi": "कोई परिणाम नहीं",
@@ -10741,6 +11791,21 @@
    "tr": "Yok",
    "ko": "없음",
    "ja": "なし"
+  },
+  "Normal": {
+   "zh-Hans": "正常",
+   "hi": "सामान्य",
+   "es": "Normal",
+   "ar": "عادي",
+   "fr": "Normal",
+   "bn": "সাধারণ",
+   "pt-BR": "Normal",
+   "ru": "Обычно",
+   "id": "Normal",
+   "de": "Normal",
+   "tr": "Normal",
+   "ko": "보통",
+   "ja": "普通"
   },
   "Not active": {
    "zh-Hans": "未激活",
@@ -11087,6 +12152,21 @@
    "ko": "아직 아무것도 없어요.",
    "ja": "まだ何もありません。"
   },
+  "Nothing kept yet. Copy a text anywhere, then click Keep below, or Keep what's copied above.": {
+   "zh-Hans": "还没有保留任何内容。在任何地方复制文字，然后点下方的保留，或上方的保留当前复制。",
+   "hi": "अभी कुछ नहीं रखा गया। कहीं भी टेक्स्ट कॉपी करें, फिर नीचे रखें या ऊपर कॉपी किया हुआ रखें दबाएँ।",
+   "es": "Nada guardado aún. Copia un texto donde sea y pulsa Guardar abajo, o Guardar lo copiado arriba.",
+   "ar": "لا شيء محفوظ بعد. انسخ نصًا من أي مكان، ثم اضغط احتفظ بالأسفل أو احتفظ بما نُسخ بالأعلى.",
+   "fr": "Rien de gardé pour l'instant. Copie un texte n'importe où, puis clique sur Garder en dessous, ou sur Garder ce qui est copié en haut.",
+   "bn": "এখনো কিছু রাখা হয়নি। যেকোনো জায়গায় টেক্সট কপি করুন, তারপর নিচে রাখুন বা ওপরে কপি করা রাখুন চাপুন।",
+   "pt-BR": "Nada guardado ainda. Copie um texto em qualquer lugar e clique em Guardar abaixo, ou em Guardar o copiado acima.",
+   "ru": "Пока ничего не сохранено. Скопируй текст где угодно и нажми «Сохранить» ниже или «Сохранить скопированное» сверху.",
+   "id": "Belum ada yang disimpan. Salin teks di mana saja, lalu klik Simpan di bawah, atau Simpan yang disalin di atas.",
+   "de": "Noch nichts behalten. Kopiere irgendwo einen Text und klicke unten auf Behalten oder oben auf Kopiertes behalten.",
+   "tr": "Henüz saklanan yok. Herhangi bir yerde bir metin kopyala, sonra aşağıda Sakla'ya ya da yukarıda Kopyalananı sakla'ya tıkla.",
+   "ko": "아직 보관한 게 없어요. 아무 데서나 글을 복사한 뒤 아래 보관 또는 위의 복사한 글 보관을 누르세요.",
+   "ja": "まだ何も残していません。どこかでテキストをコピーして、下の「残す」か上の「コピー中を残す」を押してください。"
+  },
   "Nothing new was turned on, nothing was taken away. See you in the notch.": {
    "zh-Hans": "没有新开启什么，也没有移除什么。刘海里见。",
    "hi": "कुछ नया चालू नहीं हुआ, कुछ हटाया नहीं गया। नॉच में मिलते हैं।",
@@ -11237,6 +12317,36 @@
    "ko": "알겠어요, 그냥 둘게요",
    "ja": "わかりました、そのままにします"
   },
+  "Off": {
+   "zh-Hans": "已关闭",
+   "hi": "बंद",
+   "es": "Apagado",
+   "ar": "متوقف",
+   "fr": "Éteint",
+   "bn": "বন্ধ",
+   "pt-BR": "Desligado",
+   "ru": "Выключен",
+   "id": "Nonaktif",
+   "de": "Aus",
+   "tr": "Kapalı",
+   "ko": "꺼짐",
+   "ja": "オフ"
+  },
+  "Off for now.": {
+   "zh-Hans": "暂时关闭。",
+   "hi": "अभी बंद हैं।",
+   "es": "Apagados por ahora.",
+   "ar": "متوقفة حاليًا.",
+   "fr": "Éteints pour l'instant.",
+   "bn": "আপাতত বন্ধ।",
+   "pt-BR": "Desligados por enquanto.",
+   "ru": "Пока выключены.",
+   "id": "Mati untuk sementara.",
+   "de": "Vorerst aus.",
+   "tr": "Şimdilik kapalı.",
+   "ko": "지금은 꺼져 있어요.",
+   "ja": "今はオフです。"
+  },
   "Off, the room draws nothing and uses no CPU.": {
    "zh-Hans": "关闭时，房间不绘制任何内容，也不占用 CPU。",
    "hi": "बंद होने पर कमरा कुछ नहीं बनाता और CPU इस्तेमाल नहीं करता।",
@@ -11312,6 +12422,66 @@
    "ko": "Ollama 연결이 끊겼어요.",
    "ja": "Ollama を切断しました。"
   },
+  "On": {
+   "zh-Hans": "已开启",
+   "hi": "चालू",
+   "es": "Activos",
+   "ar": "قيد التشغيل",
+   "fr": "Allumés",
+   "bn": "চালু",
+   "pt-BR": "Ligados",
+   "ru": "Включённые",
+   "id": "Aktif",
+   "de": "An",
+   "tr": "Açık",
+   "ko": "켜짐",
+   "ja": "オン"
+  },
+  "On GitHub": {
+   "zh-Hans": "GitHub 事件",
+   "hi": "GitHub पर",
+   "es": "En GitHub",
+   "ar": "على GitHub",
+   "fr": "Sur GitHub",
+   "bn": "GitHub-এ",
+   "pt-BR": "No GitHub",
+   "ru": "По GitHub",
+   "id": "Di GitHub",
+   "de": "Auf GitHub",
+   "tr": "GitHub'da",
+   "ko": "GitHub에서",
+   "ja": "GitHub で"
+  },
+  "On a mail": {
+   "zh-Hans": "收到邮件",
+   "hi": "मेल आने पर",
+   "es": "Con un correo",
+   "ar": "عند وصول بريد",
+   "fr": "Sur un mail",
+   "bn": "মেইল এলে",
+   "pt-BR": "Com um e-mail",
+   "ru": "По письму",
+   "id": "Saat ada email",
+   "de": "Bei einer Mail",
+   "tr": "Bir e-postayla",
+   "ko": "메일이 오면",
+   "ja": "メールで"
+  },
+  "On a schedule": {
+   "zh-Hans": "定时",
+   "hi": "समय पर",
+   "es": "Con horario",
+   "ar": "حسب موعد",
+   "fr": "Sur horaire",
+   "bn": "সময়মতো",
+   "pt-BR": "Com horário",
+   "ru": "По расписанию",
+   "id": "Terjadwal",
+   "de": "Nach Zeitplan",
+   "tr": "Zamanlı",
+   "ko": "정해진 시간",
+   "ja": "時間で"
+  },
   "On demand": {
    "zh-Hans": "按需",
    "hi": "माँगने पर",
@@ -11386,6 +12556,36 @@
    "tr": "Mac'te",
    "ko": "Mac에서",
    "ja": "Mac で実行"
+  },
+  "On the team": {
+   "zh-Hans": "已在团队中",
+   "hi": "टीम में",
+   "es": "En el equipo",
+   "ar": "في الفريق",
+   "fr": "Dans l'équipe",
+   "bn": "দলে",
+   "pt-BR": "Na equipe",
+   "ru": "В команде",
+   "id": "Di tim",
+   "de": "Im Team",
+   "tr": "Ekipte",
+   "ko": "팀에 있음",
+   "ja": "チームに参加中"
+  },
+  "On this Mac": {
+   "zh-Hans": "在这台 Mac",
+   "hi": "इस Mac पर",
+   "es": "En este Mac",
+   "ar": "على هذا الـ Mac",
+   "fr": "Sur ce Mac",
+   "bn": "এই Mac-এ",
+   "pt-BR": "Neste Mac",
+   "ru": "На этом Mac",
+   "id": "Di Mac ini",
+   "de": "Auf diesem Mac",
+   "tr": "Bu Mac'te",
+   "ko": "이 Mac에서",
+   "ja": "この Mac で"
   },
   "On to Stripe! If GitHub asks first, type the code shown here.": {
    "zh-Hans": "前往 Stripe！如果 GitHub 先要求，请输入这里显示的代码。",
@@ -12514,18 +13714,18 @@
   },
   "Paused": {
    "zh-Hans": "已暂停",
-   "hi": "रुका हुआ",
+   "hi": "रुके हुए",
    "es": "En pausa",
-   "ar": "متوقف مؤقتاً",
+   "ar": "متوقفة مؤقتًا",
    "fr": "En pause",
-   "bn": "বিরতি",
-   "pt-BR": "Em pausa",
-   "ru": "Пауза",
+   "bn": "বিরতিতে",
+   "pt-BR": "Pausados",
+   "ru": "На паузе",
    "id": "Dijeda",
    "de": "Pausiert",
    "tr": "Duraklatıldı",
-   "ko": "일시 정지됨",
-   "ja": "一時停止中"
+   "ko": "일시 정지",
+   "ja": "一時停止"
   },
   "Paused: {0}": {
    "zh-Hans": "已暂停：{0}",
@@ -12752,6 +13952,21 @@
    "ko": "개인 액세스 토큰",
    "ja": "パーソナルアクセストークン"
   },
+  "Personality": {
+   "zh-Hans": "个性",
+   "hi": "व्यक्तित्व",
+   "es": "Personalidad",
+   "ar": "الشخصية",
+   "fr": "Personnalité",
+   "bn": "ব্যক্তিত্ব",
+   "pt-BR": "Personalidade",
+   "ru": "Характер",
+   "id": "Kepribadian",
+   "de": "Persönlichkeit",
+   "tr": "Kişilik",
+   "ko": "성격",
+   "ja": "性格"
+  },
   "Pick the repositories where Cloud Mochis may work.": {
    "zh-Hans": "选择云端 Mochi 可以工作的仓库。",
    "hi": "वे रिपॉज़िटरी चुनें जहाँ क्लाउड Mochis काम कर सकते हैं।",
@@ -12812,6 +14027,36 @@
    "ko": "노치 고정/고정 해제",
    "ja": "ノッチをピン留め／解除"
   },
+  "Pin to the top": {
+   "zh-Hans": "置顶",
+   "hi": "ऊपर पिन करें",
+   "es": "Fijar arriba",
+   "ar": "تثبيت في الأعلى",
+   "fr": "Épingler en haut",
+   "bn": "ওপরে পিন করুন",
+   "pt-BR": "Fixar no topo",
+   "ru": "Закрепить сверху",
+   "id": "Sematkan di atas",
+   "de": "Oben anheften",
+   "tr": "En üste sabitle",
+   "ko": "맨 위에 고정",
+   "ja": "上部に固定"
+  },
+  "Pinned": {
+   "zh-Hans": "已置顶",
+   "hi": "पिन किए गए",
+   "es": "Fijados",
+   "ar": "المثبّتة",
+   "fr": "Épinglés",
+   "bn": "পিন করা",
+   "pt-BR": "Fixados",
+   "ru": "Закреплённые",
+   "id": "Disematkan",
+   "de": "Angeheftet",
+   "tr": "Sabitlenenler",
+   "ko": "고정됨",
+   "ja": "固定済み"
+  },
   "Pitch": {
    "zh-Hans": "音调",
    "hi": "आवाज़ की पिच",
@@ -12826,6 +14071,21 @@
    "tr": "Ses perdesi",
    "ko": "음높이",
    "ja": "ピッチ"
+  },
+  "Plain": {
+   "zh-Hans": "中性",
+   "hi": "सामान्य",
+   "es": "Neutro",
+   "ar": "محايد",
+   "fr": "Neutre",
+   "bn": "সাধারণ",
+   "pt-BR": "Neutro",
+   "ru": "Нейтральный",
+   "id": "Netral",
+   "de": "Neutral",
+   "tr": "Nötr",
+   "ko": "보통",
+   "ja": "普通"
   },
   "Plan usage": {
    "zh-Hans": "计划用量",
@@ -13337,6 +14597,21 @@
    "ko": "Qwen 키 저장 완료!",
    "ja": "Qwen のキーを保存しました。"
   },
+  "Ran": {
+   "zh-Hans": "已运行",
+   "hi": "चला",
+   "es": "Ejecutado",
+   "ar": "تم تشغيله",
+   "fr": "Passé",
+   "bn": "চলেছে",
+   "pt-BR": "Executado",
+   "ru": "Запускался",
+   "id": "Berjalan",
+   "de": "Gelaufen",
+   "tr": "Çalıştı",
+   "ko": "실행됨",
+   "ja": "実行済み"
+  },
   "Read": {
    "zh-Hans": "阅读",
    "hi": "पढ़ें",
@@ -13351,6 +14626,21 @@
    "tr": "Oku",
    "ko": "읽기",
    "ja": "読む"
+  },
+  "Read a repository": {
+   "zh-Hans": "阅读仓库",
+   "hi": "repository पढ़े",
+   "es": "Leer un repositorio",
+   "ar": "قراءة مستودع",
+   "fr": "Lire un dépôt",
+   "bn": "repository পড়বে",
+   "pt-BR": "Ler um repositório",
+   "ru": "Читать репозиторий",
+   "id": "Membaca repositori",
+   "de": "Ein Repository lesen",
+   "tr": "Bir depoyu oku",
+   "ko": "저장소 읽기",
+   "ja": "リポジトリを読む"
   },
   "Read again": {
    "zh-Hans": "重新读取",
@@ -13486,6 +14776,21 @@
    "tr": "Hazır Mochi'ler",
    "ko": "바로 쓰는 Mochi",
    "ja": "すぐ使えるMochi"
+  },
+  "Ready: check its instructions, then the next steps.": {
+   "zh-Hans": "好了：检查它的指令，然后进行后续步骤。",
+   "hi": "तैयार: इसके निर्देश देखें, फिर अगले चरण।",
+   "es": "Listo: revisa sus instrucciones y luego los siguientes pasos.",
+   "ar": "جاهز: راجع تعليماته، ثم الخطوات التالية.",
+   "fr": "C'est prêt : relis ses consignes, puis les étapes suivantes.",
+   "bn": "প্রস্তুত: এর নির্দেশনা দেখে নিন, তারপর পরের ধাপগুলো।",
+   "pt-BR": "Pronto: revise as instruções e depois os próximos passos.",
+   "ru": "Готово: проверь инструкции, затем следующие шаги.",
+   "id": "Siap: periksa instruksinya, lalu langkah berikutnya.",
+   "de": "Fertig: Prüfe seine Anweisungen, dann die nächsten Schritte.",
+   "tr": "Hazır: talimatlarını kontrol et, sonra sonraki adımlara geç.",
+   "ko": "준비됐어요. 지시를 확인한 뒤 다음 단계로 가세요.",
+   "ja": "できました。指示を確認して、次のステップへ。"
   },
   "Recent": {
    "zh-Hans": "最近",
@@ -13847,6 +15152,21 @@
    "ko": "한 곡 반복",
    "ja": "1 曲リピート"
   },
+  "Replace": {
+   "zh-Hans": "替换",
+   "hi": "बदलें",
+   "es": "Reemplazar",
+   "ar": "استبدال",
+   "fr": "Remplacer",
+   "bn": "বদলান",
+   "pt-BR": "Substituir",
+   "ru": "Заменить",
+   "id": "Ganti",
+   "de": "Ersetzen",
+   "tr": "Değiştir",
+   "ko": "바꾸기",
+   "ja": "置き換える"
+  },
   "Replacements": {
    "zh-Hans": "替换",
    "hi": "बदलाव",
@@ -14192,6 +15512,21 @@
    "ko": "다시 시도",
    "ja": "再試行"
   },
+  "Review every new PR and list the risks": {
+   "zh-Hans": "审查每个新 PR 并列出风险",
+   "hi": "हर नया PR देखो और जोखिम लिखो",
+   "es": "Revisa cada PR nuevo y enumera los riesgos",
+   "ar": "راجع كل PR جديد واذكر المخاطر",
+   "fr": "Relis chaque nouvelle PR et liste les risques",
+   "bn": "প্রতিটি নতুন PR দেখে ঝুঁকিগুলো লেখো",
+   "pt-BR": "Revise cada novo PR e liste os riscos",
+   "ru": "Проверяй каждый новый PR и перечисляй риски",
+   "id": "Tinjau setiap PR baru dan daftar risikonya",
+   "de": "Prüfe jeden neuen PR und liste die Risiken auf",
+   "tr": "Her yeni PR'ı incele ve riskleri listele",
+   "ko": "새 PR마다 리뷰하고 위험 요소를 정리해 줘",
+   "ja": "新しいPRをすべてレビューしてリスクを挙げて"
+  },
   "Review ready for PR #{0}": {
    "zh-Hans": "PR #{0} 的审查已就绪",
    "hi": "PR #{0} के लिए रिव्यू तैयार",
@@ -14357,6 +15692,21 @@
    "ko": "brain index 실행하세요.",
    "ja": "brain index を実行してください。"
   },
+  "Run it once now: nothing is saved or posted": {
+   "zh-Hans": "现在运行一次：不保存也不发布任何内容",
+   "hi": "अभी एक बार चलाएँ: कुछ सेव या पोस्ट नहीं होगा",
+   "es": "Ejecutarlo una vez ahora: nada se guarda ni se publica",
+   "ar": "شغّله مرة الآن: لا يُحفظ ولا يُنشر شيء",
+   "fr": "Le lancer une fois maintenant : rien n'est enregistré ni publié",
+   "bn": "এখন একবার চালান: কিছুই সেভ বা পোস্ট হবে না",
+   "pt-BR": "Executar uma vez agora: nada é salvo nem publicado",
+   "ru": "Запустить один раз: ничего не сохраняется и не публикуется",
+   "id": "Jalankan sekali sekarang: tidak ada yang disimpan atau diposting",
+   "de": "Jetzt einmal ausführen: Nichts wird gespeichert oder gepostet",
+   "tr": "Şimdi bir kez çalıştır: hiçbir şey kaydedilmez ya da paylaşılmaz",
+   "ko": "지금 한 번 실행: 저장도 게시도 하지 않아요",
+   "ja": "今すぐ1回実行：保存も投稿もされません"
+  },
   "Run now": {
    "zh-Hans": "立即运行",
    "hi": "अभी चलाएँ",
@@ -14461,6 +15811,21 @@
    "tr": "Bugünkü çalışmalar",
    "ko": "오늘 실행",
    "ja": "今日の実行"
+  },
+  "Runs · 30 d": {
+   "zh-Hans": "运行 · 30 天",
+   "hi": "रन · 30 दि",
+   "es": "Ejecuciones · 30 d",
+   "ar": "مرات التشغيل · 30 ي",
+   "fr": "Passages · 30 j",
+   "bn": "রান · ৩০ দি",
+   "pt-BR": "Execuções · 30 d",
+   "ru": "Запуски · 30 д",
+   "id": "Proses · 30 h",
+   "de": "Läufe · 30 T",
+   "tr": "Çalışma · 30 g",
+   "ko": "실행 · 30일",
+   "ja": "実行 · 30日"
   },
   "SESSIONS": {
    "zh-Hans": "会话",
@@ -14688,17 +16053,17 @@
    "ja": "マフラー"
   },
   "Schedule": {
-   "zh-Hans": "日程",
+   "zh-Hans": "定时",
    "hi": "शेड्यूल",
    "es": "Horario",
-   "ar": "الجدول",
-   "fr": "Agenda",
+   "ar": "موعد",
+   "fr": "Horaire",
    "bn": "সময়সূচি",
-   "pt-BR": "Agenda",
+   "pt-BR": "Horário",
    "ru": "Расписание",
    "id": "Jadwal",
    "de": "Zeitplan",
-   "tr": "Takvim",
+   "tr": "Zamanlama",
    "ko": "일정",
    "ja": "スケジュール"
   },
@@ -14767,12 +16132,12 @@
    "hi": "खोजें",
    "es": "Buscar",
    "ar": "بحث",
-   "fr": "Rechercher",
-   "bn": "অনুসন্ধান",
-   "pt-BR": "Pesquisar",
+   "fr": "Chercher",
+   "bn": "খুঁজুন",
+   "pt-BR": "Buscar",
    "ru": "Поиск",
    "id": "Cari",
-   "de": "Suche",
+   "de": "Suchen",
    "tr": "Ara",
    "ko": "검색",
    "ja": "検索"
@@ -14851,6 +16216,21 @@
    "tr": "Ayarlarda ara",
    "ko": "설정 검색",
    "ja": "設定を検索"
+  },
+  "Search your copies": {
+   "zh-Hans": "搜索你的复制内容",
+   "hi": "अपनी कॉपी में खोजें",
+   "es": "Buscar en tus copias",
+   "ar": "ابحث في نسخك",
+   "fr": "Chercher dans tes copies",
+   "bn": "আপনার কপিতে খুঁজুন",
+   "pt-BR": "Buscar nas suas cópias",
+   "ru": "Искать в копиях",
+   "id": "Cari di salinanmu",
+   "de": "Kopien durchsuchen",
+   "tr": "Kopyalarında ara",
+   "ko": "복사한 글 검색",
+   "ja": "コピーを検索"
   },
   "Searched by agents": {
    "zh-Hans": "智能体主动查找",
@@ -15392,6 +16772,21 @@
    "ko": "공유…",
    "ja": "共有…"
   },
+  "Short": {
+   "zh-Hans": "简短",
+   "hi": "छोटा",
+   "es": "Corto",
+   "ar": "قصير",
+   "fr": "Court",
+   "bn": "সংক্ষিপ্ত",
+   "pt-BR": "Curto",
+   "ru": "Кратко",
+   "id": "Singkat",
+   "de": "Kurz",
+   "tr": "Kısa",
+   "ko": "짧게",
+   "ja": "短め"
+  },
   "Shortcut": {
    "zh-Hans": "快捷键",
    "hi": "शॉर्टकट",
@@ -15706,21 +17101,6 @@
    "tr": "Geç",
    "ko": "건너뛰기",
    "ja": "スキップ"
-  },
-  "Small agents that work from your memory. For now they read and write; nothing leaves your Mac without your click.": {
-   "zh-Hans": "根据你的记忆工作的小智能体。目前它们只读和写；没有你的点击，什么都不会离开你的 Mac。",
-   "hi": "छोटे एजेंट जो आपकी याददाश्त से काम करते हैं। अभी वे सिर्फ़ पढ़ते और लिखते हैं; आपके क्लिक के बिना कुछ भी Mac से बाहर नहीं जाता।",
-   "es": "Pequeños agentes que trabajan a partir de tu memoria. Por ahora leen y escriben; nada sale de tu Mac sin tu clic.",
-   "ar": "وكلاء صغار يعملون انطلاقًا من ذاكرتك. حاليًا يقرؤون ويكتبون فقط؛ لا يخرج شيء من جهاز Mac دون نقرة منك.",
-   "fr": "De petits agents qui travaillent à partir de ta mémoire. Pour l'instant ils lisent et écrivent ; rien ne quitte ton Mac sans ton clic.",
-   "bn": "ছোট এজেন্ট যারা আপনার স্মৃতি থেকে কাজ করে। আপাতত শুধু পড়ে আর লেখে; আপনার ক্লিক ছাড়া কিছুই Mac থেকে বের হয় না।",
-   "pt-BR": "Pequenos agentes que trabalham a partir da sua memória. Por enquanto só leem e escrevem; nada sai do seu Mac sem o seu clique.",
-   "ru": "Маленькие агенты, которые работают с твоей памятью. Пока они только читают и пишут; без твоего клика ничего не покидает Mac.",
-   "id": "Agen kecil yang bekerja dari ingatanmu. Untuk saat ini mereka hanya membaca dan menulis; tidak ada yang keluar dari Mac tanpa klikmu.",
-   "de": "Kleine Agenten, die mit deiner Erinnerung arbeiten. Vorerst lesen und schreiben sie nur; nichts verlässt deinen Mac ohne deinen Klick.",
-   "tr": "Hafızandan çalışan küçük ajanlar. Şimdilik sadece okuyup yazıyorlar; senin tıklaman olmadan hiçbir şey Mac'inden çıkmaz.",
-   "ko": "기억을 바탕으로 일하는 작은 에이전트예요. 지금은 읽고 쓰기만 하고, 클릭 없이는 아무것도 Mac 밖으로 나가지 않아요.",
-   "ja": "あなたの記憶をもとに働く小さなエージェント。今は読んで書くだけで、あなたのクリックなしに Mac の外へは何も出ません。"
   },
   "Snippets": {
    "zh-Hans": "片段",
@@ -16217,6 +17597,21 @@
    "ko": "노치 아래 자막",
    "ja": "ノッチの下に字幕"
   },
+  "Succeeded": {
+   "zh-Hans": "成功",
+   "hi": "सफल",
+   "es": "Con éxito",
+   "ar": "ناجحة",
+   "fr": "Réussis",
+   "bn": "সফল",
+   "pt-BR": "Com sucesso",
+   "ru": "Успешно",
+   "id": "Berhasil",
+   "de": "Erfolgreich",
+   "tr": "Başarılı",
+   "ko": "성공",
+   "ja": "成功"
+  },
   "Success": {
    "zh-Hans": "成功",
    "hi": "सफलता",
@@ -16259,6 +17654,21 @@
    "id": "Ringkasan",
    "de": "Zusammenfassungen",
    "tr": "Özetler",
+   "ko": "요약",
+   "ja": "要約"
+  },
+  "Summarize": {
+   "zh-Hans": "总结",
+   "hi": "सारांश",
+   "es": "Resumir",
+   "ar": "تلخيص",
+   "fr": "Résumer",
+   "bn": "সারাংশ",
+   "pt-BR": "Resumir",
+   "ru": "Кратко",
+   "id": "Ringkas",
+   "de": "Zusammenfassen",
+   "tr": "Özetle",
    "ko": "요약",
    "ja": "要約"
   },
@@ -16441,6 +17851,21 @@
    "tr": "Görevler",
    "ko": "작업",
    "ja": "タスク"
+  },
+  "Tasks you keep asking Claude for. Pick one: Claude writes the Mochi from your conversations (1 to 2 minutes).": {
+   "zh-Hans": "你经常请 Claude 做的任务。选一个：Claude 会根据你的对话写出 Mochi（1 到 2 分钟）。",
+   "hi": "ऐसे काम जो आप Claude से बार-बार माँगते हैं। एक चुनें: Claude आपकी बातचीत से Mochi लिखेगा (1–2 मिनट)।",
+   "es": "Tareas que le pides a Claude a menudo. Elige una: Claude escribe el Mochi a partir de tus conversaciones (1 a 2 minutos).",
+   "ar": "مهام تطلبها من Claude كثيرًا. اختر واحدة: يكتب Claude الـ Mochi من محادثاتك (دقيقة إلى دقيقتين).",
+   "fr": "Des tâches que tu redemandes souvent à Claude. Choisis-en une : Claude écrit le Mochi à partir de tes conversations (1 à 2 minutes).",
+   "bn": "যে কাজগুলো আপনি বারবার Claude-কে বলেন। একটি বাছুন: Claude আপনার কথোপকথন থেকে Mochi লিখবে (১–২ মিনিট)।",
+   "pt-BR": "Tarefas que você pede sempre ao Claude. Escolha uma: o Claude escreve o Mochi a partir das suas conversas (1 a 2 minutos).",
+   "ru": "Задачи, о которых ты часто просишь Claude. Выбери одну — Claude напишет Mochi по твоим разговорам (1–2 минуты).",
+   "id": "Tugas yang sering kamu minta ke Claude. Pilih satu: Claude menulis Mochi dari percakapanmu (1–2 menit).",
+   "de": "Aufgaben, um die du Claude immer wieder bittest. Wähle eine: Claude schreibt den Mochi aus deinen Gesprächen (1 bis 2 Minuten).",
+   "tr": "Claude'dan sık istediğin görevler. Birini seç: Claude, Mochi'yi konuşmalarından yazar (1–2 dakika).",
+   "ko": "Claude에게 자주 부탁하는 일들이에요. 하나를 고르면 Claude가 대화를 바탕으로 Mochi를 써요(1~2분).",
+   "ja": "Claude によく頼むタスクです。選ぶと、会話をもとに Claude が Mochi を書きます（1〜2分）。"
   },
   "Team": {
    "zh-Hans": "团队",
@@ -16696,6 +18121,36 @@
    "tr": "Düzenleme Claude'u kullanır: Claude Code üzerinden Claude planın ya da Claude anahtarın. Birini Ayarlar → Sohbet bölümünden ayarla.",
    "ko": "다듬기에는 Claude가 필요해요. Claude Code로 쓰는 Claude 요금제나 Claude 키 중 하나를 설정 → 채팅에서 설정해 주세요.",
    "ja": "整える機能は Claude を使います。Claude Code 経由の Claude プラン、または Claude のキーです。設定 → チャットでどちらかを設定してください。"
+  },
+  "The clipboard holds no text right now.": {
+   "zh-Hans": "剪贴板里现在没有文字。",
+   "hi": "क्लिपबोर्ड में अभी कोई टेक्स्ट नहीं है।",
+   "es": "El portapapeles no tiene texto ahora mismo.",
+   "ar": "لا تحتوي الحافظة على نص الآن.",
+   "fr": "Le presse-papiers ne contient pas de texte pour l'instant.",
+   "bn": "ক্লিপবোর্ডে এখন কোনো টেক্সট নেই।",
+   "pt-BR": "A área de transferência não tem texto agora.",
+   "ru": "В буфере сейчас нет текста.",
+   "id": "Papan klip tidak berisi teks saat ini.",
+   "de": "Die Zwischenablage enthält gerade keinen Text.",
+   "tr": "Panoda şu an metin yok.",
+   "ko": "지금 클립보드에 텍스트가 없어요.",
+   "ja": "クリップボードに今テキストがありません。"
+  },
+  "The clipboard isn't watched. Turn it on above, or keep what's copied by hand.": {
+   "zh-Hans": "没有监听剪贴板。在上方开启，或手动保留当前复制。",
+   "hi": "क्लिपबोर्ड नहीं देखा जा रहा। ऊपर चालू करें, या कॉपी किया हुआ खुद रखें।",
+   "es": "El portapapeles no se vigila. Actívalo arriba o guarda lo copiado a mano.",
+   "ar": "الحافظة غير مراقَبة. فعّلها بالأعلى، أو احتفظ بما نُسخ يدويًا.",
+   "fr": "Le presse-papiers n'est pas écouté. Active-le en haut, ou garde ce qui est copié à la main.",
+   "bn": "ক্লিপবোর্ড দেখা হচ্ছে না। ওপরে চালু করুন, বা কপি করা নিজে রাখুন।",
+   "pt-BR": "A área de transferência não está sendo observada. Ative acima ou guarde o copiado manualmente.",
+   "ru": "Буфер не отслеживается. Включи сверху или сохраняй скопированное вручную.",
+   "id": "Papan klip tidak dipantau. Aktifkan di atas, atau simpan yang disalin secara manual.",
+   "de": "Die Zwischenablage wird nicht beobachtet. Schalte es oben ein oder behalte Kopiertes von Hand.",
+   "tr": "Pano izlenmiyor. Yukarıdan aç ya da kopyalananı elle sakla.",
+   "ko": "클립보드를 지켜보지 않고 있어요. 위에서 켜거나 직접 보관하세요.",
+   "ja": "クリップボードは監視していません。上でオンにするか、手動で残してください。"
   },
   "The desk: Mochi works there while an agent runs.": {
    "zh-Hans": "书桌：有智能体在运行时，Mochi 就在这里工作。",
@@ -17222,6 +18677,36 @@
    "ko": "Cloud에서 Mochi가 쓰는 AI 비용이라 키를 설정할 필요가 없어요. AI 포함 요금제마다 매월 일정 금액이 들어 있어요.",
    "ja": "Cloud で Mochi が使う AI の代金です。キーの設定は不要。AI 込みのプランには毎月一定額が含まれます。"
   },
+  "They run even when your Mac sleeps.": {
+   "zh-Hans": "即使 Mac 睡眠也在运行。",
+   "hi": "आपका Mac सोते समय भी चलते हैं।",
+   "es": "Funcionan aunque tu Mac duerma.",
+   "ar": "تعمل حتى عندما ينام الـ Mac.",
+   "fr": "Ils tournent même quand ton Mac dort.",
+   "bn": "আপনার Mac ঘুমালেও চলে।",
+   "pt-BR": "Rodam mesmo com o Mac dormindo.",
+   "ru": "Работают, даже когда Mac спит.",
+   "id": "Tetap berjalan saat Mac-mu tidur.",
+   "de": "Sie laufen, auch wenn dein Mac schläft.",
+   "tr": "Mac'in uyurken bile çalışırlar.",
+   "ko": "Mac이 잠들어도 돌아가요.",
+   "ja": "Mac がスリープ中も動きます。"
+  },
+  "They run while your Mac is awake.": {
+   "zh-Hans": "Mac 唤醒时运行。",
+   "hi": "आपका Mac जागा रहने पर चलते हैं।",
+   "es": "Funcionan mientras tu Mac está encendido.",
+   "ar": "تعمل ما دام الـ Mac مستيقظًا.",
+   "fr": "Ils tournent quand ton Mac est allumé.",
+   "bn": "Mac চালু থাকলে চলে।",
+   "pt-BR": "Rodam enquanto o Mac está ligado.",
+   "ru": "Работают, пока Mac не спит.",
+   "id": "Berjalan selama Mac-mu menyala.",
+   "de": "Sie laufen, solange dein Mac wach ist.",
+   "tr": "Mac'in açıkken çalışırlar.",
+   "ko": "Mac이 켜져 있을 때 돌아가요.",
+   "ja": "Mac が起きている間に動きます。"
+  },
   "This Mochi works from what stays on your Mac (your memory, your mails): it runs on your Mac.": {
    "zh-Hans": "这个 Mochi 依靠留在你 Mac 上的内容（你的记忆、你的邮件）工作，所以它在 Mac 上运行。",
    "hi": "यह Mochi आपके Mac पर रहने वाली चीज़ों (आपकी मेमोरी, आपके मेल) से काम करता है: यह आपके Mac पर चलता है।",
@@ -17311,6 +18796,21 @@
    "tr": "Bu hafta",
    "ko": "이번 주",
    "ja": "今週"
+  },
+  "Tiles": {
+   "zh-Hans": "卡片",
+   "hi": "टाइलें",
+   "es": "Mosaico",
+   "ar": "مربعات",
+   "fr": "Tuiles",
+   "bn": "টাইল",
+   "pt-BR": "Blocos",
+   "ru": "Плитки",
+   "id": "Ubin",
+   "de": "Kacheln",
+   "tr": "Kutucuklar",
+   "ko": "타일",
+   "ja": "タイル"
   },
   "Time saved": {
    "zh-Hans": "节省的时间",
@@ -17492,6 +18992,21 @@
    "ko": "Tom: 금요일까지 문구 완성",
    "ja": "Tom：金曜までに文章を仕上げる"
   },
+  "Tone": {
+   "zh-Hans": "语气",
+   "hi": "लहजा",
+   "es": "Tono",
+   "ar": "النبرة",
+   "fr": "Ton",
+   "bn": "সুর",
+   "pt-BR": "Tom",
+   "ru": "Тон",
+   "id": "Nada",
+   "de": "Ton",
+   "tr": "Ton",
+   "ko": "말투",
+   "ja": "トーン"
+  },
   "Too many hits at once.": {
    "zh-Hans": "一次点击太多次了。",
    "hi": "एक बार में बहुत ज़्यादा टैप।",
@@ -17641,6 +19156,21 @@
    "tr": "Şunu aramayı dene",
    "ko": "검색해 보기",
    "ja": "検索してみる"
+  },
+  "Turn it on now": {
+   "zh-Hans": "立即开启",
+   "hi": "अभी चालू करें",
+   "es": "Activarlo ya",
+   "ar": "تشغيله الآن",
+   "fr": "L'allumer tout de suite",
+   "bn": "এখনই চালু করুন",
+   "pt-BR": "Ligar agora",
+   "ru": "Включить сразу",
+   "id": "Aktifkan sekarang",
+   "de": "Gleich einschalten",
+   "tr": "Hemen aç",
+   "ko": "바로 켜기",
+   "ja": "すぐにオン"
   },
   "Turn off": {
    "zh-Hans": "关闭",
@@ -17806,6 +19336,21 @@
    "tr": "Sınırsız ve ücretsiz",
    "ko": "무제한, 게다가 무료!",
    "ja": "無制限・無料"
+  },
+  "Unpin": {
+   "zh-Hans": "取消置顶",
+   "hi": "अनपिन करें",
+   "es": "Desfijar",
+   "ar": "إلغاء التثبيت",
+   "fr": "Désépingler",
+   "bn": "আনপিন করুন",
+   "pt-BR": "Desafixar",
+   "ru": "Открепить",
+   "id": "Lepas sematan",
+   "de": "Lösen",
+   "tr": "Sabitlemeyi kaldır",
+   "ko": "고정 해제",
+   "ja": "固定を解除"
   },
   "Unread": {
    "zh-Hans": "未读",
@@ -18288,19 +19833,19 @@
    "ja": "Claude Code の応答を待っています"
   },
   "Waiting for you": {
-   "zh-Hans": "等待你的回复",
-   "hi": "तुम्हारा इंतज़ार",
-   "es": "Te espera",
+   "zh-Hans": "等你确认",
+   "hi": "आपका इंतज़ार",
+   "es": "Espera tu OK",
    "ar": "بانتظارك",
-   "fr": "T'attend",
-   "bn": "তোমার অপেক্ষায়",
-   "pt-BR": "Esperando você",
+   "fr": "Attend ton OK",
+   "bn": "আপনার অপেক্ষায়",
+   "pt-BR": "Aguarda seu OK",
    "ru": "Ждёт тебя",
    "id": "Menunggumu",
    "de": "Wartet auf dich",
-   "tr": "Seni bekliyor",
-   "ko": "당신을 기다리는 중",
-   "ja": "あなたの返事待ち"
+   "tr": "Onayını bekliyor",
+   "ko": "확인 대기",
+   "ja": "あなた待ち"
   },
   "Waiting for your OK": {
    "zh-Hans": "等待你的确认",
@@ -18332,6 +19877,81 @@
    "ko": "클릭 대기 중",
    "ja": "クリック待ち"
   },
+  "Waits for a mail": {
+   "zh-Hans": "等待邮件",
+   "hi": "मेल का इंतज़ार",
+   "es": "Espera un correo",
+   "ar": "ينتظر بريدًا",
+   "fr": "Attend un mail",
+   "bn": "মেইলের অপেক্ষায়",
+   "pt-BR": "Aguarda um e-mail",
+   "ru": "Ждёт письма",
+   "id": "Menunggu email",
+   "de": "Wartet auf eine Mail",
+   "tr": "Bir e-posta bekliyor",
+   "ko": "메일 대기 중",
+   "ja": "メール待ち"
+  },
+  "Waits for your click": {
+   "zh-Hans": "等待你点击",
+   "hi": "आपके क्लिक का इंतज़ार",
+   "es": "Espera tu clic",
+   "ar": "ينتظر نقرتك",
+   "fr": "Attend ton clic",
+   "bn": "আপনার ক্লিকের অপেক্ষায়",
+   "pt-BR": "Aguarda seu clique",
+   "ru": "Ждёт твоего клика",
+   "id": "Menunggu klikmu",
+   "de": "Wartet auf deinen Klick",
+   "tr": "Tıklamanı bekliyor",
+   "ko": "클릭 대기 중",
+   "ja": "クリック待ち"
+  },
+  "Wakes up": {
+   "zh-Hans": "将唤醒",
+   "hi": "जागेगा",
+   "es": "Despierta",
+   "ar": "يستيقظ",
+   "fr": "Réveil prévu",
+   "bn": "জাগবে",
+   "pt-BR": "Acorda",
+   "ru": "Проснётся",
+   "id": "Bangun",
+   "de": "Weckzeit",
+   "tr": "Uyanır",
+   "ko": "깨어날 시간",
+   "ja": "起床予定"
+  },
+  "Wakes {0}": {
+   "zh-Hans": "唤醒 {0}",
+   "hi": "जागेगा {0}",
+   "es": "Despierta {0}",
+   "ar": "يستيقظ {0}",
+   "fr": "Réveil {0}",
+   "bn": "জাগবে {0}",
+   "pt-BR": "Acorda {0}",
+   "ru": "Подъём {0}",
+   "id": "Bangun {0}",
+   "de": "Weckt {0}",
+   "tr": "Uyanış {0}",
+   "ko": "깨어남 {0}",
+   "ja": "起床 {0}"
+  },
+  "Wanted: {0}": {
+   "zh-Hans": "招聘：{0}",
+   "hi": "चाहिए: {0}",
+   "es": "Se busca: {0}",
+   "ar": "مطلوب: {0}",
+   "fr": "Cherche : {0}",
+   "bn": "খোঁজা হচ্ছে: {0}",
+   "pt-BR": "Procura-se: {0}",
+   "ru": "Требуется: {0}",
+   "id": "Dicari: {0}",
+   "de": "Gesucht: {0}",
+   "tr": "Aranıyor: {0}",
+   "ko": "구함: {0}",
+   "ja": "募集：{0}"
+  },
   "Wants to run {0}": {
    "zh-Hans": "想要运行 {0}",
    "hi": "{0} चलाना चाहता है",
@@ -18361,6 +19981,66 @@
    "tr": "Gardırop",
    "ko": "옷장",
    "ja": "ワードローブ"
+  },
+  "Warm": {
+   "zh-Hans": "温暖",
+   "hi": "गर्मजोशी",
+   "es": "Cálido",
+   "ar": "دافئ",
+   "fr": "Chaleureux",
+   "bn": "উষ্ণ",
+   "pt-BR": "Caloroso",
+   "ru": "Тёплый",
+   "id": "Hangat",
+   "de": "Herzlich",
+   "tr": "Sıcak",
+   "ko": "따뜻하게",
+   "ja": "温かく"
+  },
+  "Watch": {
+   "zh-Hans": "监控",
+   "hi": "निगरानी",
+   "es": "Vigilancia",
+   "ar": "مراقبة",
+   "fr": "Surveillance",
+   "bn": "নজরদারি",
+   "pt-BR": "Vigilância",
+   "ru": "Наблюдение",
+   "id": "Pemantauan",
+   "de": "Überwachung",
+   "tr": "İzleme",
+   "ko": "감시",
+   "ja": "監視"
+  },
+  "Watch the clipboard": {
+   "zh-Hans": "监听剪贴板",
+   "hi": "क्लिपबोर्ड देखें",
+   "es": "Vigilar el portapapeles",
+   "ar": "مراقبة الحافظة",
+   "fr": "Écouter le presse-papiers",
+   "bn": "ক্লিপবোর্ড দেখুন",
+   "pt-BR": "Observar a área de transferência",
+   "ru": "Следить за буфером",
+   "id": "Pantau papan klip",
+   "de": "Zwischenablage beobachten",
+   "tr": "Panoyu izle",
+   "ko": "클립보드 지켜보기",
+   "ja": "クリップボードを監視"
+  },
+  "Watching": {
+   "zh-Hans": "监控",
+   "hi": "निगरानी",
+   "es": "Vigilando",
+   "ar": "مراقبة",
+   "fr": "En surveillance",
+   "bn": "নজরদারি",
+   "pt-BR": "Vigiando",
+   "ru": "Наблюдение",
+   "id": "Mengawasi",
+   "de": "Überwachung",
+   "tr": "İzlemede",
+   "ko": "감시",
+   "ja": "監視"
   },
   "Watching {count} of {total}": {
    "zh-Hans": "监控 {count} / {total}",
@@ -18572,6 +20252,21 @@
    "ko": "이걸로 뭘 해 볼까요?",
    "ja": "これをどうしますか？"
   },
+  "What does it look like?": {
+   "zh-Hans": "它长什么样？",
+   "hi": "यह कैसा दिखता है?",
+   "es": "¿Cómo se ve?",
+   "ar": "كيف يبدو؟",
+   "fr": "À quoi il ressemble ?",
+   "bn": "এটি দেখতে কেমন?",
+   "pt-BR": "Como ele é?",
+   "ru": "Как он выглядит?",
+   "id": "Seperti apa rupanya?",
+   "de": "Wie sieht er aus?",
+   "tr": "Neye benziyor?",
+   "ko": "어떤 모습인가요?",
+   "ja": "どんな見た目？"
+  },
   "What does the Cloud add?": {
    "zh-Hans": "Cloud 多了什么？",
    "hi": "Cloud क्या जोड़ता है?",
@@ -18588,19 +20283,34 @@
    "ja": "Cloud で何が増える？"
   },
   "What it may do": {
-   "zh-Hans": "可以做什么",
+   "zh-Hans": "能做什么",
    "hi": "यह क्या कर सकता है",
    "es": "Qué puede hacer",
    "ar": "ما يمكنه فعله",
    "fr": "Ce qu'il peut faire",
-   "bn": "এটি কী করতে পারে",
-   "pt-BR": "O que ele pode fazer",
+   "bn": "কী করতে পারে",
+   "pt-BR": "O que pode fazer",
    "ru": "Что ему можно",
-   "id": "Apa yang boleh dilakukan",
+   "id": "Yang boleh dilakukan",
    "de": "Was er darf",
    "tr": "Neler yapabilir",
    "ko": "할 수 있는 일",
    "ja": "できること"
+  },
+  "What it would write now, from your memory. Nothing is saved.": {
+   "zh-Hans": "它现在根据你的记忆会写的内容。不会保存任何东西。",
+   "hi": "यह अभी आपकी मेमोरी से क्या लिखेगा। कुछ सेव नहीं होता।",
+   "es": "Lo que escribiría ahora a partir de tu memoria. No se guarda nada.",
+   "ar": "ما كان سيكتبه الآن من ذاكرتك. لا يُحفظ شيء.",
+   "fr": "Ce qu'il écrirait maintenant, à partir de ta mémoire. Rien n'est enregistré.",
+   "bn": "এটি এখন আপনার মেমরি থেকে কী লিখত। কিছুই সেভ হয় না।",
+   "pt-BR": "O que ele escreveria agora a partir da sua memória. Nada é salvo.",
+   "ru": "Что он написал бы сейчас по твоей памяти. Ничего не сохраняется.",
+   "id": "Yang akan dia tulis sekarang dari memorimu. Tidak ada yang disimpan.",
+   "de": "Was er jetzt aus deinem Gedächtnis schreiben würde. Nichts wird gespeichert.",
+   "tr": "Hafızandan şimdi ne yazacağı. Hiçbir şey kaydedilmez.",
+   "ko": "지금 메모리로 쓸 내용이에요. 아무것도 저장되지 않아요.",
+   "ja": "今あなたのメモリーから書く内容です。何も保存されません。"
   },
   "What it writes": {
    "zh-Hans": "它写什么",
@@ -18616,6 +20326,21 @@
    "tr": "Ne yazar",
    "ko": "무엇을 쓸지",
    "ja": "書く内容"
+  },
+  "What may it do?": {
+   "zh-Hans": "它可以做什么？",
+   "hi": "यह क्या कर सकता है?",
+   "es": "¿Qué puede hacer?",
+   "ar": "ما المسموح له فعله؟",
+   "fr": "Qu'est-ce qu'il a le droit de faire ?",
+   "bn": "এটি কী করতে পারবে?",
+   "pt-BR": "O que ele pode fazer?",
+   "ru": "Что ему можно делать?",
+   "id": "Apa yang boleh dia lakukan?",
+   "de": "Was darf er tun?",
+   "tr": "Ne yapabilir?",
+   "ko": "무엇을 해도 되나요?",
+   "ja": "何をしていい？"
   },
   "What should Claude do?": {
    "zh-Hans": "要 Claude 做什么？",
@@ -18677,6 +20402,51 @@
    "ko": "이 Mochi가 기억을 바탕으로 쓸 내용: 구성, 길이, 말투…",
    "ja": "この Mochi が記憶をもとに書くこと：構成、長さ、口調…"
   },
+  "What wakes it up": {
+   "zh-Hans": "什么唤醒它",
+   "hi": "इसे क्या जगाता है",
+   "es": "Qué lo despierta",
+   "ar": "ما يوقظه",
+   "fr": "Ce qui le réveille",
+   "bn": "কী একে জাগায়",
+   "pt-BR": "O que o acorda",
+   "ru": "Что его будит",
+   "id": "Yang membangunkannya",
+   "de": "Was ihn weckt",
+   "tr": "Onu ne uyandırır",
+   "ko": "깨우는 것",
+   "ja": "起こすきっかけ"
+  },
+  "What wakes it up?": {
+   "zh-Hans": "什么唤醒它？",
+   "hi": "इसे क्या जगाता है?",
+   "es": "¿Qué lo despierta?",
+   "ar": "ما الذي يوقظه؟",
+   "fr": "Qu'est-ce qui le réveille ?",
+   "bn": "কী একে জাগায়?",
+   "pt-BR": "O que o acorda?",
+   "ru": "Что его будит?",
+   "id": "Apa yang membangunkannya?",
+   "de": "Was weckt ihn?",
+   "tr": "Onu ne uyandırır?",
+   "ko": "무엇이 깨우나요?",
+   "ja": "何で起こす？"
+  },
+  "What you copy, kept at hand. The last copies stay in memory only; the ones you keep are saved on this Mac.": {
+   "zh-Hans": "你复制的内容随手可用。最近的复制只在内存中；只有你保留的才会存到这台 Mac。",
+   "hi": "आप जो कॉपी करते हैं, हाथ के पास। हाल की कॉपी सिर्फ़ मेमोरी में रहती हैं; जो आप रखते हैं वही इस Mac पर सेव होती हैं।",
+   "es": "Lo que copias, a mano. Las últimas copias quedan solo en memoria; solo las que guardas se guardan en este Mac.",
+   "ar": "ما تنسخه في متناول يدك. تبقى آخر النسخ في الذاكرة فقط؛ وما تحتفظ به وحده يُحفظ على هذا الـ Mac.",
+   "fr": "Ce que tu copies, à garder sous la main. Les dernières copies restent en mémoire vive ; seules celles que tu gardes sont enregistrées sur ce Mac.",
+   "bn": "আপনি যা কপি করেন, হাতের কাছে। সাম্প্রতিক কপি শুধু মেমরিতে থাকে; যেগুলো রাখেন সেগুলোই এই Mac-এ সেভ হয়।",
+   "pt-BR": "O que você copia, à mão. As últimas cópias ficam só na memória; só as que você guarda são salvas neste Mac.",
+   "ru": "То, что ты копируешь, под рукой. Последние копии только в памяти; на этом Mac сохраняются лишь те, что ты оставишь.",
+   "id": "Yang kamu salin, selalu siap. Salinan terakhir hanya di memori; hanya yang kamu simpan yang disimpan di Mac ini.",
+   "de": "Was du kopierst, griffbereit. Die letzten Kopien bleiben nur im Arbeitsspeicher; nur was du behältst, wird auf diesem Mac gespeichert.",
+   "tr": "Kopyaladıkların el altında. Son kopyalar yalnızca bellekte kalır; sadece sakladıkların bu Mac'e kaydedilir.",
+   "ko": "복사한 글을 가까이에. 최근 복사본은 메모리에만 있고, 보관한 것만 이 Mac에 저장돼요.",
+   "ja": "コピーしたものを手元に。最近のコピーはメモリ上だけ。残したものだけがこの Mac に保存されます。"
+  },
   "What you dictated, how fast, and where.": {
    "zh-Hans": "你听写了什么、多快、在哪里。",
    "hi": "आपने क्या बोला, कितनी तेज़ी से, और कहाँ।",
@@ -18706,6 +20476,21 @@
    "tr": "Söylediğin, ör. imzam",
    "ko": "말하는 내용, 예: 내 서명",
    "ja": "言う言葉、例：私の署名"
+  },
+  "What's its job?": {
+   "zh-Hans": "它的工作是什么？",
+   "hi": "इसका काम क्या है?",
+   "es": "¿Cuál es su trabajo?",
+   "ar": "ما مهمته؟",
+   "fr": "Quel est son job ?",
+   "bn": "এর কাজ কী?",
+   "pt-BR": "Qual é o trabalho dele?",
+   "ru": "Какая у него работа?",
+   "id": "Apa tugasnya?",
+   "de": "Was ist sein Job?",
+   "tr": "İşi ne?",
+   "ko": "무슨 일을 하나요?",
+   "ja": "どんな仕事をする？"
   },
   "Whatever you speak, it's pasted in {0}.": {
    "zh-Hans": "无论你说什么语言，都会以{0}粘贴。",
@@ -19262,6 +21047,21 @@
    "ko": "Mac이 잠든 동안에도 작동",
    "ja": "Mac のスリープ中も動く"
   },
+  "Works: {0}": {
+   "zh-Hans": "工作时间：{0}",
+   "hi": "काम: {0}",
+   "es": "Trabaja: {0}",
+   "ar": "يعمل: {0}",
+   "fr": "Travaille : {0}",
+   "bn": "কাজ: {0}",
+   "pt-BR": "Trabalha: {0}",
+   "ru": "Работает: {0}",
+   "id": "Bekerja: {0}",
+   "de": "Arbeitet: {0}",
+   "tr": "Çalışma: {0}",
+   "ko": "근무: {0}",
+   "ja": "勤務：{0}"
+  },
   "Write error: {0}": {
    "zh-Hans": "写入错误：{0}",
    "hi": "लिखने में त्रुटि: {0}",
@@ -19276,6 +21076,36 @@
    "tr": "Yazma hatası: {0}",
    "ko": "쓰기 오류: {0}",
    "ja": "書き込みエラー: {0}"
+  },
+  "Write from your memory": {
+   "zh-Hans": "根据你的记忆写作",
+   "hi": "आपकी मेमोरी से लिखे",
+   "es": "Escribir a partir de tu memoria",
+   "ar": "الكتابة من ذاكرتك",
+   "fr": "Écrire à partir de ta mémoire",
+   "bn": "আপনার মেমরি থেকে লিখবে",
+   "pt-BR": "Escrever a partir da sua memória",
+   "ru": "Писать на основе твоей памяти",
+   "id": "Menulis dari memorimu",
+   "de": "Aus deinem Gedächtnis schreiben",
+   "tr": "Hafızandan yaz",
+   "ko": "내 메모리로 글쓰기",
+   "ja": "あなたのメモリーから書く"
+  },
+  "Write my Mochi": {
+   "zh-Hans": "写出我的 Mochi",
+   "hi": "मेरा Mochi लिखें",
+   "es": "Escribir mi Mochi",
+   "ar": "اكتب Mochi الخاص بي",
+   "fr": "Écrire mon Mochi",
+   "bn": "আমার Mochi লিখুন",
+   "pt-BR": "Escrever meu Mochi",
+   "ru": "Написать моего Mochi",
+   "id": "Tulis Mochi-ku",
+   "de": "Meinen Mochi schreiben",
+   "tr": "Mochi'mi yaz",
+   "ko": "내 Mochi 쓰기",
+   "ja": "Mochi を書く"
   },
   "Write the summary": {
    "zh-Hans": "生成摘要",
@@ -19652,6 +21482,21 @@
    "ko": "Mac의 음성 인식",
    "ja": "Mac の音声認識"
   },
+  "Your Mochi": {
+   "zh-Hans": "你的 Mochi",
+   "hi": "आपका Mochi",
+   "es": "Tu Mochi",
+   "ar": "Mochi الخاص بك",
+   "fr": "Ton Mochi",
+   "bn": "আপনার Mochi",
+   "pt-BR": "Seu Mochi",
+   "ru": "Твой Mochi",
+   "id": "Mochi-mu",
+   "de": "Dein Mochi",
+   "tr": "Mochi'n",
+   "ko": "나의 Mochi",
+   "ja": "あなたの Mochi"
+  },
   "Your Mochis keep working while the Mac sleeps. The AI runs on your own Anthropic key: you pay Anthropic directly.": {
    "zh-Hans": "Mac 休眠时 Mochi 继续工作。AI 使用你自己的 Anthropic 密钥：你直接向 Anthropic 付费。",
    "hi": "Mac सोते समय भी Mochis काम करते रहते हैं। AI आपकी अपनी Anthropic कुंजी पर चलता है: आप सीधे Anthropic को भुगतान करते हैं।",
@@ -19772,6 +21617,21 @@
    "ko": "통화 기록이 여기에 쌓여요. 통화가 시작되면 '통화 녹음'을 눌러 주세요.",
    "ja": "通話がここに表示されます。通話が始まったら「通話を録音」をクリックしてください。"
   },
+  "Your coucou-brain is too old for this: run npm i -g coucou-brain@latest": {
+   "zh-Hans": "你的 coucou-brain 太旧了：运行 npm i -g coucou-brain@latest",
+   "hi": "आपका coucou-brain पुराना है: npm i -g coucou-brain@latest चलाएँ",
+   "es": "Tu coucou-brain es demasiado antiguo: ejecuta npm i -g coucou-brain@latest",
+   "ar": "إصدار coucou-brain قديم: شغّل npm i -g coucou-brain@latest",
+   "fr": "Ton coucou-brain est trop ancien pour ça : lance npm i -g coucou-brain@latest",
+   "bn": "আপনার coucou-brain পুরনো: npm i -g coucou-brain@latest চালান",
+   "pt-BR": "Seu coucou-brain é antigo demais: rode npm i -g coucou-brain@latest",
+   "ru": "Твой coucou-brain слишком старый: выполни npm i -g coucou-brain@latest",
+   "id": "coucou-brain kamu terlalu lama: jalankan npm i -g coucou-brain@latest",
+   "de": "Dein coucou-brain ist dafür zu alt: Führe npm i -g coucou-brain@latest aus",
+   "tr": "coucou-brain sürümün bunun için eski: npm i -g coucou-brain@latest çalıştır",
+   "ko": "coucou-brain이 너무 오래됐어요: npm i -g coucou-brain@latest 를 실행하세요",
+   "ja": "coucou-brain が古すぎます: npm i -g coucou-brain@latest を実行してください"
+  },
   "Your dictations will show here. Hold {0} in any app and speak.": {
    "zh-Hans": "你的听写会显示在这里。在任何 App 中按住 {0} 说话即可。",
    "hi": "आपके डिक्टेशन यहाँ दिखेंगे। किसी भी ऐप में {0} दबाए रखें और बोलें।",
@@ -19876,6 +21736,21 @@
    "tr": "Planınız · {0}",
    "ko": "내 요금제 · {0}",
    "ja": "あなたのプラン · {0}"
+  },
+  "Your projects, decisions, open tasks and latest conversations. It only writes: a recap, a plan, a draft.": {
+   "zh-Hans": "你的项目、决定、未完成任务和最近的对话。它只写东西：总结、计划、草稿。",
+   "hi": "आपके प्रोजेक्ट, फैसले, खुले काम और हाल की बातचीत। यह सिर्फ लिखता है: सार, योजना, ड्राफ्ट।",
+   "es": "Tus proyectos, decisiones, tareas abiertas y últimas conversaciones. Solo escribe: un resumen, un plan, un borrador.",
+   "ar": "مشاريعك وقراراتك ومهامك المفتوحة وآخر محادثاتك. يكتب فقط: ملخصًا أو خطة أو مسودة.",
+   "fr": "Tes projets, tes décisions, tes tâches ouvertes et tes dernières conversations. Il ne fait qu'écrire : un point, un plan, un brouillon.",
+   "bn": "আপনার প্রজেক্ট, সিদ্ধান্ত, খোলা কাজ আর সাম্প্রতিক কথোপকথন। এটি শুধু লেখে: সারাংশ, পরিকল্পনা, খসড়া।",
+   "pt-BR": "Seus projetos, decisões, tarefas abertas e últimas conversas. Ele só escreve: um resumo, um plano, um rascunho.",
+   "ru": "Твои проекты, решения, открытые задачи и последние разговоры. Он только пишет: итог, план, черновик.",
+   "id": "Proyek, keputusan, tugas terbuka, dan percakapan terakhirmu. Dia hanya menulis: rangkuman, rencana, draf.",
+   "de": "Deine Projekte, Entscheidungen, offenen Aufgaben und letzten Gespräche. Er schreibt nur: eine Zusammenfassung, einen Plan, einen Entwurf.",
+   "tr": "Projelerin, kararların, açık görevlerin ve son konuşmaların. Sadece yazar: bir özet, bir plan, bir taslak.",
+   "ko": "프로젝트, 결정, 열린 할 일, 최근 대화. 글만 써요: 요약, 계획, 초안.",
+   "ja": "プロジェクト、決定事項、未完了タスク、最近の会話。書くだけです：まとめ、計画、下書き。"
   },
   "Your sessions live on your lock screen": {
    "zh-Hans": "你的会话显示在锁定屏幕上",
@@ -20131,6 +22006,21 @@
    "tr": "gün üst üste",
    "ko": "일 연속",
    "ja": "日連続"
+  },
+  "e.g. Every morning, tell me which PRs need me": {
+   "zh-Hans": "例如：每天早上，告诉我哪些 PR 需要我",
+   "hi": "जैसे: हर सुबह बताओ किन PR को मेरी ज़रूरत है",
+   "es": "p. ej. Cada mañana, dime qué PR me necesitan",
+   "ar": "مثال: كل صباح، أخبرني أي طلبات PR تحتاجني",
+   "fr": "Ex. : chaque matin, dis-moi quelles PR ont besoin de moi",
+   "bn": "যেমন: প্রতিদিন সকালে বলো কোন PR-এ আমাকে লাগবে",
+   "pt-BR": "ex.: Toda manhã, diga quais PRs precisam de mim",
+   "ru": "напр. Каждое утро говори, каким PR я нужен",
+   "id": "mis. Setiap pagi, beri tahu PR mana yang butuh aku",
+   "de": "z. B. Sag mir jeden Morgen, welche PRs mich brauchen",
+   "tr": "ör. Her sabah hangi PR'ların bana ihtiyacı olduğunu söyle",
+   "ko": "예: 매일 아침, 내가 봐야 할 PR을 알려 줘",
+   "ja": "例：毎朝、対応が必要な PR を教えて"
   },
   "failed": {
    "zh-Hans": "失败",
@@ -20807,6 +22697,36 @@
    "ko": "너",
    "ja": "きみ"
   },
+  "{0} (copy)": {
+   "zh-Hans": "{0}（副本）",
+   "hi": "{0} (कॉपी)",
+   "es": "{0} (copia)",
+   "ar": "{0} (نسخة)",
+   "fr": "{0} (copie)",
+   "bn": "{0} (কপি)",
+   "pt-BR": "{0} (cópia)",
+   "ru": "{0} (копия)",
+   "id": "{0} (salinan)",
+   "de": "{0} (Kopie)",
+   "tr": "{0} (kopya)",
+   "ko": "{0} (사본)",
+   "ja": "{0}（コピー）"
+  },
+  "{0} Mochis": {
+   "zh-Hans": "{0} 个 Mochi",
+   "hi": "{0} Mochi",
+   "es": "{0} Mochis",
+   "ar": "{0} Mochi",
+   "fr": "{0} Mochis",
+   "bn": "{0} Mochi",
+   "pt-BR": "{0} Mochis",
+   "ru": "Mochi: {0}",
+   "id": "{0} Mochi",
+   "de": "{0} Mochis",
+   "tr": "{0} Mochi",
+   "ko": "Mochi {0}개",
+   "ja": "Mochi {0}体"
+  },
   "{0} added": {
    "zh-Hans": "已添加 {0}",
    "hi": "{0} जोड़ा गया",
@@ -21016,6 +22936,21 @@
    "tr": "{0} bir soru soruyor",
    "ko": "{0}에서 질문이 있어요",
    "ja": "{0} から質問があります"
+  },
+  "{0} in the Cloud": {
+   "zh-Hans": "{0} 个在 Cloud",
+   "hi": "{0} Cloud में",
+   "es": "{0} en la nube",
+   "ar": "{0} في Cloud",
+   "fr": "{0} dans le Cloud",
+   "bn": "{0} Cloud-এ",
+   "pt-BR": "{0} na nuvem",
+   "ru": "в Cloud: {0}",
+   "id": "{0} di Cloud",
+   "de": "{0} in der Cloud",
+   "tr": "{0} Cloud'da",
+   "ko": "Cloud {0}",
+   "ja": "Cloud {0}"
   },
   "{0} is connected!": {
    "zh-Hans": "{0} 已连接！",
@@ -21301,6 +23236,36 @@
    "tr": "{0} / {1} anı",
    "ko": "기억 {0} / {1}개",
    "ja": "{0} / {1} 件の記憶"
+  },
+  "{0} off, not shown": {
+   "zh-Hans": "{0} 个已关闭，未显示",
+   "hi": "{0} बंद, नहीं दिखाए",
+   "es": "{0} apagados, no se muestran",
+   "ar": "{0} متوقف، غير معروض",
+   "fr": "{0} éteints, pas affichés",
+   "bn": "{0} বন্ধ, দেখানো হয়নি",
+   "pt-BR": "{0} desligados, não exibidos",
+   "ru": "выключено: {0}, не показаны",
+   "id": "{0} nonaktif, tidak ditampilkan",
+   "de": "{0} aus, nicht angezeigt",
+   "tr": "{0} kapalı, gösterilmiyor",
+   "ko": "꺼짐 {0}개, 표시 안 함",
+   "ja": "オフ {0}（非表示）"
+  },
+  "{0} on": {
+   "zh-Hans": "{0} 个已开启",
+   "hi": "{0} चालू",
+   "es": "{0} activos",
+   "ar": "{0} قيد التشغيل",
+   "fr": "{0} allumés",
+   "bn": "{0} চালু",
+   "pt-BR": "{0} ligados",
+   "ru": "включено: {0}",
+   "id": "{0} aktif",
+   "de": "{0} an",
+   "tr": "{0} açık",
+   "ko": "켜짐 {0}",
+   "ja": "オン {0}"
   },
   "{0} opened a draft PR": {
    "zh-Hans": "{0} 打开了草稿 PR",
