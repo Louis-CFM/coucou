@@ -38,6 +38,8 @@ final class MochiThreads {
     private(set) var answering: Set<String> = []
     /// Proposals tapped, waiting for the Mac (a run's t)
     private(set) var sent: Set<String> = []
+    /// The team lead's card closed by hand (the plan's date)
+    var teamDismissed: Date?
 
     func mochi(_ id: String?) -> PhoneMochi? {
         guard let id else { return nil }
@@ -83,6 +85,18 @@ final class MochiThreads {
         guard !words.isEmpty else { return }
         append(Line(id: UUID().uuidString, date: Date(), fromYou: true, title: "", text: words), to: m.id)
         let link = PhoneLink.shared
+        // "passe à 2 h", "pause cette semaine": the Mac changes it through brain
+        if !words.hasSuffix("?"), let time = MochiPhrases.newTime(in: words) {
+            let ok = await link.sendMochiCommand(.schedule, mochi: m.id, value: MochiPhrases.hhmm(time))
+            reply(ok ? "Done: from now on I wake up at \(MochiPhrases.hhmm(time))." : "I couldn't reach your Mac.", to: m, failed: !ok)
+            return
+        }
+        if !words.hasSuffix("?"), let until = MochiPhrases.snoozeUntil(in: words) {
+            let ok = await link.sendMochiCommand(.snooze, mochi: m.id, value: ISO8601DateFormatter().string(from: until))
+            reply(ok ? "Asleep until \(until.formatted(date: .abbreviated, time: .omitted)). Say \"run\" if you need me before." : "I couldn't reach your Mac.",
+                  to: m, failed: !ok)
+            return
+        }
         switch Self.intent(of: words) {
         case .run:
             let ok = await link.sendMochiCommand(.run, mochi: m.id)
@@ -192,7 +206,8 @@ final class MochiThreads {
 
     /// A Mochi finished a run while you were away: a notification with its name.
     static func notify(_ m: PhoneMochi, run: PhoneMochi.Run) async {
-        guard UIApplication.shared.applicationState != .active else { return }
+        // set not to report on the iPhone (its editor on the Mac → Where it reports)
+        guard UIApplication.shared.applicationState != .active, !(m.quiet ?? []).contains("phone") else { return }
         let content = UNMutableNotificationContent()
         content.title = m.name
         let waiting = m.waiting.isEmpty ? "" : (m.waiting.count == 1 ? "\nOne thing needs you." : "\n\(m.waiting.count) things need you.")

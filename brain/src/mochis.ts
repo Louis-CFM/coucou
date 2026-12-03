@@ -107,6 +107,10 @@ export interface Mochi {
   learns: boolean;
   /** The services it may read (github, stripe, vercel…): what Coucou knows of them, at each run */
   services: string[];
+  /** Asleep until then (ISO): no schedule, no GitHub, no mail, no chain; a click still runs it */
+  pausedUntil?: string;
+  /** Where it doesn't report: "notch", "phone", "telegram", "whatsapp" */
+  quiet: string[];
   instructions: string;
   file: string;
 }
@@ -286,6 +290,8 @@ function readMochi(file: string): Mochi | null {
       team: String(data.team ?? "").trim().slice(0, 30),
       learns: data.learns === true,
       services: (Array.isArray(data.services) ? data.services : []).map(String).filter((x: string) => MOCHI_SERVICES.includes(x)),
+      pausedUntil: isoOrUndefined(data.pausedUntil),
+      quiet: (Array.isArray(data.quiet) ? data.quiet : []).map(String).filter((x: string) => MOCHI_CHANNELS.includes(x)),
       instructions: content.trim(),
       file,
     };
@@ -362,6 +368,10 @@ export interface MochiInput {
   learns?: boolean;
   /** The services it may read */
   services?: string[];
+  /** Asleep until then (ISO); "" wakes it */
+  pausedUntil?: string;
+  /** Where it doesn't report */
+  quiet?: string[];
 }
 
 /** What a Mochi of this kind may be: a mail Mochi only drafts; only a repo Mochi can be autonomous. */
@@ -417,6 +427,10 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   if (input.learns ?? old?.learns) fm.learns = true;
   const services = (input.services ?? old?.services ?? []).filter(x => MOCHI_SERVICES.includes(x));
   if (services.length) fm.services = [...new Set(services)];
+  const paused = isoOrUndefined(input.pausedUntil !== undefined ? input.pausedUntil : old?.pausedUntil);
+  if (paused && Date.parse(paused) > Date.now()) fm.pausedUntil = paused;
+  const quiet = (input.quiet ?? old?.quiet ?? []).filter(c => MOCHI_CHANNELS.includes(c));
+  if (quiet.length) fm.quiet = [...new Set(quiet)];
   if (kind === "mail") fm.mail = (input.mail ?? old?.mail ?? "vip").trim() || "vip";
   const presetId = input.preset ?? old?.preset;
   if (presetId) fm.preset = presetId;
@@ -442,6 +456,60 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   }
   fs.writeFileSync(path.join(dir, `${id}.md`), matter.stringify(`\n${instructions}\n`, fm), "utf8");
   return loadMochi(config, id)!;
+}
+
+// ── Asleep for a while, and where it reports ─────────────────────────────────
+
+/** Where a Mochi can report: the notch, the iPhone, Telegram, WhatsApp */
+export const MOCHI_CHANNELS = ["notch", "phone", "telegram", "whatsapp"];
+
+function isoOrUndefined(v: unknown): string | undefined {
+  if (v instanceof Date) return Number.isFinite(v.getTime()) ? v.toISOString() : undefined;
+  if (typeof v !== "string" || !v.trim()) return undefined;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : undefined;
+}
+
+/** Asleep until a date it hasn't reached yet. */
+export function isSnoozed(m: Pick<Mochi, "pausedUntil">, now = new Date()): boolean {
+  return !!m.pausedUntil && Date.parse(m.pausedUntil) > now.getTime();
+}
+
+/** Rewrites a few settings of a Mochi, the rest as it is. */
+function updateMochi(config: BrainConfig, id: string, change: Partial<MochiInput>): Mochi {
+  const m = loadMochi(config, id);
+  if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  return saveMochi(config, { id, name: m.name, instructions: m.instructions, ...change });
+}
+
+/** "passe à 2 h": the same days, another time (a Mochi woken by a click starts every day). */
+export function setMochiTime(config: BrainConfig, id: string, hhmm: string): Mochi {
+  const m = loadMochi(config, id);
+  if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  const fr = french(config);
+  const hm = hhmm.match(/^(\d{1,2}):(\d{2})$/);
+  if (!hm || Number(hm[1]) > 23 || Number(hm[2]) > 59) throw new Error(fr ? `heure invalide : ${hhmm}` : `not a time: ${hhmm}`);
+  if (m.kind === "mail" || m.kind === "watch" || m.on === "after" || (GITHUB_ON.has(m.on) && m.on !== "issue-label")) {
+    throw new Error(fr ? "ce Mochi ne se réveille pas à heure fixe" : "this Mochi doesn't wake at a set time");
+  }
+  const time = `${hm[1].padStart(2, "0")}:${hm[2]}`;
+  const parts = m.schedule.split(" ");
+  const schedule = parseSchedule(m.schedule) ? [...parts.slice(0, -1), time].join(" ") : `daily ${time}`;
+  return updateMochi(config, id, { schedule, ...(m.on === "manual" ? { on: "schedule" as const } : {}) });
+}
+
+/** Asleep until a date (or awake again with ""). */
+export function snoozeMochi(config: BrainConfig, id: string, until: string): Mochi {
+  return updateMochi(config, id, { pausedUntil: until });
+}
+
+/** Stops (or starts again) reporting on a channel. */
+export function setQuiet(config: BrainConfig, id: string, channel: string, quiet: boolean): Mochi {
+  const m = loadMochi(config, id);
+  if (!m) throw new Error(`Mochi introuvable : ${id}`);
+  if (!MOCHI_CHANNELS.includes(channel)) throw new Error(`unknown channel: ${channel}`);
+  const next = quiet ? [...new Set([...m.quiet, channel])] : m.quiet.filter(c => c !== channel);
+  return updateMochi(config, id, { quiet: next });
 }
 
 // ── Its tools: what Coucou knows of the services it was given ─────────────────
@@ -619,7 +687,7 @@ export function isRunning(config: BrainConfig, id: string, now = new Date(), min
 /** Should this Mochi run now? On, scheduled, today's time passed, no run since, budget left. */
 export function isDue(m: Mochi, runs: MochiRun[], now: Date): boolean {
   // a mail Mochi waits for its mails, Prod Watch looks every time, GitHub Mochis are polled
-  if (!m.enabled || m.kind === "mail" || m.kind === "watch") return false;
+  if (!m.enabled || m.kind === "mail" || m.kind === "watch" || isSnoozed(m, now)) return false;
   if (m.on !== "schedule" && !(m.on === "issue-label" && parseSchedule(m.schedule))) return false;
   const s = parseSchedule(m.schedule);
   if (!s) return false;
@@ -661,7 +729,7 @@ export function mochiStatuses(config: BrainConfig, now = new Date()): MochiStatu
       ...rest,
       last: runs.at(-1) ?? null,
       waiting,
-      next: m.enabled && s ? nextSlot(s, now).toISOString() : null,
+      next: m.enabled && s ? nextSlot(s, isSnoozed(m, now) ? new Date(m.pausedUntil!) : now).toISOString() : null,
       runsToday: runsToday(runs, now),
       running: isRunning(config, m.id, now),
       today: runs.filter(r => r.status !== "skipped" && localDay(new Date(r.t)) === localDay(now))
@@ -891,6 +959,11 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
   const trigger = opts.trigger ?? (opts.mail ? "mail" : "manual");
   const found = loadMochi(config, id);
   if (!found) throw new Error(`Mochi introuvable : ${id}`);
+  // asleep for a while: only a click (or a team run) wakes it
+  if (isSnoozed(found, now) && trigger !== "manual" && trigger !== "team") {
+    return { t: now.toISOString(), trigger, status: "skipped", ms: 0,
+             error: french(config) ? `en pause jusqu'au ${found.pausedUntil!.slice(0, 10)}` : `paused until ${found.pausedUntil!.slice(0, 10)}` };
+  }
   // what another Mochi wrote, or the team lead's mission: part of its instructions for this run
   let instructions = found.instructions;
   if (opts.context?.text.trim()) instructions += `\n\n# ${opts.context.title}\n${opts.context.text.trim()}`;
@@ -1028,7 +1101,7 @@ export function runDue(config: BrainConfig, opts: {
     // a Mochi in the Cloud runs there, on its schedule too
     if (!m.cloud && isDue(m, runs, now)) {
       out.push(runMochi(config, m.id, { trigger: "schedule", now, llm: opts.llm, repoRun: opts.repoRun, sh: opts.sh }));
-    } else if (m.enabled && !m.cloud && m.kind === "repo" && GITHUB_ON.has(m.on) && m.on !== "issue-label"
+    } else if (m.enabled && !m.cloud && !isSnoozed(m, now) && m.kind === "repo" && GITHUB_ON.has(m.on) && m.on !== "issue-label"
       && runsToday(runs, now) < m.budget && !isRunning(config, m.id, now, REPO_LOCK_MINUTES)) {
       const r = runMochi(config, m.id, { trigger: "github", now, repoRun: opts.repoRun, sh: opts.sh });
       opts.onNote?.(m, r);
@@ -1042,7 +1115,7 @@ export function runDue(config: BrainConfig, opts: {
 export async function runWatches(config: BrainConfig, opts: { now?: Date; fetcher?: Fetcher } = {}): Promise<RunResult[]> {
   const now = opts.now ?? new Date();
   const out: RunResult[] = [];
-  for (const m of loadMochis(config).filter(x => x.enabled && !x.cloud && x.kind === "watch" && x.urls.length)) {
+  for (const m of loadMochis(config).filter(x => x.enabled && !x.cloud && !isSnoozed(x, now) && x.kind === "watch" && x.urls.length)) {
     const t0 = Date.now();
     const checks = await checkUrls(m.urls, opts.fetcher);
     const report = watchReport(config, m.id, checks, french(config));
@@ -1408,7 +1481,7 @@ export function tryMochi(config: BrainConfig, input: MochiInput, opts: {
     tools: "read", urls: [], mail: "vip", color: input.color ?? "#22D3EE", outfit: input.outfit ?? "none",
     schedule: input.schedule ?? "manual", level: "lire", budget: 1, model: input.model ?? "sonnet",
     access: input.access ?? "subscription", enabled: false, cloud: false,
-    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", team: "", learns: false, services: input.services ?? [], instructions, file: "",
+    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", team: "", learns: false, services: input.services ?? [], quiet: [], instructions, file: "",
   };
   const t0 = Date.now();
   try {

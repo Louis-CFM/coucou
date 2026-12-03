@@ -10,6 +10,8 @@ struct HubMochisTelegramPage: View {
     @State private var testing = false
 
     private static let blue = Color(hex: "#2AABEE")
+    /// A brand name, the same in every language
+    private static let whatsapp = "WhatsApp"
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-telegram"), subtitle: String(localized: "hub.telegram.subtitle")) {
@@ -18,7 +20,8 @@ struct HubMochisTelegramPage: View {
                 if link.hasToken, link.botName != nil {
                     phoneCard
                 }
-                if link.hasToken, link.paired {
+                whatsappCard
+                if (link.hasToken && link.paired) || link.waPaired {
                     sendsCard
                     whoCard
                 }
@@ -138,6 +141,57 @@ struct HubMochisTelegramPage: View {
                         Label(String(localized: "hub.telegram.open"), systemImage: "paperplane.fill")
                     }
                     .buttonStyle(HubButtonStyle(primary: true))
+                    Spacer()
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text(String(localized: "hub.telegram.waiting"))
+                            .font(.system(size: 12))
+                            .foregroundColor(HubTheme.muted)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: WhatsApp
+
+    private var whatsappCard: some View {
+        HubCard {
+            HubLabel(Self.whatsapp)
+            if link.waPaired {
+                HStack(spacing: 12) {
+                    Image(systemName: "message.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Color(hex: "#25D366")))
+                    Text(String(localized: "hub.telegram.wa-paired"))
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Spacer()
+                    Button(String(localized: "hub.telegram.send-test")) { Task { await link.sendWhatsAppTest() } }
+                        .buttonStyle(HubButtonStyle())
+                    Button(String(localized: "hub.telegram.unpair")) {
+                        withAnimation(.easeOut(duration: 0.2)) { link.unpairWhatsApp() }
+                    }
+                    .buttonStyle(HubButtonStyle())
+                }
+            } else if !WhatsAppSettings.enabled {
+                Text(String(localized: "hub.telegram.wa-off"))
+                    .font(.system(size: 12.5))
+                    .foregroundColor(HubTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(String(format: String(localized: "hub.telegram.wa-steps %@"), link.pairCode))
+                    .font(.system(size: 12.5))
+                    .foregroundColor(HubTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    Text(verbatim: "/start \(link.pairCode)")
+                        .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 12)
+                        .frame(height: 34)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HubTheme.field))
                     Spacer()
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)

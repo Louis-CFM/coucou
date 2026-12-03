@@ -580,6 +580,9 @@ enum MochiStatusText {
     static func short(_ m: BrainMochi, busy: Bool) -> String {
         if busy { return String(localized: "hub.mochis.status-running") }
         if !m.enabled { return String(localized: "hub.mochis.tile-off") }
+        if let p = m.pausedUntil, let until = MochiDates.parse(p), until > Date() {
+            return String(format: String(localized: "hub.mochis.paused-until %@"), until.formatted(date: .abbreviated, time: .omitted))
+        }
         if m.last?.status == "error" { return String(localized: "hub.mochis.tile-error") }
         if let next = m.next { return String(format: String(localized: "hub.mochis.tile-next %@"), HubMochisTeamPage.when(next)) }
         switch MochiWake(m) {

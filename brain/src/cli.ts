@@ -1715,6 +1715,62 @@ team
   });
 
 mochi
+  .command("schedule <id>")
+  .description("Change the time a Mochi wakes up (its days stay): --at 02:00")
+  .requiredOption("--at <HH:MM>", "The new time")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { at: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { setMochiTime, syncScheduler } = await import("./mochis.js");
+    try {
+      const m = setMochiTime(config, id, opts.at);
+      try { syncScheduler(config, cliPath()); } catch { /* shown by enable */ }
+      if (opts.json) { console.log(JSON.stringify({ ok: true, schedule: m.schedule })); return; }
+      console.log(`✓ ${m.name} : ${m.schedule}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("snooze <id>")
+  .description("Put a Mochi to sleep until a date (a click still runs it), or wake it with --clear")
+  .option("--until <iso>", "Asleep until then")
+  .option("--clear", "Awake again")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { until?: string; clear?: boolean; json?: boolean }) => {
+    const config = loadConfig();
+    const { snoozeMochi } = await import("./mochis.js");
+    try {
+      if (!opts.clear && !(opts.until && Number.isFinite(Date.parse(opts.until)))) throw new Error("give --until <date> or --clear");
+      const m = snoozeMochi(config, id, opts.clear ? "" : opts.until!);
+      if (opts.json) { console.log(JSON.stringify({ ok: true, pausedUntil: m.pausedUntil ?? null })); return; }
+      console.log(m.pausedUntil ? `✓ ${m.name} : ${m.pausedUntil}` : `✓ ${m.name}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("quiet <id> <channel> <onoff>")
+  .description("Stop (on) or start again (off) a Mochi's reports on a channel: notch, phone, telegram, whatsapp")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, channel: string, onoff: string, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { setQuiet } = await import("./mochis.js");
+    try {
+      const m = setQuiet(config, id, channel, onoff === "on");
+      if (opts.json) { console.log(JSON.stringify({ ok: true, quiet: m.quiet })); return; }
+      console.log(`✓ ${m.name} : ${m.quiet.join(", ") || "—"}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
   .command("notes <id>")
   .description("What a Mochi wrote down after its runs (its notebook)")
   .option("--clear", "Empty its notebook")

@@ -22,6 +22,8 @@ final class MochiLink {
     private var changeToken: CKServerChangeToken?
     private var published: MacMochis?
     private var lastPublish = Date.distantPast
+    /// The last mission sent from the iPhone (Botan's /team): its plan, then how it went
+    private var team: PhoneTeamPlan?
     private var checking = false
     /// Commands older than this are dropped.
     private let maxAge: TimeInterval = 10 * 60
@@ -53,7 +55,8 @@ final class MochiLink {
 
     // MARK: Publishing
 
-    func publish() async {
+    func publish(force: Bool = false) async {
+        if force { published = nil }
         lastPublish = Date()
         guard let list = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) else { return }
         var mochis: [PhoneMochi] = []
@@ -70,9 +73,10 @@ final class MochiLink {
             }
             mochis.append(PhoneMochi(id: m.id, name: m.name, color: m.color, outfit: m.outfit, enabled: m.enabled,
                                      cloud: m.cloud == true, running: m.running, wake: HubMochisTeamPage.startText(m),
-                                     next: m.next.flatMap(MochiDates.parse), waiting: waiting, runs: Array(shown)))
+                                     next: m.next.flatMap(MochiDates.parse), waiting: waiting, runs: Array(shown),
+                                     quiet: m.quiet, pausedUntil: m.pausedUntil.flatMap(MochiDates.parse)))
         }
-        let now = MacMochis(mochis: mochis, updatedAt: Date())
+        let now = MacMochis(mochis: mochis, team: team, updatedAt: Date())
         if let published, published.sameContent(as: now) { return }
         guard let data = try? JSONEncoder().encode(now) else { return }
         let record = CKRecord(recordType: MacMochis.recordType,
@@ -131,9 +135,21 @@ final class MochiLink {
         guard InstructionRunner.isEnabled else { log("ignored: iPhone instructions are off"); return }
         guard Date().timeIntervalSince(createdAt) < maxAge else { log("ignored: older than 10 min"); return }
         guard let action = MochiCommandAction(rawValue: record["action"] as? String ?? "") else { log("ignored: unknown action"); return }
+        let value = (record.encryptedValues["value"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // the team lead: a mission, then its plan run on a tap
+        if action == .plan { Task { await self.plan(value) }; return }
+        if action == .team { Task { await self.runTeam(value) }; return }
         // only this Mac's own Mochis, and a proposal it still holds
         guard let m = published?.mochis.first(where: { $0.id == id }) else { log("ignored: unknown Mochi"); return }
         switch action {
+        case .schedule:
+            _ = try? await BrainRunner.shared.run(["mochi", "schedule", id, "--at", value, "--json"])
+            log("\(m.name): wakes at \(value) now, from the iPhone")
+        case .snooze:
+            _ = try? await BrainRunner.shared.run(["mochi", "snooze", id] + (value.isEmpty ? ["--clear"] : ["--until", value]) + ["--json"])
+            log("\(m.name): asleep until \(value.isEmpty ? "now" : value), from the iPhone")
+        case .plan, .team:
+            break
         case .run:
             log("\(m.name): run, asked from the iPhone")
             lastPublish = .distantPast
@@ -146,6 +162,57 @@ final class MochiLink {
             _ = try? await BrainRunner.shared.run(["mochi", action == .apply ? "apply" : "discard", id, t, "--json"])
             log("\(m.name): \(action.rawValue) \(t), tapped on the iPhone")
         }
+    }
+
+    // MARK: The team lead
+
+    private struct PlanReply: Decodable {
+        struct Step: Decodable { let id: String; let why: String }
+        var steps: [Step]? = nil
+        var note: String? = nil
+        var error: String? = nil
+    }
+
+    private struct TeamReply: Decodable {
+        struct Step: Decodable { let id: String; let status: String }
+        let steps: [Step]
+    }
+
+    private func plan(_ goal: String) async {
+        guard goal.count >= 3, team?.state != "running" else { return }
+        log("a mission from the iPhone")
+        team = PhoneTeamPlan(goal: goal, note: "", steps: [], state: "planning", at: Date())
+        await publish(force: true)
+        let r = try? await BrainRunner.shared.run(["team", "plan", "--json", "--goal", Data(goal.utf8).base64EncodedString()], as: PlanReply.self)
+        if let steps = r?.steps, !steps.isEmpty {
+            team = PhoneTeamPlan(goal: goal, note: r?.note ?? "", steps: steps.map { .init(id: $0.id, why: $0.why) }, state: "planned", at: Date())
+        } else {
+            team = PhoneTeamPlan(goal: goal, note: "", steps: [], state: "failed", error: r?.error ?? r?.note ?? "No Mochi fits this mission.", at: Date())
+        }
+        await publish(force: true)
+    }
+
+    /// Runs the plan made for the iPhone: only the Mochis of that plan, in its order.
+    private func runTeam(_ value: String) async {
+        guard var plan = team, plan.state == "planned" else { log("ignored: no plan waiting"); return }
+        let asked = value.split(separator: ",").map(String.init)
+        let ids = plan.steps.map(\.id).filter { asked.contains($0) }
+        guard !ids.isEmpty else { return }
+        plan.state = "running"
+        team = plan
+        await publish(force: true)
+        log("the team runs, tapped on the iPhone: \(ids.joined(separator: ", "))")
+        let r = try? await BrainRunner.shared.run(["team", "run", "--json", "--goal", Data(plan.goal.utf8).base64EncodedString(),
+                                                   "--ids", ids.joined(separator: ",")], as: TeamReply.self)
+        if let r {
+            for i in plan.steps.indices { plan.steps[i].status = r.steps.first { $0.id == plan.steps[i].id }?.status }
+            plan.state = r.steps.allSatisfy { $0.status == "ok" } ? "done" : "failed"
+        } else {
+            plan.state = "failed"
+        }
+        plan.at = Date()
+        team = plan
+        await publish(force: true)
     }
 
     private func log(_ message: String) {

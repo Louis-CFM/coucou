@@ -15,6 +15,22 @@ import Observation
 // GitHub when you tap its button, like on the Mochis page. Network calls go to api.telegram.org
 // only, and only once a token is set.
 
+// WhatsApp works the same way, through Coucou's WhatsApp integration (Settings → Integrations):
+// you send `/start <code>` in your own chat ("Message yourself") from your account, and that chat
+// becomes the Mochis' chat there. Only messages you write from your own account are read, and
+// only in that chat. WhatsApp has no buttons: the choices come numbered, you answer with the number.
+
+/// Where the chat goes on: Telegram or WhatsApp.
+enum MochiChatChannel: String, Sendable {
+    case telegram, whatsapp
+}
+
+/// The chat a message came from: the answers go back there (a task-local, so two chats at once
+/// never mix up).
+enum MochiChatRoute {
+    @TaskLocal static var channel: MochiChatChannel = .telegram
+}
+
 @MainActor
 @Observable
 final class TelegramLink {
@@ -36,6 +52,7 @@ final class TelegramLink {
         static let recapHour = "telegram.recap-hour"
         static let lastRecap = "telegram.last-recap"
         static let muted = "telegram.muted"
+        static let waChat = "mochis.whatsapp.chat"
     }
 
     // MARK: What the page shows
@@ -51,8 +68,11 @@ final class TelegramLink {
     let pairCode = String(format: "%06d", Int.random(in: 0...999_999))
     private(set) var reports = Reports(rawValue: UserDefaults.standard.string(forKey: Keys.reports) ?? "") ?? .each
     private(set) var recapHour = UserDefaults.standard.object(forKey: Keys.recapHour) as? Int ?? 8
-    /// Mochis whose runs stay out of the chat.
-    private(set) var muted = Set(UserDefaults.standard.stringArray(forKey: Keys.muted) ?? [])
+    /// Mochis whose runs stay out of the Telegram chat (brain keeps it: `quiet: telegram`).
+    var muted: Set<String> { Set(mochis.filter { $0.quiet?.contains("telegram") == true }.map(\.id)) }
+    /// The WhatsApp chat paired with the Mochis (your own), nil until /start comes from it
+    private(set) var waChat: String? = UserDefaults.standard.string(forKey: "mochis.whatsapp.chat")
+    var waPaired: Bool { waChat != nil }
     /// The Mochis, as brain last listed them.
     private(set) var mochis: [BrainMochi] = []
 
@@ -93,8 +113,32 @@ final class TelegramLink {
     }
 
     func setMuted(_ id: String, _ mute: Bool) {
-        if mute { muted.insert(id) } else { muted.remove(id) }
-        UserDefaults.standard.set(Array(muted).sorted(), forKey: Keys.muted)
+        Task {
+            _ = try? await BrainRunner.shared.run(["mochi", "quiet", id, "telegram", mute ? "on" : "off", "--json"])
+            await refreshMochis()
+        }
+    }
+
+    /// The Mochis muted before brain kept it (0.13): moved to brain once.
+    private func migrateMuted() async {
+        let old = UserDefaults.standard.stringArray(forKey: Keys.muted) ?? []
+        guard !old.isEmpty else { return }
+        for id in old { _ = try? await BrainRunner.shared.run(["mochi", "quiet", id, "telegram", "on", "--json"]) }
+        UserDefaults.standard.removeObject(forKey: Keys.muted)
+    }
+
+    /// Forgets the WhatsApp chat: a new /start with the code pairs again.
+    func unpairWhatsApp() {
+        UserDefaults.standard.removeObject(forKey: Keys.waChat)
+        waChat = nil
+        log("WhatsApp unpaired")
+    }
+
+    /// Sends a test message on WhatsApp (the page's button).
+    func sendWhatsAppTest() async {
+        await MochiChatRoute.$channel.withValue(.whatsapp) {
+            await send("👋 " + esc(String(localized: "tg.test")))
+        }
     }
 
     /// Checks the token with Telegram, keeps it in the Keychain, and starts listening.
@@ -158,9 +202,16 @@ final class TelegramLink {
     // MARK: Running
 
     func start() {
-        guard token != nil, poll == nil else { return }
-        poll = Task { [weak self] in await self?.pollLoop() }
-        watch = Task { [weak self] in await self?.watchLoop() }
+        if token != nil, poll == nil {
+            poll = Task { [weak self] in await self?.pollLoop() }
+        }
+        // the reports and the recap, for Telegram or WhatsApp
+        if watch == nil, token != nil || waChat != nil {
+            watch = Task { [weak self] in
+                await self?.migrateMuted()
+                await self?.watchLoop()
+            }
+        }
     }
 
     func stop() {
@@ -201,7 +252,7 @@ final class TelegramLink {
     /// New runs (to report) and the morning recap.
     private func watchLoop() async {
         while !Task.isCancelled {
-            if paired {
+            if paired || waPaired {
                 await checkRuns()
                 await recapIfDue()
             }
@@ -274,30 +325,15 @@ final class TelegramLink {
         return (best, String(text.dropFirst(1 + best.name.count)).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    private enum Intent { case run, on, off, last, question, other }
+    private typealias Intent = MochiTalk.Intent
 
-    /// A few words make a command, a "?" a question; anything else could be either an order for
-    /// this run or something to answer, so the chat asks with two buttons.
-    private static func intent(of text: String) -> Intent {
-        // the iPhone's keyboard types ’ for '
-        let t = " " + text.lowercased().folding(options: .diacriticInsensitive, locale: nil)
-            .replacingOccurrences(of: "\u{2019}", with: "'")
-            .trimmingCharacters(in: CharacterSet(charactersIn: " .!")) + " "
-        if t.trimmingCharacters(in: .whitespaces).isEmpty { return .run }
-        if text.trimmingCharacters(in: .whitespaces).hasSuffix("?") { return .question }
-        func has(_ words: [String]) -> Bool { words.contains { t.contains($0) } }
-        func only(_ words: [String]) -> Bool { words.contains { t == " \($0) " } }
-        // asked without a "?": "tu as fait quoi hier", "what did you do"
-        if has([" quoi ", " pourquoi ", " comment ", " combien ", " est-ce ", " qu'est-ce", " t'as fait", " tu as fait",
-                " as-tu ", " what ", " why ", " how ", " did you ", " have you ", " when "]) { return .question }
-        if only(["pause", "stop", "off", "dors", "sleep", "eteins-toi", "arrete-toi", "mets-toi en pause"]) { return .off }
-        if only(["wake up", "reveille-toi", "allume-toi", "on", "resume", "reprends"]) { return .on }
-        if only(["run", "go", "lance-toi", "relance-toi", "vas-y", "fonce", "start", "again", "refais"]) { return .run }
-        if only(["last", "dernier", "ton dernier passage", "last run"]) { return .last }
-        return .other
-    }
+    private static func intent(of text: String) -> Intent { MochiTalk.intent(of: text) }
 
     private func talk(_ text: String, to m: BrainMochi) async {
+        if !text.hasSuffix("?") {
+            if let time = MochiPhrases.newTime(in: text) { await setTime(m, time); return }
+            if let until = MochiPhrases.snoozeUntil(in: text) { await snooze(m, until: until); return }
+        }
         switch Self.intent(of: text) {
         case .run:      await startRun(m, ask: nil)
         case .on, .off: await setEnabled(m, Self.intent(of: text) == .on)
@@ -389,6 +425,11 @@ final class TelegramLink {
         _ = try? await call("editMessageReplyMarkup", ["chat_id": chat, "message_id": message.messageId,
                                                        "reply_markup": ["inline_keyboard": [[String: String]]()]],
                             as: TGAny.self)
+        await perform(p)
+    }
+
+    /// What a button does (a tap on Telegram, its number on WhatsApp).
+    private func perform(_ p: Pending) async {
         guard await load() else { return }
         func mochi(_ id: String) -> BrainMochi? { mochis.first { $0.id == id } }
         switch p {
@@ -421,7 +462,7 @@ final class TelegramLink {
     }
 
     /// Mochis whose next run is reported here whatever the settings: you asked from the chat.
-    @ObservationIgnored private var asked: Set<String> = []
+    @ObservationIgnored private var asked: [String: MochiChatChannel] = [:]
     /// Mochis at work for the team: their runs are told once, by the team's message.
     @ObservationIgnored private var inTeam: Set<String> = []
 
@@ -430,9 +471,9 @@ final class TelegramLink {
             await send(String(format: String(localized: "tg.busy %@"), "<b>\(esc(m.name))</b>"))
             return
         }
-        asked.insert(m.id)
+        asked[m.id] = MochiChatRoute.channel
         await send(String(format: String(localized: "tg.started %@"), "<b>\(esc(m.name))</b>"), mochi: m.id)
-        log("\(m.name): run, asked from Telegram")
+        log("\(m.name): run, asked from \(MochiChatRoute.channel.rawValue)")
         var args = ["mochi", "run", m.id, "--json"]
         if let ask, !ask.isEmpty { args += ["--ask", Data(ask.utf8).base64EncodedString()] }
         let argv = args
@@ -444,7 +485,9 @@ final class TelegramLink {
 
     private func setEnabled(_ m: BrainMochi, _ on: Bool) async {
         _ = try? await BrainRunner.shared.run(["mochi", "enable", m.id, on ? "on" : "off", "--json"])
-        log("\(m.name): \(on ? "on" : "off"), from Telegram")
+        // awake again: a pause with a date ends too
+        if on, m.pausedUntil != nil { _ = try? await BrainRunner.shared.run(["mochi", "snooze", m.id, "--clear", "--json"]) }
+        log("\(m.name): \(on ? "on" : "off"), from \(MochiChatRoute.channel.rawValue)")
         let text = on
             ? String(format: String(localized: "tg.woke %@"), "<b>\(esc(m.name))</b>") + "\n" + esc(HubMochisTeamPage.startText(m))
             : String(format: String(localized: "tg.paused %@"), "<b>\(esc(m.name))</b>")
@@ -457,7 +500,7 @@ final class TelegramLink {
             return
         }
         let st = try? await BrainRunner.shared.run(["mochi", apply ? "apply" : "discard", m.id, t, "--json"], as: BrainMochiAuto.self)
-        log("\(m.name): \(apply ? "apply" : "discard") \(t), tapped on Telegram")
+        log("\(m.name): \(apply ? "apply" : "discard") \(t), tapped on \(MochiChatRoute.channel.rawValue)")
         if !apply {
             await send(esc(String(localized: "tg.dropped")), mochi: m.id)
         } else if let st, st.state == "applied" {
@@ -483,27 +526,32 @@ final class TelegramLink {
             await send(esc(String(localized: "tg.no-ai")))
             return
         }
-        _ = try? await call("sendChatAction", ["chat_id": chatId ?? 0, "action": "typing"], as: Bool.self)
-        var context = ""
-        if let m {
-            let runs = (try? await BrainRunner.shared.run(["mochi", "runs", m.id, "--json"], as: [BrainMochiRun].self)) ?? []
-            context = runs.filter { $0.status != "skipped" }.prefix(4).map { r in
-                "- \(r.t.prefix(16)) \(r.status): \(title(of: r))\n\(excerpt(r, 500))"
-            }.joined(separator: "\n")
-        } else {
-            context = mochis.map { m in
-                "- \(m.name) (\(m.enabled ? "on" : "off"), \(HubMochisTeamPage.startText(m)))"
-                    + (m.last.map { ", last run \($0.t.prefix(16)) \($0.status): \(title(of: $0))" } ?? "")
-                    + ((m.waiting?.count ?? 0) > 0 ? ", \(m.waiting!.count) waiting for the user's OK" : "")
-            }.joined(separator: "\n")
+        if MochiChatRoute.channel == .telegram {
+            _ = try? await call("sendChatAction", ["chat_id": chatId ?? 0, "action": "typing"], as: Bool.self)
         }
-        let who = m.map { "You are \($0.name), a Mochi: a small agent of the Coucou app that wakes up on its own (\(HubMochisTeamPage.startText($0))). Your last runs:\n\(context.isEmpty ? "(none yet)" : context)" }
-            ?? "You are Botan, the lead of the user's Mochis (small agents of the Coucou app). The Mochis:\n\(context.isEmpty ? "(none yet)" : context)"
-        let system = who + "\n\nThe user writes to you from Telegram; their message is inside <dictation>. Answer it in its language, as yourself, in 1 to 4 short plain sentences, without markdown. Say so when what you know doesn't answer it."
-        // Telegram shows no markdown: its marks go
-        let reply = await FlowCleanup.rework(question, system: system)?
-            .replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
+        let reply = await MochiTalk.answer(question, as: m, team: mochis, from: MochiChatRoute.channel == .telegram ? "Telegram" : "WhatsApp")
         await send(esc(reply ?? String(localized: "tg.no-answer")), mochi: m?.id)
+    }
+
+    /// "passe à 2 h": the same days, another time.
+    private func setTime(_ m: BrainMochi, _ time: (hour: Int, minute: Int)) async {
+        struct Reply: Decodable { var schedule: String? = nil; var error: String? = nil }
+        let hhmm = MochiPhrases.hhmm(time)
+        let r = try? await BrainRunner.shared.run(["mochi", "schedule", m.id, "--at", hhmm, "--json"], as: Reply.self)
+        if r?.schedule != nil {
+            log("\(m.name): wakes at \(hhmm) now, from \(MochiChatRoute.channel.rawValue)")
+            await send(String(format: String(localized: "tg.new-time %@ %@"), "<b>\(esc(m.name))</b>", hhmm), mochi: m.id)
+        } else {
+            await send(String(format: String(localized: "tg.failed %@"), esc(r?.error ?? "?")), mochi: m.id)
+        }
+    }
+
+    /// "pause cette semaine": asleep until a date, a click still runs it.
+    private func snooze(_ m: BrainMochi, until: Date) async {
+        _ = try? await BrainRunner.shared.run(["mochi", "snooze", m.id, "--until", ISO8601DateFormatter().string(from: until), "--json"])
+        log("\(m.name): asleep until \(until), from \(MochiChatRoute.channel.rawValue)")
+        await send(String(format: String(localized: "tg.snoozed %@ %@"), "<b>\(esc(m.name))</b>",
+                          esc(until.formatted(date: .abbreviated, time: .omitted))), mochi: m.id)
     }
 
     // MARK: The team lead
@@ -578,7 +626,7 @@ final class TelegramLink {
     @ObservationIgnored private var seeded = false
 
     private func checkRuns() async {
-        guard paired, let list = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) else { return }
+        guard paired || waPaired, let list = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) else { return }
         mochis = list.mochis
         HubMochisTeamPage.names = Dictionary(list.mochis.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         for m in list.mochis {
@@ -586,11 +634,25 @@ final class TelegramLink {
             let before = seen[m.id]
             seen[m.id] = last.t
             guard seeded, before != last.t, !inTeam.contains(m.id) else { continue }
-            let wasAsked = asked.remove(m.id) != nil
-            guard wasAsked || (last.status != "skipped" && reports != .recap && !muted.contains(m.id)) else { continue }
-            await report(last, of: m)
+            // asked from a chat: told there, whatever the settings; otherwise on every chat it reports to
+            if let channel = asked.removeValue(forKey: m.id) {
+                await MochiChatRoute.$channel.withValue(channel) { await report(last, of: m) }
+                continue
+            }
+            guard last.status != "skipped", reports != .recap else { continue }
+            for channel in channels(for: m) {
+                await MochiChatRoute.$channel.withValue(channel) { await report(last, of: m) }
+            }
         }
         seeded = true
+    }
+
+    /// The chats a Mochi reports to: the paired ones it isn't quiet on.
+    private func channels(for m: BrainMochi?) -> [MochiChatChannel] {
+        var out: [MochiChatChannel] = []
+        if paired, m?.quiet?.contains("telegram") != true { out.append(.telegram) }
+        if waPaired, m?.quiet?.contains("whatsapp") != true { out.append(.whatsapp) }
+        return out
     }
 
     /// A run, as its Mochi tells it: how it went, what it worked on, the start of what it wrote,
@@ -654,7 +716,9 @@ final class TelegramLink {
         let day = Self.today()
         guard UserDefaults.standard.string(forKey: Keys.lastRecap) != day else { return }
         UserDefaults.standard.set(day, forKey: Keys.lastRecap)
-        await sendRecap()
+        for channel in channels(for: nil) {
+            await MochiChatRoute.$channel.withValue(channel) { await sendRecap() }
+        }
     }
 
     /// The team recap: one message for every Mochi, what each did in the last 24 hours and what
@@ -665,7 +729,8 @@ final class TelegramLink {
         var lines = ["<b>\(esc(String(localized: "tg.recap-title")))</b>", ""]
         var quiet: [String] = []
         var rows: [[TGButton]] = []
-        for m in mochis where !muted.contains(m.id) {
+        let here = MochiChatRoute.channel.rawValue
+        for m in mochis where m.quiet?.contains(here) != true {
             let runs = (try? await BrainRunner.shared.run(["mochi", "runs", m.id, "--json"], as: [BrainMochiRun].self)) ?? []
             let recent = runs.filter { r in r.status != "skipped" && (MochiDates.parse(r.t).map { $0 > since } ?? false) }
             let waiting = m.waiting ?? []
@@ -687,9 +752,13 @@ final class TelegramLink {
         await send(lines.joined(separator: "\n"), buttons: rows)
     }
 
-    /// Sends a message to the paired chat (HTML: only <b>, the rest escaped).
+    /// Sends a message to the chat it answers (Telegram or WhatsApp), HTML with only <b>.
     @discardableResult
     private func send(_ html: String, buttons: [[TGButton]] = [], mochi: String? = nil) async -> Int? {
+        if MochiChatRoute.channel == .whatsapp {
+            await sendWhatsApp(html, buttons: buttons, mochi: mochi)
+            return nil
+        }
         guard let chat = chatId else { return nil }
         var body: [String: Any] = ["chat_id": chat, "text": html, "parse_mode": "HTML",
                                    "link_preview_options": ["is_disabled": true]]
@@ -704,6 +773,74 @@ final class TelegramLink {
             log("couldn't send: \(error.localizedDescription)")
             return nil
         }
+    }
+
+    // MARK: WhatsApp
+
+    /// The choices of the last message with buttons, by their number ("1", "2"…)
+    @ObservationIgnored private var waOptions: [String: Pending] = [:]
+    /// What was sent lately: its echo (your own account) isn't read back as yours
+    @ObservationIgnored private var waSent: [String] = []
+    /// The last Mochi that wrote on WhatsApp (WhatsApp's replies don't say which message they answer)
+    @ObservationIgnored private var waLastMochi: String?
+
+    /// A message you wrote from your own account (WhatsAppController): /start pairs its chat, then
+    /// only that chat is read.
+    func fromWhatsApp(_ message: WAMessage) {
+        let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let chat = WAJID.normalized(message.chat)
+        guard let paired = waChat else {
+            if text == "/start \(pairCode)" {
+                UserDefaults.standard.set(chat, forKey: Keys.waChat)
+                waChat = chat
+                log("WhatsApp paired")
+                start()
+                Task {
+                    await MochiChatRoute.$channel.withValue(.whatsapp) {
+                        await send(String(format: String(localized: "tg.welcome %@"), "") + "\n\n" + esc(String(localized: "tg.help")))
+                    }
+                }
+            }
+            return
+        }
+        guard chat == paired else { return }
+        if let i = waSent.firstIndex(of: text) { waSent.remove(at: i); return }
+        Task {
+            await MochiChatRoute.$channel.withValue(.whatsapp) {
+                if let p = waOptions[text] {
+                    waOptions = [:]
+                    await perform(p)
+                } else if !text.hasPrefix("@"), !text.hasPrefix("/"), let id = waLastMochi, Self.intent(of: text) != .other || text.hasSuffix("?"),
+                          await load(), let m = mochis.first(where: { $0.id == id }) {
+                    // "relance-toi", "tu as fait quoi ?" right after a Mochi wrote: to that Mochi
+                    await talk(text, to: m)
+                } else {
+                    await said(text, replyTo: nil)
+                }
+            }
+        }
+    }
+
+    /// WhatsApp's text: *bold* instead of <b>, the choices numbered.
+    private func sendWhatsApp(_ html: String, buttons: [[TGButton]], mochi: String?) async {
+        guard let chat = waChat else { return }
+        var text = html.replacingOccurrences(of: "<b>", with: "*").replacingOccurrences(of: "</b>", with: "*")
+            .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&amp;", with: "&")
+        let choices = buttons.flatMap { $0 }.prefix(9)
+        if !choices.isEmpty {
+            var options: [String: Pending] = [:]
+            var lines: [String] = []
+            for (i, b) in choices.enumerated() {
+                if let p = pending[b.data] { options["\(i + 1)"] = p }
+                lines.append("\(i + 1) · \(b.title)")
+            }
+            waOptions = options
+            text += "\n\n" + lines.joined(separator: "\n") + "\n_" + String(localized: "tg.wa-reply-number") + "_"
+        }
+        waSent.append(text)
+        if waSent.count > 30 { waSent.removeFirst() }
+        if let mochi { waLastMochi = mochi }
+        if !(await WhatsAppController.shared.sendMochi(text, to: chat)) { log("couldn't send on WhatsApp") }
     }
 
     /// Which Mochi wrote which message: a reply to it talks to that Mochi.
@@ -741,7 +878,9 @@ final class TelegramLink {
 
     /// The recap now (the page's button).
     func recapNow() async {
-        await sendRecap()
+        for channel in channels(for: nil) {
+            await MochiChatRoute.$channel.withValue(channel) { await sendRecap() }
+        }
     }
 
     // MARK: Text
