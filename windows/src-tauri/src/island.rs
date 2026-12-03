@@ -17,12 +17,74 @@ use crate::platform::{self, cursor_physical, left_button_down};
 /// Logical size of the full window — the largest island view, like the macOS panel.
 pub const PANEL_W: f64 = 720.0;
 pub const PANEL_H: f64 = 320.0;
+/// On the left or right edge the open island is a tall column (core/position.ts): the
+/// panel stands up too, the same width for anything still drawn wide.
+pub const SIDE_PANEL_H: f64 = 720.0;
 /// Logical size of the invisible strip that wakes the island when it is hidden
 /// and the closed island is set to show nothing.
 pub const STRIP_W: f64 = 240.0;
 pub const STRIP_H: f64 = 6.0;
 
 pub const WINDOW_LABEL: &str = "island";
+
+/// Settings → General → Position: the screen edge the island lives on, in its
+/// middle. It opens away from that edge.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Edge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl Edge {
+    /// Anything unknown is the top, where the island always was.
+    pub fn from_setting(value: &str) -> Self {
+        match value {
+            "bottom" => Self::Bottom,
+            "left" => Self::Left,
+            "right" => Self::Right,
+            _ => Self::Top,
+        }
+    }
+
+    /// The window the island is drawn in.
+    pub fn panel(self) -> (f64, f64) {
+        match self {
+            Self::Left | Self::Right => (PANEL_W, SIDE_PANEL_H),
+            Self::Top | Self::Bottom => (PANEL_W, PANEL_H),
+        }
+    }
+
+    /// The wake strip runs along the edge.
+    pub fn strip(self) -> (f64, f64) {
+        match self {
+            Self::Left | Self::Right => (STRIP_H, STRIP_W),
+            Self::Top | Self::Bottom => (STRIP_W, STRIP_H),
+        }
+    }
+}
+
+/// The edge picked in the settings.
+pub fn edge(app: &AppHandle) -> Edge {
+    app.try_state::<crate::Shared>()
+        .map(|s| Edge::from_setting(&s.settings.lock().unwrap().island_position))
+        .unwrap_or(Edge::Top)
+}
+
+/// Top-left corner of a window of `size` in the middle of `edge` of `area`
+/// (x, y, width, height), all physical px.
+fn edge_origin(edge: Edge, area: (i32, i32, i32, i32), size: (i32, i32)) -> (i32, i32) {
+    let (x, y, w, h) = area;
+    let centre_x = x + (w - size.0) / 2;
+    let centre_y = y + (h - size.1) / 2;
+    match edge {
+        Edge::Top => (centre_x, y),
+        Edge::Bottom => (centre_x, y + h - size.1),
+        Edge::Left => (x, centre_y),
+        Edge::Right => (x + w - size.0, centre_y),
+    }
+}
 
 /// Around the window, how far the cursor is still worth telling the page
 /// about (Mochi's eyes follow it), in logical px. Past it the page hears once
@@ -362,7 +424,7 @@ mod zoom_tests {
     #[test]
     fn a_closed_island_stays_inside_the_panel() {
         assert_eq!(clamp_collapsed((160.0, 26.0)), (160.0, 26.0));
-        assert_eq!(clamp_collapsed((5000.0, 900.0)), (PANEL_W, PANEL_H));
+        assert_eq!(clamp_collapsed((5000.0, 900.0)), (PANEL_W, SIDE_PANEL_H));
         assert_eq!(clamp_collapsed((0.0, -3.0)), (1.0, 1.0));
         assert_eq!(clamp_collapsed((f64::NAN, 26.0)), (PANEL_W, 26.0));
     }
@@ -376,17 +438,37 @@ mod zoom_tests {
     }
 
     #[test]
-    fn a_top_taskbar_moves_the_island_down_and_nothing_else_does() {
-        // Taskbar at the bottom (or none): the work area starts at the top.
-        assert_eq!(top_inset_from(0, 0), 0);
+    fn a_taskbar_moves_the_island_in_and_nothing_else_does() {
+        // Taskbar on another edge (or none): the work area starts at the display's.
+        assert_eq!(inset_from(0, 0), 0);
         // A 48 px taskbar at the top of a display placed at y = -1080.
-        assert_eq!(top_inset_from(-1080, -1032), 48);
+        assert_eq!(inset_from(-1080, -1032), 48);
         // Nonsense from the system never pushes the island off the display.
-        assert_eq!(top_inset_from(0, -20), 0);
-        assert_eq!(top_inset_from(0, 900), 0);
+        assert_eq!(inset_from(0, -20), 0);
+        assert_eq!(inset_from(0, 900), 0);
+    }
+
+    #[test]
+    fn the_island_sits_in_the_middle_of_its_edge() {
+        let area = (100, -1080, 1920, 1080);
+        let size = (720, 320);
+        assert_eq!(edge_origin(Edge::Top, area, size), (700, -1080));
+        assert_eq!(edge_origin(Edge::Bottom, area, size), (700, -320));
+        assert_eq!(edge_origin(Edge::Left, area, size), (100, -700));
+        assert_eq!(edge_origin(Edge::Right, area, size), (1300, -700));
+    }
+
+    #[test]
+    fn an_unknown_position_is_the_top_and_side_strips_stand_up() {
+        assert_eq!(Edge::from_setting("left"), Edge::Left);
+        assert_eq!(Edge::from_setting("middle"), Edge::Top);
+        assert_eq!(Edge::from_setting(""), Edge::Top);
+        assert_eq!(Edge::Right.strip(), (STRIP_H, STRIP_W));
+        assert_eq!(Edge::Bottom.strip(), (STRIP_W, STRIP_H));
+        assert_eq!(Edge::Left.panel(), (PANEL_W, SIDE_PANEL_H));
+        assert_eq!(Edge::Top.panel(), (PANEL_W, PANEL_H));
     }
 }
-
 
 pub fn screen_info(app: &AppHandle, pref: &str) -> ScreenInfo {
     match target_monitor(app, pref) {
@@ -406,38 +488,46 @@ pub fn screen_info(app: &AppHandle, pref: &str) -> ScreenInfo {
     }
 }
 
-/// Places and sizes the window: the full panel, or `collapsed` to the size the
-/// closed island needs (the wake strip when it shows nothing).
-/// Windows: how far a taskbar docked at the top of this display (or another
-/// app bar there) pushes the island down, read from the display's work area,
-/// so the island sits under it (#956). An auto-hidden taskbar takes no work
-/// area and moves nothing. Linux anchors the island to the screen edge: 0.
-fn top_inset(m: &tauri::Monitor) -> i32 {
-    if cfg!(windows) {
-        top_inset_from(m.position().y, m.work_area().position.y)
-    } else {
-        0
+/// Windows: the part of the display a taskbar or another app bar leaves free,
+/// read from the display's work area, so the island sits beside it (#956). An
+/// auto-hidden taskbar takes no work area and moves nothing. Linux anchors the
+/// island to the screen edge: the whole display.
+fn free_area(m: &tauri::Monitor) -> (i32, i32, i32, i32) {
+    let (p, s) = (m.position(), m.size());
+    let (x, y, w, h) = (p.x, p.y, s.width as i32, s.height as i32);
+    if !cfg!(windows) {
+        return (x, y, w, h);
     }
+    let (wp, ws) = (m.work_area().position, m.work_area().size);
+    let top = inset_from(y, wp.y);
+    let left = inset_from(x, wp.x);
+    let bottom = inset_from(wp.y + ws.height as i32, y + h);
+    let right = inset_from(wp.x + ws.width as i32, x + w);
+    (x + left, y + top, w - left - right, h - top - bottom)
 }
 
-fn top_inset_from(monitor_y: i32, work_y: i32) -> i32 {
-    let inset = work_y - monitor_y;
+/// How far a bar pushes the island in from a display edge at `display`, the
+/// work area starting at `work`. Nonsense from the system moves nothing.
+fn inset_from(display: i32, work: i32) -> i32 {
+    let inset = work - display;
     if (0..200).contains(&inset) { inset } else { 0 }
 }
 
+/// Places and sizes the window: the full panel, or `collapsed` to the size the
+/// closed island needs (the wake strip when it shows nothing).
 pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>) {
     let Some(win) = window(app) else { return };
     let Some(m) = target_monitor(app, pref) else { return };
 
     let scale = m.scale_factor();
-    let mp = *m.position();
     let ms = *m.size();
+    let edge = edge(app);
 
-    let (lw, lh) = collapsed.map(clamp_collapsed).unwrap_or((PANEL_W, PANEL_H));
+    let (lw, lh) = collapsed.map(clamp_collapsed).unwrap_or(edge.panel());
     let pw = (lw * scale).round().max(1.0) as u32;
     let ph = (lh * scale).round().max(1.0) as u32;
-    let x = mp.x + (ms.width as i32 - pw as i32) / 2;
-    let y = mp.y + top_inset(&m);
+    let (x, y) = edge_origin(edge, free_area(&m), (pw as i32, ph as i32));
+    platform::anchor_island(&win, edge);
 
     // GTK never sizes a non-resizable window below its natural size (200 px
     // here), so on Linux the 6 px wake strip would stay a 200 px block. tao
@@ -472,7 +562,7 @@ pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>
 /// pixel (a zero-sized window can't be placed).
 pub fn clamp_collapsed((w, h): (f64, f64)) -> (f64, f64) {
     let ok = |v: f64, max: f64| if v.is_finite() { v.clamp(1.0, max) } else { max };
-    (ok(w, PANEL_W), ok(h, PANEL_H))
+    (ok(w, PANEL_W), ok(h, SIDE_PANEL_H))
 }
 
 /// Position, size and scale of the monitor the island lives on. Any change here
@@ -483,9 +573,8 @@ fn current_screen_key(app: &AppHandle) -> Option<(i32, i32, u32, u32, u64)> {
         .map(|s| s.settings.lock().unwrap().screen.clone())
         .unwrap_or_else(|| "primary".into());
     let m = target_monitor(app, &pref)?;
-    let p = m.position();
-    let size = m.size();
-    Some((p.x, p.y + top_inset(&m), size.width, size.height, m.scale_factor().to_bits()))
+    let (x, y, w, h) = free_area(&m);
+    Some((x, y, w as u32, h as u32, m.scale_factor().to_bits()))
 }
 
 /// Emits `cursor` (window-logical coordinates) at ~60 Hz while the island is

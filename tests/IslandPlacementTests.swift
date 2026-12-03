@@ -23,8 +23,10 @@ enum IslandPlacementTests {
                 let r = p.islandRect(panelSize: panel, size: size).offsetBy(dx: o.x, dy: o.y)
                 if p.isLeft { precondition(r.minX == 10, "\(p) \(r)") }
                 if p.isRight { precondition(r.maxX == 1502, "\(p) \(r)") }
-                if p.isBottom { precondition(r.minY == 80, "\(p) \(r): above the Dock") }
+                if p.isSide { precondition(r.midY == visible.midY, "\(p) \(r): in the middle of the side") }
+                else if p.isBottom { precondition(r.minY == 80, "\(p) \(r): above the Dock") }
                 else { precondition(r.maxY == 939, "\(p) \(r): under the menu bar") }
+                if p == .bottom { precondition(r.midX == visible.midX, "\(p) \(r): in the middle of the bottom") }
             }
         }
 
@@ -34,6 +36,9 @@ enum IslandPlacementTests {
         precondition(IslandPlacement.snap(CGPoint(x: 60, y: 30), screen: screen) == .bottomLeft)
         precondition(IslandPlacement.snap(CGPoint(x: 1450, y: 100), screen: screen) == .bottomRight)
         precondition(IslandPlacement.snap(CGPoint(x: 760, y: 960), screen: screen) == .notch)
+        precondition(IslandPlacement.snap(CGPoint(x: 760, y: 30), screen: screen) == .bottom)
+        precondition(IslandPlacement.snap(CGPoint(x: 30, y: 500), screen: screen) == .left)
+        precondition(IslandPlacement.snap(CGPoint(x: 1490, y: 480), screen: screen) == .right)
         precondition(IslandPlacement.snap(CGPoint(x: 760, y: 500), screen: screen) == nil)
         precondition(IslandPlacement.snap(CGPoint(x: 400, y: 960), screen: screen) == nil, "top, but not near the notch nor a corner")
         precondition(IslandPlacement(rawValue: "bottomRight") == .bottomRight)

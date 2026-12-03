@@ -102,7 +102,7 @@ fn boot(app: AppHandle, shared: State<Shared>) -> BootInfo {
 fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     let (settings, screen_changed, autostart_changed, shortcuts_changed) = {
         let mut current = shared.settings.lock().unwrap();
-        let screen_changed = current.screen != settings.screen;
+        let screen_changed = current.screen != settings.screen || current.island_position != settings.island_position;
         let autostart_changed = current.autostart != settings.autostart;
         let shortcuts_changed = current.shortcuts != settings.shortcuts;
         // Where Mochi sits on the desktop is desktop.rs's to say, not a webview's.
@@ -179,7 +179,8 @@ fn set_collapsed(app: AppHandle, shared: State<Shared>, collapsed: bool, width: 
     let pref = shared.settings.lock().unwrap().screen.clone();
     shared.gate.collapsed.store(collapsed, Ordering::Relaxed);
     // An older page sends no size: the wake strip, as before.
-    let size = island::clamp_collapsed((width.unwrap_or(island::STRIP_W), height.unwrap_or(island::STRIP_H)));
+    let strip = island::edge(&app).strip();
+    let size = island::clamp_collapsed((width.unwrap_or(strip.0), height.unwrap_or(strip.1)));
     *shared.gate.collapsed_size.lock().unwrap() = size;
     // The poll stops first: a tick of it after this could make the closed
     // island click-through again (see spawn_cursor_poll).

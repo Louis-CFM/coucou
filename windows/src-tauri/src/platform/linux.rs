@@ -668,6 +668,23 @@ pub fn pin_to_monitor(win: &WebviewWindow, x: i32, y: i32) {
     unsafe { layer::gtk_layer_set_monitor(gtk_window_ptr(&gw), mon_ptr) };
 }
 
+/// Layer surface only: the island on the middle of `edge`, the compositor
+/// centring it along that edge. Main thread.
+pub fn anchor_island(win: &WebviewWindow, edge: crate::island::Edge) {
+    use crate::island::Edge;
+    if !LAYER_SURFACE.load(Ordering::Relaxed) {
+        return;
+    }
+    let Ok(gw) = win.gtk_window() else { return };
+    let ptr = gtk_window_ptr(&gw);
+    unsafe {
+        layer::gtk_layer_set_anchor(ptr, layer::EDGE_TOP, (edge == Edge::Top) as i32);
+        layer::gtk_layer_set_anchor(ptr, layer::EDGE_BOTTOM, (edge == Edge::Bottom) as i32);
+        layer::gtk_layer_set_anchor(ptr, layer::EDGE_LEFT, (edge == Edge::Left) as i32);
+        layer::gtk_layer_set_anchor(ptr, layer::EDGE_RIGHT, (edge == Edge::Right) as i32);
+    }
+}
+
 /// Temporarily allow keyboard focus so a text field inside the island can be
 /// typed in.
 pub fn set_activating(win: &WebviewWindow, activating: bool) {
