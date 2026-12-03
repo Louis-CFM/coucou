@@ -1544,7 +1544,8 @@ struct MochiEditor: View {
                     }
                 }
                 .padding(24)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // the sheet's width, whatever a row inside asks for: nothing is cut on the sides
+                .frame(width: 620, alignment: .leading)
             }
             .frame(maxHeight: 520)
             HubDivider()
