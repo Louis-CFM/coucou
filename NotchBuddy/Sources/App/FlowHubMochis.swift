@@ -273,6 +273,8 @@ struct HubHeroTheme {
             return .init(color: Color(hex: "#F7B32B"), cast: [m("#F7B32B", 56, 0.15, state: .working), m("#FB923C", 46, 0.6), m("#F5F6F8", 40, 0.95)])
         case .captures:
             return .init(color: Color(hex: "#22D3EE"), cast: [m("#22D3EE", 58, 0.2, outfit: .sunglasses), m("#F5F6F8", 46, 0.7, state: .working), m("#FB923C", 40, 1)])
+        case .clips:
+            return .init(color: Color(hex: "#F7B32B"), cast: [m("#F7B32B", 58, 0.2, outfit: .roundGlasses), m("#F5F6F8", 46, 0.7), m("#A78BFA", 40, 1, outfit: .beanie)])
         case .styles:
             return .init(color: Color(hex: "#F472B6"), cast: [m("#F472B6", 60, 0.25, outfit: .sunglasses), m("#F5F6F8", 48, 0.7, outfit: .bow), m("#22D3EE", 42, 1, outfit: .partyHat)])
         case .settings:

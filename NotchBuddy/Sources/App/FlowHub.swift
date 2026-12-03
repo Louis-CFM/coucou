@@ -9,6 +9,8 @@ enum HubPage: String, CaseIterable, Identifiable {
     case dictation, notes, insights, dictionary, snippets, styles
     /// Every screenshot taken with ⌘⇧S and ⌘⇧2.
     case captures
+    /// The texts you copy, to keep (ClipKeeper.swift).
+    case clips
     case mailOverview
     case memorySearch, memoryGraph, memoryRecurrences, memoryUsage
     case mochisTeam, mochisResults, mochisCloud
@@ -29,7 +31,7 @@ enum HubPage: String, CaseIterable, Identifiable {
 
     static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles]
     static let mailPages: [HubPage] = [.mailOverview]
-    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .memoryUsage]
+    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .clips, .memoryUsage]
     static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud]
 
     static let agentPages: [HubPage] = [.agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
@@ -122,6 +124,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .snippets:   return String(localized: "hub.page.snippets")
         case .styles:     return String(localized: "hub.page.styles")
         case .captures:   return String(localized: "hub.page.captures")
+        case .clips:      return String(localized: "hub.page.clips")
         case .settings:   return String(localized: "hub.page.dictation")
         case .mailOverview: return String(localized: "hub.mail.overview")
         case .mailRules:    return String(localized: "hub.mail.rules")
@@ -148,6 +151,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .snippets:   return "bolt"
         case .styles:     return "textformat"
         case .captures:   return "camera.viewfinder"
+        case .clips:      return "doc.on.clipboard"
         case .settings:   return "mic"
         case .notetakerSettings: return "record.circle"
         case .app:          return "macwindow"
@@ -344,6 +348,7 @@ struct FlowHubView: View {
         case .snippets:   HubSnippetsPage()
         case .styles:     HubStylesPage(router: router)
         case .captures:   HubCapturesPage()
+        case .clips:      HubClipsPage()
         case .settings:          HubSettingsPage(part: .dictation)
         case .notetakerSettings: HubSettingsPage(part: .notetaker)
         case .privacy:           HubSettingsPage(part: .privacy)
