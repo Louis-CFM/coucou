@@ -403,21 +403,34 @@ fn island_anchor(app: &AppHandle, d: &Desktop) -> Option<(f64, f64, f64)> {
     let pos = win.outer_position().ok()?;
     let size = win.outer_size().ok()?;
     let scale = win.scale_factor().unwrap_or(1.0);
-    let cx = pos.x as f64 + size.width as f64 / 2.0;
-    let top = match island::edge(app) {
-        island::Edge::Top => pos.y as f64,
-        island::Edge::Bottom => pos.y as f64 + size.height as f64 - logic::HOME_ZONE_H * scale,
-    };
-    Some((cx, top, scale))
+    let (x, y) = (pos.x as f64, pos.y as f64);
+    let (w, h) = (size.width as f64, size.height as f64);
+    let (zw, zh) = (logic::HOME_ZONE_W * scale, logic::HOME_ZONE_H * scale);
+    Some(match island::edge(app) {
+        island::Edge::Top => (x + w / 2.0, y, scale),
+        island::Edge::Bottom => (x + w / 2.0, y + h - zh, scale),
+        // On a side the band starts at the edge, level with the island.
+        island::Edge::Left => (x + zw / 2.0, y + h / 2.0 - zh / 2.0, scale),
+        island::Edge::Right => (x + w - zw / 2.0, y + h / 2.0 - zh / 2.0, scale),
+    })
 }
 
-/// Where Mochi sits in the island, where his flights start and end: under the
-/// top edge, or on the island's bottom edge when it lives at the bottom.
+/// Where Mochi sits in the island, where his flights start and end: against
+/// the edge the island lives on, in its middle.
 fn home_spot(app: &AppHandle, d: &Desktop) -> Option<(f64, f64)> {
     let (cx, top, scale) = island_anchor(app, d)?;
     let (x, y) = logic::island_spot(cx, top, SIZE, scale);
-    let bottom = d.mode != DesktopMode::Layer && island::edge(app) == island::Edge::Bottom;
-    Some(if bottom { (x, top + (logic::HOME_ZONE_H - SIZE) * scale) } else { (x, y) })
+    if d.mode == DesktopMode::Layer {
+        return Some((x, y));
+    }
+    let (zw, zh, s) = (logic::HOME_ZONE_W * scale, logic::HOME_ZONE_H * scale, SIZE * scale);
+    let mid_y = top + (zh - s) / 2.0;
+    Some(match island::edge(app) {
+        island::Edge::Top => (x, y),
+        island::Edge::Bottom => (x, top + zh - s),
+        island::Edge::Left => (cx - zw / 2.0, mid_y),
+        island::Edge::Right => (cx + zw / 2.0 - s, mid_y),
+    })
 }
 
 /// The window side in the mode's space.
@@ -608,8 +621,10 @@ const LEAP_MS: u64 = 760;
 /// When in the leap the island bursts out of the new edge, so it is there to
 /// catch him (style.css island-emerge).
 const LEAP_EMERGE_AT: f64 = 0.62;
-/// How far to the side the arc swings at its middle, logical px.
+/// How far across its way the arc swings at its middle, logical px, at least:
+/// a longer leap (from one side of the screen to the other) swings further.
 const LEAP_ARC: f64 = 140.0;
+const LEAP_ARC_PER_LENGTH: f64 = 0.15;
 /// How long the island waits for its page to say where Mochi is before it
 /// moves to the new edge on its own.
 const LEAP_WAIT_MS: u64 = 900;
@@ -658,11 +673,37 @@ pub fn begin_leap(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>) {
     });
 }
 
-/// The point of the leap at `t` (0…1): eased along the way, swung `arc` to the
-/// side at its middle.
-fn leap_point(from: (f64, f64), to: (f64, f64), arc: f64, t: f64) -> (f64, f64) {
+/// Which way the leap swings, across its way: towards the middle of the
+/// screen (`centre`), so that between two edges that meet he cuts across the
+/// screen, never through its corner. Across the screen, from one edge to the
+/// one facing it, the middle is on the way: to the right between the top and
+/// the bottom, upwards between the sides, as a leap goes.
+fn leap_normal(from: (f64, f64), to: (f64, f64), centre: (f64, f64)) -> (f64, f64) {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let len = (dx * dx + dy * dy).sqrt();
+    if len < 1.0 {
+        return (1.0, 0.0);
+    }
+    let n = (-dy / len, dx / len);
+    let mid = ((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0);
+    let towards = n.0 * (centre.0 - mid.0) + n.1 * (centre.1 - mid.1);
+    let flip = if towards.abs() > 0.1 * len {
+        towards < 0.0
+    } else if n.0.abs() >= 0.5 {
+        n.0 < 0.0
+    } else {
+        n.1 > 0.0
+    };
+    if flip { (-n.0, -n.1) } else { n }
+}
+
+/// The point of the leap at `t` (0…1): eased along the way, swung `arc` across
+/// it at its middle, towards the middle of the screen (leap_normal).
+fn leap_point(from: (f64, f64), to: (f64, f64), arc: f64, t: f64, centre: (f64, f64)) -> (f64, f64) {
     let (x, y) = logic::lerp(from, to, logic::ease_in_out(t));
-    (x + arc * (std::f64::consts::PI * t).sin(), y)
+    let (nx, ny) = leap_normal(from, to, centre);
+    let swing = arc * (std::f64::consts::PI * t).sin();
+    (x + nx * swing, y + ny * swing)
 }
 
 /// Top-left corner of the desktop window that puts his body centre on the
@@ -693,6 +734,15 @@ pub fn desktop_mochi_leap(app: AppHandle, from: (f64, f64, f64), to: (f64, f64, 
         return false;
     };
     let scale = isl.scale_factor().unwrap_or(1.0);
+    // The middle of the island's display, which the arc swings towards.
+    let centre = isl
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let (p, s) = (m.position(), m.size());
+            (p.x as f64 + s.width as f64 / 2.0, p.y as f64 + s.height as f64 / 2.0)
+        });
     let Ok(pos) = isl.outer_position() else {
         island::apply_geometry(&app, &pending.pref, pending.collapsed);
         return false;
@@ -727,7 +777,8 @@ pub fn desktop_mochi_leap(app: AppHandle, from: (f64, f64, f64), to: (f64, f64, 
             .map(|p| leap_origin((p.x as f64, p.y as f64), scale, to.0, to.1));
         let mut emerged = false;
         if let Some(target) = target {
-            let arc = LEAP_ARC * scale;
+            let length = ((target.0 - start.0).powi(2) + (target.1 - start.1).powi(2)).sqrt();
+            let arc = (LEAP_ARC * scale).max(length * LEAP_ARC_PER_LENGTH);
             let steps = (LEAP_MS / TICK_MS).max(1);
             for k in 1..=steps {
                 if !ours() {
@@ -738,7 +789,8 @@ pub fn desktop_mochi_leap(app: AppHandle, from: (f64, f64, f64), to: (f64, f64, 
                     emerged = true;
                     let _ = app2.emit_to(island::WINDOW_LABEL, "edge-jump", "emerge");
                 }
-                place(&app2, &d, leap_point(start, target, arc, t));
+                let middle = centre.unwrap_or(((start.0 + target.0) / 2.0, (start.1 + target.1) / 2.0));
+                place(&app2, &d, leap_point(start, target, arc, t, middle));
                 std::thread::sleep(Duration::from_millis(TICK_MS));
             }
         }
@@ -1104,8 +1156,9 @@ mod tests {
     #[test]
     fn the_leap_starts_and_ends_on_the_edges_and_swings_out_in_the_middle() {
         let (from, to) = ((900.0, 0.0), (900.0, 912.0));
-        assert_eq!(super::leap_point(from, to, 140.0, 0.0), from);
-        let end = super::leap_point(from, to, 140.0, 1.0);
+        let c = (900.0, 456.0);
+        assert_eq!(super::leap_point(from, to, 140.0, 0.0, c), from);
+        let end = super::leap_point(from, to, 140.0, 1.0, c);
         // His body centre lands on the island's point: the window is offset by it.
         let o = super::leap_origin((100.0, 50.0), 1.0, 360.0, 20.0);
         assert!((o.0 - 400.0).abs() < 1e-9 && (o.1 - 8.272).abs() < 1e-9);
@@ -1113,11 +1166,21 @@ mod tests {
         let o = super::leap_origin((0.0, 0.0), 1.5, 60.0, 61.728);
         assert!(o.0.abs() < 1e-9 && o.1.abs() < 1e-9);
         assert!((end.0 - 900.0).abs() < 1e-9 && (end.1 - 912.0).abs() < 1e-9);
-        let mid = super::leap_point(from, to, 140.0, 0.5);
+        let mid = super::leap_point(from, to, 140.0, 0.5, c);
         assert!((mid.0 - 1040.0).abs() < 1e-9 && (mid.1 - 456.0).abs() < 1e-9);
         // Upward too: the same arc, the other way.
-        let up = super::leap_point(to, from, 140.0, 0.5);
+        let up = super::leap_point(to, from, 140.0, 0.5, c);
         assert!((up.0 - 1040.0).abs() < 1e-9 && (up.1 - 456.0).abs() < 1e-9);
+        // From one side to the other, it goes up, as a leap does.
+        let side = super::leap_point((0.0, 456.0), (1800.0, 456.0), 140.0, 0.5, c);
+        assert!((side.0 - 900.0).abs() < 1e-9 && (side.1 - 316.0).abs() < 1e-9);
+        let back = super::leap_point((1800.0, 456.0), (0.0, 456.0), 140.0, 0.5, c);
+        assert!((back.1 - 316.0).abs() < 1e-9);
+        // From the top to the left: across the screen, not through the corner.
+        let (n, m) = (super::leap_normal((900.0, 0.0), (0.0, 456.0), c), (450.0, 228.0));
+        assert!(n.0 * (c.0 - m.0) + n.1 * (c.1 - m.1) > 0.0);
+        let n = super::leap_normal((0.0, 456.0), (900.0, 0.0), c);
+        assert!(n.0 * (c.0 - m.0) + n.1 * (c.1 - m.1) > 0.0);
     }
 
     // Mirrors tests/DesktopMochiTests.swift (isOverBody, clampOrigin), in the

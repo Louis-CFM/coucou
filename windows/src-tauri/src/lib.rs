@@ -141,8 +141,15 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     }
     if screen_changed || edge_changed {
         let collapsed = shared.gate.collapsed.load(Ordering::Relaxed);
-        let size = *shared.gate.collapsed_size.lock().unwrap();
         let to_edge = island::edge(&app);
+        let size = {
+            let mut size = shared.gate.collapsed_size.lock().unwrap();
+            // Folded to the wake strip: it turns with the edge.
+            if *size == island::clamp_collapsed(from_edge.strip()) {
+                *size = island::clamp_collapsed(to_edge.strip());
+            }
+            *size
+        };
         if screen_changed || to_edge == from_edge {
             island::apply_geometry(&app, &settings.screen, collapsed.then_some(size));
         } else if desktop::can_leap(&app) {
@@ -150,8 +157,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
             // edge instead of gliding (island.ts, edge-jump).
             // The edge it leaves and the one it goes to: settings-changed
             // reaches the page after this, so it cannot tell on its own.
-            let name = |e: island::Edge| if e == island::Edge::Bottom { "bottom" } else { "top" };
-            let from = format!("retract:{}:{}", name(from_edge), name(to_edge));
+            let from = format!("retract:{}:{}", from_edge.name(), to_edge.name());
             let _ = app.emit_to(island::WINDOW_LABEL, "edge-jump", from);
             desktop::begin_leap(&app, &settings.screen, collapsed.then_some(size));
         } else {
@@ -196,7 +202,9 @@ fn set_collapsed(app: AppHandle, shared: State<Shared>, collapsed: bool, width: 
     let pref = shared.settings.lock().unwrap().screen.clone();
     shared.gate.collapsed.store(collapsed, Ordering::Relaxed);
     // An older page sends no size: the wake strip, as before.
-    let size = island::clamp_collapsed((width.unwrap_or(island::STRIP_W), height.unwrap_or(island::STRIP_H)));
+    // On a side edge the strip stands up along it.
+    let strip = island::edge(&app).strip();
+    let size = island::clamp_collapsed((width.unwrap_or(strip.0), height.unwrap_or(strip.1)));
     *shared.gate.collapsed_size.lock().unwrap() = size;
     // The poll stops first: a tick of it after this could make the closed
     // island click-through again (see spawn_cursor_poll).

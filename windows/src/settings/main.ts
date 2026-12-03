@@ -1106,6 +1106,8 @@ function generalSection(): HTMLElement {
   position.append(
     h("option", { value: "top", text: t("Top") }),
     h("option", { value: "bottom", text: t("Bottom") }),
+    h("option", { value: "left", text: t("Left") }),
+    h("option", { value: "right", text: t("Right") }),
   );
   position.value = islandEdge(settings.islandPosition);
   position.addEventListener("change", () => {

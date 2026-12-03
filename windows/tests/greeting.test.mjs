@@ -70,3 +70,16 @@ test("he lands where the compact island's Mochi sits", () => {
   assert.equal(end.x, GREETING_W / 2 - COMPACT_W / 2 + 40);
   assert.equal(end.minis, 1);
 });
+
+test("on a side the greeting fits the column and collapses in the middle, without the dots", async () => {
+  const { SIDE_COLUMN_W } = await import("../src/core/position.ts");
+  for (const t of [0.6, 1.0, 1.5, 2.0, 2.6, 3.6]) {
+    const b = mochiBounds(greetingPose(t));
+    if (!b) continue;
+    assert.ok(b.left >= GREETING_W / 2 - SIDE_COLUMN_W / 2 + 10, `left at ${t}`);
+    assert.ok(b.right <= GREETING_W / 2 + SIDE_COLUMN_W / 2 - 10, `right at ${t}`);
+  }
+  const end = greetingPose(10, 5, true);
+  assert.equal(end.x, GREETING_W / 2);
+  assert.equal(end.minis, 0);
+});

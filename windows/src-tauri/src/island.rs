@@ -25,22 +25,48 @@ pub const STRIP_H: f64 = 6.0;
 pub const WINDOW_LABEL: &str = "island";
 
 /// Settings → General → Position: the screen edge the island lives on, in its
-/// middle. It opens away from that edge. Same names as upstream #1183, which
-/// adds the left and right edges.
+/// middle. It opens away from that edge. On the left and right edges it keeps
+/// its shape, a tab against the side. Same names as upstream #1183.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Edge {
     Top,
     Bottom,
+    Left,
+    Right,
 }
 
 impl Edge {
     /// Anything unknown is the top, where the island always was. Linux keeps
     /// the top: its layer surface is anchored there (platform/linux.rs).
     pub fn from_setting(value: &str) -> Self {
+        if !cfg!(windows) {
+            return Self::Top;
+        }
         match value {
-            "bottom" if cfg!(windows) => Self::Bottom,
+            "bottom" => Self::Bottom,
+            "left" => Self::Left,
+            "right" => Self::Right,
             _ => Self::Top,
         }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Bottom => "bottom",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+
+    /// The left and right edges.
+    pub fn is_side(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
+
+    /// The wake strip lies along the edge: across it on a side.
+    pub fn strip(self) -> (f64, f64) {
+        if self.is_side() { (STRIP_H, STRIP_W) } else { (STRIP_W, STRIP_H) }
     }
 }
 
@@ -56,9 +82,12 @@ pub fn edge(app: &AppHandle) -> Edge {
 fn edge_origin(edge: Edge, area: (i32, i32, i32, i32), size: (i32, i32)) -> (i32, i32) {
     let (x, y, w, h) = area;
     let centre_x = x + (w - size.0) / 2;
+    let centre_y = y + (h - size.1) / 2;
     match edge {
         Edge::Top => (centre_x, y),
         Edge::Bottom => (centre_x, y + h - size.1),
+        Edge::Left => (x, centre_y),
+        Edge::Right => (x + w - size.0, centre_y),
     }
 }
 
@@ -446,6 +475,10 @@ mod zoom_tests {
         assert_eq!(edge_origin(Edge::Bottom, area, (720, 320)), (700, -368));
         // Folded to the 6 px wake strip, it still touches the taskbar.
         assert_eq!(edge_origin(Edge::Bottom, area, (240, 6)), (940, -54));
+        // On a side, against it and in the middle of its height.
+        assert_eq!(edge_origin(Edge::Left, area, (720, 320)), (100, -724));
+        assert_eq!(edge_origin(Edge::Right, area, (720, 320)), (1300, -724));
+        assert_eq!(edge_origin(Edge::Right, area, (6, 240)), (2014, -684));
     }
 
     #[test]
@@ -460,10 +493,13 @@ mod zoom_tests {
     #[test]
     fn an_unknown_position_is_the_top() {
         assert_eq!(Edge::from_setting("top"), Edge::Top);
-        assert_eq!(Edge::from_setting("left"), Edge::Top);
+        assert_eq!(Edge::from_setting("middle"), Edge::Top);
         assert_eq!(Edge::from_setting(""), Edge::Top);
-        let bottom = if cfg!(windows) { Edge::Bottom } else { Edge::Top };
-        assert_eq!(Edge::from_setting("bottom"), bottom);
+        for (name, edge) in [("bottom", Edge::Bottom), ("left", Edge::Left), ("right", Edge::Right)] {
+            let want = if cfg!(windows) { edge } else { Edge::Top };
+            assert_eq!(Edge::from_setting(name), want, "{name}");
+            assert_eq!(edge.name(), name);
+        }
     }
 
     #[test]
@@ -478,6 +514,13 @@ mod zoom_tests {
         assert!(!on_folded_window(Edge::Bottom, 10.0, -3.0, (240.0, 6.0)));
         assert!(!on_folded_window(Edge::Bottom, 10.0, 7.0, (240.0, 6.0)));
         assert!(!on_folded_window(Edge::Bottom, -1.0, 2.0, (240.0, 6.0)));
+        // On a side the strip stands up, with the slack towards the screen.
+        assert!(on_folded_window(Edge::Left, 7.0, 10.0, (6.0, 240.0)));
+        assert!(!on_folded_window(Edge::Left, -1.0, 10.0, (6.0, 240.0)));
+        assert!(on_folded_window(Edge::Right, -1.0, 10.0, (6.0, 240.0)));
+        assert!(!on_folded_window(Edge::Right, 7.0, 10.0, (6.0, 240.0)));
+        assert_eq!(Edge::Left.strip(), (6.0, 240.0));
+        assert_eq!(Edge::Top.strip(), (240.0, 6.0));
     }
 }
 
@@ -791,11 +834,14 @@ fn wake_if_hovered(app: &AppHandle, gate: &PollGate) {
 /// `size`, with 2 px of slack on the side facing the screen: the island leaves
 /// the screen's edge (or the taskbar's) a little room there.
 fn on_folded_window(edge: Edge, x: f64, y: f64, size: (f64, f64)) -> bool {
-    let (above, below) = match edge {
-        Edge::Top => (0.0, 2.0),
-        Edge::Bottom => (2.0, 0.0),
+    // Slack above, below, to the left and to the right.
+    let (above, below, left, right) = match edge {
+        Edge::Top => (0.0, 2.0, 0.0, 0.0),
+        Edge::Bottom => (2.0, 0.0, 0.0, 0.0),
+        Edge::Left => (0.0, 0.0, 0.0, 2.0),
+        Edge::Right => (0.0, 0.0, 2.0, 0.0),
     };
-    x >= 0.0 && x <= size.0 && y >= -above && y <= size.1 + below
+    x >= -left && x <= size.0 + right && y >= -above && y <= size.1 + below
 }
 
 /// Re-applies click-through after the window or the island changed shape.

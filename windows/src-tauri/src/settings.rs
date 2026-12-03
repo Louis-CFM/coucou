@@ -26,10 +26,10 @@ pub struct Settings {
     pub main_pill: String,
     /// "primary" = the main display, "cursor" = whichever display the mouse is on.
     pub screen: String,
-    /// Settings → General → Position: "top" (default) or "bottom", the middle of
-    /// that edge of the screen, above a bottom taskbar (island::Edge). Windows
-    /// only: Linux keeps its layer surface anchored to the top. Same key and
-    /// values as upstream #1183, which adds "left" and "right".
+    /// Settings → General → Position: "top" (default), "bottom", "left" or
+    /// "right", the middle of that edge of the screen, next to the taskbar
+    /// (island::Edge). Windows only: Linux keeps its layer surface anchored to
+    /// the top. Same key and values as upstream #1183.
     pub island_position: String,
     pub autostart: bool,
     pub hooks_installed: bool,

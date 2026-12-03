@@ -116,7 +116,7 @@ export interface Settings {
   mainPill: string;
   /** "primary", "cursor", or `at:<x>,<y>` for one display (logical origin). */
   screen: string;
-  /** Settings → General → Position: "top" or "bottom" (core/position.ts). */
+  /** Settings → General → Position: "top", "bottom", "left" or "right" (core/position.ts). */
   islandPosition: string;
   autostart: boolean;
   hooksInstalled: boolean;
