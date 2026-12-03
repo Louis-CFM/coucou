@@ -9,7 +9,7 @@
 // scrolled out of sight.
 
 import { BotEngine, hexToRGB } from "../mochi/engine";
-import { onScreen, shouldAnimate } from "./frames";
+import { frameDue, frameInterval, onScreen, shouldAnimate } from "./frames";
 import type { BotEmoteName, BotStateName } from "../core/layout";
 import type { Outfit } from "../mochi/wardrobe";
 
@@ -28,6 +28,8 @@ let fallback: number | null = null;
 /** No animation frame came after the last ask: the timer drives the loop. */
 let starved = false;
 let last = performance.now();
+/** When the last frame was drawn: frames in between are skipped (`frameDue`). */
+let lastDrawn = -Infinity;
 const start = performance.now();
 /** The Coucou window is on screen, as Rust last said (`setWindowShown`). */
 let windowShown = true;
@@ -45,7 +47,13 @@ function loop(now: number) {
     window.clearTimeout(fallback);
     fallback = null;
   }
-  const dt = Math.min(0.05, (now - last) / 1000);
+  if (!frameDue(now, lastDrawn, frameInterval(document.hasFocus?.() ?? true))) {
+    if (running()) ask();
+    return;
+  }
+  lastDrawn = now;
+  // Up to 0.12 s, so the walks and the drift keep their speed at 10 frames a second.
+  const dt = Math.min(0.12, (now - last) / 1000);
   last = now;
   const t = (now - start) / 1000;
   stepVoice(dt, now);
@@ -126,9 +134,27 @@ function stepVoice(dt: number, now: number) {
   if (voice < 0.001) voice = 0;
 }
 
+/** Mochi's springs (the mouth's ω₀ is 2π/0.25) need steps under 0.08 s: a
+ *  frame drawn behind other windows (10 a second) is stepped in pieces. */
+function stepEngine(engine: BotEngine, dt: number) {
+  const MAX_STEP = 1 / 30;
+  for (let left = dt; left > 1e-6; left -= MAX_STEP) engine.update(Math.min(left, MAX_STEP));
+}
+
 function add(a: Animated) {
   live.add(a);
   wake();
+}
+
+/** A canvas of a page's own (Mochi's room), drawn by the same loop: only while
+ *  the window shows, and not while it is scrolled out of sight. */
+export function animate(el: HTMLCanvasElement, draw: (dt: number, t: number) => void) {
+  add({ el, draw });
+}
+
+/** The Coucou window is on screen, as Rust last said. */
+export function windowIsShown(): boolean {
+  return windowShown;
 }
 
 function fit(canvas: HTMLCanvasElement): { w: number; h: number; ctx: CanvasRenderingContext2D | null } {
@@ -381,7 +407,7 @@ export function troupe(canvas: HTMLCanvasElement, cast: MochiSpec[], width: numb
           w.engine.lookX = w.dir * 0.5;
           w.engine.lookY = 0.1 + 0.1 * Math.sin(t + w.spec.start * 7);
         }
-        w.engine.update(dt);
+        stepEngine(w.engine, dt);
         // `size` is the drawing's square, as on the Mac; the body is about 0.68 of it.
         const box = s;
         const floor = ch - 8;
@@ -419,7 +445,7 @@ export function liveMochi(canvas: HTMLCanvasElement, color = "#F5F6F8", state: B
         engine.lookX = Math.max(-1, Math.min(1, mouse.x / 300));
         engine.lookY = Math.max(-1, Math.min(1, mouse.y / 300));
       }
-      engine.update(dt);
+      stepEngine(engine, dt);
       ctx.clearRect(0, 0, w, h);
       engine.draw(ctx, w, h);
     },
@@ -446,6 +472,7 @@ export const THEMES: Record<string, Theme> = {
   snippets: { color: "#F7B32B", cast: [m("#F7B32B", 56, 0.15, { state: "working" }), m("#FB923C", 46, 0.6), m("#F5F6F8", 40, 0.95)] },
   styles: { color: "#F472B6", cast: [m("#F472B6", 60, 0.25, { outfit: "sunglasses" }), m("#F5F6F8", 48, 0.7, { outfit: "bow" }), m("#22D3EE", 42, 1, { outfit: "partyHat" })] },
   flowsettings: { color: "#8E939C", cast: [m("#F5F6F8", 56, 0.3), m("#8E939C", 46, 0.95, { state: "sleeping", roams: false })] },
+  room: { color: "#A78BFA", cast: [m("#A78BFA", 54, 0.35, { state: "sleeping", roams: false }), m("#F5F6F8", 46, 0.9)] },
   general: { color: "#8E939C", cast: [m("#F5F6F8", 60, 0.4, { outfit: "scarf" }), m("#FB923C", 46, 0.85)] },
   pills: {
     color: "#F5A524",

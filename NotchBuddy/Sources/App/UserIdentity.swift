@@ -1,10 +1,15 @@
 import Foundation
 
-/// First name of the macOS account holder, or nil when the account name is not something
+/// The name you gave Mochi in the onboarding; otherwise the first name of the macOS account holder, or nil when the account name is not something
 /// you would greet someone by. "Théodore Riant" gives "Théodore"; a login handle like
 /// "theodoreriant" or "t.riant2" gives nil, because "Hey theodoreriant!" reads worse than
 /// a greeting with no name at all.
 func resolveUserFirstName() -> String? {
+    // the name you gave Mochi (the onboarding) comes first
+    if let given = UserDefaults.standard.string(forKey: "coucouUserName")?.trimmingCharacters(in: .whitespacesAndNewlines),
+       !given.isEmpty {
+        return given
+    }
     let fullName = NSFullUserName().trimmingCharacters(in: .whitespacesAndNewlines)
     guard !fullName.isEmpty, fullName.count <= maxUserFullNameLength else { return nil }
     guard !looksLikeLoginHandle(fullName) else { return nil }
