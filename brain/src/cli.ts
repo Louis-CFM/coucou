@@ -1633,6 +1633,49 @@ mochi
   });
 
 mochi
+  .command("draft")
+  .description("Write a Mochi from what you type (one sentence is enough); nothing is saved")
+  .requiredOption("--text <base64>", "What the Mochi should do, in base64")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { text: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { draftMochi } = await import("./mochis.js");
+    const { runClaude } = await import("./digest.js");
+    try {
+      const r = draftMochi(config, Buffer.from(opts.text, "base64").toString("utf8"), (prompt, model) => runClaude(prompt, model));
+      if (opts.json) { console.log(JSON.stringify(r)); return; }
+      console.log(`\n${r.name} · ${r.kind} · ${r.on === "schedule" ? r.schedule : r.on}\n\n${r.instructions}\n`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("try")
+  .description("Run a Mochi once before saving it (JSON in base64, like save): nothing is logged; a code Mochi only reads")
+  .requiredOption("--data <base64>", "The Mochi, as JSON in base64")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { data: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { tryMochi } = await import("./mochis.js");
+    const { checkRepo } = await import("./agents.js");
+    let r;
+    try {
+      const data = JSON.parse(Buffer.from(opts.data, "base64").toString("utf8"));
+      if (data?.kind === "repo" && typeof data.repo === "string" && data.repo.trim()) {
+        const bad = checkRepo(path.resolve(expandHome(data.repo.trim())), (config.language ?? "fr").toLowerCase().startsWith("fr"));
+        if (bad) throw new Error(bad);
+      }
+      r = tryMochi(config, data);
+    } catch (e) {
+      r = { status: "error", ms: 0, error: (e as Error).message };
+    }
+    if (opts.json) { console.log(JSON.stringify(r)); return; }
+    if (r.status === "ok") console.log(r.output); else { console.error(`✗ ${r.error}`); process.exitCode = 1; }
+  });
+
+mochi
   .command("remove <id>")
   .description("Remove a Mochi (its file goes to .state/mochis-trash/)")
   .option("--json", "Output JSON (Coucou app)")

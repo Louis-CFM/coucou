@@ -207,3 +207,67 @@ describe("Mochi from a pattern", () => {
     expect(p).toContain("ne peut RIEN faire d'autre qu'écrire");
   });
 });
+
+describe("a Mochi from a sentence, and a dry run", () => {
+  it("reads Claude's draft: GitHub wake-ups make a code Mochi, a schedule is built, unknown values fall back", async () => {
+    const { parseDraftReply, DRAFT_OUTFITS } = await import("../src/mochis.js");
+    const brief = parseDraftReply('Voici :\n{"name":"Point du lundi","where":"memory","wake":"weekly","day":"mon","time":"9:05","outfit":"crown","instructions":"## Ce qui a bougé\\nÉcris le point de la semaine."}');
+    expect(brief).toMatchObject({ name: "Point du lundi", kind: "brief", on: "schedule", schedule: "weekly mon 09:05", tools: "read", outfit: "crown" });
+    const pr = parseDraftReply('{"name":"Relecteur","where":"memory","wake":"pr-opened","tools":"write","outfit":"cape","instructions":"## Review\\nRelis la PR et liste les risques."}');
+    expect(pr).toMatchObject({ kind: "repo", on: "pr-opened", schedule: "manual", tools: "write" });
+    expect(DRAFT_OUTFITS).toContain(pr!.outfit);
+    expect(pr!.outfit).not.toBe("none");
+    const mail = parseDraftReply('{"name":"Réponses","where":"mail","wake":"daily","instructions":"## Brouillon\\nRéponds poliment au mail."}');
+    expect(mail).toMatchObject({ kind: "mail", schedule: "manual", on: "schedule" });
+    const manualCode = parseDraftReply('{"name":"Ménage","where":"code","wake":"nope","instructions":"## Ménage\\nListe le code mort du dépôt."}');
+    expect(manualCode).toMatchObject({ kind: "repo", on: "manual", schedule: "manual" });
+    expect(parseDraftReply('{"name":"x","instructions":"court"}')).toBeNull();
+    expect(parseDraftReply("pas de json")).toBeNull();
+  });
+
+  it("tries a memory Mochi without saving or logging anything", async () => {
+    const { tryMochi } = await import("../src/mochis.js");
+    const { llm, prompts } = fake("## Résultat\n- essai");
+    const r = tryMochi(config, { name: "Essai", instructions: "Écris le point.", schedule: "daily 08:30" }, { llm, now: at("2026-12-03T10:00:00") });
+    expect(r).toMatchObject({ status: "ok", output: "## Résultat\n- essai" });
+    expect(prompts[0]).toContain("Écris le point.");
+    expect(loadMochis(config).map(m => m.id)).toEqual(["brief-du-matin"]);
+    const state = path.join(dir, ".state", "mochis");
+    expect(fs.existsSync(state) ? fs.readdirSync(state).filter(d => d.startsWith("essai-")) : []).toEqual([]);
+  });
+
+  it("tries a code Mochi read-only and refuses a mail Mochi", async () => {
+    const { tryMochi } = await import("../src/mochis.js");
+    let seen: Mochi | null = null;
+    const repoRun = (m: Mochi) => { seen = m; return { summary: "## Compte rendu\nRien à signaler.", proposal: null }; };
+    const r = tryMochi(config, { name: "Code", kind: "repo", repo: dir, tools: "write", instructions: "Relis le code." }, { repoRun });
+    expect(r.status).toBe("ok");
+    expect(seen!.tools).toBe("read");
+    expect(() => tryMochi(config, { name: "Mail", kind: "mail", instructions: "x" })).toThrow();
+    expect(() => tryMochi(config, { name: "Sans dépôt", kind: "repo", instructions: "Relis." })).toThrow();
+  });
+
+  it("lists today's runs for the Day view", () => {
+    loadMochis(config);
+    const { llm } = fake();
+    runMochi(config, "brief-du-matin", { llm, now: new Date() });
+    const st = mochiStatuses(config).find(m => m.id === "brief-du-matin")!;
+    expect(st.today).toHaveLength(1);
+    expect(st.today[0]).toMatchObject({ status: "ok", trigger: "manual" });
+  });
+});
+
+describe("a Mochi's personality", () => {
+  it("keeps its tone, length and language, and writes them into its prompt", async () => {
+    const { saveMochi, buildPrompt, withStyle } = await import("../src/mochis.js");
+    const m = saveMochi(config, { name: "Point", instructions: "Écris le point.", tone: "dry", length: "short", lang: "en" });
+    expect(m).toMatchObject({ tone: "dry", length: "short", lang: "en" });
+    const p = buildPrompt(config, m, at("2026-12-01T00:00:00"), at("2026-12-02T00:00:00"));
+    expect(p).toContain("Ton : sec et direct");
+    expect(p).toContain("Write in English.");
+    // an unknown tone is left out; cleared values stay cleared
+    const again = saveMochi(config, { id: m.id, name: "Point", instructions: "Écris le point.", tone: "loud", length: "", lang: "" });
+    expect(again).toMatchObject({ tone: "", length: "", lang: "" });
+    expect(withStyle(again, true)).toBe("Écris le point.");
+  });
+});

@@ -55,6 +55,7 @@ struct BrainMochiRun: Decodable, Identifiable {
     var cloud: String? = nil
     /// An autonomous Mochi did it on its own: posted (url), or tried and failed (error)
     var auto: BrainMochiAuto? = nil
+    var usage: BrainMochiUsage? = nil
     var id: String { t + status }
 }
 
@@ -104,6 +105,20 @@ struct BrainMochi: Decodable, Identifiable {
     let next: String?
     let runsToday: Int
     let running: Bool
+    /// Today's runs, for the Day view (absent from a brain older than 0.10)
+    var today: [BrainMochiTodayRun]? = nil
+}
+
+/// One of today's runs: when, how it went, what woke it up.
+struct BrainMochiTodayRun: Decodable, Hashable {
+    let t: String
+    let status: String
+    let trigger: String
+}
+
+/// What a run cost, at API rates.
+struct BrainMochiUsage: Decodable {
+    let costUsd: Double
 }
 
 /// `brain mochi show <id> --json`: a Mochi with its instructions, for the editor.
@@ -122,6 +137,10 @@ struct BrainMochiFull: Decodable {
     let budget: Int
     let access: String
     var level: String? = nil
+    var tools: String? = nil
+    var tone: String? = nil
+    var length: String? = nil
+    var lang: String? = nil
 }
 
 struct BrainMochiList: Decodable {
@@ -140,12 +159,30 @@ struct HubMochisTeamPage: View {
     @State private var removing: BrainMochi?
     @State private var presets: [BrainMochiPreset] = []
     @State private var askingURLs: BrainMochiPreset?
+    @State private var creating = false
+    @State private var opened: MochiRef?
+    @AppStorage("mochisTeamLayout") private var layoutRaw = MochiTeamLayout.tiles.rawValue
+    /// Pinned Mochis (shown first) and the order set by hand: ids, comma-separated
+    @AppStorage("mochisPinned") private var pinnedRaw = ""
+    @AppStorage("mochisOrder") private var orderRaw = ""
+    @State private var category = "all"
+    @State private var query = ""
+
+
+    private var pinned: [String] { pinnedRaw.split(separator: ",").map(String.init) }
+
+    /// The Mochi whose sheet is open (its latest state is read from the list).
+    struct MochiRef: Identifiable { let id: String }
+
+    private var layout: Binding<MochiTeamLayout> {
+        Binding(get: { MochiTeamLayout(rawValue: layoutRaw) ?? .tiles }, set: { layoutRaw = $0.rawValue })
+    }
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
                         subtitle: String(localized: "hub.mochis.subtitle")) {
             Button {
-                editing = MochiDraft()
+                creating = true
             } label: {
                 Label(String(localized: "hub.mochis.new"), systemImage: "plus")
             }
@@ -157,7 +194,20 @@ struct HubMochisTeamPage: View {
                 if let notice {
                     Text(notice).font(.system(size: 12)).foregroundColor(HubTheme.body)
                 }
-                ForEach(list.mochis) { m in mochiBlock(m) }
+                if !list.mochis.isEmpty {
+                    MochiTeamBar(mochis: list.mochis, layout: layout)
+                    HStack(spacing: 12) {
+                        MochiCategoryPills(categories: MochiCategories.team(list.mochis), selection: $category)
+                        if list.mochis.count > 3 { MochiSearchField(query: $query) }
+                    }
+                    let shown = MochiCategories.apply(ordered(list.mochis), category: category, query: query)
+                    if shown.isEmpty {
+                        Text(String(localized: "hub.mochis.filter-none"))
+                            .font(.system(size: 12.5))
+                            .foregroundColor(HubTheme.secondary)
+                    }
+                    team(shown)
+                }
                 if !presets.isEmpty {
                     MochiPresetGallery(presets: presets) { add($0) }
                         .padding(.top, 10)
@@ -169,6 +219,27 @@ struct HubMochisTeamPage: View {
         .task { await load() }
         .sheet(item: $editing) { d in
             MochiEditor(draft: d) { editing = nil; Task { await load() } }
+        }
+        .sheet(isPresented: $creating) {
+            MochiCreator { created in
+                creating = false
+                Task {
+                    await load()
+                    if let created { opened = MochiRef(id: created) }
+                }
+            }
+        }
+        .sheet(item: $opened) { ref in
+            if let m = list?.mochis.first(where: { $0.id == ref.id }) {
+                MochiSheet(mochi: m, busy: running.contains(m.id) || m.running,
+                           run: { run(m) },
+                           // another sheet or an alert can't open while this one is closing
+                           edit: { opened = nil; Task { try? await Task.sleep(for: .milliseconds(350)); edit(m) } },
+                           duplicate: { opened = nil; Task { try? await Task.sleep(for: .milliseconds(350)); duplicate(m) } },
+                           setEnabled: { setEnabled(m, $0) },
+                           remove: { opened = nil; Task { try? await Task.sleep(for: .milliseconds(350)); removing = m } },
+                           close: { opened = nil })
+            }
         }
         .sheet(item: $askingURLs) { p in
             MochiURLsSheet(preset: p) { urls in
@@ -190,6 +261,93 @@ struct HubMochisTeamPage: View {
             Button(String(localized: "hub.memory.settings.wipe.cancel"), role: .cancel) { removing = nil }
         } message: {
             Text(String(localized: "hub.mochis.remove-message"))
+        }
+    }
+
+    /// The Mochis in the order set by hand (the others after, as brain lists them).
+    private func ordered(_ mochis: [BrainMochi]) -> [BrainMochi] {
+        let order = orderRaw.split(separator: ",").map(String.init)
+        return mochis.enumerated().sorted { a, b in
+            let ia = order.firstIndex(of: a.element.id) ?? Int.max, ib = order.firstIndex(of: b.element.id) ?? Int.max
+            return ia == ib ? a.offset < b.offset : ia < ib
+        }.map(\.element)
+    }
+
+    /// The Mochis, the pinned ones first, in the layout picked above them: no sections, the
+    /// pills above pick a category.
+    @ViewBuilder
+    private func team(_ mochis: [BrainMochi]) -> some View {
+        let pins = pinned
+        let all = mochis.filter { pins.contains($0.id) } + mochis.filter { !pins.contains($0.id) }
+        switch layout.wrappedValue {
+        case .day:
+            MochiDayView(mochis: all) { opened = MochiRef(id: $0.id) }
+        case .list:
+            ForEach(all) { m in
+                mochiBlock(m).contextMenu { menu(m, in: all) }
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
+            }
+        case .tiles:
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+                ForEach(all) { m in
+                    MochiTile(mochi: m, busy: running.contains(m.id) || m.running,
+                              open: { opened = MochiRef(id: m.id) },
+                              setEnabled: { setEnabled(m, $0) })
+                        .contextMenu { menu(m, in: all) }
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                }
+            }
+        }
+    }
+
+    /// A Mochi's right-click: run, pin, move, edit, duplicate, remove.
+    @ViewBuilder
+    private func menu(_ m: BrainMochi, in group: [BrainMochi]) -> some View {
+        if m.kind != "watch" {
+            Button(String(localized: "hub.mochis.run-now")) { run(m) }
+                .disabled(running.contains(m.id) || m.running || m.runsToday >= m.budget)
+        }
+        Button(pinned.contains(m.id) ? String(localized: "hub.mochis.unpin") : String(localized: "hub.mochis.pin")) { togglePin(m) }
+        if group.count > 1 {
+            Button(String(localized: "hub.mochis.move-up")) { move(m, by: -1, in: group) }
+                .disabled(group.first?.id == m.id)
+            Button(String(localized: "hub.mochis.move-down")) { move(m, by: 1, in: group) }
+                .disabled(group.last?.id == m.id)
+        }
+        Divider()
+        Button(String(localized: "hub.mochis.edit")) { edit(m) }
+        Button(String(localized: "hub.mochis.duplicate")) { duplicate(m) }
+        Button(String(localized: "hub.mochis.open-file")) { NSWorkspace.shared.open(URL(fileURLWithPath: m.file)) }
+        Divider()
+        Button(String(localized: "hub.mochis.remove"), role: .destructive) { removing = m }
+    }
+
+    private func togglePin(_ m: BrainMochi) {
+        var pins = pinned
+        if let i = pins.firstIndex(of: m.id) { pins.remove(at: i) } else { pins.append(m.id) }
+        withAnimation(.easeOut(duration: 0.2)) { pinnedRaw = pins.joined(separator: ",") }
+    }
+
+    /// Swaps a Mochi with its neighbour in its group; the order is kept for the whole team.
+    private func move(_ m: BrainMochi, by step: Int, in group: [BrainMochi]) {
+        guard let i = group.firstIndex(where: { $0.id == m.id }), group.indices.contains(i + step),
+              let all = list?.mochis else { return }
+        var order = ordered(all).map(\.id)
+        let other = group[i + step].id
+        guard let a = order.firstIndex(of: m.id), let b = order.firstIndex(of: other) else { return }
+        order.swapAt(a, b)
+        withAnimation(.easeOut(duration: 0.2)) { orderRaw = order.joined(separator: ",") }
+    }
+
+    /// A copy of the Mochi, opened in the editor: saved as a new one on click.
+    private func duplicate(_ m: BrainMochi) {
+        Task {
+            if let full = try? await BrainRunner.shared.run(["mochi", "show", m.id, "--json"], as: BrainMochiFull.self) {
+                var d = MochiDraft(full)
+                d.mochiId = nil
+                d.name = String(format: String(localized: "hub.mochis.copy-name %@"), full.name)
+                editing = d
+            }
         }
     }
 
@@ -368,14 +526,12 @@ struct HubMochisTeamPage: View {
                         .help(m.enabled ? String(localized: "hub.mochis.turn-off") : String(localized: "hub.mochis.turn-on"))
                 }
             }
-            ForEach(m.waiting ?? []) { w in
-                MochiProposalRow(mochi: m, waiting: w) { error in
-                    notice = error
-                    Task { await load() }
-                }
-            }
             HubDivider()
             HStack(spacing: 14) {
+                Button(String(localized: "hub.mochis.open-sheet")) { opened = MochiRef(id: m.id) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(HubTheme.text)
                 if m.last?.file != nil {
                     Button(String(localized: "hub.mochis.see-results")) { router.page = .mochisResults }
                         .buttonStyle(.plain)
@@ -681,59 +837,109 @@ struct BrainMochiPreset: Decodable, Identifiable {
     let needsRepo: Bool
     /// The Mochi made from it, once added
     let added: String?
+    /// What wakes it up, and when (its job line in the gallery)
+    var on: String? = nil
+    var schedule: String? = nil
 }
 
-/// The gallery under the team: the Mochis ready to add, each in its own outfit.
+/// Hire, under the team: the ready-made Mochis, like job offers. Pills pick a category.
 struct MochiPresetGallery: View {
     let presets: [BrainMochiPreset]
     let add: (BrainMochiPreset) -> Void
+    @State private var category = "all"
+
+    private var categories: [MochiCategory] {
+        var out = [MochiCategory(id: "all", title: String(localized: "hub.mochis.filter-all"), symbol: "square.grid.2x2", count: presets.count)]
+        for w in MochiWake.allCases {
+            let n = presets.filter { Self.wake($0) == w }.count
+            if n > 0 { out.append(MochiCategory(id: w.rawValue, title: w.title, symbol: w.symbol, count: n)) }
+        }
+        return out
+    }
 
     var body: some View {
+        let shown = category == "all" ? presets : presets.filter { Self.wake($0).rawValue == category }
         VStack(alignment: .leading, spacing: 12) {
-            HubLabel(String(localized: "hub.mochis.presets-title"))
+            HubLabel(String(localized: "hub.mochis.recruit-title"))
             Text(String(localized: "hub.mochis.presets-subtitle"))
                 .font(.system(size: 12.5))
                 .foregroundColor(HubTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            MochiCategoryPills(categories: categories, selection: $category)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
-                ForEach(presets) { p in card(p) }
+                ForEach(shown) { p in
+                    card(p).transition(.opacity.combined(with: .scale(scale: 0.92)))
+                }
             }
+        }
+    }
+
+    static func wake(_ p: BrainMochiPreset) -> MochiWake {
+        if p.kind == "watch" || p.on == "watch" { return .watch }
+        if MochiWake.githubTriggers.contains(p.on ?? "") { return .github }
+        if let s = p.schedule, s != "manual" { return .schedule }
+        return .manual
+    }
+
+    /// When it works, said like a job offer.
+    static func hours(_ p: BrainMochiPreset) -> String {
+        switch wake(p) {
+        case .github: return MochiEditor.startText(p.on ?? "")
+        case .watch:  return String(localized: "hub.mochis.tile-watching")
+        case .schedule: return HubMochisTeamPage.scheduleText(p.schedule ?? "manual")
+        default:      return String(localized: "hub.mochis.tile-manual")
         }
     }
 
     private func card(_ p: BrainMochiPreset) -> some View {
         HubCard(padding: 16) {
-            HStack(alignment: .top, spacing: 12) {
-                HubLiveMochi(color: p.color, size: 46, state: .idle,
-                             outfit: Outfit(rawValue: p.outfit) ?? .none, wearsOutfit: true)
-                    .frame(width: 54, height: 52)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: p.name).font(.system(size: 14, weight: .bold))
-                    Text(verbatim: p.pitch)
-                        .font(.system(size: 12))
-                        .foregroundColor(HubTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            HStack {
-                Spacer()
-                if p.added != nil {
-                    Label(String(localized: "hub.mochis.preset-added"), systemImage: "checkmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(HubTheme.muted)
-                } else {
-                    Button {
-                        add(p)
-                    } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 12) {
+                    HubLiveMochi(color: p.color, size: 46, state: .idle,
+                                 outfit: Outfit(rawValue: p.outfit) ?? .none, wearsOutfit: true)
+                        .frame(width: 54, height: 52)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(String(format: String(localized: "hub.mochis.recruit-wanted %@"), p.name))
+                            .font(.system(size: 14, weight: .bold))
+                            .lineLimit(1)
+                        Text(verbatim: p.pitch)
+                            .font(.system(size: 12))
+                            .foregroundColor(HubTheme.secondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 5) {
-                            Image(systemName: "plus").font(.system(size: 9, weight: .bold))
-                            Text(String(localized: "hub.mochis.preset-add"))
+                            Image(systemName: "clock").font(.system(size: 10, weight: .semibold))
+                            Text(String(format: String(localized: "hub.mochis.recruit-hours %@"), Self.hours(p)))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .lineLimit(1)
                         }
+                        .foregroundColor(Color(hex: p.color))
+                        .padding(.top, 2)
                     }
-                    .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: p.color)))
+                    Spacer(minLength: 0)
+                }
+                Spacer(minLength: 8)
+                HStack {
+                    Spacer()
+                    if p.added != nil {
+                        Label(String(localized: "hub.mochis.recruit-hired"), systemImage: "checkmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(HubTheme.muted)
+                    } else {
+                        Button {
+                            add(p)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "plus").font(.system(size: 9, weight: .bold))
+                                Text(String(localized: "hub.mochis.recruit"))
+                            }
+                        }
+                        .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: p.color)))
+                    }
                 }
             }
+            // every card the same height, whatever its text
+            .frame(height: 150, alignment: .top)
         }
     }
 }
@@ -820,6 +1026,12 @@ struct MochiDraft: Identifiable {
     var urls = ""
     /// A repo Mochi: "demander" (asks first) or "autonome" (does it on its own)
     var level = "demander"
+    /// A repo Mochi: "read" or "write", kept as it is
+    var tools: String?
+    /// How it writes: "dry", "fun", "warm" or plain; "short", "long" or normal; a language or Coucou's
+    var tone = ""
+    var length = ""
+    var lang = ""
 
     private static let days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
@@ -844,6 +1056,8 @@ struct MochiDraft: Identifiable {
         if m.kind == "repo" || m.kind == "watch" { kind = m.kind }
         on = m.on; repo = m.repo; urls = (m.urls ?? []).joined(separator: ", ")
         level = m.level == "autonome" ? "autonome" : "demander"
+        tools = m.tools
+        tone = m.tone ?? ""; length = m.length ?? ""; lang = m.lang ?? ""
         if m.kind == "mail" {
             when = .mail
             switch (m.mail ?? "vip").lowercased() {
@@ -886,6 +1100,10 @@ struct MochiDraft: Identifiable {
                                 "kind": kind ?? (when == .mail ? "mail" : "brief")]
         if let repo { d["repo"] = repo }
         if kind == "repo" { d["level"] = level }
+        // a copy keeps what wakes it and what it may do (an edit keeps them anyway)
+        if let on { d["on"] = on }
+        if kind == "repo", let tools { d["tools"] = tools }
+        d["tone"] = tone; d["length"] = length; d["lang"] = lang
         if kind == "watch" { d["urls"] = urls }
         if when == .mail {
             d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
@@ -1103,6 +1321,11 @@ struct MochiEditor: View {
                             }
                         }
                     }
+                    if draft.kind != "watch" {
+                        field(String(localized: "hub.mochis.personality")) {
+                            MochiPersonalityFields(tone: $draft.tone, length: $draft.length, lang: $draft.lang)
+                        }
+                    }
                     HStack(alignment: .top, spacing: 24) {
                         field(String(localized: "hub.mochis.field-budget")) {
                             Stepper(String(format: String(localized: "hub.mochis.budget-per-day"), draft.budget),
@@ -1244,7 +1467,7 @@ struct MochiTag: View {
 }
 
 /// The result, as Markdown: "## " titles, "- " bullets, paragraphs, **bold** and links inline.
-private struct MochiMarkdown: View {
+struct MochiMarkdown: View {
     let text: String
 
     var body: some View {

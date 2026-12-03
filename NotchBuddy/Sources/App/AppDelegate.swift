@@ -48,6 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupIsland()
         MachineVitals.shared.start()
         #if !APPSTORE
+        // Memory → Copies: the last texts you copy, in memory only until you keep one.
+        ClipKeeper.shared.start()
         // A first launch: the onboarding, after Mochi's greeting in the notch (it opens Coucou at the end).
         OnboardingCenter.shared.showAfterGreeting()
         // Opened by hand (Finder, Dock, Spotlight): the Coucou window shows. Not at login.

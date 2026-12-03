@@ -42,6 +42,26 @@ import {
 export type MochiLevel = "lire" | "brouillon" | "demander" | "autonome";
 export const MOCHI_LEVELS: MochiLevel[] = ["lire", "brouillon", "demander", "autonome"];
 export type MochiAccess = "subscription" | "api";
+export const MOCHI_TONES = ["dry", "fun", "warm"];
+export const MOCHI_LENGTHS = ["short", "long"];
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English", fr: "French", de: "German", es: "Spanish", pt: "Portuguese", "pt-BR": "Brazilian Portuguese",
+  it: "Italian", nl: "Dutch", id: "Indonesian", tr: "Turkish", ru: "Russian", ar: "Arabic", hi: "Hindi", bn: "Bengali",
+  th: "Thai", ja: "Japanese", ko: "Korean", zh: "Chinese", "zh-Hans": "Simplified Chinese", "zh-Hant": "Traditional Chinese",
+};
+
+/** A Mochi's instructions, with how it should write (its tone, its length, its language) when set. */
+export function withStyle(m: Pick<Mochi, "instructions" | "tone" | "length" | "lang">, fr: boolean): string {
+  const lines: string[] = [];
+  if (m.tone === "dry") lines.push(fr ? "Ton : sec et direct, sans formule de politesse." : "Tone: dry and direct, no pleasantries.");
+  if (m.tone === "fun") lines.push(fr ? "Ton : léger, avec une touche d'humour, sans en faire trop." : "Tone: light, with a touch of humour, without overdoing it.");
+  if (m.tone === "warm") lines.push(fr ? "Ton : chaleureux et encourageant." : "Tone: warm and encouraging.");
+  if (m.length === "short") lines.push(fr ? "Longueur : court, l'essentiel en quelques lignes." : "Length: short, the essentials in a few lines.");
+  if (m.length === "long") lines.push(fr ? "Longueur : détaillé, explique ce qui compte." : "Length: detailed, explain what matters.");
+  if (m.lang) lines.push(`Write in ${LANGUAGE_NAMES[m.lang] ?? m.lang}.`);
+  return lines.length ? `${m.instructions}\n\n## Style\n${lines.join("\n")}` : m.instructions;
+}
 
 export interface Mochi {
   id: string;
@@ -73,6 +93,11 @@ export interface Mochi {
   enabled: boolean;
   /** Runs in Coucou Cloud (`brain cloud sync`): the Mac no longer watches GitHub for it. */
   cloud: boolean;
+  /** How it writes: its tone ("dry", "fun", "warm"; empty = plain), its length ("short", "long"),
+   *  its language (a code like "en"; empty = Coucou's language) */
+  tone: string;
+  length: string;
+  lang: string;
   instructions: string;
   file: string;
 }
@@ -117,6 +142,8 @@ export interface MochiStatus extends Omit<Mochi, "instructions"> {
   next: string | null;      // next scheduled run, ISO
   runsToday: number;
   running: boolean;
+  /** Today's runs (local day, skipped ones left out), oldest first: the Day view draws them */
+  today: { t: string; status: MochiRun["status"]; trigger: MochiRun["trigger"] }[];
 }
 
 /** Calls the model. Injected in tests. */
@@ -243,6 +270,9 @@ function readMochi(file: string): Mochi | null {
       access: data.access === "api" ? "api" : "subscription",
       enabled: data.enabled === true,
       cloud: data.cloud === true,
+      tone: MOCHI_TONES.includes(String(data.tone)) ? String(data.tone) : "",
+      length: MOCHI_LENGTHS.includes(String(data.length)) ? String(data.length) : "",
+      lang: /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(String(data.lang ?? "")) ? String(data.lang) : "",
       instructions: content.trim(),
       file,
     };
@@ -308,6 +338,9 @@ export interface MochiInput {
   access?: MochiAccess;
   enabled?: boolean;
   cloud?: boolean;
+  tone?: string;
+  length?: string;
+  lang?: string;
 }
 
 /** What a Mochi of this kind may be: a mail Mochi only drafts; only a repo Mochi can be autonomous. */
@@ -352,6 +385,12 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
     enabled: input.enabled ?? old?.enabled ?? false,
   };
   if (input.cloud ?? old?.cloud) fm.cloud = true;
+  const tone = input.tone ?? old?.tone ?? "";
+  if (MOCHI_TONES.includes(tone)) fm.tone = tone;
+  const length = input.length ?? old?.length ?? "";
+  if (MOCHI_LENGTHS.includes(length)) fm.length = length;
+  const lang = (input.lang ?? old?.lang ?? "").trim();
+  if (/^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(lang)) fm.lang = lang;
   if (kind === "mail") fm.mail = (input.mail ?? old?.mail ?? "vip").trim() || "vip";
   const presetId = input.preset ?? old?.preset;
   if (presetId) fm.preset = presetId;
@@ -508,6 +547,8 @@ export function mochiStatuses(config: BrainConfig, now = new Date()): MochiStatu
       next: m.enabled && s ? nextSlot(s, now).toISOString() : null,
       runsToday: runsToday(runs, now),
       running: isRunning(config, m.id, now),
+      today: runs.filter(r => r.status !== "skipped" && localDay(new Date(r.t)) === localDay(now))
+        .map(r => ({ t: r.t, status: r.status, trigger: r.trigger })),
     };
   });
 }
@@ -603,7 +644,7 @@ export function buildPrompt(config: BrainConfig, m: Mochi, since: Date, now: Dat
       "<!-- coucou-brain-internal -->",
       `Aujourd'hui : ${localDay(now)}.`,
       "# Ce que tu dois faire",
-      m.instructions,
+      withStyle(m, french(config)),
       "# Le mail et ma mémoire",
       mailContext(config, mail),
     ].join("\n\n");
@@ -612,7 +653,7 @@ export function buildPrompt(config: BrainConfig, m: Mochi, since: Date, now: Dat
     "<!-- coucou-brain-internal -->",
     `Aujourd'hui : ${localDay(now)}. Période couverte : depuis ${since.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
     "# Ce que tu dois faire",
-    m.instructions,
+    withStyle(m, french(config)),
     ...(m.repo ? [`# Les commits de ${path.basename(m.repo)} depuis`, maskSecrets(commitsSince(m.repo, since)).text] : []),
     "# Ma mémoire",
     briefContext(config, since, now),
@@ -689,7 +730,7 @@ export type RepoRunner = (m: Mochi, item: WorkItem, stamp: string) => { summary:
 
 export function repoRunner(config: BrainConfig, sh?: Sh): RepoRunner {
   return (m, item, stamp) => runInRepo({
-    config, id: m.id, name: m.name, repo: m.repo!, instructions: m.instructions, tools: m.tools, model: m.model,
+    config, id: m.id, name: m.name, repo: m.repo!, instructions: withStyle(m, french(config)), tools: m.tools, model: m.model,
     item, stamp, system: repoSystemPrompt(config), env: modelEnv(m), sh,
   });
 }
@@ -1085,4 +1126,140 @@ export function mochiFromPattern(config: BrainConfig, id: string, llm: Llm): Moc
     color: pick(PATTERN_COLORS, pattern.id, 7),
     outfit: pick(PATTERN_OUTFITS, pattern.id, 13),
   };
+}
+
+// ── A Mochi from one sentence, and a dry run ──────────────────────────────────
+
+/** The outfits a Mochi made from a sentence may get (drawn in the app: MochiWardrobe.swift). */
+export const DRAFT_OUTFITS = ["none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses", "bow", "scarf",
+  "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat"];
+const DRAFT_WAKES = ["daily", "weekdays", "weekly", "manual", "mail", "pr-opened", "issue-opened", "ci-failed", "issue-label"] as const;
+type DraftWake = typeof DRAFT_WAKES[number];
+const GITHUB_WAKES: ReadonlySet<string> = new Set(["pr-opened", "issue-opened", "ci-failed", "issue-label"]);
+
+/** What `brain mochi draft` gives the app: a Mochi to review, nothing saved. */
+export interface MochiDraftResult {
+  name: string;
+  instructions: string;
+  kind: "brief" | "mail" | "repo";
+  on: PresetOn;
+  schedule: string;
+  tools: "read" | "write";
+  color: string;
+  outfit: string;
+}
+
+export function buildDraftPrompt(description: string, language = "fr"): string {
+  const fr = language.toLowerCase().startsWith("fr");
+  const intro = fr
+    ? `Un utilisateur de Coucou veut créer un « Mochi » : un petit agent qui se réveille tout seul et fait un travail pour lui.
+Il le décrit ainsi : « ${description} »
+
+Un Mochi travaille d'une de ces trois façons :
+- "memory" : il ne peut qu'écrire un texte en Markdown à partir de la mémoire de l'utilisateur (ses projets, décisions récentes, tâches ouvertes, dernières conversations avec Claude). Ni outils, ni internet. Bon pour un point, un résumé, un brief, un plan, un brouillon.
+- "code" : il travaille dans une copie d'un dépôt git avec Claude Code. "tools":"read" = il lit le code et écrit un rapport, une review ou une réponse d'issue ; "tools":"write" = il peut aussi modifier les fichiers, et propose une PR. Tout attend le clic de l'utilisateur.
+- "mail" : il prépare un brouillon de réponse à un mail qui arrive.
+
+Ce qui le réveille ("wake") : "daily" (chaque jour), "weekdays" (du lundi au vendredi), "weekly" (une fois par semaine, "day" = mon…sun), "manual" (quand on clique), "mail" (un mail arrive : seulement pour "mail"), "pr-opened", "issue-opened", "ci-failed", "issue-label" (une issue marquée « mochi ») : ces quatre-là seulement pour "code".
+
+Écris ses consignes : elles s'adressent au Mochi à la 2e personne (« Écris… »), avec des sections ## qui donnent la forme du résultat, courtes et concrètes, sans introduction ni conclusion. Ne promets rien qu'il ne peut pas faire dans sa façon de travailler. Pas de secret, pas de lien, pas de chemin personnel.`
+    : `A Coucou user wants to create a "Mochi": a small agent that wakes up on its own and does a job for them.
+They describe it like this: "${description}"
+
+A Mochi works in one of three ways:
+- "memory": it can only write a Markdown text from the user's memory (their projects, recent decisions, open tasks, latest conversations with Claude). No tools, no internet. Good for a recap, a summary, a brief, a plan, a draft.
+- "code": it works in a copy of a git repository with Claude Code. "tools":"read" = it reads the code and writes a report, a review or an issue reply; "tools":"write" = it may also change files, and proposes a PR. Everything waits for the user's click.
+- "mail": it drafts a reply to a mail that arrives.
+
+What wakes it up ("wake"): "daily", "weekdays" (Monday to Friday), "weekly" (once a week, "day" = mon…sun), "manual" (on a click), "mail" (a mail arrives: only for "mail"), "pr-opened", "issue-opened", "ci-failed", "issue-label" (an issue labelled "mochi"): those four only for "code".
+
+Write its instructions: they speak to the Mochi ("Write…"), with ## sections that set the result's shape, short and concrete, no introduction, no conclusion. Promise nothing it can't do the way it works. No secret, no link, no personal path.`;
+  return `${INTERNAL_MARKER}
+${intro}
+
+${fr ? "Réponds en JSON, en français" : "Answer in JSON, in English"} :
+{"name":"${fr ? "nom court (1 à 3 mots)" : "short name (1 to 3 words)"}","where":"memory|code|mail","wake":"daily|weekdays|weekly|manual|mail|pr-opened|issue-opened|ci-failed|issue-label","time":"HH:MM","day":"mon","tools":"read|write","outfit":"${DRAFT_OUTFITS.join("|")}","instructions":"${fr ? "les consignes en Markdown" : "the instructions in Markdown"}"}`;
+}
+
+export function parseDraftReply(reply: string, salt = ""): MochiDraftResult | null {
+  const j = extractJson<Record<string, unknown>>(reply);
+  if (!j || typeof j.name !== "string" || typeof j.instructions !== "string") return null;
+  const name = j.name.trim().slice(0, 40);
+  const instructions = j.instructions.trim();
+  if (!name || instructions.length < 20) return null;
+  let wake: DraftWake = (DRAFT_WAKES as readonly string[]).includes(String(j.wake)) ? j.wake as DraftWake : "manual";
+  let kind: MochiDraftResult["kind"] = j.where === "code" ? "repo" : j.where === "mail" ? "mail" : "brief";
+  if (GITHUB_WAKES.has(wake)) kind = "repo";
+  if (wake === "mail") kind = "mail";
+  if (kind === "mail") wake = "mail";
+  const hm = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(j.time ?? ""));
+  const time = hm ? `${hm[1]!.padStart(2, "0")}:${hm[2]}` : "08:30";
+  const day = DOW.includes(String(j.day)) ? String(j.day) : "mon";
+  const schedule = wake === "daily" || wake === "weekdays" ? `${wake} ${time}` : wake === "weekly" ? `weekly ${day} ${time}` : "manual";
+  const on: PresetOn = GITHUB_WAKES.has(wake) ? wake as PresetOn : kind === "repo" && wake === "manual" ? "manual" : "schedule";
+  const outfit = DRAFT_OUTFITS.includes(String(j.outfit)) && j.outfit !== "none" ? String(j.outfit) : pick(DRAFT_OUTFITS.slice(1), name + salt, 13);
+  return {
+    name, instructions, kind, on, schedule,
+    tools: kind === "repo" && j.tools === "write" ? "write" : "read",
+    color: pick(PATTERN_COLORS, name + salt, 7),
+    outfit,
+  };
+}
+
+/** A Mochi written from what the user typed; nothing is saved: the app shows it in the creator. */
+export function draftMochi(config: BrainConfig, description: string, llm: Llm): MochiDraftResult {
+  const text = description.trim().slice(0, 2000);
+  if (text.length < 4) throw new Error(french(config) ? "décris ce que doit faire ton Mochi" : "describe what your Mochi should do");
+  const draft = parseDraftReply(llm(buildDraftPrompt(text, config.language ?? "fr"), "sonnet"), text);
+  if (!draft) throw new Error(french(config) ? "réponse de Claude illisible, réessaie" : "Claude's answer could not be read, try again");
+  return draft;
+}
+
+export interface TryResult { status: "ok" | "error"; ms: number; output?: string; error?: string; usage?: RunUsage }
+
+/** Runs a Mochi that isn't saved yet, once: nothing is logged, counted or proposed. A code Mochi
+ *  only reads, in a copy of its repository that goes away after. A mail Mochi needs a real mail. */
+export function tryMochi(config: BrainConfig, input: MochiInput, opts: {
+  now?: Date; llm?: MochiLLM; repoRun?: RepoRunner;
+} = {}): TryResult {
+  const fr = french(config);
+  const now = opts.now ?? new Date();
+  const kind = input.kind ?? "brief";
+  if (kind === "mail") throw new Error(fr ? "un Mochi qui répond aux mails s'essaie sur un vrai mail : crée-le, puis Lancer" : "a mail Mochi is tried on a real mail: create it, then Run");
+  if (kind === "watch") throw new Error(fr ? "Prod Watch n'a rien à essayer" : "Prod Watch has nothing to try");
+  const instructions = (input.instructions ?? "").trim();
+  if (!instructions) throw new Error(fr ? "un Mochi a besoin d'instructions" : "a Mochi needs instructions");
+  const repo = input.repo?.trim() ? path.resolve(expandHome(input.repo.trim())) : undefined;
+  if (kind === "repo" && !repo) throw new Error(fr ? "ce Mochi travaille sur un dépôt : choisis-le" : "this Mochi works on a repository: pick one");
+  const id = `essai-${now.getTime().toString(36)}`;
+  const m: Mochi = {
+    id, name: input.name.trim() || "Mochi", kind, repo, on: input.on ?? "schedule", label: input.label ?? "mochi",
+    tools: "read", urls: [], mail: "vip", color: input.color ?? "#22D3EE", outfit: input.outfit ?? "none",
+    schedule: input.schedule ?? "manual", level: "lire", budget: 1, model: input.model ?? "sonnet",
+    access: input.access ?? "subscription", enabled: false, cloud: false,
+    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", instructions, file: "",
+  };
+  const t0 = Date.now();
+  try {
+    let output: string;
+    let usage: RunUsage | undefined;
+    if (kind === "repo") {
+      const stamp = `${localDay(now)}_try`;
+      const res = (opts.repoRun ?? repoRunner(config))(m, { type: "none", key: id, title: m.name }, stamp);
+      output = res.summary.trim();
+      usage = res.usage;
+    } else {
+      const weekly = parseSchedule(m.schedule)?.days === "weekly";
+      const since = new Date(now.getTime() - (weekly ? 7 * 24 : 24) * 3_600_000);
+      const said = (opts.llm ?? claudeLLM(config))(buildPrompt(config, m, since, now), m);
+      output = (typeof said === "string" ? said : said.text).trim();
+      if (typeof said !== "string") usage = said.usage;
+    }
+    if (!output) throw new Error(fr ? "réponse vide" : "empty answer");
+    return { status: "ok", ms: Date.now() - t0, output, ...(usage ? { usage } : {}) };
+  } catch (e) {
+    return { status: "error", ms: Date.now() - t0, error: (e as Error).message.slice(0, 400) };
+  } finally {
+    fs.rmSync(stateDir(config, id), { recursive: true, force: true });
+  }
 }
