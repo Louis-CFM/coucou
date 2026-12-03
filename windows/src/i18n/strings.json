@@ -7382,6 +7382,21 @@
    "ko": "GitHub 메인 브랜치의 CI와 마지막 Vercel 배포를 기준으로 해요.",
    "ja": "GitHub のメインブランチの CI と、最新の Vercel デプロイから。"
   },
+  "From the community": {
+   "zh-Hans": "来自社区",
+   "hi": "समुदाय से",
+   "es": "De la comunidad",
+   "ar": "من المجتمع",
+   "fr": "De la communauté",
+   "bn": "কমিউনিটি থেকে",
+   "pt-BR": "Da comunidade",
+   "ru": "От сообщества",
+   "id": "Dari komunitas",
+   "de": "Aus der Community",
+   "tr": "Topluluktan",
+   "ko": "커뮤니티에서",
+   "ja": "コミュニティから"
+  },
   "Full screen": {
    "zh-Hans": "全屏",
    "hi": "फ़ुल स्क्रीन",
@@ -7561,6 +7576,21 @@
    "tr": "GitHub Copilot CLI hook'ları",
    "ko": "GitHub Copilot CLI 훅",
    "ja": "GitHub Copilot CLI のフック"
+  },
+  "GitHub couldn't be reached. Try again in a moment.": {
+   "zh-Hans": "无法连接 GitHub，请稍后再试。",
+   "hi": "GitHub तक नहीं पहुँच पाए। थोड़ी देर में फिर कोशिश करो।",
+   "es": "No se pudo contactar con GitHub. Inténtalo de nuevo en un momento.",
+   "ar": "تعذّر الوصول إلى GitHub. حاول مرة أخرى بعد قليل.",
+   "fr": "GitHub n'a pas répondu. Réessaie dans un instant.",
+   "bn": "GitHub-এ পৌঁছানো গেল না। একটু পরে আবার চেষ্টা করো।",
+   "pt-BR": "Não foi possível falar com o GitHub. Tente de novo daqui a pouco.",
+   "ru": "Не удалось связаться с GitHub. Попробуй чуть позже.",
+   "id": "GitHub tidak bisa dijangkau. Coba lagi sebentar lagi.",
+   "de": "GitHub war nicht erreichbar. Versuch es gleich noch einmal.",
+   "tr": "GitHub'a ulaşılamadı. Birazdan tekrar dene.",
+   "ko": "GitHub에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
+   "ja": "GitHub に接続できませんでした。少ししてからもう一度お試しください。"
   },
   "Give me a sec — back to work in three seconds.": {
    "zh-Hans": "给我一秒钟——三秒后恢复工作。",
@@ -8633,9 +8663,9 @@
    "es": "Importar",
    "ar": "استيراد",
    "fr": "Importer",
-   "bn": "ইমপোর্ট করুন",
+   "bn": "ইমপোর্ট করো",
    "pt-BR": "Importar",
-   "ru": "Импорт",
+   "ru": "Импортировать",
    "id": "Impor",
    "de": "Importieren",
    "tr": "İçe aktar",
@@ -18002,6 +18032,21 @@
    "ko": "스킬 보기",
    "ja": "スキルを見る"
   },
+  "See the teams": {
+   "zh-Hans": "查看团队",
+   "hi": "टीमें देखें",
+   "es": "Ver los equipos",
+   "ar": "عرض الفرق",
+   "fr": "Voir les équipes",
+   "bn": "দলগুলো দেখো",
+   "pt-BR": "Ver as equipes",
+   "ru": "Смотреть команды",
+   "id": "Lihat tim",
+   "de": "Teams ansehen",
+   "tr": "Ekipleri gör",
+   "ko": "팀 보기",
+   "ja": "チームを見る"
+  },
   "Seen in {0}": {
    "zh-Hans": "见于 {0}",
    "hi": "{0} में दिखा",
@@ -19591,6 +19636,21 @@
    "tr": "Ekip adı (ör. Coucou)",
    "ko": "팀 이름 (예: Coucou)",
    "ja": "チーム名（例：Coucou）"
+  },
+  "Teams of Mochis people share on Coucou's GitHub. They arrive off and ask before anything: read their instructions, then turn on the ones you want. Share yours with a pull request (community/mochis).": {
+   "zh-Hans": "大家在 Coucou 的 GitHub 上分享的 Mochi 团队。导入时是关闭的，做任何事前都会先问你：读一读它们的指令，再打开你想要的。用 pull request 分享你的团队（community/mochis）。",
+   "hi": "Mochi की टीमें जिन्हें लोग Coucou के GitHub पर शेयर करते हैं। वे बंद आती हैं और कुछ भी करने से पहले पूछती हैं: उनके निर्देश पढ़ो, फिर जो चाहो उन्हें चालू करो। अपनी टीम pull request से शेयर करो (community/mochis)।",
+   "es": "Equipos de Mochis que la gente comparte en el GitHub de Coucou. Llegan apagados y preguntan antes de nada: lee sus instrucciones y enciende los que quieras. Comparte el tuyo con una pull request (community/mochis).",
+   "ar": "فرق Mochi يشاركها الناس على GitHub الخاص بـ Coucou. تصل متوقفة وتسأل قبل أي شيء: اقرأ تعليماتها ثم شغّل ما تريد. شارك فريقك بطلب دمج (community/mochis).",
+   "fr": "Des équipes de Mochis partagées sur le GitHub de Coucou. Elles arrivent éteintes et demandent avant tout : lis leurs instructions, puis allume celles que tu veux. Partage la tienne avec une pull request (community/mochis).",
+   "bn": "Coucou-র GitHub-এ মানুষ যেসব Mochi দল শেয়ার করে। এগুলো বন্ধ অবস্থায় আসে আর কিছু করার আগে জিজ্ঞেস করে: নির্দেশগুলো পড়ো, তারপর যেগুলো চাও চালু করো। নিজের দল pull request দিয়ে শেয়ার করো (community/mochis)।",
+   "pt-BR": "Equipes de Mochis que as pessoas compartilham no GitHub do Coucou. Elas chegam desligadas e perguntam antes de tudo: leia as instruções e ligue as que quiser. Compartilhe a sua com uma pull request (community/mochis).",
+   "ru": "Команды Mochi, которыми делятся на GitHub Coucou. Они приходят выключенными и всегда спрашивают: прочитай их инструкции и включи нужные. Поделись своей через pull request (community/mochis).",
+   "id": "Tim Mochi yang dibagikan orang di GitHub Coucou. Mereka datang dalam keadaan mati dan bertanya dulu: baca instruksinya, lalu nyalakan yang kamu mau. Bagikan milikmu lewat pull request (community/mochis).",
+   "de": "Mochi-Teams, die Leute auf Coucous GitHub teilen. Sie kommen ausgeschaltet an und fragen vor allem nach: Lies ihre Anweisungen und schalte dann die ein, die du willst. Teile deins per Pull Request (community/mochis).",
+   "tr": "İnsanların Coucou'nun GitHub'ında paylaştığı Mochi ekipleri. Kapalı gelirler ve her şeyden önce sorarlar: talimatlarını oku, sonra istediklerini aç. Kendininkini bir pull request ile paylaş (community/mochis).",
+   "ko": "사람들이 Coucou GitHub에 공유한 Mochi 팀이에요. 꺼진 채로 오고 무엇이든 먼저 물어봐요: 지침을 읽고 원하는 것만 켜세요. 내 팀은 pull request로 공유하세요 (community/mochis).",
+   "ja": "みんなが Coucou の GitHub で共有している Mochi のチーム。オフで届き、何をするにも先に確認します。指示を読んでから、使いたいものをオンにしてください。自分のチームは pull request で共有できます（community/mochis）。"
   },
   "Telegram & WhatsApp": {
    "zh-Hans": "Telegram & WhatsApp",
@@ -25116,7 +25176,7 @@
    "zh-Hans": "{0} 个 Mochi",
    "hi": "{0} Mochi",
    "es": "{0} Mochis",
-   "ar": "{0} Mochi",
+   "ar": "{0} من الـ Mochi",
    "fr": "{0} Mochis",
    "bn": "{0} Mochi",
    "pt-BR": "{0} Mochis",
@@ -25124,8 +25184,8 @@
    "id": "{0} Mochi",
    "de": "{0} Mochis",
    "tr": "{0} Mochi",
-   "ko": "Mochi {0}개",
-   "ja": "Mochi {0}体"
+   "ko": "Mochi {0}명",
+   "ja": "Mochi {0} 体"
   },
   "{0} added": {
    "zh-Hans": "已添加 {0}",
