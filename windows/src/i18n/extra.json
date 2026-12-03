@@ -826,21 +826,6 @@
       "ko": "배포",
       "ja": "デプロイ"
     },
-    "Details": {
-      "zh-Hans": "详情",
-      "hi": "विवरण",
-      "es": "Detalles",
-      "ar": "التفاصيل",
-      "fr": "Détails",
-      "bn": "বিস্তারিত",
-      "pt-BR": "Detalhes",
-      "ru": "Подробности",
-      "id": "Detail",
-      "de": "Details",
-      "tr": "Ayrıntılar",
-      "ko": "세부 정보",
-      "ja": "詳細"
-    },
     "Display under the cursor": {
       "zh-Hans": "光标所在的显示器",
       "hi": "कर्सर वाला डिस्प्ले",
@@ -4728,21 +4713,6 @@
       "tr": "Aktarıcı buradan gelen bağlantıları sınırlıyor. Daha sonra yeniden denenecek.",
       "ko": "릴레이가 여기서 오는 연결을 제한하고 있어요. 조금 있다가 다시 시도할게요.",
       "ja": "リレーがここからの接続を制限しています。あとで再試行します。"
-    },
-    "Off": {
-      "zh-Hans": "关",
-      "hi": "बंद",
-      "es": "Desactivado",
-      "ar": "متوقف",
-      "fr": "Désactivé",
-      "bn": "বন্ধ",
-      "pt-BR": "Desligado",
-      "ru": "Выключено",
-      "id": "Mati",
-      "de": "Aus",
-      "tr": "Kapalı",
-      "ko": "끔",
-      "ja": "オフ"
     },
     "Save address": {
       "zh-Hans": "保存地址",
