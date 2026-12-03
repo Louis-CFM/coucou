@@ -594,7 +594,7 @@ struct HubMochisCloudPage: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 HubLiveMochi(color: m.color, size: 34, state: m.cloud ? .working : .idle,
-                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                             look: m.outfit)
                     .frame(width: 44, height: 40)
                     .opacity(available ? 1 : 0.45)
                 Spacer(minLength: 4)
@@ -684,7 +684,7 @@ struct HubMochisCloudPage: View {
 
     private func runRow(_ r: BrainCloudStatus.Run) -> some View {
         HStack(spacing: 12) {
-            HubLiveMochi(color: r.color, size: 24, state: .idle, outfit: Outfit(rawValue: r.outfit) ?? .none, wearsOutfit: true)
+            HubLiveMochi(color: r.color, size: 24, state: .idle, look: r.outfit)
                 .frame(width: 34, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: (r.number.map { "#\($0) " } ?? "") + r.title)

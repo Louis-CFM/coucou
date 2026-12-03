@@ -58,12 +58,13 @@ enum MochiWake: String, CaseIterable, Identifiable {
 
 /// Tiles, list or day: how the team is shown (kept between launches).
 enum MochiTeamLayout: String, CaseIterable {
-    case tiles, list, day
+    case tiles, list, board, day
 
     var symbol: String {
         switch self {
         case .tiles: return "square.grid.2x2"
         case .list:  return "list.bullet"
+        case .board: return "rectangle.split.3x1"
         case .day:   return "clock"
         }
     }
@@ -72,6 +73,7 @@ enum MochiTeamLayout: String, CaseIterable {
         switch self {
         case .tiles: return String(localized: "hub.mochis.layout-tiles")
         case .list:  return String(localized: "hub.mochis.layout-list")
+        case .board: return String(localized: "hub.mochis.layout-board")
         case .day:   return String(localized: "hub.mochis.layout-day")
         }
     }
@@ -465,7 +467,7 @@ struct MochiWaitingSection: View {
                     ForEach(waiting) { m in
                         HStack(alignment: .top, spacing: 12) {
                             HubLiveMochi(color: m.color, size: 30, state: .approval,
-                                         outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                                         look: m.outfit)
                                 .frame(width: 36, height: 34)
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(verbatim: m.name).font(.system(size: 13, weight: .bold))
@@ -496,7 +498,7 @@ struct MochiTile: View {
         VStack(spacing: 10) {
             ZStack(alignment: .top) {
                 HubLiveMochi(color: m.color, size: 58, state: state,
-                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                             look: m.outfit)
                     .frame(width: 70, height: 66)
                     .frame(maxWidth: .infinity)
                 HStack(spacing: 6) {
@@ -691,7 +693,7 @@ struct MochiDayView: View {
             Button { open(m) } label: {
                 HStack(spacing: 9) {
                     HubLiveMochi(color: m.color, size: 22, state: m.running ? .working : (m.enabled ? .idle : .sleeping),
-                                 outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                                 look: m.outfit)
                         .frame(width: 26, height: 24)
                     Text(verbatim: m.name)
                         .font(.system(size: 12.5, weight: .semibold))
@@ -792,7 +794,7 @@ struct MochiSheet: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 16) {
                 HubLiveMochi(color: m.color, size: 62, state: busy ? .working : (m.enabled ? .idle : .sleeping),
-                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                             look: m.outfit)
                     .frame(width: 76, height: 64)
                     .background(Circle().fill(Color(hex: m.color).opacity(0.1)).frame(width: 84, height: 84))
                 VStack(alignment: .leading, spacing: 7) {
@@ -1146,7 +1148,7 @@ struct MochiTeamLead: View {
                 .background(Circle().fill(Color.white.opacity(0.07)))
             if let m {
                 HubLiveMochi(color: m.color, size: 24, state: working.contains(step.id) ? .working : .idle,
-                             outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
+                             look: m.outfit)
                     .frame(width: 28, height: 26)
             }
             VStack(alignment: .leading, spacing: 1) {

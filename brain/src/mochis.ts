@@ -105,6 +105,8 @@ export interface Mochi {
   team: string;
   /** Keeps a notebook: one line it chose to remember after a run, read again at the next ones */
   learns: boolean;
+  /** The services it may read (github, stripe, vercel…): what Coucou knows of them, at each run */
+  services: string[];
   instructions: string;
   file: string;
 }
@@ -283,6 +285,7 @@ function readMochi(file: string): Mochi | null {
       lang: /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(String(data.lang ?? "")) ? String(data.lang) : "",
       team: String(data.team ?? "").trim().slice(0, 30),
       learns: data.learns === true,
+      services: (Array.isArray(data.services) ? data.services : []).map(String).filter((x: string) => MOCHI_SERVICES.includes(x)),
       instructions: content.trim(),
       file,
     };
@@ -357,6 +360,8 @@ export interface MochiInput {
   team?: string;
   /** Keeps a notebook of what it learns from its runs */
   learns?: boolean;
+  /** The services it may read */
+  services?: string[];
 }
 
 /** What a Mochi of this kind may be: a mail Mochi only drafts; only a repo Mochi can be autonomous. */
@@ -410,6 +415,8 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   const team = (input.team ?? old?.team ?? "").trim().slice(0, 30);
   if (team) fm.team = team;
   if (input.learns ?? old?.learns) fm.learns = true;
+  const services = (input.services ?? old?.services ?? []).filter(x => MOCHI_SERVICES.includes(x));
+  if (services.length) fm.services = [...new Set(services)];
   if (kind === "mail") fm.mail = (input.mail ?? old?.mail ?? "vip").trim() || "vip";
   const presetId = input.preset ?? old?.preset;
   if (presetId) fm.preset = presetId;
@@ -435,6 +442,35 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   }
   fs.writeFileSync(path.join(dir, `${id}.md`), matter.stringify(`\n${instructions}\n`, fm), "utf8");
   return loadMochi(config, id)!;
+}
+
+// ── Its tools: what Coucou knows of the services it was given ─────────────────
+
+export const MOCHI_SERVICES = ["github", "stripe", "vercel", "resend", "calcom", "n8n", "notion", "crypto", "mail"];
+const SERVICE_NAMES: Record<string, string> = {
+  github: "GitHub", stripe: "Stripe", vercel: "Vercel", resend: "Resend", calcom: "Cal.com",
+  n8n: "n8n", notion: "Notion", crypto: "Crypto", mail: "Mail",
+};
+
+/** The file Coucou writes (MochiServiceFeed): a summary per service a Mochi was given, no key. */
+export function servicesFile(): string {
+  return process.env.COUCOU_MOCHI_SERVICES ?? path.join(os.homedir(), "Library", "Application Support", "Coucou", "Mochis", "services.json");
+}
+
+/** What a Mochi may read of its services, for its instructions ("" when it has none, or Coucou wrote nothing). */
+export function servicesContext(config: BrainConfig, m: Pick<Mochi, "services">, now = new Date()): string {
+  if (!m.services.length) return "";
+  const fr = french(config);
+  let data: { updatedAt?: string; services?: Record<string, string> } = {};
+  try { data = JSON.parse(fs.readFileSync(servicesFile(), "utf8")); } catch { /* none yet */ }
+  const at = data.updatedAt ? Date.parse(data.updatedAt) : NaN;
+  const fresh = Number.isFinite(at) && now.getTime() - at < 24 * 3_600_000;
+  const parts = m.services.map(id => {
+    const text = fresh ? data.services?.[id]?.trim() : undefined;
+    return `## ${SERVICE_NAMES[id] ?? id}\n${maskSecrets(text || (fr ? "(Coucou n'a rien de ce service pour l'instant : il n'est pas connecté, ou Coucou est fermé)" : "(Coucou has nothing from this service right now: it isn't connected, or Coucou is closed)")).text}`;
+  });
+  const when = fresh ? new Date(at).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "";
+  return [`# ${fr ? "Tes outils : ce que Coucou sait de ces services" : "Your tools: what Coucou knows of these services"}${when ? ` (${when})` : ""}`, ...parts].join("\n\n");
 }
 
 // ── Its notebook (what it learns from its runs) ──────────────────────────────
@@ -858,6 +894,9 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
   // what another Mochi wrote, or the team lead's mission: part of its instructions for this run
   let instructions = found.instructions;
   if (opts.context?.text.trim()) instructions += `\n\n# ${opts.context.title}\n${opts.context.text.trim()}`;
+  // its tools: what Coucou knows of the services it was given
+  const tools = servicesContext(config, found, now);
+  if (tools) instructions += `\n\n${tools}`;
   // its notebook: what it wrote down before, and how to add to it
   if (found.learns) instructions += `\n\n${notebook(config, id)}`;
   const m: Mochi = { ...found, instructions };
@@ -1369,7 +1408,7 @@ export function tryMochi(config: BrainConfig, input: MochiInput, opts: {
     tools: "read", urls: [], mail: "vip", color: input.color ?? "#22D3EE", outfit: input.outfit ?? "none",
     schedule: input.schedule ?? "manual", level: "lire", budget: 1, model: input.model ?? "sonnet",
     access: input.access ?? "subscription", enabled: false, cloud: false,
-    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", team: "", learns: false, instructions, file: "",
+    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", team: "", learns: false, services: input.services ?? [], instructions, file: "",
   };
   const t0 = Date.now();
   try {

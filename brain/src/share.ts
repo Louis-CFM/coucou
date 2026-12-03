@@ -34,6 +34,7 @@ export interface SharedMochi {
   lang?: string;
   team?: string;
   learns?: boolean;
+  services?: string[];
   preset?: string;
   instructions: string;
 }
@@ -59,6 +60,7 @@ export function exportMochis(config: BrainConfig, ids: string[]): SharedFile {
       ...(m.kind === "mail" ? { mail: m.mail } : {}),
       ...(m.tone ? { tone: m.tone } : {}), ...(m.length ? { length: m.length } : {}), ...(m.lang ? { lang: m.lang } : {}),
       ...(m.team ? { team: m.team } : {}), ...(m.learns ? { learns: true } : {}), ...(m.preset ? { preset: m.preset } : {}),
+      ...(m.services.length ? { services: m.services } : {}),
     });
   }
   return { format: SHARE_FORMAT, version: 1, mochis };
@@ -120,7 +122,7 @@ export function importShared(config: BrainConfig, f: SharedFile, opts: { repo?: 
       // never autonomous until the user says so here
       level: m.level === "autonome" ? "demander" : m.level,
       budget: m.budget, model: m.model, tone: m.tone, length: m.length, lang: m.lang,
-      team: m.team, learns: m.learns, enabled: false,
+      team: m.team, learns: m.learns, services: Array.isArray(m.services) ? m.services.map(String) : undefined, enabled: false,
       ...(m.kind === "repo" ? { repo: opts.repo } : {}),
     };
     return saveMochi(config, input).id;

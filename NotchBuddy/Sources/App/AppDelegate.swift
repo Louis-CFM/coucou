@@ -52,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ClipKeeper.shared.start()
         // Mochis → Telegram: listens to the paired chat, once a bot is set up.
         TelegramLink.shared.start()
+        #if PHONE_LINK
+        // Mochis → Its tools: the summary of your services the Mochis were given
+        MochiServiceFeed.shared.start()
+        #endif
         // A first launch: the onboarding, after Mochi's greeting in the notch (it opens Coucou at the end).
         OnboardingCenter.shared.showAfterGreeting()
         // Opened by hand (Finder, Dock, Spotlight): the Coucou window shows. Not at login.

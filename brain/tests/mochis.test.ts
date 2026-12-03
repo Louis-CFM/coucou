@@ -352,3 +352,27 @@ describe("teams, a Mochi's notebook, and sharing", () => {
     expect(() => rawURL("http://example.com/x")).toThrow();
   });
 });
+
+describe("a Mochi's tools", () => {
+  it("reads what Coucou wrote of the services it was given, and nothing else", async () => {
+    const { saveMochi, runMochi, servicesContext, loadMochi } = await import("../src/mochis.js");
+    const file = path.join(dir, "services.json");
+    process.env.COUCOU_MOCHI_SERVICES = file;
+    try {
+      fs.writeFileSync(file, JSON.stringify({ updatedAt: new Date().toISOString(), services: { stripe: "Balance 1 240 EUR", mail: "secret mail" } }));
+      const m = saveMochi(config, { name: "Compta", instructions: "Fais le point.", services: ["stripe", "bogus"] });
+      expect(loadMochi(config, m.id)!.services).toEqual(["stripe"]);
+      const ctx = servicesContext(config, loadMochi(config, m.id)!);
+      expect(ctx).toContain("## Stripe\nBalance 1 240 EUR");
+      expect(ctx).not.toContain("secret mail");
+      const { llm, prompts } = fake();
+      runMochi(config, m.id, { llm });
+      expect(prompts[0]).toContain("Balance 1 240 EUR");
+      // a file older than a day is not read
+      fs.writeFileSync(file, JSON.stringify({ updatedAt: "2020-01-01T00:00:00Z", services: { stripe: "old" } }));
+      expect(servicesContext(config, loadMochi(config, m.id)!)).not.toContain("old");
+    } finally {
+      delete process.env.COUCOU_MOCHI_SERVICES;
+    }
+  });
+});

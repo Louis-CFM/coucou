@@ -254,7 +254,7 @@ struct ChatView: View {
                     threads.selected = nil
                 }
                 ForEach(mochis) { m in
-                    pill(name: m.name, color: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none,
+                    pill(name: m.name, color: m.color, outfit: Outfit.mochiParts(m.outfit).head,
                          waiting: !m.waiting.isEmpty, selected: current?.id == m.id) {
                         threads.selected = m.id
                     }
@@ -359,7 +359,7 @@ struct ChatView: View {
             case .mochis(let list):
                 ForEach(list.prefix(6)) { m in
                     pickerRow {
-                        MochiLive(state: .idle, bodyHex: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none, fps: 30)
+                        MochiLive(state: .idle, bodyHex: m.color, outfit: Outfit.mochiParts(m.outfit).head, fps: 30)
                             .frame(width: 28, height: 28)
                     } title: { m.name } detail: { m.enabled ? m.wake : "Off · \(m.wake)" } action: {
                         text = "@\(m.name) "
@@ -442,7 +442,7 @@ struct ChatView: View {
             LazyVStack(alignment: .leading, spacing: 10) {
                 VStack(spacing: 8) {
                     MochiLive(state: m.running ? .working : (m.enabled ? .idle : .sleeping), bodyHex: m.color,
-                              outfit: Outfit(rawValue: m.outfit) ?? .none)
+                              outfit: Outfit.mochiParts(m.outfit).head)
                         .frame(width: 76)
                     Text(m.name).font(.title3.weight(.semibold))
                     Text(m.enabled ? m.wake : "Off · \(m.wake)")
@@ -467,7 +467,7 @@ struct ChatView: View {
                 ForEach(m.waiting, id: \.t) { p in proposalCard(p, m) }
                 if threads.answering.contains(m.id) {
                     HStack(alignment: .bottom, spacing: 8) {
-                        MochiLive(state: .thinking, bodyHex: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none)
+                        MochiLive(state: .thinking, bodyHex: m.color, outfit: Outfit.mochiParts(m.outfit).head)
                             .frame(width: 30, height: 30)
                         Image(systemName: "ellipsis")
                             .font(.title3.weight(.bold))
@@ -501,7 +501,7 @@ struct ChatView: View {
             }
         } else {
             HStack(alignment: .bottom, spacing: 8) {
-                MochiLive(state: line.failed ? .error : .idle, bodyHex: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none, fps: 30)
+                MochiLive(state: line.failed ? .error : .idle, bodyHex: m.color, outfit: Outfit.mochiParts(m.outfit).head, fps: 30)
                     .frame(width: 30, height: 30)
                 // a run (it has a title) shows folded: its title and one line; a tap unfolds it
                 let run = !line.title.isEmpty

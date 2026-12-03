@@ -98,3 +98,34 @@ private func easterDate(year: Int) -> (Int, Int) {
     let day   = (h + l - 7 * m + 114) % 31 + 1
     return (month, day)
 }
+
+
+// MARK: - A Mochis agent's outfit, composed
+
+extension Outfit {
+    /// What a Mochi wears on its face or neck: it goes with a hat ("captainHat+sunglasses").
+    static let faceItems: [Outfit] = [.sunglasses, .roundGlasses, .monocle, .scarf, .bow]
+
+    var isFace: Bool { Self.faceItems.contains(self) }
+
+    /// A Mochis agent's outfit as brain keeps it: one outfit, or a hat and a face accessory
+    /// joined by "+". Unknown names are left out.
+    static func mochiParts(_ raw: String) -> (head: Outfit, face: Outfit) {
+        var head = Outfit.none, face = Outfit.none
+        for part in raw.split(separator: "+") {
+            guard let o = Outfit(rawValue: String(part)), o != .auto, o != .none else { continue }
+            if o.isFace { if face == .none { face = o } } else if head == .none { head = o }
+        }
+        return (head, face)
+    }
+
+    /// The other way: a hat and a face accessory, as one name for brain.
+    static func mochiRaw(head: Outfit, face: Outfit) -> String {
+        switch (head == .none, face == .none) {
+        case (true, true):   return Outfit.none.rawValue
+        case (false, true):  return head.rawValue
+        case (true, false):  return face.rawValue
+        case (false, false): return "\(head.rawValue)+\(face.rawValue)"
+        }
+    }
+}
