@@ -162,7 +162,7 @@ struct HubMochisTelegramPage: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 460)
+            .fixedSize()
             Text(link.reports == .each ? String(localized: "hub.telegram.mode-each-detail") : String(localized: "hub.telegram.mode-recap-detail"))
                 .font(.system(size: 12))
                 .foregroundColor(HubTheme.secondary)

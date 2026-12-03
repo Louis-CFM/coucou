@@ -73,8 +73,18 @@ final class TelegramLink {
     // MARK: Settings
 
     func setReports(_ r: Reports) {
+        // Turning the recap on after its hour: the first one comes tomorrow morning, not right now.
+        if reports == .each, r != .each, Calendar.current.component(.hour, from: Date()) >= recapHour {
+            UserDefaults.standard.set(Self.today(), forKey: Keys.lastRecap)
+        }
         reports = r
         UserDefaults.standard.set(r.rawValue, forKey: Keys.reports)
+    }
+
+    /// Today, as the recap remembers it (this Mac's calendar).
+    private static func today() -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
     }
 
     func setRecapHour(_ h: Int) {
@@ -269,16 +279,21 @@ final class TelegramLink {
     /// A few words make a command, a "?" a question; anything else could be either an order for
     /// this run or something to answer, so the chat asks with two buttons.
     private static func intent(of text: String) -> Intent {
+        // the iPhone's keyboard types ’ for '
         let t = " " + text.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+            .replacingOccurrences(of: "\u{2019}", with: "'")
             .trimmingCharacters(in: CharacterSet(charactersIn: " .!")) + " "
         if t.trimmingCharacters(in: .whitespaces).isEmpty { return .run }
         if text.trimmingCharacters(in: .whitespaces).hasSuffix("?") { return .question }
         func has(_ words: [String]) -> Bool { words.contains { t.contains($0) } }
         func only(_ words: [String]) -> Bool { words.contains { t == " \($0) " } }
+        // asked without a "?": "tu as fait quoi hier", "what did you do"
+        if has([" quoi ", " pourquoi ", " comment ", " combien ", " est-ce ", " qu'est-ce", " t'as fait", " tu as fait",
+                " as-tu ", " what ", " why ", " how ", " did you ", " have you ", " when "]) { return .question }
         if only(["pause", "stop", "off", "dors", "sleep", "eteins-toi", "arrete-toi", "mets-toi en pause"]) { return .off }
         if only(["wake up", "reveille-toi", "allume-toi", "on", "resume", "reprends"]) { return .on }
         if only(["run", "go", "lance-toi", "relance-toi", "vas-y", "fonce", "start", "again", "refais"]) { return .run }
-        if has([" last ", " dernier ", " derniere ", " hier ", " yesterday ", " qu'est-ce que t'as fait", " what did you do"]) { return .last }
+        if only(["last", "dernier", "ton dernier passage", "last run"]) { return .last }
         return .other
     }
 
@@ -458,7 +473,7 @@ final class TelegramLink {
             await send(String(format: String(localized: "tg.never %@"), "<b>\(esc(m.name))</b>"), mochi: m.id)
             return
         }
-        await report(last, of: m)
+        await report(last, of: m, saysWhen: true)
     }
 
     // MARK: Questions
@@ -578,13 +593,17 @@ final class TelegramLink {
 
     /// A run, as its Mochi tells it: how it went, what it worked on, the start of what it wrote,
     /// and a button for what waits for your tap.
-    private func report(_ r: BrainMochiRun, of m: BrainMochi) async {
+    private func report(_ r: BrainMochiRun, of m: BrainMochi, saysWhen: Bool = false) async {
         let name = "<b>\(esc(m.name))</b>"
-        let head: String
+        var head: String
         switch r.status {
         case "ok":      head = "✓ " + String(format: String(localized: "tg.ran-ok %@"), name)
         case "skipped": head = "· " + String(format: String(localized: "tg.ran-skipped %@"), name)
         default:        head = "✗ " + String(format: String(localized: "tg.ran-error %@"), name)
+        }
+        // an older run (/last): when it was, so it doesn't read as news
+        if saysWhen, let date = MochiDates.parse(r.t) {
+            head += " · " + esc(date.formatted(.relative(presentation: .named)))
         }
         var lines = [head]
         let t = title(of: r)
@@ -630,8 +649,7 @@ final class TelegramLink {
         guard reports != .each else { return }
         let now = Date()
         guard Calendar.current.component(.hour, from: now) >= recapHour else { return }
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: now)
-        let day = "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+        let day = Self.today()
         guard UserDefaults.standard.string(forKey: Keys.lastRecap) != day else { return }
         UserDefaults.standard.set(day, forKey: Keys.lastRecap)
         await sendRecap()
