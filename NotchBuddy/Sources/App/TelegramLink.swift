@@ -500,7 +500,9 @@ final class TelegramLink {
         let who = m.map { "You are \($0.name), a Mochi: a small agent of the Coucou app that wakes up on its own (\(HubMochisTeamPage.startText($0))). Your last runs:\n\(context.isEmpty ? "(none yet)" : context)" }
             ?? "You are Botan, the lead of the user's Mochis (small agents of the Coucou app). The Mochis:\n\(context.isEmpty ? "(none yet)" : context)"
         let system = who + "\n\nThe user writes to you from Telegram; their message is inside <dictation>. Answer it in its language, as yourself, in 1 to 4 short plain sentences, without markdown. Say so when what you know doesn't answer it."
-        let reply = await FlowCleanup.rework(question, system: system)
+        // Telegram shows no markdown: its marks go
+        let reply = await FlowCleanup.rework(question, system: system)?
+            .replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
         await send(esc(reply ?? String(localized: "tg.no-answer")), mochi: m?.id)
     }
 

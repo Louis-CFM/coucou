@@ -76,6 +76,8 @@ struct MochiCreator: View {
     @State private var tone = ""
     @State private var length = ""
     @State private var lang = ""
+    @State private var teamName = ""
+    @State private var learns = false
     /// Tasks Memory saw you redo (brain patterns, from its cache): each one can become this Mochi
     @State private var ideas: [BrainPattern] = []
     @State private var ideaWorking: String?
@@ -109,7 +111,7 @@ struct MochiCreator: View {
         var d: [String: Any] = [
             "name": name.trimmingCharacters(in: .whitespaces), "instructions": instructions, "schedule": schedule,
             "color": color, "outfit": outfit, "budget": budget, "access": access, "kind": kind, "enabled": turnOn,
-            "tone": tone, "length": length, "lang": lang,
+            "tone": tone, "length": length, "lang": lang, "team": teamName, "learns": learns,
         ]
         switch kind {
         case "mail":
@@ -643,6 +645,10 @@ struct MochiCreator: View {
             VStack(alignment: .leading, spacing: 8) {
                 HubLabel(String(localized: "hub.mochis.personality"))
                 MochiPersonalityFields(tone: $tone, length: $length, lang: $lang)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HubLabel(String(localized: "hub.mochis.team-and-notes"))
+                MochiTeamFields(team: $teamName, learns: $learns)
             }
         }
     }

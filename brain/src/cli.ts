@@ -1715,6 +1715,81 @@ team
   });
 
 mochi
+  .command("notes <id>")
+  .description("What a Mochi wrote down after its runs (its notebook)")
+  .option("--clear", "Empty its notebook")
+  .option("--remove <n>", "Remove one line (its number, from 1)")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string, opts: { clear?: boolean; remove?: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { readNotes, writeNotes } = await import("./mochis.js");
+    let notes = readNotes(config, id);
+    if (opts.clear) notes = [];
+    const n = Number(opts.remove);
+    if (Number.isInteger(n) && n >= 1 && n <= notes.length) notes.splice(n - 1, 1);
+    if (opts.clear || opts.remove) writeNotes(config, id, notes);
+    if (opts.json) { console.log(JSON.stringify({ notes })); return; }
+    console.log(notes.length ? notes.map((l, i) => `${i + 1}. ${l}`).join("\n") : "—");
+  });
+
+mochi
+  .command("export <ids...>")
+  .description("Write Mochis to a .mochis.json file, to share them (no repository path, no keys)")
+  .requiredOption("--out <file>", "The file to write")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (ids: string[], opts: { out: string; json?: boolean }) => {
+    const config = loadConfig();
+    const { exportMochis } = await import("./share.js");
+    try {
+      const f = exportMochis(config, ids);
+      const out = path.resolve(expandHome(opts.out));
+      fs.writeFileSync(out, JSON.stringify(f, null, 2) + "\n", "utf8");
+      if (opts.json) { console.log(JSON.stringify({ file: out, count: f.mochis.length })); return; }
+      console.log(`✓ ${f.mochis.length} Mochi(s) → ${out}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
+  .command("import")
+  .description("Add the Mochis of a .mochis.json file or a GitHub address (they arrive off)")
+  .option("--file <file>", "A .mochis.json file")
+  .option("--url <url>", "An https address (a github.com file page works)")
+  .option("--repo <path>", "The repository its code Mochis work on")
+  .option("--peek", "Only say what it would add")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (opts: { file?: string; url?: string; repo?: string; peek?: boolean; json?: boolean }) => {
+    const config = loadConfig();
+    const { readShared, previewShared, importShared } = await import("./share.js");
+    const { syncScheduler } = await import("./mochis.js");
+    const { checkRepo } = await import("./agents.js");
+    try {
+      const f = await readShared({ file: opts.file ? expandHome(opts.file) : undefined, url: opts.url });
+      if (opts.peek) {
+        const mochis = previewShared(f);
+        if (opts.json) { console.log(JSON.stringify({ mochis })); return; }
+        for (const m of mochis) console.log(`• ${m.name} (${m.kind}${m.team ? `, ${m.team}` : ""})`);
+        return;
+      }
+      let repo: string | undefined;
+      if (opts.repo) {
+        repo = path.resolve(expandHome(opts.repo));
+        const bad = checkRepo(repo, (config.language ?? "fr").toLowerCase().startsWith("fr"));
+        if (bad) throw new Error(bad);
+      }
+      const added = importShared(config, f, { repo });
+      try { syncScheduler(config, cliPath()); } catch { /* shown by enable */ }
+      if (opts.json) { console.log(JSON.stringify({ added })); return; }
+      console.log(`✓ ${added.join(", ")}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
+    }
+  });
+
+mochi
   .command("remove <id>")
   .description("Remove a Mochi (its file goes to .state/mochis-trash/)")
   .option("--json", "Output JSON (Coucou app)")
