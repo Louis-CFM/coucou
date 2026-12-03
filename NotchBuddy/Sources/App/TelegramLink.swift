@@ -790,6 +790,10 @@ final class TelegramLink {
         let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let chat = WAJID.normalized(message.chat)
         guard let paired = waChat else {
+            // what came, never its text: enough to see why pairing doesn't happen
+            if text.hasPrefix("/start") {
+                log("a /start came from your WhatsApp: \(text == "/start \(pairCode)" ? "the right code" : "not this launch's code")")
+            }
             if text == "/start \(pairCode)" {
                 UserDefaults.standard.set(chat, forKey: Keys.waChat)
                 waChat = chat

@@ -185447,97 +185447,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فعّل WhatsApp من الإعدادات ← التكاملات، ثم اقرن محادثتك الخاصة هنا."
+            "value" : "WhatsApp غير متصل في Coucou: فعّله واربطه من الإعدادات ← التكاملات ← WhatsApp، وأبقِ حبّته مفعّلة، ثم اقرن محادثتك الخاصة هنا."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "সেটিংস → ইন্টিগ্রেশনে WhatsApp চালু করুন, তারপর এখানে নিজের চ্যাট যুক্ত করুন।"
+            "value" : "Coucou-তে WhatsApp সংযুক্ত নেই: সেটিংস → ইন্টিগ্রেশন → WhatsApp-এ চালু করে লিংক করুন, এর পিল চালু রাখুন, তারপর এখানে নিজের চ্যাট যুক্ত করুন।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schalte WhatsApp unter Einstellungen → Integrationen ein und kopple dann hier deinen eigenen Chat."
+            "value" : "WhatsApp ist in Coucou nicht verbunden: Schalte es unter Einstellungen → Integrationen → WhatsApp ein und verknüpfe es, lass seine Pille an und kopple dann hier deinen eigenen Chat."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn WhatsApp on in Settings → Integrations, then pair your own chat here."
+            "value" : "WhatsApp isn't connected in Coucou: turn it on and link it in Settings → Integrations → WhatsApp, keep its pill on, then pair your own chat here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa WhatsApp en Ajustes → Integraciones y luego vincula aquí tu propio chat."
+            "value" : "WhatsApp no está conectado en Coucou: actívalo y vincúlalo en Ajustes → Integraciones → WhatsApp, deja su píldora encendida y luego vincula aquí tu propio chat."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Active WhatsApp dans Réglages → Intégrations, puis associe ton propre chat ici."
+            "value" : "WhatsApp n'est pas connecté dans Coucou : active-le et relie-le dans Réglages → Intégrations → WhatsApp, garde sa pilule allumée, puis associe ton propre chat ici."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "सेटिंग्स → इंटीग्रेशन में WhatsApp चालू करें, फिर यहाँ अपनी ख़ुद की चैट जोड़ें।"
+            "value" : "Coucou में WhatsApp कनेक्ट नहीं है: सेटिंग्स → इंटीग्रेशन → WhatsApp में इसे चालू करके लिंक करें, इसकी पिल चालू रखें, फिर यहाँ अपनी चैट जोड़ें।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nyalakan WhatsApp di Pengaturan → Integrasi, lalu pasangkan chat milikmu di sini."
+            "value" : "WhatsApp belum terhubung di Coucou: nyalakan dan tautkan di Pengaturan → Integrasi → WhatsApp, biarkan pil-nya menyala, lalu pasangkan chat milikmu di sini."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定 → 連携 で WhatsApp をオンにしてから、ここで自分のチャットをペアリングしてください。"
+            "value" : "Coucou で WhatsApp が接続されていません。設定 → 連携 → WhatsApp でオンにしてリンクし、ピルをオンのままにしてから、ここで自分のチャットをペアリングしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "설정 → 통합에서 WhatsApp을 켠 다음, 여기서 내 채팅을 연결하세요."
+            "value" : "Coucou에 WhatsApp이 연결되어 있지 않아요. 설정 → 통합 → WhatsApp에서 켜고 연결한 뒤 필을 켜 둔 채, 여기서 내 채팅을 연결하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ative o WhatsApp em Ajustes → Integrações e depois vincule aqui o seu próprio chat."
+            "value" : "O WhatsApp não está conectado no Coucou: ative e vincule em Ajustes → Integrações → WhatsApp, deixe a pílula ligada e depois vincule aqui o seu próprio chat."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Включи WhatsApp в Настройки → Интеграции, затем привяжи здесь свой собственный чат."
+            "value" : "WhatsApp не подключён в Coucou: включи и привяжи его в Настройки → Интеграции → WhatsApp, оставь его пилюлю включённой, затем привяжи здесь свой чат."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เปิด WhatsApp ในการตั้งค่า → การเชื่อมต่อ แล้วจับคู่แชตของตัวเองที่นี่"
+            "value" : "WhatsApp ยังไม่ได้เชื่อมต่อใน Coucou: เปิดและเชื่อมในการตั้งค่า → การเชื่อมต่อ → WhatsApp เปิดพิลล์ไว้ แล้วจับคู่แชตของตัวเองที่นี่"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "WhatsApp'ı Ayarlar → Entegrasyonlar'dan aç, sonra kendi sohbetini burada eşle."
+            "value" : "WhatsApp Coucou'da bağlı değil: Ayarlar → Entegrasyonlar → WhatsApp'tan aç ve bağla, hapını açık tut, sonra kendi sohbetini burada eşle."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在设置 → 集成中开启 WhatsApp，然后在这里配对你自己的聊天。"
+            "value" : "Coucou 中未连接 WhatsApp：在设置 → 集成 → WhatsApp 中开启并关联，保持它的药丸开启，然后在这里配对你自己的聊天。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在設定 → 整合中開啟 WhatsApp，然後在這裡配對你自己的聊天。"
+            "value" : "Coucou 中未連接 WhatsApp：在設定 → 整合 → WhatsApp 中開啟並連結，保持它的藥丸開啟，然後在這裡配對你自己的聊天。"
           }
         }
       }

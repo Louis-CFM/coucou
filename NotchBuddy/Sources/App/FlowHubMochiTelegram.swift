@@ -6,6 +6,7 @@ import SwiftUI
 /// report. The work itself is TelegramLink's.
 struct HubMochisTelegramPage: View {
     @State private var link = TelegramLink.shared
+    @ObservedObject private var whatsApp = WhatsAppController.shared
     @State private var token = ""
     @State private var testing = false
 
@@ -175,7 +176,7 @@ struct HubMochisTelegramPage: View {
                     }
                     .buttonStyle(HubButtonStyle())
                 }
-            } else if !WhatsAppSettings.enabled {
+            } else if !WhatsAppSettings.enabled || !whatsApp.ready {
                 Text(String(localized: "hub.telegram.wa-off"))
                     .font(.system(size: 12.5))
                     .foregroundColor(HubTheme.secondary)
