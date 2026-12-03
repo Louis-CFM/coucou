@@ -135048,97 +135048,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل ما يعمل على Mac يبقى مجانيًا ومفتوح المصدر. السحابة لكي تواصل Mochis العمل بينما ينام Mac."
+            "value" : "Mochi وكيل يستيقظ من تلقاء نفسه ويخبرك. كل ما يعمل على جهاز Mac يبقى مجانيًا ومفتوح المصدر؛ والسحابة تُبقي الـ Mochi تعمل بينما ينام جهاز Mac."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আপনার Mac-এ যা চলে সব বিনামূল্যে ও ওপেন সোর্স থাকে। ক্লাউড এজন্য যে Mac ঘুমালেও Mochis কাজ চালিয়ে যায়।"
+            "value" : "Mochi হলো এমন এক এজেন্ট যে নিজে থেকেই জেগে ওঠে আর তোমাকে জানায়। তোমার Mac-এ যা চলে তা বিনামূল্যে ও ওপেন সোর্সই থাকে; Mac ঘুমালেও Cloud তোমার Mochi-দের কাজ চালিয়ে রাখে।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles auf deinem Mac bleibt kostenlos und Open Source. Die Cloud ist dafür da, dass deine Mochis weiterarbeiten, während der Mac schläft."
+            "value" : "Ein Mochi ist ein Agent, der von selbst aufwacht und dir berichtet. Alles auf deinem Mac bleibt kostenlos und Open Source; die Cloud lässt deine Mochis weiterarbeiten, während der Mac schläft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything on your Mac stays free and open source. The Cloud is for your Mochis to keep working while the Mac sleeps."
+            "value" : "A Mochi is an agent that wakes up on its own and reports to you. Everything on your Mac stays free and open source; the Cloud keeps your Mochis working while the Mac sleeps."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todo lo que funciona en tu Mac sigue siendo gratis y de código abierto. La nube es para que tus Mochis sigan trabajando mientras el Mac duerme."
+            "value" : "Un Mochi es un agente que se despierta solo y te informa. Todo lo que funciona en tu Mac sigue siendo gratis y de código abierto; la Nube mantiene a tus Mochis trabajando mientras el Mac duerme."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout ce qui tourne sur ton Mac reste gratuit et open source. Le Cloud, c'est pour que tes Mochis continuent quand le Mac dort."
+            "value" : "Un Mochi, c'est un agent qui se réveille tout seul et te rend compte. Tout ce qui tourne sur ton Mac reste gratuit et open source ; le Cloud, c'est pour que tes Mochis continuent quand le Mac dort."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आपके Mac पर चलने वाला सब कुछ मुफ़्त और ओपन सोर्स रहता है। क्लाउड इसलिए है कि Mac सोते समय भी आपके Mochis काम करते रहें।"
+            "value" : "Mochi एक एजेंट है जो खुद जागता है और तुम्हें बताता है। तुम्हारे Mac पर जो चलता है वह मुफ़्त और ओपन सोर्स रहता है; Cloud तुम्हारे Mochi को तब भी चलाता है जब Mac सो रहा हो।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Semua yang berjalan di Mac tetap gratis dan open source. Cloud agar Mochi tetap bekerja saat Mac tidur."
+            "value" : "Mochi adalah agen yang bangun sendiri dan melapor padamu. Semua yang berjalan di Mac-mu tetap gratis dan open source; Cloud membuat Mochi-mu tetap bekerja saat Mac tidur."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 上で動くものはすべて無料のオープンソースのままです。クラウドは Mac がスリープ中も Mochi を働かせるためのものです。"
+            "value" : "Mochi は自分で目を覚まして報告してくれるエージェントです。Mac で動くものはすべて無料でオープンソースのまま。クラウドは Mac が眠っている間も Mochi を働かせます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac에서 돌아가는 건 모두 무료 오픈 소스로 남아요. 클라우드는 Mac이 잠자는 동안에도 Mochi가 일하게 해 줘요."
+            "value" : "Mochi는 스스로 깨어나 보고하는 에이전트예요. 내 Mac에서 돌아가는 건 모두 무료이고 오픈 소스예요. 클라우드는 Mac이 잠든 동안에도 Mochi가 계속 일하게 해 줘요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tudo que roda no seu Mac continua gratuito e open source. A nuvem é para seus Mochis continuarem trabalhando enquanto o Mac dorme."
+            "value" : "Um Mochi é um agente que acorda sozinho e te avisa. Tudo o que roda no seu Mac continua grátis e de código aberto; a Nuvem mantém seus Mochis trabalhando enquanto o Mac dorme."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Всё, что работает на твоём Mac, остаётся бесплатным и открытым. Облако нужно, чтобы Mochi работали, пока Mac спит."
+            "value" : "Mochi — это агент, который просыпается сам и отчитывается тебе. Всё, что работает на твоём Mac, остаётся бесплатным и открытым; Облако нужно, чтобы твои Mochi работали, пока Mac спит."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ทุกอย่างบน Mac ยังฟรีและเป็นโอเพนซอร์ส คลาวด์มีไว้ให้ Mochi ทำงานต่อขณะที่ Mac หลับ"
+            "value" : "Mochi คือเอเจนต์ที่ตื่นขึ้นเองแล้วรายงานให้คุณ ทุกอย่างบน Mac ของคุณยังฟรีและเป็นโอเพนซอร์ส ส่วน Cloud ช่วยให้ Mochi ทำงานต่อได้ขณะที่ Mac หลับ"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac'inde çalışan her şey ücretsiz ve açık kaynak kalır. Bulut, Mac uyurken Mochi'lerinin çalışmaya devam etmesi içindir."
+            "value" : "Mochi, kendi kendine uyanıp sana rapor veren bir ajandır. Mac'inde çalışan her şey ücretsiz ve açık kaynak kalır; Bulut, Mac uyurken Mochi'lerinin çalışmaya devam etmesini sağlar."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 上运行的一切仍然免费且开源。云端让你的 Mochi 在 Mac 休眠时继续工作。"
+            "value" : "Mochi 是会自己醒来并向你汇报的代理。你 Mac 上运行的一切依旧免费开源；云端让你的 Mochi 在 Mac 休眠时继续工作。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 上執行的一切仍然免費且開源。雲端讓你的 Mochi 在 Mac 休眠時繼續工作。"
+            "value" : "Mochi 是會自己醒來並向你回報的代理。你 Mac 上執行的一切依舊免費開源；雲端讓你的 Mochi 在 Mac 休眠時繼續工作。"
           }
         }
       }
@@ -190689,6 +190689,1016 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "~%lld 個工作日"
+          }
+        }
+      }
+    },
+    "plans.who.mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل على جهاز Mac"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তোমার Mac-এ চলে"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft auf deinem Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs on your Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona en tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tourne sur ton Mac"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तुम्हारे Mac पर चलता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berjalan di Mac-mu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたの Mac で動く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 Mac에서 실행"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roda no seu Mac"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работает на твоём Mac"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทำงานบน Mac ของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'inde çalışır"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的 Mac 上运行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的 Mac 上執行"
+          }
+        }
+      }
+    },
+    "plans.who.key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفتاح Anthropic الخاص بك"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তোমার Anthropic কী"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Anthropic-Schlüssel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Anthropic key"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clave de Anthropic"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta clé Anthropic"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तुम्हारी Anthropic कुंजी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunci Anthropic-mu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたの Anthropic キー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 Anthropic 키"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua chave da Anthropic"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твой ключ Anthropic"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คีย์ Anthropic ของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anthropic anahtarın"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Anthropic 密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Anthropic 金鑰"
+          }
+        }
+      }
+    },
+    "plans.who.included" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الذكاء الاصطناعي مشمول"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI অন্তর্ভুক্ত"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI inklusive"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI included"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IA incluida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IA incluse"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI शामिल"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI sudah termasuk"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 込み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 포함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IA incluída"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ИИ включён"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รวม AI แล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yapay zekâ dahil"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 AI"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 AI"
+          }
+        }
+      }
+    },
+    "plans.b.leads-mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قادة الفرق وPR Triage ودردشاتك تبقى على جهاز Mac"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিম লিড, PR Triage আর তোমার চ্যাট তোমার Mac-এই থাকে"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teamleitungen, PR Triage und deine Chats bleiben auf deinem Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team leads, PR Triage and your chats stay on your Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los jefes de equipo, PR Triage y tus chats se quedan en tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chefs d'équipe, PR Triage et tes chats restent sur ton Mac"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीम लीड, PR Triage और तुम्हारी चैट तुम्हारे Mac पर रहती हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemimpin tim, PR Triage, dan obrolanmu tetap di Mac-mu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームリーダー、PR Triage、チャットは Mac に残ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀 리더, PR Triage, 채팅은 내 Mac에 남아요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líderes de equipe, PR Triage e seus chats ficam no seu Mac"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лидеры команд, PR Triage и твои чаты остаются на твоём Mac"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หัวหน้าทีม PR Triage และแชตของคุณอยู่บน Mac ของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekip liderleri, PR Triage ve sohbetlerin Mac'inde kalır"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队负责人、PR Triage 和你的聊天留在你的 Mac 上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "團隊負責人、PR Triage 和你的聊天留在你的 Mac 上"
+          }
+        }
+      }
+    },
+    "plans.b.runs %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نحو %lld تشغيلة Mochi في الشهر"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "মাসে প্রায় %lld বার Mochi চলা"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etwa %lld Mochi-Läufe im Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %lld Mochi runs a month"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unas %lld ejecuciones de Mochi al mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environ %lld passages de Mochi par mois"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "महीने में लगभग %lld Mochi रन"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekitar %lld kali Mochi bekerja per bulan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月に約 %lld 回の Mochi 実行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 달에 약 %lld번 Mochi 실행"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca de %lld execuções de Mochi por mês"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Около %lld запусков Mochi в месяц"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ประมาณ %lld ครั้งที่ Mochi ทำงานต่อเดือน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayda yaklaşık %lld Mochi çalışması"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月约 %lld 次 Mochi 运行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月約 %lld 次 Mochi 執行"
+          }
+        }
+      }
+    },
+    "plans.row.runs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيلات Mochi في الشهر (تقريبًا)"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "মাসে Mochi চলা (প্রায়)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi-Läufe im Monat (etwa)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi runs a month (about)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuciones de Mochi al mes (aprox.)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passages de Mochi par mois (environ)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "महीने में Mochi रन (लगभग)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi bekerja per bulan (kira-kira)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月の Mochi 実行回数（目安）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "월 Mochi 실행 횟수 (대략)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Execuções de Mochi por mês (aprox.)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запусков Mochi в месяц (примерно)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ครั้งที่ Mochi ทำงานต่อเดือน (โดยประมาณ)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aylık Mochi çalışması (yaklaşık)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月 Mochi 运行次数（约）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月 Mochi 執行次數（約）"
+          }
+        }
+      }
+    },
+    "plans.row.leads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قادة الفرق، PR Triage، Telegram"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিম লিড, PR Triage, Telegram"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teamleitungen, PR Triage, Telegram"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team leads, PR Triage, Telegram"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jefes de equipo, PR Triage, Telegram"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chefs d'équipe, PR Triage, Telegram"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीम लीड, PR Triage, Telegram"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemimpin tim, PR Triage, Telegram"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームリーダー、PR Triage、Telegram"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀 리더, PR Triage, Telegram"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líderes de equipe, PR Triage, Telegram"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лидеры команд, PR Triage, Telegram"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หัวหน้าทีม, PR Triage, Telegram"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekip liderleri, PR Triage, Telegram"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队负责人、PR Triage、Telegram"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "團隊負責人、PR Triage、Telegram"
+          }
+        }
+      }
+    },
+    "plans.leads.mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على جهاز Mac"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তোমার Mac-এ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf deinem Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur ton Mac"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तुम्हारे Mac पर"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di Mac-mu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 上"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 Mac에서"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No seu Mac"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На твоём Mac"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บน Mac ของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'inde"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的 Mac 上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的 Mac 上"
+          }
+        }
+      }
+    },
+    "plans.q6" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما هو Mochi، وما الذي يعمل في السحابة؟"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi কী, আর Cloud-এ কী চলে?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist ein Mochi, und was läuft in der Cloud?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is a Mochi, and what runs in the Cloud?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué es un Mochi y qué funciona en la Nube?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est quoi un Mochi, et qu'est-ce qui tourne dans le Cloud ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi क्या है, और Cloud में क्या चलता है?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apa itu Mochi, dan apa yang berjalan di Cloud?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi とは？クラウドで動くものは？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi가 뭐고, 클라우드에서는 무엇이 실행되나요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que é um Mochi, e o que roda na Nuvem?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что такое Mochi и что работает в Облаке?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi คืออะไร และอะไรทำงานบน Cloud?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi nedir ve Bulut'ta ne çalışır?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi 是什么，哪些在云端运行？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi 是什麼，哪些在雲端執行？"
+          }
+        }
+      }
+    },
+    "plans.a6" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi وكيل يستيقظ من تلقاء نفسه (في موعد، أو مع طلب دمج جديد، أو فشل CI، أو تعطل موقع)، ينجز عمله ويخبرك: لا يُنشر شيء دون نقرتك. إلى السحابة تذهب الـ Mochi التي تعمل على مستودعاتك أو وفق جدول أو على موقع. أما قادة الفرق وPR Triage وMochi البريد ودردشات Telegram وWhatsApp فتعمل على جهاز Mac حاليًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi হলো এমন এক এজেন্ট যে নিজে থেকেই জেগে ওঠে (একটা সময়ে, নতুন PR-এ, ব্যর্থ CI-তে, সাইট পড়ে গেলে), নিজের কাজ করে আর তোমাকে জানায়: তোমার ক্লিক ছাড়া কিছুই পোস্ট হয় না। Cloud-এ যায় সেই Mochi-রা যারা তোমার রিপোজিটরিতে, নির্দিষ্ট সময়ে বা কোনো সাইটে কাজ করে। টিম লিড, PR Triage, মেইল Mochi আর তোমার Telegram ও WhatsApp চ্যাট আপাতত তোমার Mac-এ চলে।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Mochi ist ein Agent, der von selbst aufwacht (eine Uhrzeit, ein neuer PR, eine fehlgeschlagene CI, eine ausgefallene Seite), seine Arbeit macht und dir berichtet: Ohne deinen Klick wird nichts gepostet. In die Cloud gehen die Mochis, die an deinen Repositories, nach Zeitplan oder an einer Website arbeiten. Teamleitungen, PR Triage, Mail-Mochis und deine Telegram- und WhatsApp-Chats laufen vorerst auf deinem Mac."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Mochi is an agent that wakes up on its own (a time, a new PR, a failed CI, a site that falls), does its job and reports to you; nothing is posted without your click. In the Cloud go the Mochis that work on your repositories, on a schedule or on a site. Team leads, PR Triage, mail Mochis and your Telegram and WhatsApp chats run on your Mac for now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mochi es un agente que se despierta solo (una hora, una nueva PR, una CI que falla, un sitio que se cae), hace su trabajo y te informa: nada se publica sin tu clic. A la Nube van los Mochis que trabajan en tus repositorios, con horario o sobre un sitio. Los jefes de equipo, PR Triage, los Mochis de correo y tus chats de Telegram y WhatsApp funcionan en tu Mac por ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mochi, c'est un agent qui se réveille tout seul (une heure, une nouvelle PR, une CI qui échoue, un site qui tombe), fait son travail et te rend compte : rien n'est posté sans ton clic. Dans le Cloud partent les Mochis qui travaillent sur tes dépôts, à heure fixe ou sur un site. Les chefs d'équipe, PR Triage, les Mochis de mail et tes chats Telegram et WhatsApp tournent sur ton Mac pour l'instant."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi एक एजेंट है जो खुद जागता है (किसी समय पर, नए PR पर, फ़ेल CI पर, किसी साइट के गिरने पर), अपना काम करता है और तुम्हें बताता है: तुम्हारे क्लिक के बिना कुछ भी पोस्ट नहीं होता। Cloud में वे Mochi जाते हैं जो तुम्हारी रिपॉज़िटरी पर, किसी समय-सारणी पर या किसी साइट पर काम करते हैं। टीम लीड, PR Triage, मेल Mochi और तुम्हारी Telegram व WhatsApp चैट अभी तुम्हारे Mac पर चलती हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi adalah agen yang bangun sendiri (sebuah jam, PR baru, CI yang gagal, situs yang mati), mengerjakan tugasnya, dan melapor padamu: tidak ada yang diposting tanpa klikmu. Ke Cloud pergi Mochi yang bekerja di repositorimu, sesuai jadwal, atau di sebuah situs. Pemimpin tim, PR Triage, Mochi email, serta obrolan Telegram dan WhatsApp-mu berjalan di Mac-mu untuk saat ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi は自分で目を覚ます（決まった時刻、新しい PR、CI の失敗、サイトのダウン）エージェントで、仕事をしてあなたに報告します。あなたのクリックなしに何も投稿されません。クラウドに行くのは、リポジトリ、スケジュール、サイトを相手にする Mochi です。チームリーダー、PR Triage、メールの Mochi、Telegram と WhatsApp のチャットは、今のところ Mac で動きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi는 스스로 깨어나서(정해진 시간, 새 PR, 실패한 CI, 다운된 사이트) 일을 하고 보고하는 에이전트예요. 클릭 없이는 아무것도 게시되지 않아요. 클라우드로는 저장소, 일정, 사이트를 맡은 Mochi가 가요. 팀 리더, PR Triage, 메일 Mochi, Telegram과 WhatsApp 채팅은 당분간 내 Mac에서 실행돼요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um Mochi é um agente que acorda sozinho (um horário, uma nova PR, uma CI que falha, um site que cai), faz o trabalho dele e te avisa: nada é publicado sem o seu clique. Para a Nuvem vão os Mochis que trabalham nos seus repositórios, com horário ou num site. Líderes de equipe, PR Triage, Mochis de e-mail e seus chats do Telegram e WhatsApp rodam no seu Mac por enquanto."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi — это агент, который просыпается сам (по времени, на новый PR, на упавшую CI, на упавший сайт), делает свою работу и отчитывается тебе: без твоего клика ничего не публикуется. В Облако уходят Mochi, работающие с твоими репозиториями, по расписанию или с сайтом. Лидеры команд, PR Triage, почтовые Mochi и твои чаты в Telegram и WhatsApp пока работают на твоём Mac."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi คือเอเจนต์ที่ตื่นขึ้นเอง (ตามเวลา, เมื่อมี PR ใหม่, เมื่อ CI ล้มเหลว, เมื่อเว็บไซต์ล่ม) ทำงานของมันแล้วรายงานให้คุณ: ไม่มีอะไรถูกโพสต์โดยไม่มีการคลิกของคุณ Mochi ที่ไป Cloud คือตัวที่ทำงานกับรีโพของคุณ ตามตารางเวลา หรือกับเว็บไซต์ ส่วนหัวหน้าทีม PR Triage Mochi อีเมล และแชต Telegram กับ WhatsApp ของคุณยังทำงานบน Mac ไปก่อน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi, kendi kendine uyanan (bir saat, yeni bir PR, başarısız bir CI, çöken bir site) işini yapıp sana rapor veren bir ajandır: senin tıklaman olmadan hiçbir şey paylaşılmaz. Bulut'a depoların üzerinde, bir programla ya da bir sitede çalışan Mochi'ler gider. Ekip liderleri, PR Triage, posta Mochi'leri ve Telegram ile WhatsApp sohbetlerin şimdilik Mac'inde çalışır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi 是会自己醒来的代理（定时、有新 PR、CI 失败、网站宕机），完成工作后向你汇报：没有你的点击，什么都不会发布。进入云端的是处理你的仓库、按计划运行或盯着某个网站的 Mochi。团队负责人、PR Triage、邮件 Mochi 以及你的 Telegram 和 WhatsApp 聊天暂时在你的 Mac 上运行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mochi 是會自己醒來的代理（定時、有新 PR、CI 失敗、網站當機），完成工作後向你回報：沒有你的點擊，什麼都不會發布。進入雲端的是處理你的儲存庫、按排程執行或盯著某個網站的 Mochi。團隊負責人、PR Triage、郵件 Mochi 以及你的 Telegram 和 WhatsApp 聊天暫時在你的 Mac 上執行。"
           }
         }
       }

@@ -125,6 +125,17 @@ struct PlansPageContent: View {
         }
     }
 
+    /// Where the AI comes from: your Mac, your Anthropic key, or included.
+    static func whoPays(_ p: BrainCloudPlan) -> String {
+        if p.id == "free" { return String(localized: "plans.who.mac") }
+        return p.credits != nil ? String(localized: "plans.who.included") : String(localized: "plans.who.key")
+    }
+
+    /// What the credits buy, as Mochi runs: about 25 cents a run (a Sonnet run, its tools and its
+    /// report; a long code task costs more). An estimate, said as one.
+    static let centsPerRun = 25
+    static func runs(_ p: BrainCloudPlan) -> Int? { p.credits.map { max(1, $0 / Self.centsPerRun) } }
+
     private func isCurrent(_ p: BrainCloudPlan) -> Bool { p.id == current || (current == "comp" && p.id == "byok") }
 
     private func card(_ p: BrainCloudPlan) -> some View {
@@ -147,6 +158,12 @@ struct PlansPageContent: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(height: 30, alignment: .topLeading)
                 .padding(.top, 3)
+            // who pays the AI: the line that tells the plans apart
+            Label(Self.whoPays(p), systemImage: p.id == "free" ? "laptopcomputer" : p.credits != nil ? "sparkles" : "key")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundColor(p.available ? color : HubTheme.muted)
+                .lineLimit(1)
+                .padding(.top, 8)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(verbatim: CloudPlanText.money(p.monthly, p.currency))
                     .font(.system(size: 26, weight: .bold, design: .rounded))
@@ -194,10 +211,12 @@ struct PlansPageContent: View {
         case "byok":
             return [("cloud", String(format: String(localized: "hub.plans.mochis %lld"), p.mochis)),
                     ("key", String(localized: "plans.b.own-key")),
+                    ("person.3", String(localized: "plans.b.leads-mac")),
                     ("xmark.circle", String(localized: "plans.b.cancel"))]
         default:
             return [("cloud", String(format: String(localized: "hub.plans.mochis %lld"), p.mochis)),
                     ("sparkles", String(format: String(localized: "plans.b.credits %@"), CloudPlanText.money(p.credits ?? 0, p.currency))),
+                    ("arrow.triangle.2.circlepath", String(format: String(localized: "plans.b.runs %lld"), Self.runs(p) ?? 0)),
                     ("checkmark.seal", String(localized: "plans.b.no-key"))]
         }
     }
@@ -299,7 +318,12 @@ struct PlansPageContent: View {
                 if let c = p.credits { return .text(CloudPlanText.money(c, p.currency)) }
                 return p.id == "free" ? .text("—") : .text(String(localized: "plans.ai.own-key"))
             }),
+            (String(localized: "plans.row.runs"), plans.map { p -> Cell in
+                if let n = Self.runs(p) { return .text("≈ \(n)") }
+                return p.id == "free" ? .text("—") : .text(String(localized: "plans.ai.own-key"))
+            }),
             (String(localized: "plans.row.no-key"), plans.map { p -> Cell in p.credits != nil ? .yes : .no }),
+            (String(localized: "plans.row.leads"), plans.map { _ -> Cell in .text(String(localized: "plans.leads.mac")) }),
             (String(localized: "plans.row.yearly"), plans.map { p -> Cell in .text(p.yearly.map { CloudPlanText.money($0, p.currency) } ?? "—") }),
             (String(localized: "plans.row.cancel"), plans.map { p -> Cell in paid(p) ? .yes : .text("—") }),
         ]
@@ -353,7 +377,7 @@ struct PlansPageContent: View {
 
     private var faq: some View {
         VStack(spacing: 8) {
-            ForEach(1...5, id: \.self) { i in
+            ForEach(1...6, id: \.self) { i in
                 // the key is built as a plain String: an interpolation inside LocalizationValue
                 // becomes the format key "plans.q%lld", which isn't in the catalog
                 PlanQuestion(question: String(localized: String.LocalizationValue("plans.q" + String(i))),

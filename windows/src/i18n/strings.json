@@ -272,6 +272,36 @@
    "ko": "클라우드의 Mochi는 Mac을 닫아도 일해요. Mac은 그 Mochi를 위해 GitHub를 지켜보지 않아요.",
    "ja": "クラウドの Mochi は Mac を閉じていても働きます。その Mochi のために Mac が GitHub を監視することはなくなります。"
   },
+  "A Mochi is an agent that wakes up on its own (a time, a new PR, a failed CI, a site that falls), does its job and reports to you; nothing is posted without your click. In the Cloud go the Mochis that work on your repositories, on a schedule or on a site. Team leads, PR Triage, mail Mochis and your Telegram and WhatsApp chats run on your Mac for now.": {
+   "zh-Hans": "Mochi 是会自己醒来的代理（定时、有新 PR、CI 失败、网站宕机），完成工作后向你汇报：没有你的点击，什么都不会发布。进入云端的是处理你的仓库、按计划运行或盯着某个网站的 Mochi。团队负责人、PR Triage、邮件 Mochi 以及你的 Telegram 和 WhatsApp 聊天暂时在你的 Mac 上运行。",
+   "hi": "Mochi एक एजेंट है जो खुद जागता है (किसी समय पर, नए PR पर, फ़ेल CI पर, किसी साइट के गिरने पर), अपना काम करता है और तुम्हें बताता है: तुम्हारे क्लिक के बिना कुछ भी पोस्ट नहीं होता। Cloud में वे Mochi जाते हैं जो तुम्हारी रिपॉज़िटरी पर, किसी समय-सारणी पर या किसी साइट पर काम करते हैं। टीम लीड, PR Triage, मेल Mochi और तुम्हारी Telegram व WhatsApp चैट अभी तुम्हारे Mac पर चलती हैं।",
+   "es": "Un Mochi es un agente que se despierta solo (una hora, una nueva PR, una CI que falla, un sitio que se cae), hace su trabajo y te informa: nada se publica sin tu clic. A la Nube van los Mochis que trabajan en tus repositorios, con horario o sobre un sitio. Los jefes de equipo, PR Triage, los Mochis de correo y tus chats de Telegram y WhatsApp funcionan en tu Mac por ahora.",
+   "ar": "Mochi وكيل يستيقظ من تلقاء نفسه (في موعد، أو مع طلب دمج جديد، أو فشل CI، أو تعطل موقع)، ينجز عمله ويخبرك: لا يُنشر شيء دون نقرتك. إلى السحابة تذهب الـ Mochi التي تعمل على مستودعاتك أو وفق جدول أو على موقع. أما قادة الفرق وPR Triage وMochi البريد ودردشات Telegram وWhatsApp فتعمل على جهاز Mac حاليًا.",
+   "fr": "Un Mochi, c'est un agent qui se réveille tout seul (une heure, une nouvelle PR, une CI qui échoue, un site qui tombe), fait son travail et te rend compte : rien n'est posté sans ton clic. Dans le Cloud partent les Mochis qui travaillent sur tes dépôts, à heure fixe ou sur un site. Les chefs d'équipe, PR Triage, les Mochis de mail et tes chats Telegram et WhatsApp tournent sur ton Mac pour l'instant.",
+   "bn": "Mochi হলো এমন এক এজেন্ট যে নিজে থেকেই জেগে ওঠে (একটা সময়ে, নতুন PR-এ, ব্যর্থ CI-তে, সাইট পড়ে গেলে), নিজের কাজ করে আর তোমাকে জানায়: তোমার ক্লিক ছাড়া কিছুই পোস্ট হয় না। Cloud-এ যায় সেই Mochi-রা যারা তোমার রিপোজিটরিতে, নির্দিষ্ট সময়ে বা কোনো সাইটে কাজ করে। টিম লিড, PR Triage, মেইল Mochi আর তোমার Telegram ও WhatsApp চ্যাট আপাতত তোমার Mac-এ চলে।",
+   "pt-BR": "Um Mochi é um agente que acorda sozinho (um horário, uma nova PR, uma CI que falha, um site que cai), faz o trabalho dele e te avisa: nada é publicado sem o seu clique. Para a Nuvem vão os Mochis que trabalham nos seus repositórios, com horário ou num site. Líderes de equipe, PR Triage, Mochis de e-mail e seus chats do Telegram e WhatsApp rodam no seu Mac por enquanto.",
+   "ru": "Mochi — это агент, который просыпается сам (по времени, на новый PR, на упавшую CI, на упавший сайт), делает свою работу и отчитывается тебе: без твоего клика ничего не публикуется. В Облако уходят Mochi, работающие с твоими репозиториями, по расписанию или с сайтом. Лидеры команд, PR Triage, почтовые Mochi и твои чаты в Telegram и WhatsApp пока работают на твоём Mac.",
+   "id": "Mochi adalah agen yang bangun sendiri (sebuah jam, PR baru, CI yang gagal, situs yang mati), mengerjakan tugasnya, dan melapor padamu: tidak ada yang diposting tanpa klikmu. Ke Cloud pergi Mochi yang bekerja di repositorimu, sesuai jadwal, atau di sebuah situs. Pemimpin tim, PR Triage, Mochi email, serta obrolan Telegram dan WhatsApp-mu berjalan di Mac-mu untuk saat ini.",
+   "de": "Ein Mochi ist ein Agent, der von selbst aufwacht (eine Uhrzeit, ein neuer PR, eine fehlgeschlagene CI, eine ausgefallene Seite), seine Arbeit macht und dir berichtet: Ohne deinen Klick wird nichts gepostet. In die Cloud gehen die Mochis, die an deinen Repositories, nach Zeitplan oder an einer Website arbeiten. Teamleitungen, PR Triage, Mail-Mochis und deine Telegram- und WhatsApp-Chats laufen vorerst auf deinem Mac.",
+   "tr": "Mochi, kendi kendine uyanan (bir saat, yeni bir PR, başarısız bir CI, çöken bir site) işini yapıp sana rapor veren bir ajandır: senin tıklaman olmadan hiçbir şey paylaşılmaz. Bulut'a depoların üzerinde, bir programla ya da bir sitede çalışan Mochi'ler gider. Ekip liderleri, PR Triage, posta Mochi'leri ve Telegram ile WhatsApp sohbetlerin şimdilik Mac'inde çalışır.",
+   "ko": "Mochi는 스스로 깨어나서(정해진 시간, 새 PR, 실패한 CI, 다운된 사이트) 일을 하고 보고하는 에이전트예요. 클릭 없이는 아무것도 게시되지 않아요. 클라우드로는 저장소, 일정, 사이트를 맡은 Mochi가 가요. 팀 리더, PR Triage, 메일 Mochi, Telegram과 WhatsApp 채팅은 당분간 내 Mac에서 실행돼요.",
+   "ja": "Mochi は自分で目を覚ます（決まった時刻、新しい PR、CI の失敗、サイトのダウン）エージェントで、仕事をしてあなたに報告します。あなたのクリックなしに何も投稿されません。クラウドに行くのは、リポジトリ、スケジュール、サイトを相手にする Mochi です。チームリーダー、PR Triage、メールの Mochi、Telegram と WhatsApp のチャットは、今のところ Mac で動きます。"
+  },
+  "A Mochi is an agent that wakes up on its own and reports to you. Everything on your Mac stays free and open source; the Cloud keeps your Mochis working while the Mac sleeps.": {
+   "zh-Hans": "Mochi 是会自己醒来并向你汇报的代理。你 Mac 上运行的一切依旧免费开源；云端让你的 Mochi 在 Mac 休眠时继续工作。",
+   "hi": "Mochi एक एजेंट है जो खुद जागता है और तुम्हें बताता है। तुम्हारे Mac पर जो चलता है वह मुफ़्त और ओपन सोर्स रहता है; Cloud तुम्हारे Mochi को तब भी चलाता है जब Mac सो रहा हो।",
+   "es": "Un Mochi es un agente que se despierta solo y te informa. Todo lo que funciona en tu Mac sigue siendo gratis y de código abierto; la Nube mantiene a tus Mochis trabajando mientras el Mac duerme.",
+   "ar": "Mochi وكيل يستيقظ من تلقاء نفسه ويخبرك. كل ما يعمل على جهاز Mac يبقى مجانيًا ومفتوح المصدر؛ والسحابة تُبقي الـ Mochi تعمل بينما ينام جهاز Mac.",
+   "fr": "Un Mochi, c'est un agent qui se réveille tout seul et te rend compte. Tout ce qui tourne sur ton Mac reste gratuit et open source ; le Cloud, c'est pour que tes Mochis continuent quand le Mac dort.",
+   "bn": "Mochi হলো এমন এক এজেন্ট যে নিজে থেকেই জেগে ওঠে আর তোমাকে জানায়। তোমার Mac-এ যা চলে তা বিনামূল্যে ও ওপেন সোর্সই থাকে; Mac ঘুমালেও Cloud তোমার Mochi-দের কাজ চালিয়ে রাখে।",
+   "pt-BR": "Um Mochi é um agente que acorda sozinho e te avisa. Tudo o que roda no seu Mac continua grátis e de código aberto; a Nuvem mantém seus Mochis trabalhando enquanto o Mac dorme.",
+   "ru": "Mochi — это агент, который просыпается сам и отчитывается тебе. Всё, что работает на твоём Mac, остаётся бесплатным и открытым; Облако нужно, чтобы твои Mochi работали, пока Mac спит.",
+   "id": "Mochi adalah agen yang bangun sendiri dan melapor padamu. Semua yang berjalan di Mac-mu tetap gratis dan open source; Cloud membuat Mochi-mu tetap bekerja saat Mac tidur.",
+   "de": "Ein Mochi ist ein Agent, der von selbst aufwacht und dir berichtet. Alles auf deinem Mac bleibt kostenlos und Open Source; die Cloud lässt deine Mochis weiterarbeiten, während der Mac schläft.",
+   "tr": "Mochi, kendi kendine uyanıp sana rapor veren bir ajandır. Mac'inde çalışan her şey ücretsiz ve açık kaynak kalır; Bulut, Mac uyurken Mochi'lerinin çalışmaya devam etmesini sağlar.",
+   "ko": "Mochi는 스스로 깨어나 보고하는 에이전트예요. 내 Mac에서 돌아가는 건 모두 무료이고 오픈 소스예요. 클라우드는 Mac이 잠든 동안에도 Mochi가 계속 일하게 해 줘요.",
+   "ja": "Mochi は自分で目を覚まして報告してくれるエージェントです。Mac で動くものはすべて無料でオープンソースのまま。クラウドは Mac が眠っている間も Mochi を働かせます。"
+  },
   "A Mochi sleeps until something wakes it up. It only uses your plan then.": {
    "zh-Hans": "Mochi 会一直睡，直到有东西唤醒它。只有那时才会用你的套餐。",
    "hi": "Mochi तब तक सोता है जब तक कुछ उसे जगाता नहीं। तभी यह आपका प्लान इस्तेमाल करता है।",
@@ -611,7 +641,7 @@
    "bn": "AI অন্তর্ভুক্ত",
    "pt-BR": "IA incluída",
    "ru": "ИИ включён",
-   "id": "Termasuk AI",
+   "id": "AI sudah termasuk",
    "de": "KI inklusive",
    "tr": "Yapay zekâ dahil",
    "ko": "AI 포함",
@@ -781,6 +811,21 @@
    "tr": "OTOMATİK",
    "ko": "자동",
    "ja": "自動"
+  },
+  "About {0} Mochi runs a month": {
+   "zh-Hans": "每月约 {0} 次 Mochi 运行",
+   "hi": "महीने में लगभग {0} Mochi रन",
+   "es": "Unas {0} ejecuciones de Mochi al mes",
+   "ar": "نحو {0} تشغيلة Mochi في الشهر",
+   "fr": "Environ {0} passages de Mochi par mois",
+   "bn": "মাসে প্রায় {0} বার Mochi চলা",
+   "pt-BR": "Cerca de {0} execuções de Mochi por mês",
+   "ru": "Около {0} запусков Mochi в месяц",
+   "id": "Sekitar {0} kali Mochi bekerja per bulan",
+   "de": "Etwa {0} Mochi-Läufe im Monat",
+   "tr": "Ayda yaklaşık {0} Mochi çalışması",
+   "ko": "한 달에 약 {0}번 Mochi 실행",
+   "ja": "月に約 {0} 回の Mochi 実行"
   },
   "Accessibility": {
    "zh-Hans": "辅助功能",
@@ -6707,21 +6752,6 @@
    "ko": "Mac의 모든 기능 (노치, 에이전트, Flow, 메모리, Mochi)",
    "ja": "Mac 上のすべて（ノッチ、エージェント、Flow、メモリ、Mochi）"
   },
-  "Everything on your Mac stays free and open source. The Cloud is for your Mochis to keep working while the Mac sleeps.": {
-   "zh-Hans": "Mac 上运行的一切仍然免费且开源。云端让你的 Mochi 在 Mac 休眠时继续工作。",
-   "hi": "आपके Mac पर चलने वाला सब कुछ मुफ़्त और ओपन सोर्स रहता है। क्लाउड इसलिए है कि Mac सोते समय भी आपके Mochis काम करते रहें।",
-   "es": "Todo lo que funciona en tu Mac sigue siendo gratis y de código abierto. La nube es para que tus Mochis sigan trabajando mientras el Mac duerme.",
-   "ar": "كل ما يعمل على Mac يبقى مجانيًا ومفتوح المصدر. السحابة لكي تواصل Mochis العمل بينما ينام Mac.",
-   "fr": "Tout ce qui tourne sur ton Mac reste gratuit et open source. Le Cloud, c'est pour que tes Mochis continuent quand le Mac dort.",
-   "bn": "আপনার Mac-এ যা চলে সব বিনামূল্যে ও ওপেন সোর্স থাকে। ক্লাউড এজন্য যে Mac ঘুমালেও Mochis কাজ চালিয়ে যায়।",
-   "pt-BR": "Tudo que roda no seu Mac continua gratuito e open source. A nuvem é para seus Mochis continuarem trabalhando enquanto o Mac dorme.",
-   "ru": "Всё, что работает на твоём Mac, остаётся бесплатным и открытым. Облако нужно, чтобы Mochi работали, пока Mac спит.",
-   "id": "Semua yang berjalan di Mac tetap gratis dan open source. Cloud agar Mochi tetap bekerja saat Mac tidur.",
-   "de": "Alles auf deinem Mac bleibt kostenlos und Open Source. Die Cloud ist dafür da, dass deine Mochis weiterarbeiten, während der Mac schläft.",
-   "tr": "Mac'inde çalışan her şey ücretsiz ve açık kaynak kalır. Bulut, Mac uyurken Mochi'lerinin çalışmaya devam etmesi içindir.",
-   "ko": "Mac에서 돌아가는 건 모두 무료 오픈 소스로 남아요. 클라우드는 Mac이 잠자는 동안에도 Mochi가 일하게 해 줘요.",
-   "ja": "Mac 上で動くものはすべて無料のオープンソースのままです。クラウドは Mac がスリープ中も Mochi を働かせるためのものです。"
-  },
   "Everything on your Mac, for good": {
    "zh-Hans": "Mac 上的一切，永久",
    "hi": "तुम्हारे Mac पर सब कुछ, हमेशा के लिए",
@@ -11402,6 +11432,21 @@
    "ko": "모찌가 Mac 상태에 반응해요",
    "ja": "Mochi が Mac に反応します"
   },
+  "Mochi runs a month (about)": {
+   "zh-Hans": "每月 Mochi 运行次数（约）",
+   "hi": "महीने में Mochi रन (लगभग)",
+   "es": "Ejecuciones de Mochi al mes (aprox.)",
+   "ar": "تشغيلات Mochi في الشهر (تقريبًا)",
+   "fr": "Passages de Mochi par mois (environ)",
+   "bn": "মাসে Mochi চলা (প্রায়)",
+   "pt-BR": "Execuções de Mochi por mês (aprox.)",
+   "ru": "Запусков Mochi в месяц (примерно)",
+   "id": "Mochi bekerja per bulan (kira-kira)",
+   "de": "Mochi-Läufe im Monat (etwa)",
+   "tr": "Aylık Mochi çalışması (yaklaşık)",
+   "ko": "월 Mochi 실행 횟수 (대략)",
+   "ja": "月の Mochi 実行回数（目安）"
+  },
   "Mochi to desktop on/off": {
    "zh-Hans": "Mochi 桌面开/关",
    "hi": "Mochi डेस्कटॉप पर चालू / बंद",
@@ -13830,7 +13875,7 @@
    "de": "Auf deinem Mac",
    "tr": "Mac'inde",
    "ko": "내 Mac에서",
-   "ja": "Mac 上で"
+   "ja": "Mac 上"
   },
   "On-device when your Mac supports it, nothing to download.": {
    "zh-Hans": "Mac 支持时在设备上完成，无需下载。",
@@ -17267,6 +17312,21 @@
    "ko": "실행 방식",
    "ja": "実行方法"
   },
+  "Runs on your Mac": {
+   "zh-Hans": "在你的 Mac 上运行",
+   "hi": "तुम्हारे Mac पर चलता है",
+   "es": "Funciona en tu Mac",
+   "ar": "يعمل على جهاز Mac",
+   "fr": "Tourne sur ton Mac",
+   "bn": "তোমার Mac-এ চলে",
+   "pt-BR": "Roda no seu Mac",
+   "ru": "Работает на твоём Mac",
+   "id": "Berjalan di Mac-mu",
+   "de": "Läuft auf deinem Mac",
+   "tr": "Mac'inde çalışır",
+   "ko": "내 Mac에서 실행",
+   "ja": "あなたの Mac で動く"
+  },
   "Runs this month": {
    "zh-Hans": "本月运行",
    "hi": "इस महीने के रन",
@@ -19456,6 +19516,36 @@
    "tr": "Ekip lideri",
    "ko": "팀 리더",
    "ja": "チームリーダー"
+  },
+  "Team leads, PR Triage and your chats stay on your Mac": {
+   "zh-Hans": "团队负责人、PR Triage 和你的聊天留在你的 Mac 上",
+   "hi": "टीम लीड, PR Triage और तुम्हारी चैट तुम्हारे Mac पर रहती हैं",
+   "es": "Los jefes de equipo, PR Triage y tus chats se quedan en tu Mac",
+   "ar": "قادة الفرق وPR Triage ودردشاتك تبقى على جهاز Mac",
+   "fr": "Chefs d'équipe, PR Triage et tes chats restent sur ton Mac",
+   "bn": "টিম লিড, PR Triage আর তোমার চ্যাট তোমার Mac-এই থাকে",
+   "pt-BR": "Líderes de equipe, PR Triage e seus chats ficam no seu Mac",
+   "ru": "Лидеры команд, PR Triage и твои чаты остаются на твоём Mac",
+   "id": "Pemimpin tim, PR Triage, dan obrolanmu tetap di Mac-mu",
+   "de": "Teamleitungen, PR Triage und deine Chats bleiben auf deinem Mac",
+   "tr": "Ekip liderleri, PR Triage ve sohbetlerin Mac'inde kalır",
+   "ko": "팀 리더, PR Triage, 채팅은 내 Mac에 남아요",
+   "ja": "チームリーダー、PR Triage、チャットは Mac に残ります"
+  },
+  "Team leads, PR Triage, Telegram": {
+   "zh-Hans": "团队负责人、PR Triage、Telegram",
+   "hi": "टीम लीड, PR Triage, Telegram",
+   "es": "Jefes de equipo, PR Triage, Telegram",
+   "ar": "قادة الفرق، PR Triage، Telegram",
+   "fr": "Chefs d'équipe, PR Triage, Telegram",
+   "bn": "টিম লিড, PR Triage, Telegram",
+   "pt-BR": "Líderes de equipe, PR Triage, Telegram",
+   "ru": "Лидеры команд, PR Triage, Telegram",
+   "id": "Pemimpin tim, PR Triage, Telegram",
+   "de": "Teamleitungen, PR Triage, Telegram",
+   "tr": "Ekip liderleri, PR Triage, Telegram",
+   "ko": "팀 리더, PR Triage, Telegram",
+   "ja": "チームリーダー、PR Triage、Telegram"
   },
   "Team mission": {
    "zh-Hans": "团队任务",
@@ -22187,6 +22277,21 @@
    "ko": "Cloud는 무엇을 더해 주나요?",
    "ja": "Cloud で何が増える？"
   },
+  "What is a Mochi, and what runs in the Cloud?": {
+   "zh-Hans": "Mochi 是什么，哪些在云端运行？",
+   "hi": "Mochi क्या है, और Cloud में क्या चलता है?",
+   "es": "¿Qué es un Mochi y qué funciona en la Nube?",
+   "ar": "ما هو Mochi، وما الذي يعمل في السحابة؟",
+   "fr": "C'est quoi un Mochi, et qu'est-ce qui tourne dans le Cloud ?",
+   "bn": "Mochi কী, আর Cloud-এ কী চলে?",
+   "pt-BR": "O que é um Mochi, e o que roda na Nuvem?",
+   "ru": "Что такое Mochi и что работает в Облаке?",
+   "id": "Apa itu Mochi, dan apa yang berjalan di Cloud?",
+   "de": "Was ist ein Mochi, und was läuft in der Cloud?",
+   "tr": "Mochi nedir ve Bulut'ta ne çalışır?",
+   "ko": "Mochi가 뭐고, 클라우드에서는 무엇이 실행되나요?",
+   "ja": "Mochi とは？クラウドで動くものは？"
+  },
   "What it learned": {
    "zh-Hans": "它学到了什么",
    "hi": "इसने क्या सीखा",
@@ -23506,6 +23611,21 @@
    "tr": "Anthropic API anahtarın",
    "ko": "내 Anthropic API 키",
    "ja": "あなたの Anthropic API キー"
+  },
+  "Your Anthropic key": {
+   "zh-Hans": "你的 Anthropic 密钥",
+   "hi": "तुम्हारी Anthropic कुंजी",
+   "es": "Tu clave de Anthropic",
+   "ar": "مفتاح Anthropic الخاص بك",
+   "fr": "Ta clé Anthropic",
+   "bn": "তোমার Anthropic কী",
+   "pt-BR": "Sua chave da Anthropic",
+   "ru": "Твой ключ Anthropic",
+   "id": "Kunci Anthropic-mu",
+   "de": "Dein Anthropic-Schlüssel",
+   "tr": "Anthropic anahtarın",
+   "ko": "내 Anthropic 키",
+   "ja": "あなたの Anthropic キー"
   },
   "Your Anthropic key: you pay Anthropic directly": {
    "zh-Hans": "你的 Anthropic 密钥：直接付费给 Anthropic",
