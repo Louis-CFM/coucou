@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+
+- **Zed on Hyprland** *(Linux)* — "Open terminal" now brings the session's window forward on Hyprland, native Wayland windows such as Zed's included (it used to reach only X11 and KDE windows). Without `code`, "Open terminal" and the diff card's ↗ open the folder or file in Zed (`zeditor`, or `zed` installed in your home folder)
 <!-- Kept for the release that comes out with Botan, the device, and the iPhone app's 3.0 (Coucou & Botan):
 
 Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Coucou & Botan).

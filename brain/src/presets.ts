@@ -115,12 +115,7 @@ Pour chaque PR à trier aujourd'hui, range-la dans une seule case :
 - **Hors règles** : contraire au CLAUDE.md (refait un écran existant sans qu'on l'ait demandé, renomme un ID de pilule, ajoute une dépendance, de la télémétrie…). Dis quelle règle.
 - **Peut attendre** : le reste.
 
-Écris le compte rendu court, en Markdown, avec ces titres et des liens #numéro :
-## Prêtes (les 10 meilleures d'abord)
-## À corriger
-## Doublons et hors règles
-## Peut attendre (un nombre suffit)
-## À noter (une tendance, un contributeur qui revient, un sujet demandé plusieurs fois)`,
+Donne à chacune une note de 1 à 10 : ce qu'elle vaut pour le projet (10 = vrai bug réglé, petite, propre, dans les règles). Coucou écrit le compte rendu à partir de tes cases et de tes notes.`,
       en: `You sort the project's pull request queue for its maintainer, who can't read everything.
 
 Put each PR to sort today in one box only:
@@ -130,12 +125,7 @@ Put each PR to sort today in one box only:
 - **Against the rules**: against CLAUDE.md (redoes an existing screen nobody asked for, renames a pill ID, adds a dependency, telemetry…). Say which rule.
 - **Can wait**: the rest.
 
-Write the report short, in Markdown, with these titles and #number links:
-## Ready (the best 10 first)
-## Needs work
-## Duplicates and against the rules
-## Can wait (a number is enough)
-## Worth noting (a trend, a contributor who comes back, a topic asked for several times)`,
+Give each one a score from 1 to 10: what it's worth to the project (10 = a real bug fixed, small, clean, within the rules). Coucou writes the report from your boxes and scores.`,
     },
   }),
   P({

@@ -38,6 +38,12 @@ struct PillDefinition {
         PillColors.color(for: id, catalogColor: defaultColor, in: PillColors.stored)
     }
 
+    /// Can be the always-on main pill: a place you code, or Claude Desktop for people who run
+    /// Claude Code only from the Claude app and use no editor.
+    var canBeMain: Bool {
+        !comingSoon && (category == .workspace || id == "agent_claude-desktop")
+    }
+
     init(id: String, name: String, color: String, category: PillCategory, subtitle: String,
          source: AgentSource, comingSoon: Bool = false, githubOnly: Bool = false) {
         self.id = id

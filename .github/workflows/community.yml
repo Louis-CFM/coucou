@@ -1,0 +1,27 @@
+# The community's Mochis: every shared file checked (format, no secret, no local path, nothing
+# autonomous) and the index in step. Runs only when community/mochis/ changes.
+name: Community Mochis
+
+on:
+  pull_request:
+    paths:
+      - 'community/mochis/**'
+      - 'scripts/community-mochis.py'
+  push:
+    branches: [main]
+    paths:
+      - 'community/mochis/**'
+      - 'scripts/community-mochis.py'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the community's Mochis
+        run: python3 scripts/community-mochis.py
