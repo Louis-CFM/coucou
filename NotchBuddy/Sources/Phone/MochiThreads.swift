@@ -167,11 +167,22 @@ final class MochiThreads {
         }
     }
 
+    /// One line about a run: its first real sentence, without Markdown's marks.
+    static func summary(_ text: String) -> String {
+        let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && !$0.allSatisfy { "-*_=|".contains($0) } } ?? ""
+        let plain = line.replacingOccurrences(of: "[`*_]", with: "", options: .regularExpression)
+        if let end = plain.range(of: ". "), plain.distance(from: plain.startIndex, to: end.lowerBound) > 30 {
+            return String(plain[..<end.lowerBound]) + "."
+        }
+        return plain
+    }
+
     /// The start of what it wrote, without Markdown's marks.
     static func excerpt(_ text: String, _ count: Int = 700) -> String {
         let plain = text.split(separator: "\n").map { line in
             line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "^#+\\s*", with: "", options: .regularExpression)
-        }.filter { !$0.isEmpty }.joined(separator: "\n")
+        }.filter { !$0.isEmpty && !$0.allSatisfy { "-*_=".contains($0) } }.joined(separator: "\n")
         return plain.count > count ? String(plain.prefix(count)) + "…" : plain
     }
 
