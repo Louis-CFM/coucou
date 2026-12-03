@@ -18,6 +18,8 @@ enum HubPage: String, CaseIterable, Identifiable {
     case mochisTelegram
     /// The offers, compared (the lit button at the top of the sidebar).
     case plans
+    /// The people who built Coucou: a hidden page (seven clicks on Mochi at the top of the sidebar)
+    case crew
     // Settings
     case app, general, pills, shortcuts, voice, privacy, devices
     /// Flow's dictation settings (the key, the AI, the permission, the recognition).
@@ -140,6 +142,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisCloud:       return String(localized: "hub.page.mochis-cloud")
         case .mochisTelegram:    return String(localized: "hub.page.mochis-telegram")
         case .plans:             return String(localized: "hub.page.plans")
+        case .crew:              return String(localized: "hub.crew.title")
         case .memoryUsage:       return String(localized: "hub.page.memory-usage")
         case .memorySettings:    return String(localized: "hub.page.memory-settings")
         }
@@ -181,6 +184,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisCloud:       return "cloud"
         case .mochisTelegram:    return "paperplane"
         case .plans:             return "sparkles"
+        case .crew:              return "heart"
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
         }
@@ -369,6 +373,7 @@ struct FlowHubView: View {
         case .mochisCloud:       HubMochisCloudPage(router: router)
         case .mochisTelegram:    HubMochisTelegramPage()
         case .plans:             HubPlansPage(router: router)
+        case .crew:              HubCrewPage()
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()
         #endif
@@ -407,17 +412,35 @@ private struct HubSidebar: View {
 
     private var inSettings: Bool { router.page.isSettings }
 
+    @State private var taps: [Date] = []
+
+    private func secretTap() {
+        let now = Date()
+        taps = taps.filter { now.timeIntervalSince($0) < 3 } + [now]
+        guard taps.count >= 7 else { return }
+        taps = []
+        #if !APPSTORE
+        NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.proud)
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { router.page = .crew }
+        #endif
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 10) {
                 // The scene draws Mochi a little below its middle (room for his
                 // hops and hats): lifted so his body lines up with the name.
-                HubLiveMochi(size: 28)
-                    .offset(y: -4)
-                Text(verbatim: "Coucou")
-                    .font(.system(size: 18, weight: .bold))
-                    .lineLimit(1)
-                    .fixedSize()
+                HStack(spacing: 10) {
+                    HubLiveMochi(size: 28)
+                        .offset(y: -4)
+                    Text(verbatim: "Coucou")
+                        .font(.system(size: 18, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .contentShape(Rectangle())
+                // seven clicks in a row on Mochi and the name: the crew's page
+                .onTapGesture { secretTap() }
                 #if !APPSTORE
                 Spacer(minLength: 6)
                 HubPlansButton(router: router)
