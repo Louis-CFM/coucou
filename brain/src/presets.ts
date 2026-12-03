@@ -2,7 +2,7 @@
  * The ready-made Mochis: nine agents for a developer's day, each with its own outfit.
  * Adding one writes an ordinary Mochi file (see mochis.ts) the user can read and change.
  */
-export type PresetOn = "schedule" | "manual" | "issue-label" | "ci-failed" | "pr-opened" | "issue-opened" | "watch";
+export type PresetOn = "schedule" | "manual" | "issue-label" | "ci-failed" | "pr-opened" | "issue-opened" | "watch" | "after";
 
 export interface Preset {
   id: string;

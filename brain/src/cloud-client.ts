@@ -135,6 +135,7 @@ export async function cloudKey(config: BrainConfig, deps: ClientDeps = {}, key =
  * mails — stays there. Null when it can go, else why not.
  */
 export function cloudReady(m: Mochi, fr = true): string | null {
+  if (m.on === "after") return fr ? "ce Mochi suit un autre Mochi : la chaîne tourne sur ton Mac" : "this Mochi follows another one: the chain runs on your Mac";
   if (m.kind === "mail") return fr ? "ce Mochi répond à tes mails : Mail est sur ton Mac" : "this Mochi answers your mails: Mail is on your Mac";
   if (m.kind === "watch") return m.urls.length ? null : (fr ? "donne-lui d'abord ses adresses" : "give it its addresses first");
   if (!m.repo) return m.kind === "brief"
