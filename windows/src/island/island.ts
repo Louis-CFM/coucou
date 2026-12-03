@@ -43,6 +43,8 @@ const UPDATE_BLUE_RGB = hexToRGB(UPDATE_BLUE);
 const CLAUDE_DESKTOP_ID = "agent_claude-desktop";
 /** Extra canvas on each side of Mochi, for the witch hat's brim and the Santa hat's tip. */
 const BOT_SIDE = 24;
+/** The bot canvas's smallest bitmap (see drawBot): the biggest Mochi of the island. */
+const BOT_CANVAS_MIN = 120;
 /** Same margin as the Rust hit test (src-tauri/src/island.rs). */
 const HIT_MARGIN = 14;
 
@@ -1374,18 +1376,27 @@ export class Island {
     const hCss = w + BOT_OVERHANG;
     const wCss = w + BOT_SIDE * 2;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    // Drawn at the current ratio, so a bitmap sized for another monitor's
-    // would show Mochi too big and cut, or too small.
-    if (this.canvasPx !== w || this.canvasDpr !== dpr) {
-      this.canvasPx = w;
+    // The bitmap only ever grows (to the biggest Mochi yet, at least
+    // BOT_CANVAS_MIN), and Mochi is drawn centred in it. Resized every frame of
+    // a shrink, WebKitGTK kept the bigger old bitmap on screen: a frozen second
+    // Mochi over the closed island. Also drawn at the current ratio, so a
+    // bitmap sized for another monitor's would show Mochi too big and cut.
+    if (w > this.canvasPx || this.canvasDpr !== dpr) {
+      this.canvasPx = Math.max(w, BOT_CANVAS_MIN, this.canvasDpr === dpr ? this.canvasPx : 0);
       this.canvasDpr = dpr;
-      this.botCanvas.width = Math.round(wCss * dpr);
-      this.botCanvas.height = Math.round(hCss * dpr);
-      this.botCanvas.style.width = `${wCss}px`;
-      this.botCanvas.style.height = `${hCss}px`;
+      const fw = this.canvasPx + BOT_SIDE * 2;
+      const fh = this.canvasPx + BOT_OVERHANG;
+      this.botCanvas.width = Math.round(fw * dpr);
+      this.botCanvas.height = Math.round(fh * dpr);
+      this.botCanvas.style.width = `${fw}px`;
+      this.botCanvas.style.height = `${fh}px`;
     }
-    this.botCanvas.style.left = `${this.botCx.value - wCss / 2}px`;
-    this.botCanvas.style.top = `${this.botCy.value - BOT_OVERHANG / 2 - hCss / 2}px`;
+    const fw = this.canvasPx + BOT_SIDE * 2;
+    const fh = this.canvasPx + BOT_OVERHANG;
+    const ox = (fw - wCss) / 2;
+    const oy = (fh - hCss) / 2;
+    this.botCanvas.style.left = `${this.botCx.value - fw / 2}px`;
+    this.botCanvas.style.top = `${this.botCy.value - BOT_OVERHANG / 2 - fh / 2}px`;
 
     const ctx = this.botCanvas.getContext("2d");
     if (!ctx) return;
@@ -1440,7 +1451,7 @@ export class Island {
     // through it (a hat in a roll) piled up there into a coloured bar.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.botCanvas.width, this.botCanvas.height);
-    ctx.setTransform(dpr, 0, 0, dpr, BOT_SIDE * dpr, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, (ox + BOT_SIDE) * dpr, oy * dpr);
     ctx.save();
     this.engine.applyDance(ctx, w, hCss);
     this.engine.draw(ctx, w, hCss);
