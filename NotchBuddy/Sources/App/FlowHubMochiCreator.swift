@@ -73,6 +73,12 @@ struct MochiCreator: View {
     @State private var color = MochiEditor.colors.filter { !["#8E939C", "#F5F6F8", "#D6B98C"].contains($0) }.randomElement() ?? "#22D3EE"
     @State private var outfit = MochiCreator.outfits.dropFirst().randomElement() ?? "beanie"
     @State private var turnOn = true
+    @State private var tone = ""
+    @State private var length = ""
+    @State private var lang = ""
+    /// Tasks Memory saw you redo (brain patterns, from its cache): each one can become this Mochi
+    @State private var ideas: [BrainPattern] = []
+    @State private var ideaWorking: String?
 
     @State private var drafting = false
     @State private var drafted = false
@@ -100,6 +106,7 @@ struct MochiCreator: View {
         var d: [String: Any] = [
             "name": name.trimmingCharacters(in: .whitespaces), "instructions": instructions, "schedule": schedule,
             "color": color, "outfit": outfit, "budget": budget, "access": access, "kind": kind, "enabled": turnOn,
+            "tone": tone, "length": length, "lang": lang,
         ]
         switch kind {
         case "mail":
@@ -117,7 +124,7 @@ struct MochiCreator: View {
     }
 
     private var mochiState: BotState {
-        if drafting { return .thinking }
+        if drafting || ideaWorking != nil { return .thinking }
         if trying { return .working }
         if let tried, showTry { return tried.status == "ok" ? .finished : .error }
         return .idle
@@ -162,6 +169,10 @@ struct MochiCreator: View {
         .frame(width: 800)
         .background(HubTheme.panel)
         .preferredColorScheme(.dark)
+        .task {
+            await SkillDetection.shared.load()
+            ideas = Array((SkillDetection.shared.result?.patterns ?? []).prefix(4))
+        }
     }
 
     private var rail: some View {
@@ -350,6 +361,36 @@ struct MochiCreator: View {
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(HubTheme.card))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HubTheme.accent.opacity(0.25)))
+            if !ideas.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "brain").font(.system(size: 11, weight: .bold)).foregroundColor(Color(hex: "#A78BFA"))
+                        HubLabel(String(localized: "hub.mochis.create-ideas"))
+                    }
+                    Text(String(localized: "hub.mochis.create-ideas-detail"))
+                        .font(.system(size: 12))
+                        .foregroundColor(HubTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HubWrap(spacing: 6) {
+                        ForEach(ideas) { p in
+                            Button { fromIdea(p) } label: {
+                                HStack(spacing: 6) {
+                                    if ideaWorking == p.id { ProgressView().controlSize(.mini) }
+                                    Text(verbatim: p.nom).font(.system(size: 12, weight: .semibold)).foregroundColor(HubTheme.text)
+                                    Text(verbatim: "· \(p.count)×").font(.system(size: 11.5)).foregroundColor(HubTheme.muted)
+                                }
+                                .padding(.horizontal, 11)
+                                .frame(height: 28)
+                                .background(Capsule().fill(Color(hex: "#A78BFA").opacity(0.12)))
+                                .overlay(Capsule().strokeBorder(Color(hex: "#A78BFA").opacity(0.3)))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(ideaWorking != nil || drafting)
+                            .help(p.description)
+                        }
+                    }
+                }
+            }
             VStack(alignment: .leading, spacing: 8) {
                 HubLabel(String(localized: "hub.mochis.field-instructions"))
                 ZStack(alignment: .topLeading) {
@@ -568,6 +609,10 @@ struct MochiCreator: View {
                     }
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                HubLabel(String(localized: "hub.mochis.personality"))
+                MochiPersonalityFields(tone: $tone, length: $length, lang: $lang)
+            }
         }
     }
 
@@ -675,6 +720,27 @@ struct MochiCreator: View {
                 withAnimation(.easeOut(duration: 0.25)) { apply(d) }
             } else {
                 error = r?.error ?? String(localized: "hub.mochis.create-old-brain")
+            }
+        }
+    }
+
+    /// Claude writes the Mochi from one of the tasks Memory saw you redo (1 to 2 minutes).
+    private func fromIdea(_ p: BrainPattern) {
+        ideaWorking = p.id
+        error = nil
+        Task {
+            defer { ideaWorking = nil }
+            struct Reply: Decodable { let error: String? }
+            guard let data = try? await BrainRunner.shared.run(["mochi", "from-pattern", p.id, "--json"]) else {
+                error = String(localized: "hub.mochis.create-old-brain"); return
+            }
+            if let m = try? JSONDecoder().decode(BrainMochiFromPattern.self, from: data) {
+                withAnimation(.easeOut(duration: 0.25)) {
+                    apply(BrainMochiDraft(name: m.name, instructions: m.instructions, kind: "brief", on: "schedule",
+                                          schedule: m.schedule, tools: "read", color: m.color, outfit: m.outfit))
+                }
+            } else {
+                error = (try? JSONDecoder().decode(Reply.self, from: data))?.error ?? String(localized: "hub.mochis.error")
             }
         }
     }

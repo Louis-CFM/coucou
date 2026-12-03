@@ -109,6 +109,7 @@ enum MochiDates {
 struct MochiTeamBar: View {
     let mochis: [BrainMochi]
     @Binding var layout: MochiTeamLayout
+    @Binding var grouping: MochiGrouping
 
     var body: some View {
         HStack(spacing: 12) {
@@ -116,6 +117,24 @@ struct MochiTeamBar: View {
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundColor(HubTheme.secondary)
             Spacer(minLength: 8)
+            if layout != .day {
+                Menu {
+                    Picker("", selection: $grouping) {
+                        ForEach(MochiGrouping.allCases, id: \.rawValue) { g in Text(g.title).tag(g) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "square.stack.3d.up").font(.system(size: 11, weight: .semibold))
+                        Text(grouping.title).font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundColor(HubTheme.secondary)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.visible)
+                .fixedSize()
+            }
             HStack(spacing: 2) {
                 ForEach(MochiTeamLayout.allCases, id: \.rawValue) { l in
                     Button {
@@ -149,27 +168,218 @@ struct MochiTeamBar: View {
     }
 }
 
-/// A group's title: what wakes them, and how many.
+/// How the team is grouped: by what wakes them, or by where they run.
+enum MochiGrouping: String, CaseIterable {
+    case wake, place
+
+    var title: String {
+        switch self {
+        case .wake:  return String(localized: "hub.mochis.group-wake")
+        case .place: return String(localized: "hub.mochis.group-place")
+        }
+    }
+}
+
+/// Where a Mochi runs: on this Mac, in the Cloud, or nowhere for now.
+enum MochiPlace: String, CaseIterable, Identifiable {
+    case mac, cloud, paused
+    var id: String { rawValue }
+
+    init(_ m: BrainMochi) {
+        if !m.enabled { self = .paused }
+        else if m.cloud == true { self = .cloud }
+        else { self = .mac }
+    }
+
+    var title: String {
+        switch self {
+        case .mac:    return String(localized: "hub.mochis.place-mac")
+        case .cloud:  return String(localized: "hub.mochis.place-cloud")
+        case .paused: return String(localized: "hub.mochis.place-paused")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .mac:    return String(localized: "hub.mochis.place-mac-detail")
+        case .cloud:  return String(localized: "hub.mochis.place-cloud-detail")
+        case .paused: return String(localized: "hub.mochis.place-paused-detail")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .mac:    return "laptopcomputer"
+        case .cloud:  return "cloud"
+        case .paused: return "pause.circle"
+        }
+    }
+}
+
+/// One group of the team, whatever it's grouped by.
+struct MochiGroup: Identifiable {
+    let id: String
+    let title: String
+    let detail: String
+    let symbol: String
+    let mochis: [BrainMochi]
+}
+
+/// A group's title: what it is, and how many.
 struct MochiWakeHeader: View {
-    let wake: MochiWake
+    let title: String
+    let detail: String
+    let symbol: String
     let count: Int
+
+    init(wake: MochiWake, count: Int) {
+        self.init(title: wake.title, detail: wake.detail, symbol: wake.symbol, count: count)
+    }
+
+    init(title: String, detail: String, symbol: String, count: Int) {
+        self.title = title; self.detail = detail; self.symbol = symbol; self.count = count
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: wake.symbol)
+            Image(systemName: symbol)
                 .font(.system(size: 11.5, weight: .bold))
                 .foregroundColor(HubTheme.muted)
-            HubLabel(wake.title)
+            HubLabel(title)
             Text(verbatim: "\(count)")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(HubTheme.muted)
-            Text(wake.detail)
+            Text(detail)
                 .font(.system(size: 12))
                 .foregroundColor(HubTheme.muted)
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.top, 4)
+    }
+}
+
+/// Above the team when there are a few: a search, and filters (on, Cloud, one repository).
+struct MochiTeamFilters: View {
+    let mochis: [BrainMochi]
+    @Binding var filter: String
+    @Binding var query: String
+
+    var body: some View {
+        let repos = Array(Set(mochis.compactMap(\.repo))).sorted()
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundColor(HubTheme.muted)
+                TextField(String(localized: "hub.mochis.search"), text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12.5))
+            }
+            .padding(.horizontal, 10)
+            .frame(width: 200, height: 28)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(HubTheme.field))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    chip("all", String(localized: "hub.mochis.filter-all"))
+                    chip("on", String(localized: "hub.mochis.filter-on"))
+                    if mochis.contains(where: { $0.cloud == true }) { chip("cloud", String(localized: "hub.mochis.place-cloud")) }
+                    ForEach(repos, id: \.self) { r in
+                        chip("repo:" + r, URL(fileURLWithPath: r).lastPathComponent, mono: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func chip(_ id: String, _ text: String, mono: Bool = false) -> some View {
+        let on = filter == id
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) { filter = on && id != "all" ? "all" : id }
+        } label: {
+            Text(text)
+                .font(.system(size: 11.5, weight: .semibold, design: mono ? .monospaced : .default))
+                .foregroundColor(on ? HubTheme.onAccent : HubTheme.secondary)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(Capsule().fill(on ? HubTheme.accent : Color.white.opacity(0.05)))
+                .overlay(Capsule().strokeBorder(on ? Color.clear : Color.white.opacity(0.08)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The Mochis the filter and the search leave.
+    static func apply(_ mochis: [BrainMochi], filter: String, query: String) -> [BrainMochi] {
+        var list = mochis
+        switch filter {
+        case "on":    list = list.filter(\.enabled)
+        case "cloud": list = list.filter { $0.cloud == true }
+        default:
+            if filter.hasPrefix("repo:") { list = list.filter { $0.repo == String(filter.dropFirst(5)) } }
+        }
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty {
+            list = list.filter { m in
+                m.name.localizedCaseInsensitiveContains(q) || (m.repo ?? "").localizedCaseInsensitiveContains(q)
+                    || HubMochisTeamPage.startText(m).localizedCaseInsensitiveContains(q)
+            }
+        }
+        return list
+    }
+}
+
+/// How a Mochi writes: its tone, its length, its language (empty = plain, normal, Coucou's language).
+struct MochiPersonalityFields: View {
+    @Binding var tone: String
+    @Binding var length: String
+    @Binding var lang: String
+
+    static let languages = ["en", "fr", "es", "de", "pt-BR", "it", "ja", "ko", "zh-Hans"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            row(String(localized: "hub.mochis.tone")) {
+                Picker("", selection: $tone) {
+                    Text(String(localized: "hub.mochis.tone-plain")).tag("")
+                    Text(String(localized: "hub.mochis.tone-dry")).tag("dry")
+                    Text(String(localized: "hub.mochis.tone-fun")).tag("fun")
+                    Text(String(localized: "hub.mochis.tone-warm")).tag("warm")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            row(String(localized: "hub.mochis.length")) {
+                Picker("", selection: $length) {
+                    Text(String(localized: "hub.mochis.length-short")).tag("short")
+                    Text(String(localized: "hub.mochis.length-normal")).tag("")
+                    Text(String(localized: "hub.mochis.length-long")).tag("long")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            row(String(localized: "hub.mochis.lang")) {
+                Picker("", selection: $lang) {
+                    Text(String(localized: "hub.mochis.lang-auto")).tag("")
+                    ForEach(Self.languages, id: \.self) { code in
+                        Text(Locale.current.localizedString(forIdentifier: code)?.capitalized(with: .current) ?? code).tag(code)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+    }
+
+    private func row<C: View>(_ label: String, @ViewBuilder _ control: () -> C) -> some View {
+        HStack(spacing: 14) {
+            Text(label)
+                .font(.system(size: 12.5))
+                .foregroundColor(HubTheme.secondary)
+                .frame(width: 80, alignment: .leading)
+            control()
+            Spacer(minLength: 0)
+        }
     }
 }
 
@@ -501,6 +711,7 @@ struct MochiSheet: View {
     let busy: Bool
     let run: () -> Void
     let edit: () -> Void
+    let duplicate: () -> Void
     let setEnabled: (Bool) -> Void
     let remove: () -> Void
     let close: () -> Void
@@ -562,6 +773,7 @@ struct MochiSheet: View {
                     .disabled(busy || m.runsToday >= m.budget)
                 }
                 Button(String(localized: "hub.mochis.edit"), action: edit).buttonStyle(HubButtonStyle())
+                Button(String(localized: "hub.mochis.duplicate"), action: duplicate).buttonStyle(HubButtonStyle())
                 Button(String(localized: "hub.mochis.open-file")) { NSWorkspace.shared.open(URL(fileURLWithPath: m.file)) }
                     .buttonStyle(HubButtonStyle())
                 Spacer()

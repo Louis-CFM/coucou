@@ -10,7 +10,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { BrainConfig } from "./config.js";
 import { githubRepo, realSh, type Sh } from "./agents.js";
-import { appendRun, loadMochi, loadMochis, mochiStateDir, readApiKey, readRuns, setCloud, type Mochi, type MochiRun } from "./mochis.js";
+import { appendRun, loadMochi, loadMochis, mochiStateDir, readApiKey, readRuns, setCloud, withStyle, type Mochi, type MochiRun } from "./mochis.js";
 import { readProposalStates, setProposalState, type ProposalState } from "./agents.js";
 import { expandHome } from "./utils.js";
 
@@ -153,7 +153,7 @@ async function pushMochis(config: BrainConfig, deps: ClientDeps): Promise<number
     const repo = m.kind === "watch" ? "" : githubRepo(sh, m.repo!);
     if (repo === null) throw new Error(`pas de dépôt GitHub pour ${m.repo}`);
     return {
-      id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, enabled: m.enabled,
+      id: m.id, name: m.name, repo, trigger: m.on, instructions: withStyle(m, (config.language ?? "fr").toLowerCase().startsWith("fr")), model: m.model, enabled: m.enabled,
       autonomous: m.level === "autonome", kind: m.kind, tools: m.tools, schedule: m.schedule, label: m.label, urls: m.urls,
       // a run's spend ceiling: a Mochi that changes files works longer
       budget_cents: m.tools === "write" ? 300 : 100,
