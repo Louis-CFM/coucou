@@ -333,13 +333,21 @@ struct MochiTeamSheet: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 HubLabel(String(format: String(localized: "hub.teams.its-mochis %lld"), picked.count))
+                // by project: the repository each works on (or the site it watches)
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8)], spacing: 8) {
-                        ForEach(candidates) { m in pickTile(m) }
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(projects) { p in
+                            VStack(alignment: .leading, spacing: 7) {
+                                projectHeader(p)
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 8)], spacing: 8) {
+                                    ForEach(p.mochis) { m in pickTile(m) }
+                                }
+                            }
+                        }
                     }
                     .padding(1)
                 }
-                .frame(maxHeight: 280)
+                .frame(maxHeight: 340)
             }
             leadRow
             if let error {
@@ -361,7 +369,7 @@ struct MochiTeamSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 640)
+        .frame(width: 680)
         .background(HubTheme.panel)
         .preferredColorScheme(.dark)
         .onAppear {
@@ -369,6 +377,49 @@ struct MochiTeamSheet: View {
             name = editing
             color = MochiTeams.color(editing)
             picked = Set(candidates.filter { $0.team == editing }.map(\.id))
+        }
+    }
+
+    /// The candidates by project: the folder of their repository, the site a Prod Watch checks,
+    /// the others last.
+    struct Project: Identifiable { let name: String; let mochis: [BrainMochi]; var id: String { name } }
+
+    private var projects: [Project] {
+        var order: [String] = []
+        var by: [String: [BrainMochi]] = [:]
+        for m in candidates {
+            let key = Self.project(of: m) ?? ""
+            if by[key] == nil { order.append(key) }
+            by[key, default: []].append(m)
+        }
+        order.sort { a, b in a.isEmpty != b.isEmpty ? !a.isEmpty : a.localizedCaseInsensitiveCompare(b) == .orderedAscending }
+        return order.map { Project(name: $0, mochis: by[$0] ?? []) }
+    }
+
+    static func project(of m: BrainMochi) -> String? {
+        if let r = m.repo, !r.isEmpty { return URL(fileURLWithPath: r).lastPathComponent }
+        if let u = m.urls?.first, let host = URL(string: u)?.host { return host.replacingOccurrences(of: "www.", with: "") }
+        return nil
+    }
+
+    private func projectHeader(_ p: Project) -> some View {
+        let all = p.mochis.allSatisfy { picked.contains($0.id) }
+        return HStack(spacing: 8) {
+            Image(systemName: p.name.isEmpty ? "tray" : "folder")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(HubTheme.secondary)
+            Text(verbatim: p.name.isEmpty ? String(localized: "hub.teams.no-project") : p.name)
+                .font(.system(size: 12.5, weight: .bold, design: p.name.isEmpty ? .default : .monospaced))
+            Text(verbatim: "\(p.mochis.count)")
+                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .foregroundColor(HubTheme.secondary)
+            Spacer(minLength: 0)
+            Button(all ? String(localized: "hub.teams.pick-none") : String(localized: "hub.teams.pick-all")) {
+                withAnimation(.easeOut(duration: 0.12)) {
+                    for m in p.mochis { if all { picked.remove(m.id) } else { picked.insert(m.id) } }
+                }
+            }
+            .buttonStyle(MochiSmallButtonStyle(tint: Color(hex: color)))
         }
     }
 
@@ -382,13 +433,18 @@ struct MochiTeamSheet: View {
                 HubLiveMochi(color: m.color, size: 26, state: on ? .idle : .sleeping, look: m.outfit)
                     .frame(width: 32, height: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: m.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                    Text(verbatim: elsewhere.map { String(format: String(localized: "hub.teams.in %@"), $0) }
-                         ?? m.repo.map { URL(fileURLWithPath: $0).lastPathComponent } ?? HubMochisTeamPage.startText(m))
+                    Text(verbatim: m.name).font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // what starts it, then the team it's in for now
+                    Text(verbatim: [HubMochisTeamPage.startText(m),
+                                    elsewhere.map { String(format: String(localized: "hub.teams.in %@"), $0) }]
+                        .compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 10.5))
                         .foregroundColor(HubTheme.secondary)
                         .lineLimit(1)
                 }
+                .help(m.name)
                 Spacer(minLength: 4)
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 15))
