@@ -347,6 +347,12 @@ struct HubHeroTheme {
                 m("#F5F6F8", 46, 0.65, state: .sleeping, roams: false),
                 m("#22D3EE", 40, 1)
             ])
+        case .mochisTelegram:
+            return .init(color: Color(hex: "#2AABEE"), cast: [
+                m("#2AABEE", 58, 0.2, outfit: .captainHat, state: .working),
+                m("#F5F6F8", 46, 0.6),
+                m("#F7B32B", 40, 0.95, outfit: .beanie)
+            ])
         case .mochisTeam:
             return .init(color: Color(hex: "#A78BFA"), cast: [
                 m("#22D3EE", 58, 0.2, outfit: .roundGlasses, state: .working),
