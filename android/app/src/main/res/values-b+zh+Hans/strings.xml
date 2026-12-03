@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">南瓜</string>
     <string name="outfit_santaHat">圣诞帽</string>
     <string name="outfit_bunnyEars">兔耳朵</string>
+    <string name="outfit_headlamp">头灯</string>
+    <string name="outfit_hardHat">安全帽</string>
+    <string name="outfit_monocle">单片眼镜</string>
+    <string name="outfit_knightHelm">骑士头盔</string>
+    <string name="outfit_deerstalker">猎鹿帽</string>
+    <string name="outfit_captainHat">船长帽</string>
+    <string name="outfit_headset">耳麦</string>
+    <string name="outfit_aviator">飞行帽</string>
+    <string name="outfit_gardenHat">草帽</string>
     <string name="files_heading">已更改的文件</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">新文件</string>

@@ -307,7 +307,10 @@ about new versions (see [New versions](#new-versions)).
 
 With a token in **Settings… → Integrations → GitHub** — a classic token with
 the `repo` scope, or a fine-grained one with read access to Pull requests,
-Commit statuses and Actions — the GitHub pill shows:
+Commit statuses and Actions — the GitHub pill shows the list below. A
+fine-grained token can't read check runs (GitHub offers no Checks permission
+for these tokens), so a CI that runs on GitHub Actions shows its status only
+with a classic token:
 
 - **My PRs**: your open pull requests and their CI status.
 - **To review**: the pull requests waiting for your review.
@@ -755,7 +758,7 @@ The same app builds for Linux: everything that differs lives in
 ```bash
 sudo apt install build-essential pkg-config \
   libwebkit2gtk-4.1-dev libgtk-layer-shell-dev libayatana-appindicator3-dev \
-  librsvg2-dev libssl-dev libdbus-1-dev patchelf \
+  librsvg2-dev libssl-dev libdbus-1-dev libasound2-dev patchelf \
   gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 npm install
 npm run tauri dev      # live-reloading development build

@@ -32,6 +32,8 @@ export interface BootInfo {
   hookPath: string;
   /** False where the OS has no global cursor (Wayland): see Island.followPageCursor. */
   cursorPoll: boolean;
+  /** GNOME's top panel height, logical px (0 elsewhere): see Island.setTopPanel. */
+  topPanel?: number;
 }
 
 /** The phone link (src-tauri/src/phone_link): how it is, never its secrets. */
@@ -231,6 +233,8 @@ export const Bridge = {
 
   /** Give the window keyboard focus (chat field) and take it away again. */
   focusWindow: (focused: boolean) => call<void>("focus_window", { focused }),
+  /** A keyboard shortcut opened the island: it keeps the keyboard until it folds. */
+  grabKeyboard: () => call<void>("grab_keyboard"),
 
   reposition: () => call<void>("reposition"),
   fitZoom: (dpr: number) => call<boolean>("fit_zoom", { dpr }),

@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Citrouille</string>
     <string name="outfit_santaHat">Bonnet de Père Noël</string>
     <string name="outfit_bunnyEars">Oreilles de lapin</string>
+    <string name="outfit_headlamp">Lampe frontale</string>
+    <string name="outfit_hardHat">Casque de chantier</string>
+    <string name="outfit_monocle">Monocle</string>
+    <string name="outfit_knightHelm">Heaume de chevalier</string>
+    <string name="outfit_deerstalker">Casquette de détective</string>
+    <string name="outfit_captainHat">Casquette de capitaine</string>
+    <string name="outfit_headset">Casque micro</string>
+    <string name="outfit_aviator">Bonnet d\'aviateur</string>
+    <string name="outfit_gardenHat">Chapeau de paille</string>
     <string name="files_heading">Fichiers modifiés</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">Nouveau fichier</string>

@@ -232,7 +232,7 @@ final class AndroidLinkService: ObservableObject {
     /// The request on the card. Its queue id is the request id, so asking for the same command twice
     /// gives two different fingerprints, and a late decision for the first can never answer the second.
     static func approval(from info: ApprovalInfo) -> AndroidApprovalIn? {
-        guard info.sessionId != "demo_session" else { return nil }
+        guard !info.isPretend else { return nil }
         return AndroidApprovalIn(requestId: info.id.uuidString, sessionId: info.sessionId, pillId: info.pillId,
                                  tool: info.tool, command: info.command)
     }
