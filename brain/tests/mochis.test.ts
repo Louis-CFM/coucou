@@ -424,9 +424,14 @@ describe("PR Triage", () => {
     const prompt = buildTriagePrompt({ queue, batch: queue.slice(0, 2), rules: "Never rename a pill ID.", instructions: "Trie.", fr: true, now });
     expect(prompt).toContain("Never rename a pill ID.");
     expect(prompt).toContain("#51 PR 51");
-    const parsed = parseTriage('```json\n{"report":"## Prêtes\\n- #11","close":[{"number":10,"comment":"Duplicate of #11, thanks a lot!"},{"number":99,"comment":"not in the batch at all"},{"number":11,"comment":"short"}]}\n```', new Set([10, 11]));
-    expect(parsed!.report).toContain("#11");
+    const parsed = parseTriage('```json\n{"items":[{"number":11,"box":"ready","score":9,"why":"petit fix"},{"number":10,"box":"duplicate","score":2,"why":"doublon de #11"},{"number":99,"box":"ready","score":10}],"notes":["beaucoup de Windows"],"close":[{"number":10,"comment":"Duplicate of #11, thanks a lot!"},{"number":99,"comment":"not in the batch at all"},{"number":11,"comment":"short"}]}\n```', new Set([10, 11]));
+    expect(parsed!.items.map(x => x.number)).toEqual([11, 10]);
     expect(parsed!.close).toEqual([{ number: 10, comment: "Duplicate of #11, thanks a lot!" }]);
+    const { triageReport } = await import("../src/triage.js");
+    const report = triageReport(parsed!.items, parsed!.notes, new Map([[10, "PR 10"], [11, "PR 11"]]), true, true);
+    expect(report).toContain("## Les meilleures\n- #11 PR 11 — petit fix");
+    expect(report).toContain("## Doublons et hors règles\n- #10 PR 10 — doublon de #11");
+    expect(report).toContain("## À noter\n- beaucoup de Windows");
     expect(parseTriage("no json", new Set([1]))).toBeNull();
   });
 
@@ -447,12 +452,32 @@ describe("PR Triage", () => {
       return { status: 0, stdout: "", stderr: "" };
     };
     let prompt = "";
-    const r = triageRun(config, loadMochi(config, m.id)!, (p) => { prompt = p; return '{"report":"## Prêtes\\n- #5","close":[]}'; }, { sh });
+    const r = triageRun(config, loadMochi(config, m.id)!, (p) => { prompt = p; return '{"items":[{"number":5,"box":"fix","score":4,"why":"en conflit"}],"close":[]}'; }, { sh });
     expect(lists).toBe(2);
     expect(prompt).toContain("Fixes the crash");
     expect(prompt).toContain("conflicts with the default branch");
     expect(prompt).toContain("gone.swift");
     expect(r.output).toContain("#5");
+  });
+
+  it("sorts by lots of 40, and a lot that fails comes back next time", async () => {
+    const { addPreset, loadMochi } = await import("../src/mochis.js");
+    const { triageRun, readTriaged } = await import("../src/triage.js");
+    const m = addPreset(config, "pr-triage", { repo: dir });
+    const prs = Array.from({ length: 90 }, (_, i) => ({ number: i + 1, title: `PR ${i + 1}`, createdAt: "2026-10-01T00:00:00Z", isDraft: false, additions: 1, deletions: 0, changedFiles: 1 }));
+    const sh = (_c: string, args: string[]) => ({ status: 0, stdout: JSON.stringify(args[0] === "pr" && args[1] === "list" ? prs : { body: "" }), stderr: "" });
+    let calls = 0;
+    const llm = (p: string) => {
+      calls++;
+      if (calls === 2) throw new Error("claude : spawnSync claude ETIMEDOUT");
+      const nums = [...p.matchAll(/^#(\d+) · /gm)].map(x => Number(x[1]));
+      return JSON.stringify({ items: nums.map(n => ({ number: n, box: "wait", score: 5 })), close: [] });
+    };
+    const daily = { ...loadMochi(config, m.id)!, schedule: "daily 07:30" };
+    const r = triageRun(config, daily, llm, { sh });
+    expect(calls).toBe(2);
+    expect(readTriaged(config, m.id).length).toBe(40);
+    expect(r.output).toContain("40 PR pas triées cette fois");
   });
 
   it("runs as a ready-made Mochi on its schedule and never closes on its own", async () => {

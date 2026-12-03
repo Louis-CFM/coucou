@@ -988,7 +988,7 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
         "--system-prompt", systemPrompt(config),
         "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
         "--tools", "", "--disallowed-tools", "LSP",
-      ], { input: prompt, cwd: tmp, timeout: 360_000, maxBuffer: 20 * 1024 * 1024, encoding: "utf8", env });
+      ], { input: prompt, cwd: tmp, timeout: m.on === "pr-queue" ? 600_000 : 360_000, maxBuffer: 20 * 1024 * 1024, encoding: "utf8", env });
       if (r.error) throw new Error(`claude : ${r.error.message}`);
       if (r.status !== 0) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr ?? "").slice(0, 300)}`);
       try {
