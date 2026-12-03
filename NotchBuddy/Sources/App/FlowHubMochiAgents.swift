@@ -55,6 +55,7 @@ struct BrainMochiRun: Decodable, Identifiable {
     var cloud: String? = nil
     /// An autonomous Mochi did it on its own: posted (url), or tried and failed (error)
     var auto: BrainMochiAuto? = nil
+    var usage: BrainMochiUsage? = nil
     var id: String { t + status }
 }
 
@@ -104,6 +105,20 @@ struct BrainMochi: Decodable, Identifiable {
     let next: String?
     let runsToday: Int
     let running: Bool
+    /// Today's runs, for the Day view (absent from a brain older than 0.10)
+    var today: [BrainMochiTodayRun]? = nil
+}
+
+/// One of today's runs: when, how it went, what woke it up.
+struct BrainMochiTodayRun: Decodable, Hashable {
+    let t: String
+    let status: String
+    let trigger: String
+}
+
+/// What a run cost, at API rates.
+struct BrainMochiUsage: Decodable {
+    let costUsd: Double
 }
 
 /// `brain mochi show <id> --json`: a Mochi with its instructions, for the editor.
@@ -140,12 +155,22 @@ struct HubMochisTeamPage: View {
     @State private var removing: BrainMochi?
     @State private var presets: [BrainMochiPreset] = []
     @State private var askingURLs: BrainMochiPreset?
+    @State private var creating = false
+    @State private var opened: MochiRef?
+    @AppStorage("mochisTeamLayout") private var layoutRaw = MochiTeamLayout.tiles.rawValue
+
+    /// The Mochi whose sheet is open (its latest state is read from the list).
+    struct MochiRef: Identifiable { let id: String }
+
+    private var layout: Binding<MochiTeamLayout> {
+        Binding(get: { MochiTeamLayout(rawValue: layoutRaw) ?? .tiles }, set: { layoutRaw = $0.rawValue })
+    }
 
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
                         subtitle: String(localized: "hub.mochis.subtitle")) {
             Button {
-                editing = MochiDraft()
+                creating = true
             } label: {
                 Label(String(localized: "hub.mochis.new"), systemImage: "plus")
             }
@@ -157,7 +182,14 @@ struct HubMochisTeamPage: View {
                 if let notice {
                     Text(notice).font(.system(size: 12)).foregroundColor(HubTheme.body)
                 }
-                ForEach(list.mochis) { m in mochiBlock(m) }
+                if !list.mochis.isEmpty {
+                    MochiTeamBar(mochis: list.mochis, layout: layout)
+                    MochiWaitingSection(mochis: list.mochis) { error in
+                        notice = error
+                        Task { await load() }
+                    }
+                    team(list.mochis)
+                }
                 if !presets.isEmpty {
                     MochiPresetGallery(presets: presets) { add($0) }
                         .padding(.top, 10)
@@ -169,6 +201,26 @@ struct HubMochisTeamPage: View {
         .task { await load() }
         .sheet(item: $editing) { d in
             MochiEditor(draft: d) { editing = nil; Task { await load() } }
+        }
+        .sheet(isPresented: $creating) {
+            MochiCreator { created in
+                creating = false
+                Task {
+                    await load()
+                    if let created { opened = MochiRef(id: created) }
+                }
+            }
+        }
+        .sheet(item: $opened) { ref in
+            if let m = list?.mochis.first(where: { $0.id == ref.id }) {
+                MochiSheet(mochi: m, busy: running.contains(m.id) || m.running,
+                           run: { run(m) },
+                           // another sheet or an alert can't open while this one is closing
+                           edit: { opened = nil; Task { try? await Task.sleep(for: .milliseconds(350)); edit(m) } },
+                           setEnabled: { setEnabled(m, $0) },
+                           remove: { opened = nil; Task { try? await Task.sleep(for: .milliseconds(350)); removing = m } },
+                           close: { opened = nil })
+            }
         }
         .sheet(item: $askingURLs) { p in
             MochiURLsSheet(preset: p) { urls in
@@ -190,6 +242,45 @@ struct HubMochisTeamPage: View {
             Button(String(localized: "hub.memory.settings.wipe.cancel"), role: .cancel) { removing = nil }
         } message: {
             Text(String(localized: "hub.mochis.remove-message"))
+        }
+    }
+
+    /// The Mochis, grouped by what wakes them up, in the layout picked above them.
+    @ViewBuilder
+    private func team(_ mochis: [BrainMochi]) -> some View {
+        switch layout.wrappedValue {
+        case .day:
+            MochiDayView(mochis: mochis) { opened = MochiRef(id: $0.id) }
+        case .list, .tiles:
+            ForEach(MochiWake.allCases) { wake in
+                let group = mochis.filter { MochiWake($0) == wake }
+                if !group.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        MochiWakeHeader(wake: wake, count: group.count)
+                        if layout.wrappedValue == .list {
+                            ForEach(group) { m in mochiBlock(m) }
+                        } else {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+                                ForEach(group) { m in
+                                    MochiTile(mochi: m, busy: running.contains(m.id) || m.running,
+                                              open: { opened = MochiRef(id: m.id) },
+                                              setEnabled: { setEnabled(m, $0) })
+                                        .contextMenu {
+                                            if m.kind != "watch" {
+                                                Button(String(localized: "hub.mochis.run-now")) { run(m) }
+                                                    .disabled(running.contains(m.id) || m.running || m.runsToday >= m.budget)
+                                            }
+                                            Button(String(localized: "hub.mochis.edit")) { edit(m) }
+                                            Button(String(localized: "hub.mochis.open-file")) { NSWorkspace.shared.open(URL(fileURLWithPath: m.file)) }
+                                            Divider()
+                                            Button(String(localized: "hub.mochis.remove"), role: .destructive) { removing = m }
+                                        }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -368,14 +459,12 @@ struct HubMochisTeamPage: View {
                         .help(m.enabled ? String(localized: "hub.mochis.turn-off") : String(localized: "hub.mochis.turn-on"))
                 }
             }
-            ForEach(m.waiting ?? []) { w in
-                MochiProposalRow(mochi: m, waiting: w) { error in
-                    notice = error
-                    Task { await load() }
-                }
-            }
             HubDivider()
             HStack(spacing: 14) {
+                Button(String(localized: "hub.mochis.open-sheet")) { opened = MochiRef(id: m.id) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(HubTheme.text)
                 if m.last?.file != nil {
                     Button(String(localized: "hub.mochis.see-results")) { router.page = .mochisResults }
                         .buttonStyle(.plain)
@@ -1244,7 +1333,7 @@ struct MochiTag: View {
 }
 
 /// The result, as Markdown: "## " titles, "- " bullets, paragraphs, **bold** and links inline.
-private struct MochiMarkdown: View {
+struct MochiMarkdown: View {
     let text: String
 
     var body: some View {
