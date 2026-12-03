@@ -464,6 +464,24 @@ describe("PR Triage", () => {
   });
 });
 
+describe("a Mochi's stats", () => {
+  it("counts what was applied, asks GitHub once whether a PR was merged, and estimates the time saved", async () => {
+    const { saveMochi, appendRun, mochiStats } = await import("../src/mochis.js");
+    const { setProposalState } = await import("../src/agents.js");
+    const m = saveMochi(config, { name: "Rev", kind: "repo", repo: dir, on: "pr-opened", instructions: "x" });
+    const t1 = new Date(Date.now() - 3_600_000).toISOString(), t2 = new Date().toISOString();
+    appendRun(config, m.id, { t: t1, trigger: "github", status: "ok", ms: 1, proposal: { type: "pr", branch: "b", base: "main", title: "T", body: "B" } });
+    appendRun(config, m.id, { t: t2, trigger: "github", status: "ok", ms: 1, proposal: { type: "review", pr: 3, body: "ok" } });
+    setProposalState(config, m.id, t1, { state: "applied", url: "https://github.com/o/r/pull/9" });
+    setProposalState(config, m.id, t2, { state: "applied" });
+    let asked = 0;
+    const sh = () => { asked++; return { status: 0, stdout: JSON.stringify({ state: "MERGED" }), stderr: "" }; };
+    expect(mochiStats(config, m.id, 30, new Date(), sh)).toMatchObject({ prsOpened: 1, prsMerged: 1, reviews: 1, savedMinutes: 65 });
+    mochiStats(config, m.id, 30, new Date(), sh);
+    expect(asked).toBeLessThanOrEqual(2);
+  });
+});
+
 describe("team leads", () => {
   const sh = (prs: number[]) => (cmd: string, args: string[]) => {
     const a = args.join(" ");

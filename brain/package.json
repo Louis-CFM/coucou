@@ -1,6 +1,6 @@
 {
   "name": "coucou-brain",
-  "version": "0.15.4",
+  "version": "0.15.5",
   "description": "The memory of Coucou: indexes your Claude Code sessions and Claude conversations into a local, searchable memory, and runs your Mochis (small agents working from it). Everything stays on your Mac.",
   "keywords": [
     "coucou",

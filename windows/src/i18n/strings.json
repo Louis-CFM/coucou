@@ -14807,6 +14807,21 @@
    "ko": "닫을 PR: {0}",
    "ja": "閉じる PR：{0}"
   },
+  "PRs · 30 d": {
+   "zh-Hans": "PR · 30 天",
+   "hi": "PR · 30 दिन",
+   "es": "PR · 30 d",
+   "ar": "طلبات دمج · 30 يومًا",
+   "fr": "PR · 30 j",
+   "bn": "PR · ৩০ দিন",
+   "pt-BR": "PRs · 30 d",
+   "ru": "PR · 30 дн.",
+   "id": "PR · 30 h",
+   "de": "PRs · 30 T",
+   "tr": "PR · 30 g",
+   "ko": "PR · 30일",
+   "ja": "PR · 30 日"
+  },
   "Pair again": {
    "zh-Hans": "重新配对",
    "hi": "फिर से पेयर करें",
@@ -15721,6 +15736,21 @@
    "tr": "Kendi paylaştı",
    "ko": "스스로 게시함",
    "ja": "自動で投稿"
+  },
+  "Posted · 30 d": {
+   "zh-Hans": "已发布 · 30 天",
+   "hi": "पोस्ट · 30 दिन",
+   "es": "Publicados · 30 d",
+   "ar": "منشور · 30 يومًا",
+   "fr": "Postés · 30 j",
+   "bn": "পোস্ট · ৩০ দিন",
+   "pt-BR": "Publicados · 30 d",
+   "ru": "Отправлено · 30 дн.",
+   "id": "Diposting · 30 h",
+   "de": "Gepostet · 30 T",
+   "tr": "Gönderilen · 30 g",
+   "ko": "게시 · 30일",
+   "ja": "投稿 · 30 日"
   },
   "Preference": {
    "zh-Hans": "偏好",
@@ -20566,6 +20596,21 @@
    "tr": "Kazanılan zaman",
    "ko": "절약한 시간",
    "ja": "節約した時間"
+  },
+  "Time saved · est.": {
+   "zh-Hans": "节省时间 · 估算",
+   "hi": "बचा समय · अनुमान",
+   "es": "Tiempo ahorrado · est.",
+   "ar": "الوقت الموفَّر · تقديري",
+   "fr": "Temps gagné · estim.",
+   "bn": "বাঁচানো সময় · আনুমানিক",
+   "pt-BR": "Tempo poupado · est.",
+   "ru": "Сэкономлено · оценка",
+   "id": "Waktu dihemat · perkiraan",
+   "de": "Gesparte Zeit · geschätzt",
+   "tr": "Kazanılan zaman · tahmini",
+   "ko": "절약한 시간 · 추정",
+   "ja": "節約時間 · 推定"
   },
   "Timer started: 10:00": {
    "zh-Hans": "计时开始：10:00",
@@ -25892,6 +25937,21 @@
    "ko": "{0} · {1} 갱신",
    "ja": "{0}・{1} に更新"
   },
+  "{0} · {1} merged": {
+   "zh-Hans": "{0} · 已合并 {1}",
+   "hi": "{0} · {1} मर्ज",
+   "es": "{0} · {1} fusionadas",
+   "ar": "{0} · {1} مدمجة",
+   "fr": "{0} · {1} fusionnées",
+   "bn": "{0} · {1} মার্জড",
+   "pt-BR": "{0} · {1} mescladas",
+   "ru": "{0} · слито {1}",
+   "id": "{0} · {1} digabung",
+   "de": "{0} · {1} gemergt",
+   "tr": "{0} · {1} birleşti",
+   "ko": "{0} · 병합 {1}",
+   "ja": "{0} · マージ {1}"
+  },
   "{0} — open Spotify": {
    "zh-Hans": "{0} — 打开 Spotify",
    "hi": "{0} — Spotify खोलें",
@@ -26086,6 +26146,21 @@
    "tr": "{tool} bulunamadı.",
    "ko": "{tool}을(를) 찾을 수 없습니다.",
    "ja": "{tool} が見つかりません。"
+  },
+  "~{0} work days": {
+   "zh-Hans": "~{0} 个工作日",
+   "hi": "~{0} कार्यदिवस",
+   "es": "~{0} días de trabajo",
+   "ar": "~{0} أيام عمل",
+   "fr": "~{0} jours de travail",
+   "bn": "~{0} কর্মদিবস",
+   "pt-BR": "~{0} dias de trabalho",
+   "ru": "~{0} рабочих дней",
+   "id": "~{0} hari kerja",
+   "de": "~{0} Arbeitstage",
+   "tr": "~{0} iş günü",
+   "ko": "~{0} 근무일",
+   "ja": "~{0} 営業日"
   },
   "« OK Coucou », Mochi's voice and the dictation key.": {
    "zh-Hans": "“OK Coucou”、Mochi 的声音和听写按键。",
