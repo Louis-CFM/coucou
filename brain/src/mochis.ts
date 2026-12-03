@@ -101,6 +101,10 @@ export interface Mochi {
   tone: string;
   length: string;
   lang: string;
+  /** The team it belongs to on the Mochis page ("Code", "Release"…; empty = none) */
+  team: string;
+  /** Keeps a notebook: one line it chose to remember after a run, read again at the next ones */
+  learns: boolean;
   instructions: string;
   file: string;
 }
@@ -277,6 +281,8 @@ function readMochi(file: string): Mochi | null {
       tone: MOCHI_TONES.includes(String(data.tone)) ? String(data.tone) : "",
       length: MOCHI_LENGTHS.includes(String(data.length)) ? String(data.length) : "",
       lang: /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(String(data.lang ?? "")) ? String(data.lang) : "",
+      team: String(data.team ?? "").trim().slice(0, 30),
+      learns: data.learns === true,
       instructions: content.trim(),
       file,
     };
@@ -347,6 +353,10 @@ export interface MochiInput {
   lang?: string;
   /** on "after": the Mochi it follows */
   after?: string;
+  /** Its team on the Mochis page; "" takes it out of its team */
+  team?: string;
+  /** Keeps a notebook of what it learns from its runs */
+  learns?: boolean;
 }
 
 /** What a Mochi of this kind may be: a mail Mochi only drafts; only a repo Mochi can be autonomous. */
@@ -397,6 +407,9 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   if (MOCHI_LENGTHS.includes(length)) fm.length = length;
   const lang = (input.lang ?? old?.lang ?? "").trim();
   if (/^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(lang)) fm.lang = lang;
+  const team = (input.team ?? old?.team ?? "").trim().slice(0, 30);
+  if (team) fm.team = team;
+  if (input.learns ?? old?.learns) fm.learns = true;
   if (kind === "mail") fm.mail = (input.mail ?? old?.mail ?? "vip").trim() || "vip";
   const presetId = input.preset ?? old?.preset;
   if (presetId) fm.preset = presetId;
@@ -422,6 +435,61 @@ export function saveMochi(config: BrainConfig, input: MochiInput): Mochi {
   }
   fs.writeFileSync(path.join(dir, `${id}.md`), matter.stringify(`\n${instructions}\n`, fm), "utf8");
   return loadMochi(config, id)!;
+}
+
+// ── Its notebook (what it learns from its runs) ──────────────────────────────
+
+const NOTES_MAX = 30;
+const NOTE_LINE = /^[ \t>*_-]*(?:\*\*)?(?:À retenir|A retenir|To remember)(?:\*\*)?\s*:\s*(.+?)\s*$/gim;
+
+function notesFile(config: BrainConfig, id: string): string {
+  return path.join(stateDir(config, id), "notes.md");
+}
+
+/** What a Mochi wrote down after its runs, oldest first. */
+export function readNotes(config: BrainConfig, id: string): string[] {
+  try {
+    return fs.readFileSync(notesFile(config, id), "utf8").split("\n")
+      .map(l => l.replace(/^- /, "").trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function writeNotes(config: BrainConfig, id: string, notes: string[]): void {
+  fs.mkdirSync(stateDir(config, id), { recursive: true });
+  const kept = notes.map(n => n.trim()).filter(Boolean).slice(-NOTES_MAX);
+  if (!kept.length) { fs.rmSync(notesFile(config, id), { force: true }); return; }
+  fs.writeFileSync(notesFile(config, id), kept.map(n => `- ${n}`).join("\n") + "\n", "utf8");
+}
+
+/** The "To remember:" lines of a run's text, taken out of it. */
+export function takeNotes(text: string): { text: string; notes: string[] } {
+  const notes: string[] = [];
+  const rest = text.replace(NOTE_LINE, (_all, note: string) => {
+    notes.push(note.replace(/\*\*/g, "").trim().slice(0, 300));
+    return "";
+  });
+  return { text: rest.replace(/\n{3,}/g, "\n\n").trim(), notes: notes.filter(Boolean) };
+}
+
+/** Adds what a run taught it, without the lines it already had. */
+export function addNotes(config: BrainConfig, id: string, fresh: string[]): void {
+  const notes = readNotes(config, id);
+  const known = new Set(notes.map(n => n.toLowerCase()));
+  for (const n of fresh) if (!known.has(n.toLowerCase())) { notes.push(n); known.add(n.toLowerCase()); }
+  writeNotes(config, id, notes);
+}
+
+function notebook(config: BrainConfig, id: string): string {
+  const fr = french(config);
+  const notes = readNotes(config, id);
+  return [
+    `# ${fr ? "Ce que tu as appris lors de tes passages précédents" : "What you learned in your previous runs"}`,
+    notes.length ? notes.map(n => `- ${n}`).join("\n") : (fr ? "(rien encore)" : "(nothing yet)"),
+    fr ? "À la toute fin de ta réponse, si ce passage t'a appris quelque chose d'utile pour les prochains (une préférence de l'utilisateur, un piège, une convention du projet), ajoute une ligne qui commence exactement par « À retenir : ». Une seule ligne, et seulement si c'est nouveau."
+       : "At the very end of your answer, if this run taught you something useful for the next ones (a preference of the user, a pitfall, a convention of the project), add one line that starts exactly with \"To remember:\". One line, and only if it's new.",
+  ].join("\n");
 }
 
 /** Remove a Mochi: its file goes to .state/mochis-trash/ (its runs and results stay). */
@@ -788,9 +856,11 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
   const found = loadMochi(config, id);
   if (!found) throw new Error(`Mochi introuvable : ${id}`);
   // what another Mochi wrote, or the team lead's mission: part of its instructions for this run
-  const m: Mochi = opts.context?.text.trim()
-    ? { ...found, instructions: `${found.instructions}\n\n# ${opts.context.title}\n${opts.context.text.trim()}` }
-    : found;
+  let instructions = found.instructions;
+  if (opts.context?.text.trim()) instructions += `\n\n# ${opts.context.title}\n${opts.context.text.trim()}`;
+  // its notebook: what it wrote down before, and how to add to it
+  if (found.learns) instructions += `\n\n${notebook(config, id)}`;
+  const m: Mochi = { ...found, instructions };
   // a mail Mochi without a mail is a mistake of the caller, not a run: nothing is logged or counted
   if (m.kind === "mail" && !opts.mail) {
     throw new Error(french(config) ? "ce Mochi répond aux mails : il se lance quand un mail arrive" : "this Mochi answers mails: it runs when a mail arrives");
@@ -863,6 +933,11 @@ function runOnce(config: BrainConfig, id: string, opts: RunOpts): RunResult {
       const said = (opts.llm ?? claudeLLM(config))(buildPrompt(config, m, since, now, opts.mail), m);
       output = (typeof said === "string" ? said : said.text).trim();
       if (typeof said !== "string") usage = said.usage;
+    }
+    if (m.learns) {
+      const taken = takeNotes(output);
+      output = taken.text;
+      if (taken.notes.length) addNotes(config, id, taken.notes);
     }
     if (!output) throw new Error("réponse vide");
     const file = path.join(dir, `${stamp}.md`);
@@ -1000,6 +1075,18 @@ export function presetList(config: BrainConfig): PresetInfo[] {
   }));
 }
 
+/** The team a ready-made Mochi joins: Code, Quality, Release, Watch, Memory. */
+export function presetTeam(presetId: string, fr: boolean): string {
+  const team: Record<string, [string, string]> = {
+    "night-shift": ["Code", "Code"], "ci-fixer": ["Code", "Code"], "issue-triage": ["Code", "Code"],
+    "pr-reviewer": ["Qualité", "Quality"], "deps-security": ["Qualité", "Quality"],
+    "release-prep": ["Release", "Release"], "ship-log": ["Release", "Release"],
+    "prod-watch": ["Veille", "Watch"], "memory-gardener": ["Mémoire", "Memory"],
+  };
+  const t = team[presetId];
+  return t ? (fr ? t[0] : t[1]) : "";
+}
+
 /** Add a ready-made Mochi (off): an ordinary Mochi file the user can read and change. */
 export function addPreset(config: BrainConfig, presetId: string, opts: { repo?: string; urls?: string[] | string } = {}): Mochi {
   const p = findPreset(presetId);
@@ -1008,6 +1095,7 @@ export function addPreset(config: BrainConfig, presetId: string, opts: { repo?: 
   return saveMochi(config, {
     name: fr ? p.name.fr : p.name.en,
     instructions: fr ? p.instructions.fr : p.instructions.en,
+    team: presetTeam(p.id, fr),
     kind: p.kind, preset: p.id, repo: opts.repo, on: p.on, tools: p.tools, urls: opts.urls,
     schedule: p.schedule, color: p.color, outfit: p.outfit, budget: p.budget, model: p.model,
     level: p.kind === "brief" ? "lire" : "demander", enabled: false,
@@ -1281,7 +1369,7 @@ export function tryMochi(config: BrainConfig, input: MochiInput, opts: {
     tools: "read", urls: [], mail: "vip", color: input.color ?? "#22D3EE", outfit: input.outfit ?? "none",
     schedule: input.schedule ?? "manual", level: "lire", budget: 1, model: input.model ?? "sonnet",
     access: input.access ?? "subscription", enabled: false, cloud: false,
-    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", instructions, file: "",
+    tone: input.tone ?? "", length: input.length ?? "", lang: input.lang ?? "", team: "", learns: false, instructions, file: "",
   };
   const t0 = Date.now();
   try {

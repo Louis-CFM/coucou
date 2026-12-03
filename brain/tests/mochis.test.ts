@@ -304,3 +304,51 @@ describe("Mochis that follow another, and the team lead", () => {
     expect(readRuns(config, "blog").at(-1)?.trigger).toBe("team");
   });
 });
+
+describe("teams, a Mochi's notebook, and sharing", () => {
+  it("keeps its team, and a ready-made Mochi joins its own", async () => {
+    const { saveMochi, addPreset, presetTeam } = await import("../src/mochis.js");
+    const m = saveMochi(config, { name: "Point", instructions: "Écris le point.", team: "  Release  " });
+    expect(m.team).toBe("Release");
+    expect(saveMochi(config, { id: m.id, name: "Point", instructions: "Écris le point.", team: "" }).team).toBe("");
+    expect(presetTeam("pr-reviewer", true)).toBe("Qualité");
+    expect(presetTeam("pr-reviewer", false)).toBe("Quality");
+    expect(addPreset(config, "memory-gardener").team).toBe("Mémoire");
+  });
+
+  it("writes down what it learns, keeps it out of its result, and reads it again next time", async () => {
+    const { saveMochi, runMochi, readNotes, takeNotes } = await import("../src/mochis.js");
+    expect(takeNotes("## Fait\n- A\n\n**À retenir :** il préfère les PR courtes")).toEqual({ text: "## Fait\n- A", notes: ["il préfère les PR courtes"] });
+    saveMochi(config, { name: "Carnet", instructions: "Écris A.", learns: true });
+    const { llm, prompts } = fake("## Fait\n- A\n\nÀ retenir : les tests sont dans tests/");
+    const r = runMochi(config, "carnet", { llm });
+    expect(r.output).toBe("## Fait\n- A");
+    expect(readNotes(config, "carnet")).toEqual(["les tests sont dans tests/"]);
+    expect(prompts[0]).toContain("(rien encore)");
+    runMochi(config, "carnet", { llm, now: new Date(Date.now() + 3_600_000) });
+    expect(prompts[1]).toContain("- les tests sont dans tests/");
+    // the same line twice is kept once
+    expect(readNotes(config, "carnet")).toHaveLength(1);
+  });
+
+  it("exports Mochis without what is machine-specific, and imports them off with their links", async () => {
+    const { saveMochi, loadMochi } = await import("../src/mochis.js");
+    const { exportMochis, importShared, parseShared, rawURL } = await import("../src/share.js");
+    saveMochi(config, { name: "Notes", instructions: "Écris les notes.", enabled: true, team: "Release", access: "api" });
+    saveMochi(config, { name: "Blog", instructions: "Écris l'article.", on: "after", after: "notes", enabled: true });
+    const f = exportMochis(config, ["notes", "blog"]);
+    const text = JSON.stringify(f);
+    expect(text).not.toContain("api");
+    expect(text).not.toContain(dir);
+    const back = parseShared(text);
+    const added = importShared(config, back);
+    expect(added).toEqual(["notes-2", "blog-2"]);
+    expect(loadMochi(config, "blog-2")).toMatchObject({ on: "after", after: "notes-2", enabled: false });
+    expect(loadMochi(config, "notes-2")).toMatchObject({ team: "Release", enabled: false, access: "subscription" });
+    // a code Mochi needs the repository it will work on
+    expect(() => importShared(config, { ...back, mochis: [{ ...back.mochis[0]!, kind: "repo" }] })).toThrow();
+    expect(() => parseShared('{"format":"other"}')).toThrow();
+    expect(rawURL("https://github.com/a/b/blob/main/team.mochis.json")).toBe("https://raw.githubusercontent.com/a/b/main/team.mochis.json");
+    expect(() => rawURL("http://example.com/x")).toThrow();
+  });
+});

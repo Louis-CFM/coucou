@@ -250,6 +250,8 @@ struct MochiCategory: Identifiable, Equatable {
     let title: String
     let symbol: String
     let count: Int
+    /// A team's colour, for its dot
+    var tint: String? = nil
 }
 
 /// The pills above the cards: All, then each category. A tap shows only that one; the orange
@@ -285,7 +287,8 @@ private struct MochiCategoryPill: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: category.symbol)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: category.tint == nil ? 11 : 7, weight: .bold))
+                    .foregroundColor(category.tint.map { selected ? HubTheme.onAccent : Color(hex: $0) })
                 Text(category.title)
                     .font(.system(size: 12.5, weight: .semibold))
                 Text(verbatim: "\(category.count)")
@@ -351,6 +354,12 @@ enum MochiCategories {
             let n = mochis.filter { MochiWake($0) == w }.count
             if n > 0 { out.append(MochiCategory(id: w.rawValue, title: w.title, symbol: w.symbol, count: n)) }
         }
+        // the teams, each with its colour
+        let teams = Set(mochis.compactMap(\.team).filter { !$0.isEmpty }).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        for t in teams {
+            out.append(MochiCategory(id: "team:" + t, title: t, symbol: "circle.fill",
+                                     count: mochis.filter { $0.team == t }.count, tint: MochiTeams.color(t)))
+        }
         let cloud = mochis.filter { $0.cloud == true }.count
         if cloud > 0 { out.append(MochiCategory(id: "cloud", title: String(localized: "hub.mochis.place-cloud"), symbol: "cloud", count: cloud)) }
         let off = mochis.filter { !$0.enabled }.count
@@ -364,6 +373,8 @@ enum MochiCategories {
         case "all":   list = mochis
         case "cloud": list = mochis.filter { $0.cloud == true }
         case "off":   list = mochis.filter { !$0.enabled }
+        case let c where c.hasPrefix("team:"):
+            list = mochis.filter { $0.team == String(c.dropFirst(5)) }
         default:      list = mochis.filter { MochiWake($0).rawValue == category }
         }
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -371,6 +382,7 @@ enum MochiCategories {
         return list.filter { m in
             m.name.localizedCaseInsensitiveContains(q) || (m.repo ?? "").localizedCaseInsensitiveContains(q)
                 || HubMochisTeamPage.startText(m).localizedCaseInsensitiveContains(q)
+                || (m.team ?? "").localizedCaseInsensitiveContains(q)
         }
     }
 }
@@ -487,8 +499,9 @@ struct MochiTile: View {
                              outfit: Outfit(rawValue: m.outfit) ?? .none, wearsOutfit: true)
                     .frame(width: 70, height: 66)
                     .frame(maxWidth: .infinity)
-                HStack {
+                HStack(spacing: 6) {
                     if m.cloud == true { CloudBadge() }
+                    if let team = m.team, !team.isEmpty { MochiTeamTag(team: team) }
                     Spacer()
                     if let n = m.waiting?.count, n > 0 {
                         Text(verbatim: "\(n)")
@@ -771,6 +784,8 @@ struct MochiSheet: View {
     @State private var cost: Double?
     @State private var expanded: String?
     @State private var texts: [String: String] = [:]
+    /// What it wrote down after its runs (its notebook)
+    @State private var notes: [String] = []
 
     var body: some View {
         let m = mochi
@@ -784,6 +799,7 @@ struct MochiSheet: View {
                     Text(verbatim: m.name).font(.system(size: 20, weight: .bold))
                     HubWrap(spacing: 6) {
                         if m.cloud == true { CloudBadge() }
+                        if let team = m.team, !team.isEmpty { MochiTeamTag(team: team) }
                         MochiTag(text: HubMochisTeamPage.startText(m), color: HubTheme.secondary)
                         if let repo = m.repo {
                             MochiTag(text: URL(fileURLWithPath: repo).lastPathComponent, color: Color(hex: m.color))
@@ -834,6 +850,9 @@ struct MochiSheet: View {
             HubDivider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    if mochi.learns == true || !notes.isEmpty {
+                        notebook
+                    }
                     HubLabel(String(localized: "hub.mochis.log-title"))
                     if !loaded {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 20)
@@ -853,6 +872,52 @@ struct MochiSheet: View {
         .background(HubTheme.panel)
         .preferredColorScheme(.dark)
         .task(id: mochi.last?.t) { await load() }
+    }
+
+    /// What it learned: each line can be forgotten, or all of them.
+    private var notebook: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                HubLabel(String(localized: "hub.mochis.notes-title"))
+                Spacer()
+                if !notes.isEmpty {
+                    Button(String(localized: "hub.mochis.notes-clear")) { changeNotes(["--clear"]) }
+                        .buttonStyle(MochiSmallButtonStyle(tint: HubTheme.secondary))
+                }
+            }
+            if notes.isEmpty {
+                Text(String(localized: "hub.mochis.notes-empty"))
+                    .font(.system(size: 12.5))
+                    .foregroundColor(HubTheme.secondary)
+            }
+            ForEach(Array(notes.enumerated()), id: \.offset) { i, note in
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lightbulb")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: mochi.color))
+                        .padding(.top, 2)
+                    Text(verbatim: note)
+                        .font(.system(size: 12.5))
+                        .foregroundColor(HubTheme.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 6)
+                    HubIconButton(symbol: "xmark", help: String(localized: "hub.mochis.notes-remove")) {
+                        changeNotes(["--remove", "\(i + 1)"])
+                    }
+                }
+            }
+        }
+        .padding(.bottom, 12)
+    }
+
+    private struct Notes: Decodable { let notes: [String] }
+
+    private func changeNotes(_ args: [String]) {
+        Task {
+            if let r = try? await BrainRunner.shared.run(["mochi", "notes", mochi.id, "--json"] + args, as: Notes.self) {
+                withAnimation(.easeOut(duration: 0.15)) { notes = r.notes }
+            }
+        }
     }
 
     /// The runs of the last 30 days (the log keeps the last 30 at most)
@@ -947,6 +1012,7 @@ struct MochiSheet: View {
 
     private func load() async {
         runs = (try? await BrainRunner.shared.run(["mochi", "runs", mochi.id, "--json"], as: [BrainMochiRun].self)) ?? []
+        notes = (try? await BrainRunner.shared.run(["mochi", "notes", mochi.id, "--json"], as: Notes.self))?.notes ?? []
         struct Usage: Decodable { let id: String; let totalUsd: Double; let priced: Int }
         if let all = try? await BrainRunner.shared.run(["mochi", "usage", "--days", "30", "--json"], as: [Usage].self),
            let u = all.first(where: { $0.id == mochi.id }), u.priced > 0 {

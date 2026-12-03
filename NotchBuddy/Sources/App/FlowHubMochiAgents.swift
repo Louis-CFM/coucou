@@ -107,6 +107,10 @@ struct BrainMochi: Decodable, Identifiable {
     let next: String?
     let runsToday: Int
     let running: Bool
+    /// Its team on the Mochis page; empty or nil = none
+    var team: String? = nil
+    /// Keeps a notebook of what it learns from its runs
+    var learns: Bool? = nil
     /// Today's runs, for the Day view (absent from a brain older than 0.10)
     var today: [BrainMochiTodayRun]? = nil
 }
@@ -144,6 +148,8 @@ struct BrainMochiFull: Decodable {
     var length: String? = nil
     var lang: String? = nil
     var after: String? = nil
+    var team: String? = nil
+    var learns: Bool? = nil
 }
 
 struct BrainMochiList: Decodable {
@@ -170,6 +176,7 @@ struct HubMochisTeamPage: View {
     @AppStorage("mochisOrder") private var orderRaw = ""
     @State private var category = "all"
     @State private var query = ""
+    @State private var importing = false
 
 
     private var pinned: [String] { pinnedRaw.split(separator: ",").map(String.init) }
@@ -184,12 +191,20 @@ struct HubMochisTeamPage: View {
     var body: some View {
         HubPageScaffold(title: String(localized: "hub.page.mochis-team"),
                         subtitle: String(localized: "hub.mochis.subtitle")) {
-            Button {
-                creating = true
-            } label: {
-                Label(String(localized: "hub.mochis.new"), systemImage: "plus")
+            HStack(spacing: 10) {
+                Button {
+                    importing = true
+                } label: {
+                    Label(String(localized: "hub.mochis.import"), systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(HubButtonStyle())
+                Button {
+                    creating = true
+                } label: {
+                    Label(String(localized: "hub.mochis.new"), systemImage: "plus")
+                }
+                .buttonStyle(HubButtonStyle(primary: true))
             }
-            .buttonStyle(HubButtonStyle(primary: true))
         } content: {
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
@@ -243,6 +258,15 @@ struct HubMochisTeamPage: View {
                            setEnabled: { setEnabled(m, $0) },
                            remove: { opened = nil; Task { try? await Task.sleep(for: .milliseconds(350)); removing = m } },
                            close: { opened = nil })
+            }
+        }
+        .sheet(isPresented: $importing) {
+            MochiImportSheet { added in
+                importing = false
+                if added > 0 {
+                    notice = String(format: String(localized: "hub.mochis.import-done %lld"), added)
+                    Task { await load() }
+                }
             }
         }
         .sheet(item: $askingURLs) { p in
@@ -323,7 +347,18 @@ struct HubMochisTeamPage: View {
         Button(String(localized: "hub.mochis.duplicate")) { duplicate(m) }
         Button(String(localized: "hub.mochis.open-file")) { NSWorkspace.shared.open(URL(fileURLWithPath: m.file)) }
         Divider()
+        Button(String(localized: "hub.mochis.export")) { share([m], name: m.id) }
+        if let team = m.team, !team.isEmpty, let all = list?.mochis {
+            Button(String(format: String(localized: "hub.mochis.export-team %@"), team)) {
+                share(all.filter { $0.team == team }, name: team)
+            }
+        }
+        Divider()
         Button(String(localized: "hub.mochis.remove"), role: .destructive) { removing = m }
+    }
+
+    private func share(_ mochis: [BrainMochi], name: String) {
+        Task { if let e = await MochiShare.export(mochis, name: name) { notice = e } }
     }
 
     private func togglePin(_ m: BrainMochi) {
@@ -367,6 +402,7 @@ struct HubMochisTeamPage: View {
         do {
             let l = try await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self)
             Self.names = Dictionary(l.mochis.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            MochiTeams.remember(l.mochis)
             list = l
             failed = false
         } catch {
@@ -1043,6 +1079,9 @@ struct MochiDraft: Identifiable {
     var tone = ""
     var length = ""
     var lang = ""
+    /// Its team ("" = none), and whether it keeps a notebook
+    var team = ""
+    var learns = false
 
     private static let days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
@@ -1070,6 +1109,7 @@ struct MochiDraft: Identifiable {
         tools = m.tools
         after = m.after
         tone = m.tone ?? ""; length = m.length ?? ""; lang = m.lang ?? ""
+        team = m.team ?? ""; learns = m.learns ?? false
         if m.kind == "mail" {
             when = .mail
             switch (m.mail ?? "vip").lowercased() {
@@ -1117,6 +1157,7 @@ struct MochiDraft: Identifiable {
         if on == "after", let after { d["after"] = after }
         if kind == "repo", let tools { d["tools"] = tools }
         d["tone"] = tone; d["length"] = length; d["lang"] = lang
+        d["team"] = team; d["learns"] = learns
         if kind == "watch" { d["urls"] = urls }
         if when == .mail {
             d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
@@ -1338,6 +1379,9 @@ struct MochiEditor: View {
                         field(String(localized: "hub.mochis.personality")) {
                             MochiPersonalityFields(tone: $draft.tone, length: $draft.length, lang: $draft.lang)
                         }
+                    }
+                    field(String(localized: "hub.mochis.team-and-notes")) {
+                        MochiTeamFields(team: $draft.team, learns: $draft.learns)
                     }
                     HStack(alignment: .top, spacing: 24) {
                         field(String(localized: "hub.mochis.field-budget")) {
