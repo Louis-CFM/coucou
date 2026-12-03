@@ -340,6 +340,15 @@
     <string name="outfit_pumpkin">Pumpkin</string>
     <string name="outfit_santaHat">Santa hat</string>
     <string name="outfit_bunnyEars">Bunny ears</string>
+    <string name="outfit_headlamp">Headlamp</string>
+    <string name="outfit_hardHat">Hard hat</string>
+    <string name="outfit_monocle">Monocle</string>
+    <string name="outfit_knightHelm">Knight helm</string>
+    <string name="outfit_deerstalker">Deerstalker</string>
+    <string name="outfit_captainHat">Captain hat</string>
+    <string name="outfit_headset">Headset</string>
+    <string name="outfit_aviator">Aviator cap</string>
+    <string name="outfit_gardenHat">Straw hat</string>
     <string name="files_heading">Files changed</string>
     <string name="files_counts">+%1$d −%2$d</string>
     <string name="files_new">New file</string>
