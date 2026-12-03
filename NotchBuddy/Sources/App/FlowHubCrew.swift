@@ -64,6 +64,8 @@ struct HubCrewPage: View {
     }
 
     static let owner = "Louis-CFM"
+    /// The one who crashed the party with every commit's co-author line.
+    static let claude = "claude"
     static let pink = Color(hex: "#F472B6")
 
     var close: () -> Void
@@ -72,8 +74,6 @@ struct HubCrewPage: View {
     @State private var failed = false
     @State private var platforms: [String: CGRect] = [:]
     @State private var party = HubCrewParty()
-    @State private var flash = 0.9
-    @State private var wave = false
     @State private var shown = false
     @Environment(\.hubVisible) private var visible
 
@@ -104,6 +104,8 @@ struct HubCrewPage: View {
                         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named("crew")).onEnded { party.poke($0.location) })
                 }
                 .scrollIndicators(.never)
+                // the part of the page on screen: some Mochis come along when it scrolls
+                .onScrollGeometryChange(for: CGRect.self) { $0.visibleRect } action: { _, rect in party.view = rect }
 
                 Button(action: close) {
                     Image(systemName: "xmark")
@@ -117,24 +119,12 @@ struct HubCrewPage: View {
                 .help(String(localized: "hub.crew.close"))
                 .padding(.top, 16)
                 .padding(.trailing, 18)
-
-                // the bang it opens with
-                Circle()
-                    .strokeBorder(Self.pink, lineWidth: 10)
-                    .frame(width: 160, height: 160)
-                    .scaleEffect(wave ? 9 : 0.2)
-                    .opacity(wave ? 0 : 0.9)
-                    .position(x: geo.size.width / 2, y: geo.size.height * 0.3)
-                    .allowsHitTesting(false)
-                Color.white.opacity(flash).allowsHitTesting(false)
             }
         }
         .ignoresSafeArea()
         .task {
-            withAnimation(.easeOut(duration: 0.55)) { flash = 0 }
-            withAnimation(.easeOut(duration: 0.9)) { wave = true }
             withAnimation(.spring(response: 0.7, dampingFraction: 0.7).delay(0.15)) { shown = true }
-            // the first ones fall at once, the crew's own as soon as GitHub answers
+            // a cascade from above onto the crew's names, once GitHub has answered
             party.add(HubCrewParty.extras(14))
             party.add([HubCrewParty.Look(home: "you", color: "#F5F6F8", outfit: .partyHat, size: 34)])
             await load()
@@ -142,7 +132,7 @@ struct HubCrewPage: View {
                 party.add(crew.map { m in
                     let look = Self.look(m.login)
                     let founder = m.login == Self.owner
-                    return HubCrewParty.Look(home: m.login, color: founder ? "#FACC15" : look.color,
+                    return HubCrewParty.Look(home: m.login, color: look.color,
                                              outfit: founder ? .crown : look.outfit, size: founder ? 42 : 30)
                 })
             } else {
@@ -246,12 +236,11 @@ struct HubCrewPage: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
             .strokeBorder(LinearGradient(colors: [Self.pink.opacity(0.7), HubTheme.accent.opacity(0.5)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2))
-        .platform("message")
     }
 
     private func card(_ m: Member, founder: Bool) -> some View {
         let look = Self.look(m.login)
-        let color = founder ? "#FACC15" : look.color
+        let color = look.color
         return Button {
             if let url = URL(string: m.html_url) { NSWorkspace.shared.open(url) }
         } label: {
@@ -270,7 +259,8 @@ struct HubCrewPage: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(founder ? String(localized: "hub.crew.founder")
-                                 : String(format: String(localized: "hub.crew.commits %lld"), m.contributions))
+                         : m.login == Self.claude ? String(localized: "hub.crew.claude")
+                         : String(format: String(localized: "hub.crew.commits %lld"), m.contributions))
                         .font(.system(size: 11))
                         .foregroundColor(founder ? Color(hex: color) : HubTheme.secondary)
                         .lineLimit(1)
@@ -319,6 +309,8 @@ struct HubCrewPage: View {
 
     /// Each person's Mochi: the same colour and hat every time, from their name.
     static func look(_ login: String) -> (color: String, outfit: Outfit) {
+        if login == owner { return ("#FACC15", .crown) }
+        if login == claude { return ("#D97757", .headset) }
         let sum = login.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
         return (HubCrewParty.colors[sum % HubCrewParty.colors.count], HubCrewParty.outfits[(sum / 7) % HubCrewParty.outfits.count])
     }
@@ -400,6 +392,8 @@ final class HubCrewParty {
         var vy: CGFloat
         /// The card it stands on; nil in the air.
         var on: String?
+        /// The card it is falling or jumping to: it goes through the others.
+        var target: String?
         var walkTo: CGFloat = 0
         var speed: CGFloat = 60
         var restUntil: Double = 0
@@ -427,7 +421,11 @@ final class HubCrewParty {
         var age: CGFloat = 0
     }
 
+    /// The part of the page on screen.
+    var view: CGRect = .zero
     private var waiting: [Look] = []
+    private var nextDrop: Double = 0
+    private var nextCheck: Double = 0
     private var jumpers: [Jumper] = []
     private var dust: [Dust] = []
     private var last = CACurrentMediaTime()
@@ -454,14 +452,33 @@ final class HubCrewParty {
         last = now
         let floor = size.height - 30
 
-        // the new ones fall from above the page, a few at a time
-        if !waiting.isEmpty, size.width > 100 {
-            for look in waiting.prefix(6) where jumpers.count < Self.most {
-                jumpers.append(Jumper(look, x: CGFloat.random(in: 40...(size.width - 40)), y: -CGFloat.random(in: 40...700)))
-            }
-            waiting.removeFirst(min(6, waiting.count))
+        // what is on screen (the whole first screen until the scroll says)
+        let screen = view.height > 0 ? view : CGRect(x: 0, y: 0, width: size.width, height: min(size.height, 800))
+        let names = platforms.filter { $0.key != "floor" }
+        let inView = names.filter { $0.value.minY > screen.minY + 40 && $0.value.minY < screen.maxY - 10 }
+
+        if jumpers.count >= Self.most { waiting.removeAll() }
+        // the cascade: one by one from above the screen, each onto a name in view
+        if !waiting.isEmpty, now >= nextDrop, jumpers.count < Self.most, let card = inView.randomElement() {
+            let j = Jumper(waiting.removeFirst(), x: 0, y: 0)
+            drop(j, onto: card, above: screen.minY)
+            jumpers.append(j)
+            nextDrop = now + Double.random(in: 0.03...0.08)
         }
 
+        // a few come along when the page scrolls, so the screen is never empty
+        if now >= nextCheck, waiting.isEmpty, !inView.isEmpty {
+            nextCheck = now + 0.3
+            let wanted = min(26, jumpers.count / 2)
+            // (not the ones already on their way down)
+            let away = jumpers.filter { ($0.on != nil || $0.target == nil) && ($0.y < screen.minY - 20 || $0.y > screen.maxY + 40) }
+            let here = jumpers.count - away.count
+            if here < wanted {
+                for j in away.shuffled().prefix(min(3, wanted - here)) {
+                    if let card = inView.randomElement() { drop(j, onto: card, above: screen.minY) }
+                }
+            }
+        }
         for j in jumpers {
             MochiFrameClock.advance(j.engine)
             if let key = j.on {
@@ -500,8 +517,12 @@ final class HubCrewParty {
                 if j.x < j.size / 2 { j.x = j.size / 2; j.vx = abs(j.vx) * 0.5 }
                 if j.x > size.width - j.size / 2 { j.x = size.width - j.size / 2; j.vx = -abs(j.vx) * 0.5 }
                 guard j.vy > 0 else { continue }
-                // a card's top, crossed from above: it lands
-                let hit = platforms.first { before <= $0.value.minY && j.y >= $0.value.minY
+                // missed its card (it moved): anything will do
+                if let t = j.target, let r = platforms[t], j.y > r.minY + 40 { j.target = nil }
+                if j.target != nil, platforms[j.target!] == nil { j.target = nil }
+                // a card's top, crossed from above: it lands (only on its own target, when it has one)
+                let hit = platforms.first { (j.target == nil || j.target == $0.key)
+                    && before <= $0.value.minY && j.y >= $0.value.minY
                     && j.x > $0.value.minX + 6 && j.x < $0.value.maxX - 6 }
                 if let hit {
                     land(j, on: hit.key, top: hit.value.minY, now: now)
@@ -521,6 +542,7 @@ final class HubCrewParty {
         j.vy = 0
         j.vx = 0
         j.on = key
+        j.target = nil
         j.walkTo = j.x
         j.hop = 0
         j.restUntil = now + Double.random(in: 0.15...1.2)
@@ -547,6 +569,7 @@ final class HubCrewParty {
             if let r = home ?? near.randomElement()?.value ?? others.randomElement()?.value {
                 let inset = min(j.size * 0.4, r.width / 2 - 1)
                 jump(j, to: CGPoint(x: CGFloat.random(in: (r.minX + inset)...(r.maxX - inset)), y: r.minY))
+                j.target = platforms.first { $0.value == r }?.key
                 return
             }
         }
@@ -562,6 +585,19 @@ final class HubCrewParty {
             j.restUntil = now + Double.random(in: 0.8...2.5)
             j.engine.triggerEmote([BotEmote.happy, .wink, .yawn, .love].randomElement() ?? .happy, silent: true)
         }
+    }
+
+    /// From just above the screen, down onto a card.
+    private func drop(_ j: Jumper, onto card: (key: String, value: CGRect), above top: CGFloat) {
+        let r = card.value
+        let inset = min(j.size * 0.4, r.width / 2 - 1)
+        j.on = nil
+        j.target = card.key
+        j.x = CGFloat.random(in: (r.minX + inset)...(r.maxX - inset))
+        j.y = top - CGFloat.random(in: 30...110)
+        j.vx = 0
+        j.vy = CGFloat.random(in: 80...320)
+        if Int.random(in: 0..<5) == 0 { j.engine.doRoll(duration: 600, turns: 1) }
     }
 
     /// A jump that lands on `point`: over the higher of the two tops, then down.
