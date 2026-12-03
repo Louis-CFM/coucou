@@ -100,10 +100,10 @@ End with:
     id: "pr-triage",
     name: { fr: "PR Triage", en: "PR Triage" },
     pitch: {
-      fr: "Chaque matin, toute la file des PR triée : prêtes, à corriger, doublons. Tu fermes en un clic.",
-      en: "Every morning, the whole PR queue sorted: ready, needs work, duplicates. Close them in one click.",
+      fr: "Chaque lundi, toutes les PR de la semaine classées : les meilleures, les moins bonnes, les doublons. Tu fermes en un clic.",
+      en: "Every Monday, the week's PRs ranked: the best, the weakest, the duplicates. Close them in one click.",
     },
-    color: "#F7B32B", outfit: "roundGlasses", kind: "repo", on: "pr-queue", schedule: "daily 07:30",
+    color: "#F7B32B", outfit: "roundGlasses", kind: "repo", on: "pr-queue", schedule: "weekly mon 07:30",
     tools: "read", needsRepo: true, budget: 2, model: "sonnet",
     instructions: {
       fr: `Tu tries la file des pull requests du projet pour son mainteneur, qui ne peut pas tout lire.
