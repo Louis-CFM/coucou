@@ -388,7 +388,9 @@ struct MochiTeamSheet: View {
         var order: [String] = []
         var by: [String: [BrainMochi]] = [:]
         for m in candidates {
-            let key = Self.project(of: m) ?? ""
+            // a Mochi that follows another one (Ship Log after Release Prep) goes with its project
+            let followed = m.on == "after" ? mochis.first { $0.id == m.after } : nil
+            let key = Self.project(of: m) ?? followed.flatMap { Self.project(of: $0) } ?? ""
             if by[key] == nil { order.append(key) }
             by[key, default: []].append(m)
         }
