@@ -577,9 +577,25 @@ fn inset_from(display: i32, work: i32) -> i32 {
     if (0..200).contains(&inset) { inset } else { 0 }
 }
 
+/// Linux, regular window (GNOME): the top panel's height, logical px. The panel
+/// is drawn over every window and takes their clicks, so the island stays at the
+/// top edge but the open island's content starts below it. 0 on a layer surface,
+/// which sits over the panel for real, and on Windows, where the free area
+/// already leaves the taskbar out.
+pub fn top_panel(app: &AppHandle, pref: &str) -> f64 {
+    #[cfg(target_os = "linux")]
+    if !platform::is_layer_surface() {
+        if let Some(m) = target_monitor(app, pref) {
+            let inset = inset_from(m.position().y, m.work_area().position.y);
+            return inset as f64 / m.scale_factor();
+        }
+    }
+    let _ = (app, pref);
+    0.0
+}
+
 /// Places and sizes the window: the full panel, or `collapsed` to the size the
 /// closed island needs (the wake strip when it shows nothing).
-
 pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>) {
     // Whatever places the window now has the last word over a glide still running.
     GEOMETRY_GEN.fetch_add(1, Ordering::SeqCst);

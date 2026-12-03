@@ -92,6 +92,8 @@ final class MochiCenter: ObservableObject {
                   let run = try? JSONDecoder().decode(BrainMochiRun.self, from: Data(line.utf8)) else { continue }
             if let last = seen[id], last >= run.t { continue }
             seen[id] = run.t
+            // its team's lead speaks for it
+            if let m = mochis.first(where: { $0.id == id }), MochiVoice.spokenFor(m, among: mochis) { continue }
             // what a Mochi did on its own: its schedule, something on GitHub, a site that fell or came back
             if run.status == "ok", ["schedule", "github", "watch"].contains(run.trigger), let file = run.file, run.t > (fresh?.t ?? "") {
                 fresh = (id, run.t, file, run.proposal, run.cloud != nil, run.auto)
@@ -99,6 +101,8 @@ final class MochiCenter: ObservableObject {
         }
         UserDefaults.standard.set(seen, forKey: Self.lastSeenKey)
         guard announce, let fresh else { return }
+        // set not to report in the notch (its editor → Where it reports)
+        if mochis.first(where: { $0.id == fresh.id })?.quiet?.contains("notch") == true { return }
         let fm = Self.frontmatter(of: fresh.id)
         finished = Finished(id: fresh.id, name: fm["name"] ?? fresh.id, preview: Self.preview(of: fresh.file), file: fresh.file,
                             color: fm["color"].flatMap { $0.range(of: #"^#[0-9a-fA-F]{6}$"#, options: .regularExpression) != nil ? $0 : nil } ?? "#22D3EE",
@@ -235,6 +239,7 @@ final class MochiCenter: ObservableObject {
                   let run = try? await BrainRunner.shared.run(["mochi", "run", job.mochi.id, "--json", "--mail", data.base64EncodedString()],
                                                             as: BrainMochiRun.self),
                   run.status == "ok", let file = run.file else { return }
+            if job.mochi.quiet?.contains("notch") == true { return }
             finished = Finished(id: job.mochi.id, name: job.mochi.name, preview: Self.preview(of: file), file: file,
                                 color: job.mochi.color, outfit: job.mochi.outfit, mail: job.message)
             tryShow(attempts: 20)
@@ -397,6 +402,8 @@ struct MochiResultCardView: View {
         case "review": return String(format: String(localized: "mochi.card.proposal-review %@ %lld"), f.name, f.proposal?.pr ?? 0)
         case "issue-comment":
             return String(format: String(localized: "mochi.card.proposal-reply %@ %lld"), f.name, f.proposal?.issue ?? 0)
+        case "close":
+            return String(format: String(localized: "mochi.card.proposal-close %@ %lld"), f.name, f.proposal?.prs?.count ?? 0)
         default:       return String(format: String(localized: "mochi.card.title %@"), f.name)
         }
     }

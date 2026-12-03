@@ -53,7 +53,9 @@ export interface WorkItem {
 export type Proposal =
   | { type: "pr"; branch: string; base: string; title: string; body: string }
   | { type: "review"; pr: number; body: string }
-  | { type: "issue-comment"; issue: number; body: string };
+  | { type: "issue-comment"; issue: number; body: string }
+  /** PR Triage: close these pull requests, each with its own comment (duplicates, out of scope) */
+  | { type: "close"; prs: { number: number; title: string; comment: string }[]; body: string };
 
 export interface ProposalState {
   state: "waiting" | "applied" | "discarded" | "failed"; url?: string; error?: string; at?: string;
@@ -114,12 +116,12 @@ export function checkRepo(repo: string, fr: boolean, sh: Sh = realSh): string | 
 }
 
 /** gh on the repository of [repo], or a GitHubError with what gh said. */
-function gh(sh: Sh, repo: string, args: string[], opts: { input?: string; timeout?: number } = {}): ShResult {
+export function gh(sh: Sh, repo: string, args: string[], opts: { input?: string; timeout?: number } = {}): ShResult {
   const slug = githubRepo(sh, repo);
   return sh("gh", slug ? [...args, "-R", slug] : args, { cwd: repo, input: opts.input, timeout: opts.timeout ?? 60_000 });
 }
 
-function ghJson<T>(sh: Sh, repo: string, args: string[]): T {
+export function ghJson<T>(sh: Sh, repo: string, args: string[]): T {
   const r = gh(sh, repo, args);
   if (!ok(r)) throw new GitHubError(`GitHub : ${(r.stderr || r.stdout).trim().split("\n")[0]!.slice(0, 240) || "gh a échoué"}`);
   try { return JSON.parse(r.stdout) as T; } catch { throw new GitHubError("GitHub : réponse illisible de gh"); }
@@ -425,6 +427,16 @@ export function applyProposal(repo: string, p: Proposal, sh: Sh = realSh): { url
   if (p.type === "review") {
     const r = gh(sh, repo, ["pr", "review", String(p.pr), "--comment", "--body-file", "-"], { input: p.body, timeout: 120_000 });
     if (!ok(r)) throw new Error(`gh pr review : ${r.stderr.trim().slice(0, 300)}`);
+    return {};
+  }
+  if (p.type === "close") {
+    // one click closes the list it showed, each with its comment; one that fails doesn't stop the others
+    const failed: string[] = [];
+    for (const pr of p.prs) {
+      const r = gh(sh, repo, ["pr", "close", String(pr.number), "--comment", pr.comment], { timeout: 60_000 });
+      if (!ok(r)) failed.push(`#${pr.number}`);
+    }
+    if (failed.length === p.prs.length) throw new Error(`gh pr close : ${failed.join(", ")}`);
     return {};
   }
   const r = gh(sh, repo, ["issue", "comment", String(p.issue), "--body-file", "-"], { input: p.body, timeout: 120_000 });

@@ -9,9 +9,13 @@ enum HubPage: String, CaseIterable, Identifiable {
     case dictation, notes, insights, dictionary, snippets, styles
     /// Every screenshot taken with ⌘⇧S and ⌘⇧2.
     case captures
+    /// The texts you copy, to keep (ClipKeeper.swift).
+    case clips
     case mailOverview
     case memorySearch, memoryGraph, memoryRecurrences, memoryUsage
     case mochisTeam, mochisResults, mochisCloud
+    /// Your Mochis in a Telegram chat (TelegramLink.swift).
+    case mochisTelegram
     /// The offers, compared (the lit button at the top of the sidebar).
     case plans
     // Settings
@@ -29,8 +33,8 @@ enum HubPage: String, CaseIterable, Identifiable {
 
     static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles]
     static let mailPages: [HubPage] = [.mailOverview]
-    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .memoryUsage]
-    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud]
+    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .clips, .memoryUsage]
+    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud, .mochisTelegram]
 
     static let agentPages: [HubPage] = [.agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
                                         .agentMuse, .agentOpenCode, .agentAmp, .agentHermes]
@@ -122,6 +126,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .snippets:   return String(localized: "hub.page.snippets")
         case .styles:     return String(localized: "hub.page.styles")
         case .captures:   return String(localized: "hub.page.captures")
+        case .clips:      return String(localized: "hub.page.clips")
         case .settings:   return String(localized: "hub.page.dictation")
         case .mailOverview: return String(localized: "hub.mail.overview")
         case .mailRules:    return String(localized: "hub.mail.rules")
@@ -133,6 +138,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return String(localized: "hub.page.mochis-team")
         case .mochisResults:     return String(localized: "hub.page.mochis-results")
         case .mochisCloud:       return String(localized: "hub.page.mochis-cloud")
+        case .mochisTelegram:    return String(localized: "hub.page.mochis-telegram")
         case .plans:             return String(localized: "hub.page.plans")
         case .memoryUsage:       return String(localized: "hub.page.memory-usage")
         case .memorySettings:    return String(localized: "hub.page.memory-settings")
@@ -148,6 +154,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .snippets:   return "bolt"
         case .styles:     return "textformat"
         case .captures:   return "camera.viewfinder"
+        case .clips:      return "doc.on.clipboard"
         case .settings:   return "mic"
         case .notetakerSettings: return "record.circle"
         case .app:          return "macwindow"
@@ -172,6 +179,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
         case .mochisResults:     return "tray.full"
         case .mochisCloud:       return "cloud"
+        case .mochisTelegram:    return "paperplane"
         case .plans:             return "sparkles"
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
@@ -344,6 +352,7 @@ struct FlowHubView: View {
         case .snippets:   HubSnippetsPage()
         case .styles:     HubStylesPage(router: router)
         case .captures:   HubCapturesPage()
+        case .clips:      HubClipsPage()
         case .settings:          HubSettingsPage(part: .dictation)
         case .notetakerSettings: HubSettingsPage(part: .notetaker)
         case .privacy:           HubSettingsPage(part: .privacy)
@@ -358,6 +367,7 @@ struct FlowHubView: View {
         case .mochisTeam:        HubMochisTeamPage(router: router)
         case .mochisResults:     HubMochisResultsPage()
         case .mochisCloud:       HubMochisCloudPage(router: router)
+        case .mochisTelegram:    HubMochisTelegramPage()
         case .plans:             HubPlansPage(router: router)
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()
@@ -959,7 +969,9 @@ struct HubWrap: Layout {
             rowHeight = max(rowHeight, size.height)
             widest = max(widest, x - spacing)
         }
-        return CGSize(width: proposal.width ?? widest, height: y + rowHeight)
+        // asked for its ideal size (no width, or an infinite one): its widest row, never infinity
+        let given = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: given ?? widest, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

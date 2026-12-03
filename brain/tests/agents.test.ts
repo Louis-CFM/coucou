@@ -43,9 +43,9 @@ function fakeSh(answers: Record<string, string | ShResult>) {
 }
 
 describe("ready-made Mochis", () => {
-  it("nine presets, each with its own outfit and instructions in both languages", () => {
-    expect(PRESETS).toHaveLength(9);
-    expect(new Set(PRESETS.map(p => p.outfit)).size).toBe(9);
+  it("eleven presets, each with its own outfit and instructions in both languages", () => {
+    expect(PRESETS).toHaveLength(11);
+    expect(new Set(PRESETS.map(p => p.outfit)).size).toBe(11);
     for (const p of PRESETS) {
       expect(p.instructions.fr.length).toBeGreaterThan(60);
       expect(p.instructions.en.length).toBeGreaterThan(60);

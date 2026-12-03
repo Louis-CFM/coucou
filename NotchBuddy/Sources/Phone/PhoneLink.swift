@@ -72,6 +72,7 @@ private struct ZoneCache: Codable {
     var services: [String: ServiceSnapshot] = [:]
     var serviceDetails: [String: ServiceDetail] = [:]
     var turns: [String: TurnSnapshot] = [:]
+    var macMochis: MacMochis? = nil
 
     private static var fileURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -139,6 +140,8 @@ final class PhoneLink {
     var macAgents: MacAgents?
     /// How the tasks started here ended, by task id.
     var taskResults: [String: TaskResult] = [:]
+    /// The Mac's Mochis, for Botan's chat (published while the iPhone link is on).
+    var macMochis: MacMochis?
     /// Sample data instead of the Mac's (Demo): nothing is sent to iCloud, saved or notified.
     var isDemo = false
     /// The real state, kept aside while the demo shows.
@@ -165,6 +168,7 @@ final class PhoneLink {
         services = cache.services
         serviceDetails = cache.serviceDetails
         turns = cache.turns
+        macMochis = cache.macMochis
         firstFetchDone = true
         status = .ready
         firstSyncDone = true
@@ -200,12 +204,21 @@ final class PhoneLink {
         _ = await fetchChanges()
         // The demo started while iCloud answered: its sample data stays out of everything else.
         guard !isDemo else { return }
+        await fetchMochisIfMissing()
         BotanBridge.shared.sessionsChanged()
         LiveActivityLink.shared.sessionsChanged(sessions)
         sharePendingApprovals()
         recordJournal()
         await notifyNewApprovals()
         await postEvents()
+    }
+
+    /// The Mac's Mochis, read straight from their record when none came through the changes
+    /// (an older build of this app saw them first and moved past them).
+    private func fetchMochisIfMissing() async {
+        guard macMochis == nil else { return }
+        let id = CKRecord.ID(recordName: MacMochis.recordName, zoneID: Self.zoneID)
+        if let record = try? await database.record(for: id) { _ = add(record) }
     }
 
     /// Called on a CloudKit push (and on Botan's heartbeat). Returns true when new records arrived.
@@ -304,6 +317,9 @@ final class PhoneLink {
                 for deletion in changes.deletions where deletion.recordType == MacAgents.recordType {
                     macAgents = nil
                 }
+                for deletion in changes.deletions where deletion.recordType == MacMochis.recordType {
+                    macMochis = nil
+                }
                 for deletion in changes.deletions where deletion.recordType == "Session" {
                     sessions.removeAll { "session-\($0.id)" == deletion.recordID.recordName }
                     pageGotNew = true
@@ -339,7 +355,8 @@ final class PhoneLink {
                     sessions: sessions,
                     services: services,
                     serviceDetails: serviceDetails,
-                    turns: turns
+                    turns: turns,
+                    macMochis: macMochis
                 ).save()
             }
         } catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {
@@ -370,10 +387,27 @@ final class PhoneLink {
         services = [:]
         serviceDetails = [:]
         turns = [:]
+        macMochis = nil
         firstFetchDone = false
     }
 
     private func add(_ record: CKRecord) -> Bool {
+        if record.recordType == MacMochis.recordType {
+            if let payload = record.encryptedValues["payload"] as? String,
+               let mochis = try? JSONDecoder().decode(MacMochis.self, from: Data(payload.utf8)) {
+                // what a Mochi did since the last time: it writes first (a notification with its name)
+                if let before = macMochis, firstFetchDone {
+                    for m in mochis.mochis {
+                        let seen = before.mochis.first { $0.id == m.id }?.runs.first?.t ?? .distantPast
+                        if let run = m.runs.first, run.t > seen {
+                            Task { await MochiThreads.notify(m, run: run) }
+                        }
+                    }
+                }
+                macMochis = mochis
+            }
+            return false
+        }
         if record.recordType == MacAgents.recordType {
             if let payload = record.encryptedValues["payload"] as? String,
                let agents = try? JSONDecoder().decode(MacAgents.self, from: Data(payload.utf8)) {
@@ -645,6 +679,27 @@ final class PhoneLink {
             return true
         } catch {
             lastPong = "Instruction failed: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    /// A Mochi of the Mac: run it, turn it on or off, open its PR / post its review, or drop it.
+    func sendMochiCommand(_ action: MochiCommandAction, mochi: String, proposal t: String? = nil, value: String? = nil) async -> Bool {
+        guard !isDemo else { return true }
+        let record = CKRecord(recordType: MochiCommand.recordType,
+                              recordID: CKRecord.ID(recordName: "mochi-command-\(UUID().uuidString)", zoneID: Self.zoneID))
+        record["mochiId"] = mochi
+        record["action"] = action.rawValue
+        if let t { record["t"] = t }
+        // a time, a date, a mission or the Mochis of a plan: encrypted like the rest
+        if let value { record.encryptedValues["value"] = value }
+        record["createdAt"] = Date()
+        record["deviceName"] = UIDevice.current.name
+        do {
+            _ = try await database.save(record)
+            return true
+        } catch {
+            lastPong = "Mochi command failed: \(error.localizedDescription)"
             return false
         }
     }

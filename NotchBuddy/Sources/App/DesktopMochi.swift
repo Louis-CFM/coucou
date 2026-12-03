@@ -201,10 +201,8 @@ final class DesktopMochiController {
         hosting.autoresizingMask = [.width, .height]
         p.contentView = hosting
 
-        p.level = .floating
-        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        floatAboveWindows(p)
         p.ignoresMouseEvents = true
-        p.hidesOnDeactivate = false
         if !p.isVisible { p.orderFront(nil) }
 
         // Squash emote + sound on landing
@@ -417,8 +415,17 @@ final class DesktopMochiController {
         p.backgroundColor = .clear
         p.isOpaque = false
         p.hasShadow = false
-        p.hidesOnDeactivate = false
+        floatAboveWindows(p)
         return p
+    }
+
+    /// Keeps the desktop panel above ordinary app windows, on every Space and while another
+    /// app is active. Every path that puts Mochi on the desktop goes through it: the drag-out
+    /// (which may reuse the island's ghost panel) and the fly-out on launch or after an alert.
+    private func floatAboveWindows(_ p: NSPanel) {
+        p.level = .floating
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        p.hidesOnDeactivate = false
     }
 
     // MARK: - Lifecycle observation (active while panel is live on desktop)

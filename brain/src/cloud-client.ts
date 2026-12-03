@@ -10,7 +10,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { BrainConfig } from "./config.js";
 import { githubRepo, realSh, type Sh } from "./agents.js";
-import { appendRun, loadMochi, loadMochis, mochiStateDir, readApiKey, readRuns, setCloud, type Mochi, type MochiRun } from "./mochis.js";
+import { appendRun, loadMochi, loadMochis, mochiStateDir, readApiKey, readRuns, setCloud, withStyle, type Mochi, type MochiRun } from "./mochis.js";
 import { readProposalStates, setProposalState, type ProposalState } from "./agents.js";
 import { expandHome } from "./utils.js";
 
@@ -135,6 +135,9 @@ export async function cloudKey(config: BrainConfig, deps: ClientDeps = {}, key =
  * mails — stays there. Null when it can go, else why not.
  */
 export function cloudReady(m: Mochi, fr = true): string | null {
+  if (m.on === "after") return fr ? "ce Mochi suit un autre Mochi : la chaîne tourne sur ton Mac" : "this Mochi follows another one: the chain runs on your Mac";
+  if (m.on === "pr-queue") return fr ? "PR Triage lit toute la file des PR avec gh : il tourne sur ton Mac" : "PR Triage reads the whole PR queue with gh: it runs on your Mac";
+  if (m.lead) return fr ? "un chef d'équipe envoie les Mochis de ton Mac : il tourne sur ton Mac" : "a Team Lead sends the Mochis on your Mac: it runs on your Mac";
   if (m.kind === "mail") return fr ? "ce Mochi répond à tes mails : Mail est sur ton Mac" : "this Mochi answers your mails: Mail is on your Mac";
   if (m.kind === "watch") return m.urls.length ? null : (fr ? "donne-lui d'abord ses adresses" : "give it its addresses first");
   if (!m.repo) return m.kind === "brief"
@@ -153,7 +156,7 @@ async function pushMochis(config: BrainConfig, deps: ClientDeps): Promise<number
     const repo = m.kind === "watch" ? "" : githubRepo(sh, m.repo!);
     if (repo === null) throw new Error(`pas de dépôt GitHub pour ${m.repo}`);
     return {
-      id: m.id, name: m.name, repo, trigger: m.on, instructions: m.instructions, model: m.model, enabled: m.enabled,
+      id: m.id, name: m.name, repo, trigger: m.on, instructions: withStyle(m, (config.language ?? "fr").toLowerCase().startsWith("fr")), model: m.model, enabled: m.enabled,
       autonomous: m.level === "autonome", kind: m.kind, tools: m.tools, schedule: m.schedule, label: m.label, urls: m.urls,
       // a run's spend ceiling: a Mochi that changes files works longer
       budget_cents: m.tools === "write" ? 300 : 100,

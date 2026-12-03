@@ -122,13 +122,10 @@ final class BrainRunner: ObservableObject {
             return customPath
         }
         let home = NSHomeDirectory()
-        let nvmDefault: String? = {
-            let p = "\(home)/.nvm/alias/default"
-            return try? String(contentsOfFile: p, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-        }()
+        if let nvm = NvmBinaryLocator.find("brain", nvmDir: "\(home)/.nvm") {
+            return nvm
+        }
         let candidates = [
-            "\(home)/.nvm/alias/default/bin/brain",
-            "\(home)/.nvm/versions/node/\(nvmDefault ?? "")/bin/brain",
             "/usr/local/bin/brain",
             "/opt/homebrew/bin/brain",
         ]
