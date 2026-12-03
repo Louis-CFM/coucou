@@ -6,6 +6,8 @@ struct ChatView: View {
     @State private var chat = BotanChat.shared
     @State private var threads = MochiThreads.shared
     @State private var link = PhoneLink.shared
+    /// A Mochi's runs show folded (title and one line); these ones are unfolded.
+    @State private var unfolded: Set<String> = []
     @State private var text = ""
     @State private var dictation = Dictation()
     @FocusState private var focused: Bool
@@ -89,7 +91,7 @@ struct ChatView: View {
                         }
                         // Always laid out, folded away once the chat starts: it fades and
                         // shrinks with the rest instead of vanishing.
-                        let showSuggestions = (current == nil ? chat.messages.isEmpty : true) && picker == nil
+                        let showSuggestions = (current.map { threads.lines(for: $0).isEmpty } ?? chat.messages.isEmpty) && picker == nil
                         suggestionsRow
                             .opacity(showSuggestions ? 1 : 0)
                             .scaleEffect(showSuggestions ? 1 : 0.9, anchor: .bottom)
@@ -501,14 +503,34 @@ struct ChatView: View {
             HStack(alignment: .bottom, spacing: 8) {
                 MochiLive(state: line.failed ? .error : .idle, bodyHex: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none, fps: 30)
                     .frame(width: 30, height: 30)
+                // a run (it has a title) shows folded: its title and one line; a tap unfolds it
+                let run = !line.title.isEmpty
+                let open = !run || unfolded.contains(line.id)
                 VStack(alignment: .leading, spacing: 4) {
-                    if !line.title.isEmpty {
-                        Text(line.title).font(.subheadline.weight(.semibold))
+                    if run {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(line.title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(open ? nil : 2)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.tertiary)
+                                .rotationEffect(.degrees(open ? 180 : 0))
+                        }
                     }
                     if !line.text.isEmpty {
-                        Text(StreamingText.styled(line.text))
-                            .font(line.title.isEmpty ? .body : .subheadline)
-                            .foregroundStyle(line.failed ? .secondary : (line.title.isEmpty ? .primary : .secondary))
+                        if open {
+                            Text(StreamingText.styled(line.text))
+                                .font(run ? .subheadline : .body)
+                                .foregroundStyle(line.failed || run ? .secondary : .primary)
+                                .transition(.opacity)
+                        } else {
+                            Text(MochiThreads.summary(line.text))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
                     }
                     Text(line.date.formatted(.relative(presentation: .named)))
                         .font(.caption2)
@@ -517,8 +539,17 @@ struct ChatView: View {
                 .textSelection(.enabled)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
+                .frame(maxWidth: run ? .infinity : nil, alignment: .leading)
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Color(hex: m.color).opacity(0.25), lineWidth: 0.5))
+                .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                .onTapGesture {
+                    guard run else { return }
+                    Haptics.impact()
+                    withAnimation(.spring(duration: 0.35, bounce: 0.12)) {
+                        if open { unfolded.remove(line.id) } else { unfolded.insert(line.id) }
+                    }
+                }
                 Spacer(minLength: 32)
             }
         }
