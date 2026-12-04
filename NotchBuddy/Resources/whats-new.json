@@ -2,6 +2,167 @@
   "about": "What's new, shown once in the notch after Coucou updates itself (WhatsNew.swift). Every Mac release adds its entry here, in the 16 languages, before release.sh: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.10.0",
+      "items": [
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Mochi teams with a lead",
+            "fr": "Des équipes de Mochis avec un chef",
+            "es": "Equipos de Mochis con un líder",
+            "pt-BR": "Times de Mochis com um líder",
+            "ru": "Команды Mochi с лидером",
+            "zh-Hans": "带队长的 Mochi 团队",
+            "hi": "लीडर के साथ Mochi टीमें",
+            "ar": "فرق Mochis بقائد",
+            "bn": "লিডারসহ Mochi টিম",
+            "id": "Tim Mochi dengan pemimpin",
+            "de": "Mochi-Teams mit Teamleiter",
+            "tr": "Lideri olan Mochi ekipleri",
+            "th": "ทีม Mochi พร้อมหัวหน้าทีม",
+            "zh-Hant": "帶隊長的 Mochi 團隊",
+            "ko": "리더가 있는 Mochi 팀",
+            "ja": "リーダー付きのMochiチーム"
+          },
+          "detail": {
+            "en": "The lead reads your PRs, issues and CI, sends the right Mochi and writes one report.",
+            "fr": "Le chef lit tes PR, issues et CI, envoie le bon Mochi et écrit un seul rapport.",
+            "es": "El líder lee tus PR, issues y CI, envía al Mochi adecuado y escribe un solo informe.",
+            "pt-BR": "O líder lê seus PRs, issues e CI, manda o Mochi certo e escreve um só relatório.",
+            "ru": "Лидер читает твои PR, issues и CI, отправляет нужного Mochi и пишет один отчёт.",
+            "zh-Hans": "队长查看你的 PR、issue 和 CI，派出合适的 Mochi，只写一份报告。",
+            "hi": "लीडर आपके PR, issues और CI पढ़ता है, सही Mochi भेजता है और एक रिपोर्ट लिखता है।",
+            "ar": "يقرأ القائد طلبات الدمج والمشكلات وCI، ويرسل الـ Mochi المناسب ويكتب تقريرًا واحدًا.",
+            "bn": "লিডার আপনার PR, issue ও CI পড়ে, ঠিক Mochi পাঠায় আর একটি রিপোর্ট লেখে।",
+            "id": "Pemimpin membaca PR, issue, dan CI-mu, mengirim Mochi yang tepat, lalu menulis satu laporan.",
+            "de": "Der Leiter liest PRs, Issues und CI, schickt den passenden Mochi und schreibt einen Bericht.",
+            "tr": "Lider PR'larını, issue'larını ve CI'ını okur, doğru Mochi'yi gönderir ve tek rapor yazar.",
+            "th": "หัวหน้าอ่าน PR, issue และ CI ส่ง Mochi ที่เหมาะ แล้วเขียนรายงานฉบับเดียว",
+            "zh-Hant": "隊長查看你的 PR、issue 和 CI，派出合適的 Mochi，只寫一份報告。",
+            "ko": "리더가 PR, 이슈, CI를 읽고 알맞은 Mochi를 보낸 뒤 보고서 하나를 씁니다.",
+            "ja": "リーダーがPR、issue、CIを読み、最適なMochiを送り、レポートを1つ書きます。"
+          }
+        },
+        {
+          "icon": "chat",
+          "title": {
+            "en": "Your Mochis on Telegram and WhatsApp",
+            "fr": "Tes Mochis sur Telegram et WhatsApp",
+            "es": "Tus Mochis en Telegram y WhatsApp",
+            "pt-BR": "Seus Mochis no Telegram e no WhatsApp",
+            "ru": "Твои Mochi в Telegram и WhatsApp",
+            "zh-Hans": "你的 Mochi 上了 Telegram 和 WhatsApp",
+            "hi": "आपके Mochis Telegram और WhatsApp पर",
+            "ar": "الـ Mochis على Telegram وWhatsApp",
+            "bn": "আপনার Mochi এখন Telegram ও WhatsApp-এ",
+            "id": "Mochi-mu di Telegram dan WhatsApp",
+            "de": "Deine Mochis auf Telegram und WhatsApp",
+            "tr": "Mochi'lerin Telegram ve WhatsApp'ta",
+            "th": "Mochi ของคุณบน Telegram และ WhatsApp",
+            "zh-Hant": "你的 Mochi 上了 Telegram 和 WhatsApp",
+            "ko": "Telegram과 WhatsApp의 Mochi",
+            "ja": "MochiがTelegramとWhatsAppに"
+          },
+          "detail": {
+            "en": "Reports, a morning recap, and you approve from the chat. Nothing ships without your tap.",
+            "fr": "Rapports, récap du matin, et tu valides depuis le chat. Rien ne part sans ton tap.",
+            "es": "Informes, un resumen matinal y apruebas desde el chat. Nada sale sin tu toque.",
+            "pt-BR": "Relatórios, um resumo de manhã e você aprova pelo chat. Nada sai sem seu toque.",
+            "ru": "Отчёты, утренняя сводка и одобрение прямо из чата. Ничего не уходит без твоего нажатия.",
+            "zh-Hans": "报告、早间汇总，在聊天里就能批准。没有你点按，什么都不会发出。",
+            "hi": "रिपोर्ट, सुबह का सार, और चैट से मंज़ूरी। आपके टैप के बिना कुछ नहीं जाता।",
+            "ar": "تقارير وملخص صباحي، وتوافق من المحادثة. لا يخرج شيء دون نقرتك.",
+            "bn": "রিপোর্ট, সকালের সারসংক্ষেপ, আর চ্যাট থেকেই অনুমোদন। আপনার ট্যাপ ছাড়া কিছুই যায় না।",
+            "id": "Laporan, rangkuman pagi, dan setujui dari chat. Tak ada yang terkirim tanpa ketukanmu.",
+            "de": "Berichte, ein Morgenrückblick, Freigabe direkt im Chat. Nichts geht ohne deinen Tipp raus.",
+            "tr": "Raporlar, sabah özeti ve sohbetten onay. Dokunmadan hiçbir şey gitmez.",
+            "th": "รายงาน สรุปตอนเช้า และอนุมัติได้จากแชต ไม่มีอะไรออกไปถ้าคุณไม่แตะ",
+            "zh-Hant": "報告、早晨摘要，在聊天裡就能核准。沒有你點按，什麼都不會送出。",
+            "ko": "보고와 아침 요약, 채팅에서 바로 승인. 탭 없이는 아무것도 나가지 않아요.",
+            "ja": "レポート、朝のまとめ、チャットから承認。タップなしでは何も送られません。"
+          }
+        },
+        {
+          "icon": "eye",
+          "title": {
+            "en": "PR Triage ranks your PR queue",
+            "fr": "PR Triage classe tes PR",
+            "es": "PR Triage ordena tus PR",
+            "pt-BR": "PR Triage ordena seus PRs",
+            "ru": "PR Triage сортирует очередь PR",
+            "zh-Hans": "PR Triage 为你的 PR 排序",
+            "hi": "PR Triage आपके PR क्रम से लगाता है",
+            "ar": "PR Triage يرتّب طلبات الدمج",
+            "bn": "PR Triage আপনার PR সাজায়",
+            "id": "PR Triage mengurutkan antrean PR",
+            "de": "PR Triage sortiert deine PRs",
+            "tr": "PR Triage PR kuyruğunu sıralar",
+            "th": "PR Triage จัดอันดับคิว PR",
+            "zh-Hant": "PR Triage 為你的 PR 排序",
+            "ko": "PR Triage가 PR을 정렬해요",
+            "ja": "PR TriageがPRを並べ替え"
+          },
+          "detail": {
+            "en": "Every Monday, your whole queue against your rules, the best first. It closes only on your click.",
+            "fr": "Chaque lundi, toute ta file face à tes règles, les meilleures d'abord. Il ne ferme que sur ton clic.",
+            "es": "Cada lunes, toda tu cola según tus reglas, las mejores primero. Solo cierra con tu clic.",
+            "pt-BR": "Toda segunda, sua fila inteira pelas suas regras, os melhores primeiro. Só fecha com seu clique.",
+            "ru": "Каждый понедельник вся очередь по твоим правилам, лучшие первыми. Закрывает только по клику.",
+            "zh-Hans": "每周一按你的规则整理整个队列，最好的在前。只有你点击才会关闭。",
+            "hi": "हर सोमवार, आपके नियमों पर पूरी कतार, सबसे अच्छे पहले। बंद सिर्फ़ आपके क्लिक पर।",
+            "ar": "كل اثنين، قائمتك كلها وفق قواعدك، الأفضل أولًا. لا يغلق شيئًا إلا بنقرتك.",
+            "bn": "প্রতি সোমবার আপনার নিয়মে পুরো কিউ, সেরাগুলো আগে। বন্ধ করে শুধু আপনার ক্লিকে।",
+            "id": "Tiap Senin, seluruh antrean sesuai aturanmu, yang terbaik dulu. Ditutup hanya dengan klikmu.",
+            "de": "Jeden Montag deine ganze Warteschlange nach deinen Regeln, die besten zuerst. Schließt nur per Klick.",
+            "tr": "Her pazartesi tüm kuyruk kurallarına göre, en iyiler önce. Yalnızca tıklamanla kapatır.",
+            "th": "ทุกวันจันทร์ จัดทั้งคิวตามกฎของคุณ ตัวดีที่สุดก่อน ปิดเมื่อคุณคลิกเท่านั้น",
+            "zh-Hant": "每週一依你的規則整理整個佇列，最好的在前。只有你點擊才會關閉。",
+            "ko": "매주 월요일, 규칙에 따라 전체 대기열을 정렬하고 좋은 것부터. 닫기는 클릭할 때만.",
+            "ja": "毎週月曜、ルールに沿ってキュー全体を整理し、良いものから。閉じるのはクリック時のみ。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory keeps your copies and screenshots",
+            "fr": "Memory garde tes copies et tes captures",
+            "es": "Memory guarda lo que copias y tus capturas",
+            "pt-BR": "Memory guarda o que você copia e suas capturas",
+            "ru": "Memory хранит копии и скриншоты",
+            "zh-Hans": "Memory 保留你的复制内容和截图",
+            "hi": "Memory आपकी कॉपी और स्क्रीनशॉट रखती है",
+            "ar": "Memory تحفظ ما تنسخه ولقطات الشاشة",
+            "bn": "Memory রাখে আপনার কপি ও স্ক্রিনশট",
+            "id": "Memory menyimpan salinan dan tangkapan layarmu",
+            "de": "Memory behält Kopiertes und Screenshots",
+            "tr": "Memory kopyaları ve ekran görüntülerini tutar",
+            "th": "Memory เก็บสิ่งที่คัดลอกและภาพหน้าจอ",
+            "zh-Hant": "Memory 保留你的複製內容和截圖",
+            "ko": "Memory가 복사한 것과 스크린샷을 보관",
+            "ja": "Memoryがコピーとスクショを保存"
+          },
+          "detail": {
+            "en": "Keep a text you copied, let Claude sum it up or fix it. Every screenshot stays 30 days.",
+            "fr": "Garde un texte copié, Claude le résume ou le corrige. Chaque capture reste 30 jours.",
+            "es": "Guarda un texto copiado y Claude lo resume o corrige. Cada captura queda 30 días.",
+            "pt-BR": "Guarde um texto copiado e o Claude resume ou corrige. Cada captura fica 30 dias.",
+            "ru": "Сохрани скопированный текст — Claude сократит или исправит его. Скриншоты хранятся 30 дней.",
+            "zh-Hans": "保留复制的文字，让 Claude 总结或修改。每张截图保留 30 天。",
+            "hi": "कॉपी किया टेक्स्ट रखें, Claude उसका सार बनाए या सुधारे। हर स्क्रीनशॉट 30 दिन रहता है।",
+            "ar": "احتفظ بنص نسخته ودع Claude يلخّصه أو يصحّحه. تبقى كل لقطة 30 يومًا.",
+            "bn": "কপি করা লেখা রাখুন, Claude সংক্ষেপ বা ঠিক করবে। প্রতিটি স্ক্রিনশট থাকে ৩০ দিন।",
+            "id": "Simpan teks yang kamu salin, Claude meringkas atau membetulkannya. Tiap tangkapan layar 30 hari.",
+            "de": "Behalte kopierten Text, Claude fasst ihn zusammen oder korrigiert ihn. Screenshots bleiben 30 Tage.",
+            "tr": "Kopyaladığın metni tut, Claude özetlesin ya da düzeltsin. Her ekran görüntüsü 30 gün kalır.",
+            "th": "เก็บข้อความที่คัดลอก ให้ Claude สรุปหรือแก้ ภาพหน้าจอทุกภาพอยู่ 30 วัน",
+            "zh-Hant": "保留複製的文字，讓 Claude 摘要或修正。每張截圖保留 30 天。",
+            "ko": "복사한 텍스트를 보관하고 Claude가 요약하거나 고쳐요. 스크린샷은 30일 보관돼요.",
+            "ja": "コピーしたテキストを保存し、Claudeが要約や修正を。スクショは30日間残ります。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.9.1",
       "items": [
         {
