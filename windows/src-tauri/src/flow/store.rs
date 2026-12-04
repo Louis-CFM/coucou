@@ -118,6 +118,10 @@ pub struct Prefs {
     pub voice_gender: String,
     /// One short press of the key starts hands-free dictation, instead of two.
     pub one_tap_hands_free: bool,
+    /// Which speech-to-text model runs on this computer.
+    pub speech_model: crate::speech::SpeechModel,
+    /// Language hint for Whisper ("tr", "en", …); empty = auto-detect.
+    pub speech_language: String,
 }
 
 impl Default for Prefs {
@@ -139,6 +143,8 @@ impl Default for Prefs {
             voice_output: "system".into(),
             voice_gender: "female".into(),
             one_tap_hands_free: false,
+            speech_model: crate::speech::SpeechModel::Parakeet,
+            speech_language: String::new(),
         }
     }
 }

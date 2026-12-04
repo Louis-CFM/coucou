@@ -148,6 +148,15 @@ function setup(ctx: HubContext): HTMLElement {
   body.append(row(t("Turn on dictation"), null, toggle(status.prefs.enabled, (on) => {
     void ctx.setPrefs((p) => (p.enabled = on)).then(() => ctx.navigate("dictation"));
   })));
-  body.append(row(t("Parakeet, on your computer"), t("The most accurate, offline, 25 languages. Downloaded once (about {0} MB).", { 0: number(status.models.downloadMb) }), modelsControl(ctx, () => ctx.navigate("dictation"))));
+  const model = status.prefs.speechModel ?? "parakeet";
+  const modelTitle = model === "whisper-large-v3"
+    ? t("Whisper Large v3, on your computer")
+    : model === "whisper-turbo"
+      ? t("Whisper Large v3 Turbo, on your computer")
+      : t("Parakeet, on your computer");
+  const modelDetail = model === "parakeet"
+    ? t("The most accurate, offline, 25 languages. Downloaded once (about {0} MB).", { 0: number(status.models.downloadMb) })
+    : t("99 languages, offline. Downloaded once (about {0} MB).", { 0: number(status.models.downloadMb) });
+  body.append(row(modelTitle, modelDetail, modelsControl(ctx, () => ctx.navigate("dictation"))));
   return glowCard("#FB923C", body);
 }
