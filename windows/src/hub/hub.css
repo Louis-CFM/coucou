@@ -3042,17 +3042,6 @@ button.dd-trigger.hub-select.voice-select:disabled {
   align-items: start;
 }
 
-.room-tool-logo {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.06);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .room-intro {
   padding: 22px;
 }

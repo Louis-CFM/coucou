@@ -28,6 +28,7 @@ import {
   type RoomTool, type RoomToolId, type Spot, type Weather,
 } from "../../core/room";
 import type { HubContext } from "../shell";
+import { brandLogoBadge } from "../../settings/integration-logos";
 import { animate, windowIsShown } from "../hero";
 import { button, card, divider, label, row, toggle } from "../ui";
 
@@ -66,6 +67,15 @@ const LOGOS: Record<RoomToolId, { src: string; ratio: number }> = {
   vercel: { src: vercelLogo, ratio: 1 },
   n8n: { src: n8nLogo, ratio: 24.4 / 10 },
   calcom: { src: calcomLogo, ratio: 24.4 / 5.4 },
+};
+
+/** Maps Mochi's room tool IDs to the shared integration logo keys used by Settings → Integrations. */
+const ROOM_INTEGRATION_IDS: Record<RoomToolId, string> = {
+  stripe: "integration_stripe",
+  github: "integration_github",
+  vercel: "integration_vercel",
+  n8n: "integration_n8n",
+  calcom: "integration_calcom",
 };
 
 // ── Preferences ──────────────────────────────────────────────────────────────
@@ -161,7 +171,7 @@ export async function roomPage(page: HTMLElement, ctx: HubContext) {
     ROOM_TOOLS.forEach((tool, i) => {
       if (i > 0) toolsCard.append(divider());
       const on = connected.has(tool.id);
-      const badge = h("span", { class: "room-tool-logo" }, logo(tool, 15, 24));
+      const badge = brandLogoBadge(ROOM_INTEGRATION_IDS[tool.id], tool.color);
       const trailing = on
         ? toggle(!prefs.hidden.has(tool.id), (show) => {
           if (show) prefs.hidden.delete(tool.id);

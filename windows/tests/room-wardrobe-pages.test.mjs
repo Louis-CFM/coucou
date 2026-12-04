@@ -190,6 +190,69 @@ test("Mochi's room opens in off intro state, persists enable toggle across relau
   assert.equal(watchEvents().at(-1), false);
 });
 
+test("Tools on the walls reuses Integrations brand logos without tile wrappers across connected and disconnected rows", async () => {
+  const origInvoke = internals.invoke;
+  internals.invoke = async (cmd, args) => {
+    if (cmd === "secret_present") {
+      return args?.key === "github-token" || args?.key === "vercel-token";
+    }
+    return origInvoke(cmd, args);
+  };
+
+  try {
+    store.set(ROOM_KEYS.enabled, "true");
+    const root = dom.root();
+    await startHub(root, {
+      version: "0.7.0",
+      initialPage: "room",
+      flowPages: {
+        ...Object.fromEntries(FLOW_PAGES.map((p) => [p.id, (c) => c.append(h("h1", { text: p.title() }))])),
+        ...FLOW_PAGE_RENDERERS,
+      },
+      renderNotch: async (page, container) => {
+        container.append(h("div", { class: "stub-notch", text: page }));
+      },
+    });
+    await settle();
+
+    const toolsCard = root.find(".hub-card").find((el) => el.dataset.anchor === "room.tools");
+    assert.ok(toolsCard, "Tools on the walls card renders");
+    assert.equal(toolsCard.find(".room-tool-logo").length, 0, "no small icon tile wrapper remains");
+
+    const rows = toolsCard.find(".hub-row");
+    assert.deepEqual(
+      rows.map((r) => r.querySelector(".title")?.textContent),
+      ["Stripe", "GitHub", "Vercel", "n8n", "Cal.com"],
+    );
+
+    const expected = [
+      { name: "Stripe", viewBox: "0 0 24 24", w: "18", h: "18", detail: "Not connected", connected: false },
+      { name: "GitHub", viewBox: "0 0 256 250", w: "20", h: "20", detail: "Connected", connected: true },
+      { name: "Vercel", viewBox: "0 0 256 222", w: "18", h: "16", detail: "Connected", connected: true },
+      { name: "n8n", viewBox: "0 0 256 135", w: "24", h: "13", detail: "Not connected", connected: false },
+      { name: "Cal.com", viewBox: "0 0 24 24", w: "24", h: "24", detail: "Not connected", connected: false },
+    ];
+
+    rows.forEach((r, idx) => {
+      const spec = expected[idx];
+      const badge = r.querySelector(".integration-brand-icon");
+      const brandSvg = badge?.querySelector(".integration-brand-svg");
+      assert.ok(badge, `${spec.name} renders shared bare brand icon slot`);
+      assert.equal(badge.getAttribute("aria-hidden"), "true");
+      assert.ok(brandSvg, `${spec.name} renders shared vector SVG`);
+      assert.equal(brandSvg.getAttribute("viewBox"), spec.viewBox);
+      assert.equal(brandSvg.getAttribute("width"), spec.w);
+      assert.equal(brandSvg.getAttribute("height"), spec.h);
+      assert.equal(r.querySelector(".detail")?.textContent, spec.detail);
+      const trailing = r.children.at(-1);
+      assert.equal(trailing?.getAttribute("aria-label"), spec.name);
+      assert.equal(trailing?.classList.contains("switch"), spec.connected);
+    });
+  } finally {
+    internals.invoke = origInvoke;
+  }
+});
+
 test("Wardrobe catalog exposes distinct auto/none, Santa hat, bundled skins, fallback, and synchronized selection", () => {
   const chosen = [];
   const host = buildWardrobe({
