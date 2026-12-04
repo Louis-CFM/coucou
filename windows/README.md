@@ -471,6 +471,12 @@ the weekly recap card and its shared image on a sample week, and
 `dev/room-preview.html`, Mochi's room on made-up data (`?mochi=idle|working|asking|question`,
 `&weather=sun|cloudy|rain|storm|clear`, `&night=1`). None of these pages ships in the app.
 
+`npm run fake-session` plays a pretend Claude Code session through the real
+relay while Coucou is running — steps, a permission request, a finish — so the
+whole hook path can be tried without Claude Code. Nothing is executed; the
+script prints what Claude Code would have received. `npm run fake-session --
+permission` sends only the permission request.
+
 `npm run pack` leaves two files in `windows/release/`, the same names the release
 workflow publishes:
 
