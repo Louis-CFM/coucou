@@ -1379,8 +1379,38 @@ mod prefs_tests {
             assert_eq!(c.expect("sessions").await["type"], "sessions");
             let prefs = c.expect("prefs").await;
             assert_eq!(prefs["outfit"], "witchHat");
+            rig.hub.publish_outfit("skin:alien");
+            assert_eq!(c.expect("prefs").await["outfit"], "skin:alien");
+            c.send(json!({ "type": "setPrefs", "outfit": "skin:robot" })).await;
+            assert_eq!(c.expect("prefs").await["outfit"], "skin:robot");
             rig.hub.publish_outfit("auto");
             assert_eq!(c.expect("prefs").await["outfit"], "auto");
+        });
+    }
+
+    #[test]
+    fn room_is_offered_to_a_phone_that_asks_and_telemetry_follows() {
+        use crate::phone_link::hub::{RoomFrameIn, RoomSnapshotIn};
+        block_on(async {
+            let rig = Rig::start().await;
+            rig.hub.publish_room(RoomSnapshotIn {
+                minutes: 42,
+                allowed: 7,
+                denied: 1,
+                streak: 5,
+                weather: "sun".into(),
+                deploys_today: "2 / 2".into(),
+                connected_tools: vec!["github".into(), "vercel".into()],
+                frames: vec![RoomFrameIn { id: "vercel".into(), value: "Ready".into(), label: "coucou".into(), dot: Some("green".into()) }],
+            });
+            let (mut c, welcome) = phone(&rig, Some(json!(["room"]))).await;
+            assert_eq!(welcome["caps"], json!(["room"]));
+            assert_eq!(c.expect("sessions").await["type"], "sessions");
+            let msg = c.expect("room").await;
+            assert_eq!(msg["minutes"], 42);
+            assert_eq!(msg["streak"], 5);
+            assert_eq!(msg["weather"], "sun");
+            assert_eq!(msg["frames"][0]["dot"], "green");
         });
     }
 

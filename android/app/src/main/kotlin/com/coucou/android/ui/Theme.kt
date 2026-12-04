@@ -52,6 +52,7 @@ private fun fromDynamic(base: Tokens, cs: ColorScheme) = base.copy(
     heroText = cs.onSurface.argb(), heroTextDim = cs.onSurfaceVariant.argb(),
     heroPrimary = cs.primary.argb(), heroOnPrimary = cs.onPrimary.argb(), heroButton = cs.secondaryContainer.argb(),
     heroLine = cs.outlineVariant.argb(),
+    accent = cs.primary.argb(), onAccent = cs.onPrimary.argb(),
 )
 
 /** Link status colours (the dot next to "Connected"). */

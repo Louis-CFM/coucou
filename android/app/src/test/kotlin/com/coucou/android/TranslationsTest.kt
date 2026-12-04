@@ -61,13 +61,21 @@ class TranslationsTest {
             "widget_sample_ring_label", "usage_claude", "usage_codex", "widget_pill_cd", "chat_count", "files_counts", "usage_window_5h", "ago_minutes",
             "ago_hours", "ago_hours_minutes", "widget_btn_chat", "chat_model", "app_name", "tab_chat", "chat_title", "settings_volume", "question_ok", "diag_ok", "agent_kind",
             "wardrobe_auto_tag", "usage_pct", "tool_a_file", "widget_mochi_description", "widget_sample_two_waiting",
+            // Brand / product proper names preserved verbatim.
+            "tab_coudrop", "coudrop_title", "provider_claude", "voice_title", "voice_retranscribe", "voice_backend_parakeet",
             // The same word in the language (French "Licences", "Services", "Standard").
             "licences_title", "services_title", "vibration_standard", "recap_sessions",
         )
         // These are also German words (and "Computer" is Italian too). Keep the exceptions local to their language so other translations remain checked.
         val germanSameAsEnglish = setOf("settings_section_computer", "session_details", "diag_problem", "channel_updates", "theme_system", "motion_system")
         // Outfit names that are the word of the language too.
-        val sameWord = mapOf("de" to setOf("outfit_headset"), "fr" to setOf("outfit_monocle"), "id" to setOf("outfit_headset"), "pt-BR" to setOf("outfit_headset"))
+        val sameWord = mapOf(
+            "de" to setOf("outfit_headset"),
+            "fr" to setOf("outfit_monocle", "voice_exec_action"),
+            "id" to setOf("outfit_headset", "voice_mode_manual"),
+            "pt-BR" to setOf("outfit_headset", "voice_mode_manual"),
+            "es" to setOf("voice_mode_manual"),
+        )
         for (f in files) {
             val t = JSONObject(f.readText()).getJSONObject("strings")
             val same = english.keys().asSequence().filter { t.getString(it) == english.getString(it) }.toList()

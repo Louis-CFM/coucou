@@ -1,215 +1,407 @@
-// « OK Coucou »'s brain: Claude with the user's key and Coucou's tools —
-// pills, music, the user's own data, opening an app, preparing an email (the
-// mail app opens with it filled in; the user sends it) and Anthropic's web
-// search. The conversation lives in memory only and is forgotten 90 s after
-// the last turn. Port of ClaudeVoiceBrain.swift.
+// « OK Coucou »'s brain: coordinates system prompts, capability hints,
+// session memory, and the provider-independent agent loop.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
+use serde_json::json;
 use tauri::{AppHandle, Manager};
 
-const FAST_MODEL: &str = "claude-haiku-4-5";
-const FORGET_AFTER: Duration = Duration::from_secs(90);
+use crate::companion_ai::CancellationToken;
+use crate::local_chat::{self, ToolSupport};
+
+use super::agent_prompt;
+pub use super::executor::Reply;
+use super::executor::{next_request_id, run_cowork_loop, TurnContext, VoiceSession};
+use super::planner::ExecutionMode;
+use super::policy::CapabilityDomain;
+use super::provider::{AgentError, ReadinessState, TaskState, VoiceProviderId};
+use super::router::VoiceRouter;
+use super::{capabilities, desktop_native};
+
+#[derive(Clone)]
+struct CachedHints {
+    tool_support: ToolSupport,
+    context_window: Option<u32>,
+    thinking_capable: Option<bool>,
+    vision_capable: bool,
+    cached_at: Instant,
+}
 
 pub struct Brain {
-    messages: Vec<Value>,
-    last: Instant,
+    session: VoiceSession,
+    router: VoiceRouter,
+    local_hints: HashMap<String, CachedHints>,
 }
 
 impl Default for Brain {
     fn default() -> Self {
-        Self { messages: Vec::new(), last: Instant::now() }
+        Self {
+            session: VoiceSession::default(),
+            router: VoiceRouter::default(),
+            local_hints: HashMap::new(),
+        }
     }
 }
 
-pub struct Reply {
-    pub text: String,
-    pub acted: bool,
+pub(crate) fn format_environment_context(
+    settings: &crate::settings::Settings,
+    active_win: Option<&desktop_native::ActiveWindowContext>,
+) -> String {
+    let mut parts = Vec::new();
+    if let Some(w) = active_win {
+        let mut line = format!("ActiveWindow: {} (process: {})", w.title, w.process_name);
+        if let Some(ref ctrl) = w.focused_control_type {
+            line.push_str(&format!(", focus: {ctrl}"));
+        }
+        if !w.is_password {
+            if let Some(ref sel) = w.selected_text {
+                let clamped: String = sel.chars().take(120).collect();
+                line.push_str(&format!(", selectedText: {:?}", clamped));
+            }
+        }
+        parts.push(line);
+    }
+    if settings.is_full_pc_access_active() {
+        parts.push(format!(
+            "FullPcAccess: ENABLED (duration: {}, confirmExternalWrites: {}, confirmDestructive: {})",
+            settings.full_pc_access.duration_mode,
+            settings.full_pc_access.confirm_external_writes,
+            settings.full_pc_access.confirm_destructive
+        ));
+    } else {
+        parts.push("FullPcAccess: DISABLED (restricted to granted workspaces and known safe folders)".into());
+    }
+    let known = super::explorer_fs::resolve_known_folders();
+    let known_summary: Vec<String> = known
+        .iter()
+        .filter(|k| k.exists && matches!(k.id.as_str(), "desktop" | "documents" | "downloads" | "pictures" | "videos"))
+        .map(|k| format!("{}={}", k.name, k.path))
+        .collect();
+    if !known_summary.is_empty() {
+        parts.push(format!("KnownFolders: {}", known_summary.join(", ")));
+    }
+    let drives: Vec<String> = super::explorer_fs::enumerate_drives()
+        .into_iter()
+        .map(|d| format!("{} ({})", d.root, d.drive_type))
+        .collect();
+    if !drives.is_empty() {
+        parts.push(format!("Drives: {}", drives.join(", ")));
+    }
+    if !settings.voice_workspace_roots.is_empty() {
+        parts.push(format!("GrantedWorkspaces: {}", settings.voice_workspace_roots.join("; ")));
+    } else {
+        let recent = crate::session_window::recent_cwds();
+        if !recent.is_empty() {
+            parts.push(format!("DetectedProjectWorkspaces: {}", recent.into_iter().take(3).collect::<Vec<_>>().join("; ")));
+        } else if !settings.is_full_pc_access_active() {
+            parts.push("GrantedWorkspaces: none yet (workspace tools can ask the user via Island confirmation to pick/authorize one)".into());
+        }
+    }
+    parts.join("\n")
 }
 
-fn tools() -> Vec<Value> {
-    vec![
-        json!({
-            "name": "pills",
-            "description": "Add, remove, set as main or list the pills shown in the island at the top of the screen. At most 4 pills besides the main one: remove one first if needed.",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "action": { "type": "string", "enum": ["add", "remove", "set_main", "list"] },
-                    "names": { "type": "array", "items": { "type": "string" }, "description": "Pill names as listed (e.g. Stripe, GitHub, Cursor). Empty for list." }
-                },
-                "required": ["action"]
-            }
-        }),
-        json!({
-            "name": "music",
-            "description": "Control Spotify: play or pause, next, previous, set the volume, or search a song, an artist or a playlist in Spotify.",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "action": { "type": "string", "enum": ["play_pause", "next", "previous", "set_volume", "search"] },
-                    "query": { "type": "string", "description": "What to search, for search." },
-                    "volume": { "type": "integer", "description": "0-100 for set_volume." }
-                },
-                "required": ["action"]
-            }
-        }),
-        json!({
-            "name": "service_info",
-            "description": "Read the user's real data that Coucou already has, as JSON: the active pills, the agent sessions (Claude Code, Codex…) and what they are doing, Claude or Codex plan usage, Spotify now playing, and the services' latest data (Stripe, GitHub, Vercel, Resend, n8n, Notion, Cal.com).",
-            "input_schema": { "type": "object", "properties": {} }
-        }),
-        json!({
-            "name": "open_app",
-            "description": "Open an app on this computer by name (Firefox, VS Code, Notion, Spotify…).",
-            "input_schema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] }
-        }),
-        json!({
-            "name": "prepare_email",
-            "description": "Open the user's mail app with an email filled in, for them to check and send (it is never sent automatically). The recipient must be an email address.",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "recipient": { "type": "string", "description": "An email address." },
-                    "subject": { "type": "string" },
-                    "body": { "type": "string", "description": "The full email text, written for the user." }
-                },
-                "required": ["recipient", "subject", "body"]
-            }
-        }),
-        json!({ "type": "web_search_20250305", "name": "web_search", "max_uses": 3 }),
-    ]
+pub fn system_prompt_with_env(
+    pills: &str,
+    with_tools: bool,
+    has_web_search: bool,
+    extra_domains: &[CapabilityDomain],
+    env_context: &str,
+) -> String {
+    system_prompt_full(pills, with_tools, has_web_search, false, extra_domains, env_context, "general", ExecutionMode::Action)
 }
 
-fn system_prompt(pills: &str) -> String {
+#[allow(clippy::too_many_arguments)]
+pub fn system_prompt_full(
+    pills: &str,
+    with_tools: bool,
+    has_web_search: bool,
+    vision_capable: bool,
+    extra_domains: &[CapabilityDomain],
+    env_context: &str,
+    category: &str,
+    mode: ExecutionMode,
+) -> String {
+    system_prompt_for_model(
+        pills,
+        with_tools,
+        has_web_search,
+        vision_capable,
+        extra_domains,
+        env_context,
+        category,
+        mode,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn system_prompt_for_model(
+    pills: &str,
+    with_tools: bool,
+    has_web_search: bool,
+    vision_capable: bool,
+    extra_domains: &[CapabilityDomain],
+    env_context: &str,
+    category: &str,
+    mode: ExecutionMode,
+    model_id: Option<&str>,
+) -> String {
+    let companion = crate::settings::active_companion_name();
     let t = crate::platform::local_time();
     let os = if cfg!(windows) { "Windows" } else { "Linux" };
-    format!(
-        "You are Coucou, a voice assistant living at the top of the screen of the user's {os} computer, a bit like Jarvis: \
-quick, warm, a little playful. It is {:04}-{:02}-{:02} {:02}:{:02}.\n\
-Everything you write is read aloud: answer in the language the user spoke, in one or two short sentences, \
-no markdown, no lists, no emojis, no links.\n\
-Act with the tools instead of describing: pills, music, service_info for the user's own data, open_app, \
-prepare_email, and web_search for anything current (weather, news, scores, prices, facts you are not sure of). \
-Never invent the user's data.\n\
-Email: gather the recipient's address, the subject and what to say (write the text yourself from what the user \
-wants to say, in the language they used), asking for what is missing one short question at a time, then call \
-prepare_email. The email is never sent by you: the user checks it in their mail app and sends it.\n\
-When you need an answer from the user, end with one short question. Otherwise never end with a question.\n\
-Pills: {pills}",
-        t.year, t.month, t.day, t.hour, t.minute
+    let ts = format!("{:04}-{:02}-{:02} {:02}:{:02}", t.year, t.month, t.day, t.hour, t.minute);
+    agent_prompt::build_system_prompt_for_model(
+        &companion,
+        os,
+        &ts,
+        pills,
+        with_tools,
+        has_web_search,
+        vision_capable,
+        extra_domains,
+        env_context,
+        category,
+        mode,
+        model_id,
+    )
+}
+
+pub fn system_prompt(pills: &str, with_tools: bool, has_web_search: bool) -> String {
+    system_prompt_full(
+        pills,
+        with_tools,
+        has_web_search,
+        false,
+        &[],
+        "",
+        "general",
+        ExecutionMode::Action,
     )
 }
 
 impl Brain {
-    pub fn respond(&mut self, app: &AppHandle, transcript: &str) -> Option<Reply> {
-        if self.last.elapsed() > FORGET_AFTER {
-            self.messages.clear();
-        }
-        self.last = Instant::now();
-        self.messages.push(json!({ "role": "user", "content": transcript }));
-        self.trim();
-        let pills = super::ask_island(app, "pills", json!({ "action": "list" })).unwrap_or_default();
-        let system = system_prompt(&pills);
-        let tools = tools();
-        let chat_model = app
+    pub fn respond(&mut self, app: &AppHandle, transcript: &str, cancel: CancellationToken) -> (VoiceProviderId, Reply) {
+        let settings = app
             .try_state::<crate::Shared>()
-            .map(|s| s.settings.lock().unwrap().model.clone())
+            .map(|s| s.settings.lock().unwrap().clone())
             .unwrap_or_default();
-        let mut acted = false;
-        let mut spoken = String::new();
-        for _ in 0..5 {
-            let turn = tauri::async_runtime::block_on(async {
-                match crate::claude::voice_turn(FAST_MODEL, &system, &self.messages, &tools).await {
-                    Ok(v) => Ok(v),
-                    Err(err) if !chat_model.is_empty() => {
-                        crate::log::line(format!("voice: {err}; the chat's model instead"));
-                        crate::claude::voice_turn(&chat_model, &system, &self.messages, &tools).await
-                    }
-                    Err(err) => Err(err),
-                }
-            });
-            let turn = match turn {
-                Ok(t) => t,
-                Err(err) => {
-                    crate::log::line(format!("voice: Claude turn failed: {err}"));
-                    if self.messages.last().is_some_and(|m| m["content"].is_string()) {
-                        self.messages.pop();
-                    }
-                    return acted.then(|| Reply { text: String::new(), acted });
-                }
+        let provider_id = VoiceRouter::provider_id(&settings);
+        let active_win = desktop_native::capture_preferred_target();
+        let pills = super::ask_island(app, "pills", json!({ "action": "list" })).unwrap_or_default();
+
+        let (cache_key, hints) = if provider_id == VoiceProviderId::Local {
+            let preferred_rt = settings.resolved_voice_local_runtime();
+            let server_opt = local_chat::resolve_server(&settings, &preferred_rt);
+            let Some(server) = server_opt else {
+                let err = AgentError::Unreachable("No local runtime configured".into());
+                crate::log::line(format!("voice: readiness failed provider={:?} err={err}", provider_id));
+                return (
+                    provider_id,
+                    Reply {
+                        text: String::new(),
+                        acted: false,
+                        final_state: TaskState::Failed,
+                        request_id: next_request_id(),
+                        error: Some(err),
+                        plan: None,
+                        modified_files: Vec::new(),
+                        generated_prompt: None,
+                    },
+                );
             };
-            let content = turn["content"].as_array().cloned().unwrap_or_default();
-            self.messages.push(json!({ "role": "assistant", "content": content.clone() }));
-            let text: String = content.iter().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join(" ");
-            if !text.trim().is_empty() {
-                spoken = text;
+            let model = local_chat::effective_model_for(&settings, &server, &settings.voice_local_model);
+            if model.is_empty() {
+                let err = AgentError::ModelUnavailable("No local model selected".into());
+                crate::log::line(format!("voice: readiness failed provider={:?} err={err}", provider_id));
+                return (
+                    provider_id,
+                    Reply {
+                        text: String::new(),
+                        acted: false,
+                        final_state: TaskState::Failed,
+                        request_id: next_request_id(),
+                        error: Some(err),
+                        plan: None,
+                        modified_files: Vec::new(),
+                        generated_prompt: None,
+                    },
+                );
             }
-            let stop = turn["stop_reason"].as_str().unwrap_or("end_turn");
-            if stop == "pause_turn" {
-                continue;
+            let key = format!("{}:{}:{}", server.id, server.url, model);
+            let cached = if let Some(h) = self.local_hints.get(&key).filter(|h| {
+                h.tool_support != ToolSupport::Unknown && h.cached_at.elapsed() < Duration::from_secs(120)
+            }) {
+                h.clone()
+            } else {
+                let readiness = tauri::async_runtime::block_on(self.router.adapter(provider_id).check_readiness(&settings, true));
+                match readiness.state {
+                    ReadinessState::Unavailable => {
+                        let msg = readiness.detail.unwrap_or(readiness.summary);
+                        crate::log::line(format!("voice: local runtime unavailable err={msg}"));
+                        return (
+                            provider_id,
+                            Reply {
+                                text: String::new(),
+                                acted: false,
+                                final_state: TaskState::Failed,
+                                request_id: next_request_id(),
+                                error: Some(AgentError::Unreachable(msg)),
+                                plan: None,
+                                modified_files: Vec::new(),
+                                generated_prompt: None,
+                            },
+                        );
+                    }
+                    ReadinessState::ModelMissing => {
+                        let msg = readiness.detail.unwrap_or(readiness.summary);
+                        crate::log::line(format!("voice: local model missing err={msg}"));
+                        return (
+                            provider_id,
+                            Reply {
+                                text: String::new(),
+                                acted: false,
+                                final_state: TaskState::Failed,
+                                request_id: next_request_id(),
+                                error: Some(AgentError::ModelUnavailable(msg)),
+                                plan: None,
+                                modified_files: Vec::new(),
+                                generated_prompt: None,
+                            },
+                        );
+                    }
+                    _ => {}
+                }
+                let matched = readiness.models.iter().find(|m| m.id == readiness.model);
+                let discovered = CachedHints {
+                    tool_support: readiness.capabilities.tool_calling,
+                    context_window: matched.and_then(|m| m.context_window),
+                    thinking_capable: matched.and_then(|m| m.thinking_capable),
+                    vision_capable: readiness.capabilities.vision
+                        || matched.and_then(|m| m.vision_capable).unwrap_or(false),
+                    cached_at: Instant::now(),
+                };
+                self.local_hints.insert(key.clone(), discovered.clone());
+                discovered
+            };
+            (key, cached)
+        } else if provider_id == VoiceProviderId::Codex {
+            let readiness = tauri::async_runtime::block_on(
+                self.router.adapter(provider_id).check_readiness(&settings, true),
+            );
+            match readiness.state {
+                ReadinessState::Unavailable => {
+                    let msg = readiness.detail.unwrap_or(readiness.summary);
+                    crate::log::line(format!("voice: codex unavailable err={msg}"));
+                    return (
+                        provider_id,
+                        Reply {
+                            text: String::new(),
+                            acted: false,
+                            final_state: TaskState::Failed,
+                            request_id: next_request_id(),
+                            error: Some(AgentError::Unreachable(msg)),
+                            plan: None,
+                            modified_files: Vec::new(),
+                            generated_prompt: None,
+                        },
+                    );
+                }
+                ReadinessState::MissingAuth => {
+                    crate::log::line(format!("voice: codex auth missing err={}", readiness.summary));
+                    return (
+                        provider_id,
+                        Reply {
+                            text: String::new(),
+                            acted: false,
+                            final_state: TaskState::Failed,
+                            request_id: next_request_id(),
+                            error: Some(AgentError::MissingCredentials(readiness.summary)),
+                            plan: None,
+                            modified_files: Vec::new(),
+                            generated_prompt: None,
+                        },
+                    );
+                }
+                _ => {}
             }
-            let uses: Vec<&Value> = content.iter().filter(|b| b["type"] == "tool_use").collect();
-            if stop != "tool_use" || uses.is_empty() {
-                break;
-            }
-            let mut results = Vec::new();
-            for u in uses {
-                let (result, did) = super::run_tool(app, u["name"].as_str().unwrap_or(""), &u["input"]);
-                acted |= did;
-                results.push(json!({ "type": "tool_result", "tool_use_id": u["id"], "content": result }));
-            }
-            self.messages.push(json!({ "role": "user", "content": results }));
-            spoken.clear();
-        }
-        self.repair();
-        Some(Reply { text: spoken_text(&spoken), acted })
-    }
+            (
+                "codex".to_string(),
+                CachedHints {
+                    tool_support: ToolSupport::Supported,
+                    context_window: None,
+                    thinking_capable: Some(true),
+                    vision_capable: true,
+                    cached_at: Instant::now(),
+                },
+            )
+        } else {
+            (
+                provider_id.as_str().to_string(),
+                CachedHints {
+                    tool_support: ToolSupport::Supported,
+                    context_window: None,
+                    thinking_capable: None,
+                    vision_capable: true,
+                    cached_at: Instant::now(),
+                },
+            )
+        };
 
-    /// Keeps the last exchanges, never cutting between a tool call and its result.
-    fn trim(&mut self) {
-        if self.messages.len() <= 24 {
-            return;
-        }
-        let mut cut = self.messages.len() - 24;
-        while cut < self.messages.len() && !(self.messages[cut]["role"] == "user" && self.messages[cut]["content"].is_string()) {
-            cut += 1;
-        }
-        self.messages.drain(..cut.min(self.messages.len() - 1));
-    }
+        let is_local = provider_id == VoiceProviderId::Local;
+        let enabled_extra = capabilities::enabled_optional_domains(&settings, is_local);
+        let has_web_search = provider_id == VoiceProviderId::Claude
+            || provider_id == VoiceProviderId::Codex
+            || enabled_extra.contains(&CapabilityDomain::WebFetch)
+            || enabled_extra.contains(&CapabilityDomain::Browser);
+        let intent = capabilities::classify_intent(transcript, &settings, is_local);
+        let mode = ExecutionMode::from_str_lossy(&settings.voice_execution_mode);
+        let env_ctx = format_environment_context(&settings, active_win.as_ref());
+        let active_local_model = is_local.then(|| {
+            let rt = settings.resolved_voice_local_runtime();
+            crate::local_chat::resolve_server(&settings, &rt)
+                .map(|srv| crate::local_chat::effective_model_for(&settings, &srv, &settings.voice_local_model))
+                .unwrap_or_default()
+        });
+        let prompt_tools = system_prompt_for_model(
+            &pills,
+            true,
+            has_web_search,
+            hints.vision_capable,
+            &enabled_extra,
+            &env_ctx,
+            intent.category,
+            mode,
+            active_local_model.as_deref(),
+        );
+        let prompt_chat_only = system_prompt(&pills, false, false);
+        let adapter = self.router.adapter(provider_id);
 
-    /// The API refuses a history ending on a tool call with no result after it.
-    fn repair(&mut self) {
-        let Some(last) = self.messages.last() else { return };
-        if last["role"] != "assistant" {
-            return;
-        }
-        let calls = last["content"].as_array().is_some_and(|c| c.iter().any(|b| b["type"] == "tool_use"));
-        if calls {
-            self.messages.pop();
-        }
-    }
-}
+        let reply = tauri::async_runtime::block_on(run_cowork_loop(
+            app,
+            adapter,
+            &mut self.session,
+            transcript,
+            TurnContext {
+                settings: &settings,
+                system_prompt_with_tools: &prompt_tools,
+                system_prompt_chat_only: &prompt_chat_only,
+                model_cache_key: &cache_key,
+                initial_tool_support: hints.tool_support,
+                context_window_hint: hints.context_window,
+                thinking_capable_hint: hints.thinking_capable,
+                cancel,
+            },
+        ));
 
-/// What Claude wrote, ready to be said: citations and markdown left out.
-pub fn spoken_text(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut skip = 0;
-    for c in text.chars() {
-        match c {
-            '[' => skip += 1,
-            ']' if skip > 0 => skip -= 1,
-            '*' | '#' | '`' | '_' if skip == 0 => {}
-            _ if skip == 0 => out.push(c),
-            _ => {}
-        }
+        (provider_id, reply)
     }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::executor::spoken_text;
+    use super::super::tools;
     use super::*;
 
     #[test]
@@ -220,9 +412,22 @@ mod tests {
 
     #[test]
     fn every_tool_has_a_schema() {
-        for tool in tools() {
-            assert!(tool["name"].is_string());
-            assert!(tool.get("input_schema").is_some() || tool["type"] == "web_search_20250305");
+        for tool in tools::definitions() {
+            assert!(!tool.name.is_empty());
+            assert!(tool.parameters.is_object());
         }
+    }
+
+    #[test]
+    fn local_prompt_disables_web_search_claims() {
+        let local_p = system_prompt("GitHub", true, false);
+        assert!(local_p.contains("do NOT have live web search"));
+        assert!(!local_p.contains("and web_search for anything current"));
+
+        let claude_p = system_prompt("GitHub", true, true);
+        assert!(claude_p.contains("web_search for anything current"));
+
+        let no_tools_p = system_prompt("GitHub", false, false);
+        assert!(no_tools_p.contains("No tools are attached in this mode"));
     }
 }

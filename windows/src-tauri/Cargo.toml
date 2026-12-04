@@ -1,5 +1,6 @@
 [package]
 name = "coucou"
+default-run = "coucou"
 description = "Coucou for Windows and Linux — Mochi lives at the top of your screen"
 authors = ["Louis Raille"]
 version.workspace = true
@@ -8,15 +9,13 @@ license.workspace = true
 
 [lib]
 name = "coucou_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
-tauri-plugin-single-instance = "2"
-tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -90,11 +89,31 @@ windows = { version = "0.61", features = [
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
+  # Clipboard monitoring: AddClipboardFormatListener / WM_CLIPBOARDUPDATE.
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
   # Flow dictation's keyboard hook.
   "Win32_System_LibraryLoader",
+  # System notifications listener for the small notch
+  "UI_Notifications",
+  "UI_Notifications_Management",
+  "Data_Xml_Dom",
+  "ApplicationModel",
+  # WhatsApp Desktop Call Window UI Automation
+  "Win32_UI_Accessibility",
+  # Smart notch window and monitor detection + Voice screen capture & Windows OCR
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_Storage_FileSystem",
+  "Graphics_Imaging",
+  "Media_Ocr",
 ] }
 # The clipboard for Flow dictation, kept out of the clipboard history. MIT/Apache-2.0.
 arboard = { version = "3.6", default-features = false }
+
+[target.'cfg(not(windows))'.dependencies]
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Secret Service (GNOME Keyring, KWallet) over D-Bus, encrypted in transit.

@@ -123,14 +123,14 @@ class LaunchFlowTest {
 
     @Test fun theProjectIsTappedNeverTypedAndNothingIsStoredOrLogged() {
         val sheet = src("ui/LaunchSheet.kt")
-        assertEquals("one text field: what Claude should do", 1, Regex("""OutlinedTextField\(""").findAll(sheet).count())
+        assertEquals("one text field: what Claude should do", 1, Regex("""CoucouTextField\(""").findAll(sheet).count())
         assertTrue(sheet.contains("for (p in projects) ProjectRow("))
         val model = src("app/AppModel.kt")
         val part = model.substringAfter("// ── Starting a Claude Code session on the computer").substringBefore("private fun chatLinkLost()")
         for (word in listOf("Log.", "kv.put", "prefs.edit", "recordDecision", "File(")) assertFalse("the words are not kept: $word", part.contains(word))
         assertTrue("only a project of the computer's list goes out", part.contains("LaunchFlow.request(launchProjects, projectId, prompt) ?: return"))
-        // Not dictation: no microphone and no speech recognition anywhere in the app.
-        val all = File("src/main").walkTopDown().filter { it.extension == "kt" || it.name == "AndroidManifest.xml" }.joinToString("\n") { it.readText() }
-        for (word in listOf("RECORD_AUDIO", "SpeechRecognizer", "RecognizerIntent")) assertFalse(word, all.contains(word))
+        // Launch sheet never embeds its own speech recognizer or audio capture.
+        val launchSrc = sheet + "\n" + src("core/LaunchFlow.kt")
+        for (word in listOf("RECORD_AUDIO", "SpeechRecognizer", "RecognizerIntent")) assertFalse(word, launchSrc.contains(word))
     }
 }

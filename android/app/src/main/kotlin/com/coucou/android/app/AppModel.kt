@@ -84,8 +84,439 @@ class AppModel(private val context: Context) : LinkListener {
         shareVersion++
     }
 
+    /** Marks CouDrop to open in-process after a share-sheet file handoff (no untrusted intent extras). */
+    var coudropOpenVersion by mutableStateOf(0); private set
+    private var pendingCoudropOpen = false
+
+    fun offerCoudropOpen() {
+        pendingCoudropOpen = true
+        coudropOpenVersion++
+    }
+
+    fun takeCoudropOpen(): Boolean {
+        if (!pendingCoudropOpen) return false
+        pendingCoudropOpen = false
+        return true
+    }
+
+    // ── Remote Voice Control & Multi-Provider AI State ─────────────────────────────────────────
+    var activeVoiceProvider by mutableStateOf(com.coucou.android.core.VoiceProviderId.LOCAL.id); internal set
+    var activeExecutionMode by mutableStateOf(com.coucou.android.core.VoiceExecutionMode.ACTION.id); internal set
+    var desktopFullPcEnabled by mutableStateOf(false); internal set
+    var desktopFullPcDuration by mutableStateOf("session"); internal set
+    var voiceProviders by mutableStateOf<List<com.coucou.android.core.VoiceProviderStatus>>(emptyList()); internal set
+    var voiceHistory by mutableStateOf<List<com.coucou.android.core.VoiceTaskItem>>(emptyList()); internal set
+    var currentVoiceTask by mutableStateOf<com.coucou.android.core.VoiceTaskItem?>(null); internal set
+    var voicePhase by mutableStateOf(com.coucou.android.core.VoicePhase.IDLE); internal set
+    var voiceRecordingState by mutableStateOf(com.coucou.android.core.VoiceRecordingState.IDLE); internal set
+    var voicePartialText by mutableStateOf(""); internal set
+    var voiceDraftTranscript by mutableStateOf(""); internal set
+    var voiceRecordingElapsedMs by mutableStateOf(0L); internal set
+    var voiceSegmentCount by mutableStateOf(0); internal set
+    var voiceHasAudioPreview by mutableStateOf(false); internal set
+    var voiceAudioPlaying by mutableStateOf(false); internal set
+    var voiceTranscribingWav by mutableStateOf(false); internal set
+    var voiceCaptureError by mutableStateOf<String?>(null); internal set
+    var voiceRms by mutableStateOf(0f); internal set
+    var voiceSpeaking by mutableStateOf(false); internal set
+    var voiceOffered by mutableStateOf(false); private set
+
+    private val transcriptAccumulator = com.coucou.android.voice.VoiceTranscriptAccumulator()
+    private var usingWavBackend = false
+    private var pendingAutoSubmitOnStop = false
+    private var accumulatedElapsedMs = 0L
+    private var segmentStartedAtMs = 0L
+    private var pendingTranscribeId: String? = null
+    private val elapsedTicker = object : Runnable {
+        override fun run() {
+            if (voiceRecordingState == com.coucou.android.core.VoiceRecordingState.RECORDING) {
+                voiceRecordingElapsedMs = accumulatedElapsedMs + (System.currentTimeMillis() - segmentStartedAtMs).coerceAtLeast(0L)
+                main.postDelayed(this, 250L)
+            }
+        }
+    }
+
+    private val wavRecorder by lazy {
+        com.coucou.android.voice.WavAudioRecorder(
+            context = context,
+            onRmsChanged = { rms -> voiceRms = rms },
+            onDurationChanged = { dur ->
+                if (usingWavBackend && voiceRecordingState == com.coucou.android.core.VoiceRecordingState.RECORDING) {
+                    voiceRecordingElapsedMs = dur
+                }
+            },
+            onError = { err ->
+                voiceRms = 0f
+                voiceCaptureError = err
+                if (voiceRecordingState == com.coucou.android.core.VoiceRecordingState.RECORDING) {
+                    voiceRecordingState = com.coucou.android.core.VoiceRecordingState.IDLE
+                    voicePhase = com.coucou.android.core.VoicePhase.IDLE
+                }
+            },
+        )
+    }
+
+    private val voiceRecognizer by lazy {
+        com.coucou.android.voice.MobileVoiceRecognizer(
+            context = context,
+            onPartial = { partial ->
+                main.post {
+                    if (voiceRecordingState != com.coucou.android.core.VoiceRecordingState.RECORDING) return@post
+                    transcriptAccumulator.onPartialResult(partial)
+                    voicePartialText = transcriptAccumulator.fullText
+                    voiceDraftTranscript = voicePartialText
+                    voiceSegmentCount = transcriptAccumulator.segmentCount
+                }
+            },
+            onSegmentFinal = { segText ->
+                main.post {
+                    val combined = transcriptAccumulator.onSegmentFinalized(segText)
+                    voicePartialText = combined
+                    voiceDraftTranscript = combined
+                    voiceSegmentCount = transcriptAccumulator.segmentCount
+                }
+            },
+            onFinished = {
+                main.post {
+                    if (voiceRecordingState == com.coucou.android.core.VoiceRecordingState.IDLE) return@post
+                    main.removeCallbacks(elapsedTicker)
+                    val finalized = transcriptAccumulator.commitPartialIfPresent()
+                    voicePartialText = ""
+                    voiceDraftTranscript = finalized
+                    voiceSegmentCount = transcriptAccumulator.segmentCount
+                    voiceRms = 0f
+                    val autoSubmit = pendingAutoSubmitOnStop && finalized.isNotBlank()
+                    pendingAutoSubmitOnStop = false
+                    if (autoSubmit) {
+                        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.IDLE
+                        submitVoiceCommand(finalized)
+                    } else if (finalized.isNotBlank()) {
+                        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.REVIEWING_TRANSCRIPT
+                        voicePhase = com.coucou.android.core.VoicePhase.IDLE
+                    } else {
+                        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.IDLE
+                        voicePhase = com.coucou.android.core.VoicePhase.IDLE
+                        if (voiceCaptureError == null) {
+                            voiceCaptureError = context.getString(R.string.voice_nothing_heard)
+                        }
+                    }
+                }
+            },
+            onRms = { rms -> main.post { voiceRms = rms } },
+            onError = { msg ->
+                main.post {
+                    main.removeCallbacks(elapsedTicker)
+                    pendingAutoSubmitOnStop = false
+                    voiceRms = 0f
+                    val partialKept = transcriptAccumulator.commitPartialIfPresent()
+                    if (partialKept.isNotBlank()) {
+                        voiceDraftTranscript = partialKept
+                        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.REVIEWING_TRANSCRIPT
+                        voicePhase = com.coucou.android.core.VoicePhase.IDLE
+                    } else {
+                        voiceCaptureError = msg
+                        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.IDLE
+                        voicePhase = com.coucou.android.core.VoicePhase.IDLE
+                    }
+                }
+            },
+        )
+    }
+
+    private val voiceSpeaker by lazy {
+        com.coucou.android.voice.RemoteVoiceSpeaker(context) { speaking ->
+            main.post {
+                voiceSpeaking = speaking
+                if (speaking && voicePhase == com.coucou.android.core.VoicePhase.COMPLETED) {
+                    voicePhase = com.coucou.android.core.VoicePhase.SPEAKING
+                } else if (!speaking && voicePhase == com.coucou.android.core.VoicePhase.SPEAKING) {
+                    voicePhase = com.coucou.android.core.VoicePhase.COMPLETED
+                }
+            }
+        }
+    }
+
+    fun voiceMicPermitted(): Boolean = voiceRecognizer.hasMicPermission()
+    fun voiceRecognizerAvailable(): Boolean = voiceRecognizer.isAvailable()
+
+    /** Switches desktop AI provider (`local` / `claude` / `codex`). */
+    fun setVoiceProvider(id: String) {
+        val normalized = com.coucou.android.core.VoiceProviderId.parse(id).id
+        activeVoiceProvider = normalized
+        link?.voiceSetProvider(normalized)
+    }
+
+    /** Switches desktop autonomy mode (`ask` / `action` / `autonomous`) and remembers locally. */
+    fun setVoiceExecutionMode(mode: com.coucou.android.core.VoiceExecutionMode) {
+        activeExecutionMode = mode.id
+        updateSettings(settings.copy(voiceExecutionMode = mode))
+        link?.voiceSetMode(mode.id)
+    }
+
+    fun setDesktopFullPcAccess(enabled: Boolean, durationMode: String = desktopFullPcDuration) {
+        if (!enabled) {
+            desktopFullPcEnabled = false
+        }
+        link?.voiceSetFullPcAccess(enabled, durationMode)
+    }
+
+    fun refreshVoiceProviders() {
+        link?.voiceProviders()
+        link?.voiceSync()
+    }
+
+    fun startVoiceCapture() {
+        voiceSpeaker.stop()
+        voiceRecognizer.cancel()
+        wavRecorder.discard()
+        transcriptAccumulator.reset()
+        main.removeCallbacks(elapsedTicker)
+        accumulatedElapsedMs = 0L
+        segmentStartedAtMs = System.currentTimeMillis()
+        voiceRecordingElapsedMs = 0L
+        voiceSegmentCount = 0
+        voiceHasAudioPreview = false
+        voiceAudioPlaying = false
+        voiceTranscribingWav = false
+        voiceCaptureError = null
+        voicePartialText = ""
+        voiceDraftTranscript = ""
+        voiceRms = 0.1f
+
+        val captureMode = settings.voiceCaptureMode
+        pendingAutoSubmitOnStop = captureMode != com.coucou.android.core.VoiceCaptureMode.MANUAL && settings.voiceAutoSubmit
+        usingWavBackend = settings.voiceAudioBackend == com.coucou.android.core.VoiceAudioBackend.PARAKEET_WAV ||
+            !voiceRecognizer.isAvailable()
+
+        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.RECORDING
+        voicePhase = com.coucou.android.core.VoicePhase.LISTENING
+
+        if (usingWavBackend) {
+            wavRecorder.startFresh()
+        } else {
+            main.postDelayed(elapsedTicker, 250L)
+            voiceRecognizer.start(captureMode, settings.voiceSilenceTimeoutMs)
+        }
+    }
+
+    fun pauseVoiceRecording() {
+        if (voiceRecordingState != com.coucou.android.core.VoiceRecordingState.RECORDING) return
+        main.removeCallbacks(elapsedTicker)
+        accumulatedElapsedMs = voiceRecordingElapsedMs
+        voiceRms = 0f
+        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.PAUSED
+        if (usingWavBackend) {
+            wavRecorder.pauseCapture()
+        } else {
+            voiceRecognizer.pause()
+            val committed = transcriptAccumulator.commitPartialIfPresent()
+            voicePartialText = committed
+            voiceDraftTranscript = committed
+            voiceSegmentCount = transcriptAccumulator.segmentCount
+        }
+    }
+
+    fun resumeVoiceRecording() {
+        if (voiceRecordingState != com.coucou.android.core.VoiceRecordingState.PAUSED) return
+        voiceCaptureError = null
+        segmentStartedAtMs = System.currentTimeMillis()
+        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.RECORDING
+        voicePhase = com.coucou.android.core.VoicePhase.LISTENING
+        if (usingWavBackend) {
+            wavRecorder.resumeCapture()
+        } else {
+            main.postDelayed(elapsedTicker, 250L)
+            voiceRecognizer.resume()
+        }
+    }
+
+    /** Stops recording cleanly. In Manual mode this ALWAYS moves to Review & Edit instead of auto-sending. */
+    fun stopVoiceCapture() {
+        if (!voiceRecordingState.isActiveCapture) return
+        main.removeCallbacks(elapsedTicker)
+        voiceRms = 0f
+        if (usingWavBackend) {
+            val wav = wavRecorder.finalizeWav()
+            voiceHasAudioPreview = wav != null
+            if (wav == null) {
+                voiceRecordingState = com.coucou.android.core.VoiceRecordingState.IDLE
+                voicePhase = com.coucou.android.core.VoicePhase.IDLE
+                voiceCaptureError = context.getString(R.string.voice_nothing_heard)
+                return
+            }
+            voiceRecordingState = com.coucou.android.core.VoiceRecordingState.REVIEWING_TRANSCRIPT
+            voicePhase = com.coucou.android.core.VoicePhase.IDLE
+            retranscribeVoiceWithParakeet()
+        } else {
+            voiceRecordingState = com.coucou.android.core.VoiceRecordingState.FINALIZING_TRANSCRIPT
+            voicePhase = com.coucou.android.core.VoicePhase.TRANSCRIBING
+            voiceRecognizer.stop()
+        }
+    }
+
+    fun discardVoiceCapture() {
+        main.removeCallbacks(elapsedTicker)
+        pendingAutoSubmitOnStop = false
+        voiceRecognizer.cancel()
+        wavRecorder.discard()
+        transcriptAccumulator.reset()
+        accumulatedElapsedMs = 0L
+        voiceRecordingElapsedMs = 0L
+        voiceSegmentCount = 0
+        voiceHasAudioPreview = false
+        voiceAudioPlaying = false
+        voiceTranscribingWav = false
+        voiceCaptureError = null
+        voicePartialText = ""
+        voiceDraftTranscript = ""
+        voiceRms = 0f
+        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.IDLE
+        if (voicePhase == com.coucou.android.core.VoicePhase.LISTENING ||
+            voicePhase == com.coucou.android.core.VoicePhase.TRANSCRIBING
+        ) {
+            voicePhase = com.coucou.android.core.VoicePhase.IDLE
+        }
+    }
+
+    fun updateVoiceDraft(edited: String) {
+        val clamped = edited.take(com.coucou.android.core.VoiceTranscriptFilter.MAX_CHARS)
+        voiceDraftTranscript = clamped
+        transcriptAccumulator.replaceWithUserEdit(clamped)
+    }
+
+    fun toggleVoiceAudioPreview() {
+        if (!wavRecorder.hasWavFile) return
+        if (voiceAudioPlaying) {
+            wavRecorder.stopPlayback()
+            voiceAudioPlaying = false
+        } else {
+            wavRecorder.playRecording { playing ->
+                main.post { voiceAudioPlaying = playing }
+            }
+        }
+    }
+
+    fun retranscribeVoiceWithParakeet() {
+        val chunks = wavRecorder.readBase64Chunks() ?: return
+        val tid = "tr-${com.coucou.android.core.LaunchFlow.newId(launchRandom)}"
+        pendingTranscribeId = tid
+        voiceTranscribingWav = true
+        voiceCaptureError = null
+        if (link?.voiceTranscribeChunks(tid, chunks) != true) {
+            voiceTranscribingWav = false
+            voiceCaptureError = context.getString(R.string.chat_off_offline_title)
+        }
+    }
+
+    fun sendVoiceDraft() {
+        val raw = voiceDraftTranscript.ifBlank { transcriptAccumulator.fullText }
+        submitVoiceCommand(raw)
+    }
+
+    fun stopVoiceSpeaking() {
+        voiceSpeaker.stop()
+        voiceSpeaking = false
+        if (voicePhase == com.coucou.android.core.VoicePhase.SPEAKING) {
+            voicePhase = com.coucou.android.core.VoicePhase.COMPLETED
+        }
+    }
+
+    fun submitVoiceCommand(rawText: String) {
+        val text = com.coucou.android.core.VoiceTranscriptFilter.cleanMultiline(rawText) ?: return
+        main.removeCallbacks(elapsedTicker)
+        pendingAutoSubmitOnStop = false
+        voiceRecognizer.cancel()
+        wavRecorder.discard()
+        transcriptAccumulator.reset()
+        voiceHasAudioPreview = false
+        voiceAudioPlaying = false
+        voiceRecordingElapsedMs = 0L
+        voiceRecordingState = com.coucou.android.core.VoiceRecordingState.IDLE
+        voiceSpeaker.stop()
+        voicePartialText = ""
+        voiceDraftTranscript = ""
+        voiceCaptureError = null
+        voiceRms = 0f
+        val id = com.coucou.android.core.LaunchFlow.newId(launchRandom)
+        val provider = activeVoiceProvider
+        val execMode = activeExecutionMode
+        val pending = com.coucou.android.core.VoiceTaskItem(
+            id = id,
+            command = text,
+            provider = provider,
+            mode = execMode,
+            phase = com.coucou.android.core.VoicePhase.THINKING,
+            atMs = System.currentTimeMillis(),
+        )
+        currentVoiceTask = pending
+        voicePhase = com.coucou.android.core.VoicePhase.THINKING
+        if (link?.voiceRun(id, text, provider, settings.speakVoiceReplies, execMode) != true) {
+            val failed = pending.copy(
+                phase = com.coucou.android.core.VoicePhase.FAILED,
+                errorText = context.getString(R.string.chat_off_offline_title),
+            )
+            currentVoiceTask = failed
+            voicePhase = com.coucou.android.core.VoicePhase.FAILED
+            recordVoiceHistory(failed)
+        }
+    }
+
+    fun pauseDesktopTask() {
+        val active = currentVoiceTask ?: return
+        link?.voicePause(active.id)
+    }
+
+    fun resumeDesktopTask() {
+        val active = currentVoiceTask ?: return
+        link?.voiceResume(active.id)
+    }
+
+    fun emergencyStopDesktop() {
+        discardVoiceCapture()
+        voiceSpeaker.stop()
+        val activeId = currentVoiceTask?.id ?: "emergency"
+        link?.voiceEmergencyStop(activeId)
+        val updatedCancelled = currentVoiceTask?.copy(
+            phase = com.coucou.android.core.VoicePhase.CANCELLED,
+            statusLine = context.getString(R.string.voice_cancelled),
+            atMs = System.currentTimeMillis(),
+        )
+        currentVoiceTask = updatedCancelled?.also {
+            sessions = com.coucou.android.core.HomeText.reconcileVoiceSession(sessions, it)
+            recordVoiceHistory(it)
+        }
+        voicePhase = com.coucou.android.core.VoicePhase.CANCELLED
+    }
+
+    fun cancelVoiceTurn() {
+        discardVoiceCapture()
+        voiceSpeaker.stop()
+        val active = currentVoiceTask
+        if (active != null && active.phase.isRunning) {
+            link?.voiceCancel(active.id)
+            val cancelled = active.copy(
+                phase = com.coucou.android.core.VoicePhase.CANCELLED,
+                atMs = System.currentTimeMillis(),
+            )
+            currentVoiceTask = cancelled
+            sessions = com.coucou.android.core.HomeText.reconcileVoiceSession(sessions, cancelled)
+            recordVoiceHistory(cancelled)
+        }
+        voicePhase = com.coucou.android.core.VoicePhase.CANCELLED
+    }
+
+    private fun recordVoiceHistory(item: com.coucou.android.core.VoiceTaskItem) {
+        voiceHistory = (listOf(item) + voiceHistory.filterNot { it.id == item.id }).take(40)
+    }
+
     /** Agent tasks finished today, for the Today widget. Kept on this phone only (see [TodayStore]). */
     private val todayCounter = com.coucou.android.core.TodayCounter(TodayStore(context))
+    val coudropManager = com.coucou.android.drop.CoudropManager(
+        context = context,
+        linkProvider = { link },
+        isLinkConnected = { link != null && linkState == LinkState.CONNECTED },
+    )
+    val fileReceiver get() = coudropManager.receiver
 
     var mode by mutableStateOf(Mode.NONE); private set
     var linkState by mutableStateOf(LinkState.DISCONNECTED); private set
@@ -250,6 +681,7 @@ class AppModel(private val context: Context) : LinkListener {
         com.coucou.android.core.MotionState.choice = settings.motion
         watchDnd()
         spoken.setEnabled(settings.spokenAlerts)
+        activeExecutionMode = settings.voiceExecutionMode.id
     }
 
     /** What the computer says Mochi wears ("auto" or an outfit); the last one it told, kept for when it is away. */
@@ -263,6 +695,16 @@ class AppModel(private val context: Context) : LinkListener {
     /** What Mochi wears today ("auto" resolved with the phone's calendar). */
     fun dress(today: java.time.LocalDate = java.time.LocalDate.now()): com.coucou.android.mochi.outfit.Outfit =
         com.coucou.android.mochi.outfit.Wardrobe.resolve(outfitSelection, today)
+
+    /** What Mochi wears today as an outfit ID or `skin:<id>` selection ("auto" resolved seasonally). */
+    fun dressSelection(today: java.time.LocalDate = java.time.LocalDate.now()): String =
+        com.coucou.android.mochi.outfit.Wardrobe.resolveSelection(outfitSelection, today)
+
+    /** Sends a wardrobe selection back to the connected computer when `prefs` is offered. */
+    fun syncOutfitToComputer(selection: String = outfitSelection): Boolean {
+        val target = if (selection == com.coucou.android.mochi.outfit.Wardrobe.FOLLOW) computerOutfit else selection
+        return link?.setOutfit(target) == true
+    }
 
     /** The phone's own list of decisions. Never sent anywhere. */
     private val decisionLog = DecisionLog(kv)
@@ -308,6 +750,12 @@ class AppModel(private val context: Context) : LinkListener {
     var recap by mutableStateOf<com.coucou.android.link.Recap?>(null); private set
     /** The read-only service cards the user allowed on the computer; empty: none. */
     var services by mutableStateOf<List<com.coucou.android.link.ServiceCard>>(emptyList()); private set
+    /** Live capability flag: true when the connected desktop offered `prefs`. */
+    var prefsOffered by mutableStateOf(false); private set
+    /** Live capability flag: true when the connected desktop offered `room`. */
+    var roomOffered by mutableStateOf(false); private set
+    /** Latest aggregate room snapshot sent by the computer (or demo). Null when unavailable. */
+    var roomSnapshot by mutableStateOf<com.coucou.android.link.RoomSnapshotMsg?>(null); private set
 
     /** What the Chat tab shows: not paired, not reachable, chat off on the computer, no model allowed, or ready. */
     val chatTabState: ChatTabState get() = ChatTab.state(
@@ -779,6 +1227,14 @@ class AppModel(private val context: Context) : LinkListener {
         usage = null
         recap = null
         services = emptyList()
+        prefsOffered = false
+        roomOffered = false
+        roomSnapshot = null
+        voiceOffered = false
+        voiceProviders = emptyList()
+        discardVoiceCapture()
+        voicePhase = com.coucou.android.core.VoicePhase.IDLE
+        voiceSpeaker.stop()
         fallback?.stop()
         fallback = null
         relayConnector = null
@@ -852,11 +1308,15 @@ class AppModel(private val context: Context) : LinkListener {
             if (state == LinkState.CONNECTED) {
                 health = health.recovered()
                 screenWasOff = power?.isInteractive == false // the screen is off right now: this link starts its life asleep
+                coudropManager.onLinkConnected()
             }
             if (state == LinkState.CONNECTED) finder.connected() // found it (or never lost it): stop looking
             // A card for a request we can no longer answer would only produce "no longer pending".
             if (state != LinkState.CONNECTED && mode == Mode.PAIRED) dropApprovals()
-            if (state != LinkState.CONNECTED) chatLinkLost()
+            if (state != LinkState.CONNECTED) {
+                chatLinkLost()
+                roomSnapshot = null
+            }
             refreshIsland()
         }
     }
@@ -871,9 +1331,13 @@ class AppModel(private val context: Context) : LinkListener {
             detailsOffered = Protocol.CAP_DETAILS in caps
             diffsOffered = Protocol.CAP_DIFFS in caps
             launchOffered = Protocol.CAP_LAUNCH in caps
+            prefsOffered = Protocol.CAP_PREFS in caps
+            roomOffered = Protocol.CAP_ROOM in caps
+            voiceOffered = Protocol.CAP_VOICE in caps
             if (!launchOffered) launchProjects = emptyList()
             if (Protocol.CAP_USAGE !in caps) usage = null
             if (Protocol.CAP_RECAP !in caps) recap = null
+            if (!roomOffered) roomSnapshot = null
             pushGlance() // the Usage Ring says to turn it on
             if (Protocol.CAP_SERVICES !in caps) services = emptyList()
         }
@@ -896,6 +1360,10 @@ class AppModel(private val context: Context) : LinkListener {
 
     override fun onPrefs(outfit: String) {
         main.post { applyComputerOutfit(outfit) }
+    }
+
+    override fun onRoom(snapshot: com.coucou.android.link.RoomSnapshotMsg?) {
+        main.post { roomSnapshot = snapshot }
     }
 
     fun applyComputerOutfit(outfit: String) {
@@ -925,9 +1393,14 @@ class AppModel(private val context: Context) : LinkListener {
 
     override fun onSessions(sessions: List<SessionInfo>) {
         main.post {
-            this.sessions = sessions
+            val reconciled = com.coucou.android.core.HomeText.reconcileVoiceSession(
+                sessions,
+                currentVoiceTask,
+                maxSkewMs = 12_000L,
+            )
+            this.sessions = reconciled
             val minute = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
-            for (s in sessions) {
+            for (s in reconciled) {
                 val prev = lastState.put(s.pillId, s.state)
                 // A task just finished (not one already finished when the link came back), on a real computer: the demo loops and never counts.
                 if (mode == Mode.PAIRED && prev != null && prev != BotState.FINISHED && s.state == BotState.FINISHED) todayCounter.increment()
@@ -1025,6 +1498,44 @@ class AppModel(private val context: Context) : LinkListener {
         }
     }
 
+    override fun onDropOffer(offer: com.coucou.android.link.ServerMsg.DropOffer) {
+        fileReceiver.onOffer(offer)
+    }
+
+    override fun onDropChunk(chunk: com.coucou.android.link.ServerMsg.DropChunk) {
+        fileReceiver.onChunk(chunk)
+    }
+
+    override fun onDropCancel(cancel: com.coucou.android.link.ServerMsg.DropCancel) {
+        coudropManager.onRemoteCancel(cancel.transferId, cancel.reason, cancel.origin)
+    }
+
+    override fun onDropPause(transferId: String, origin: String) {
+        coudropManager.onRemotePause(transferId, origin)
+    }
+
+    override fun onDropResume(transferId: String, origin: String, offset: Long) {
+        coudropManager.onRemoteResume(transferId, origin, offset)
+    }
+
+    override fun onDropAccept(accept: com.coucou.android.link.ServerMsg.DropAccept) {
+        coudropManager.onAccept(accept)
+    }
+
+    override fun onDropAccept(transferId: String) {
+        coudropManager.onAccept(com.coucou.android.link.ServerMsg.DropAccept(transferId))
+    }
+
+    override fun onDropReject(transferId: String, reason: String) {
+        coudropManager.onReject(transferId, reason)
+    }
+
+    override fun onDropProgress(transferId: String, bytes: Long, total: Long) {}
+
+    override fun onDropDone(transferId: String, sha256: String) {
+        coudropManager.onDone(transferId, sha256)
+    }
+
     override fun onApprovalResolved(fingerprint: String) {
         main.post {
             removeQuestion(fingerprint)
@@ -1064,6 +1575,87 @@ class AppModel(private val context: Context) : LinkListener {
         main.post {
             this.message = if (code == "auth") context.getString(R.string.msg_rejected)
             else "${context.getString(R.string.msg_link_error)}: $message"
+        }
+    }
+
+    override fun onVoiceProviders(
+        active: String,
+        providers: List<com.coucou.android.core.VoiceProviderStatus>,
+        executionMode: String,
+        fullPcEnabled: Boolean,
+        fullPcDuration: String,
+    ) {
+        main.post {
+            activeVoiceProvider = com.coucou.android.core.VoiceProviderId.parse(active).id
+            activeExecutionMode = com.coucou.android.core.VoiceExecutionMode.parse(executionMode).id
+            voiceProviders = providers
+            desktopFullPcEnabled = fullPcEnabled
+            desktopFullPcDuration = fullPcDuration
+        }
+    }
+
+    override fun onVoiceTranscriptResult(result: com.coucou.android.link.ServerMsg.VoiceTranscriptResult) {
+        main.post {
+            if (pendingTranscribeId != null && result.id != pendingTranscribeId) return@post
+            voiceTranscribingWav = false
+            if (result.ok && result.text.isNotBlank()) {
+                voiceDraftTranscript = result.text
+                transcriptAccumulator.replaceWithUserEdit(result.text)
+                voiceCaptureError = null
+                if (voiceRecordingState != com.coucou.android.core.VoiceRecordingState.REVIEWING_TRANSCRIPT) {
+                    voiceRecordingState = com.coucou.android.core.VoiceRecordingState.REVIEWING_TRANSCRIPT
+                }
+            } else {
+                voiceCaptureError = result.error ?: context.getString(R.string.voice_failed)
+            }
+        }
+    }
+
+    override fun onVoiceTaskUpdate(update: com.coucou.android.link.ServerMsg.VoiceTaskUpdate) {
+        main.post {
+            if (update.state == "idle" && update.id == "sync") return@post
+            val prev = currentVoiceTask?.takeIf { it.id == update.id }
+            val nextPhase = com.coucou.android.core.VoicePhase.fromDesktopState(update.state)
+            val combinedSteps = if (update.steps.isNotEmpty()) {
+                update.steps
+            } else {
+                val base = prev?.steps.orEmpty()
+                val s = update.stepText
+                if (s != null && s !in base) (base + s).takeLast(16) else base
+            }
+            val updated = (prev ?: com.coucou.android.core.VoiceTaskItem(
+                id = update.id,
+                command = voicePartialText.ifBlank { update.stepText.orEmpty() },
+                provider = update.provider,
+                mode = update.mode,
+                phase = nextPhase,
+                atMs = System.currentTimeMillis(),
+            )).copy(
+                provider = update.provider,
+                mode = update.mode,
+                phase = nextPhase,
+                statusLine = update.stepText ?: prev?.statusLine.orEmpty(),
+                steps = combinedSteps,
+                planSteps = if (update.planSteps.isNotEmpty()) update.planSteps else prev?.planSteps.orEmpty(),
+                filesModified = if (update.filesModified.isNotEmpty()) update.filesModified else prev?.filesModified.orEmpty(),
+                replyText = update.displayText ?: update.spokenText ?: prev?.replyText.orEmpty(),
+                generatedPrompt = update.generatedPrompt ?: prev?.generatedPrompt,
+                acted = update.acted || (prev?.acted == true),
+                errorText = update.errorReason,
+                atMs = if (nextPhase.isTerminal) System.currentTimeMillis() else (prev?.atMs ?: System.currentTimeMillis()),
+            )
+            currentVoiceTask = updated
+            if (!voiceRecordingState.isActiveCapture) {
+                voicePhase = nextPhase
+            }
+            if (nextPhase.isTerminal) {
+                sessions = com.coucou.android.core.HomeText.reconcileVoiceSession(sessions, updated)
+                recordVoiceHistory(updated)
+                if (settings.speakVoiceReplies && (nextPhase == com.coucou.android.core.VoicePhase.COMPLETED || nextPhase == com.coucou.android.core.VoicePhase.PARTIALLY_COMPLETED)) {
+                    val toSpeak = update.spokenText ?: update.displayText
+                    if (!toSpeak.isNullOrBlank()) voiceSpeaker.speak(toSpeak)
+                }
+            }
         }
     }
 

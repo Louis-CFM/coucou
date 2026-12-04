@@ -1,0 +1,7 @@
+{
+  "identifier": "linux-desktop",
+  "description": "Permissions for Linux-only autostart plugin",
+  "windows": ["island", "settings"],
+  "platforms": ["linux"],
+  "permissions": ["autostart:default"]
+}

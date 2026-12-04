@@ -1,0 +1,57 @@
+{
+  "base": "Qwen/Qwen3-8B",
+  "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "templateSha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+  "maxSeqLen": 2048,
+  "splits": {
+    "train": {
+      "trajectories": 460,
+      "families": 460,
+      "assistantTargets": 1698,
+      "tokens": 2565518,
+      "supervisedTokens": 41589,
+      "maxSequence": 1966,
+      "sha256": "71390f2c2aab973b72bc430235a89ea5db1795cff275cc25fa20abddbc9ea59d"
+    },
+    "validation": {
+      "trajectories": 60,
+      "families": 60,
+      "assistantTargets": 196,
+      "tokens": 286165,
+      "supervisedTokens": 4247,
+      "maxSequence": 1941,
+      "sha256": "6ec1dfb4168c50338ecaecc2d68ee5b2eb9a54b14ed24eaf5c686f1611a441a8"
+    },
+    "test": {
+      "trajectories": 60,
+      "families": 60,
+      "assistantTargets": 206,
+      "tokens": 299996,
+      "supervisedTokens": 4744,
+      "maxSequence": 1948,
+      "sha256": "247228fe755fb490b0636d975e515830fd275704d1ca2f6a1e53706ad9bf7355"
+    }
+  },
+  "trainCategories": {
+    "desktop_control": 72,
+    "filesystem_explorer": 58,
+    "browser_web": 52,
+    "coding_terminal": 72,
+    "context_followup": 48,
+    "messaging_safety": 40,
+    "tool_repair_recovery": 48,
+    "cross_app_long_horizon": 38,
+    "verification_ask_bilingual": 32
+  },
+  "outcomes": {
+    "completed": 555,
+    "blocked": 15,
+    "uncertain": 10
+  },
+  "dpoPreferences": {
+    "count": 165,
+    "sha256": "69939ab1644fd27f9a352e15f2e002fbd327d85ce000ffb625f5edec1e90878b"
+  },
+  "privacy": "Authored synthetic identities, files, desktop/browser fixtures. Zero host paths or private data.",
+  "registrySha256": "060423ee964ec88e3ffd4557a3a9bcda3d4f80b28d6ff3549d44f6b420525ded"
+}

@@ -15,11 +15,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.coucou.android.R
 import com.coucou.android.app.AppModel
@@ -79,12 +75,12 @@ fun PairingScreen(model: AppModel, onScan: () -> Unit, onAbout: () -> Unit) {
             PillButton(stringResource(R.string.pair_paste_short), { pasteOpen = true }, Modifier.weight(1f))
             PillButton(stringResource(R.string.demo_try), { model.startDemo() }, Modifier.weight(1f))
         }
-        Spacer(Modifier.size(32.dp))
+        Spacer(Modifier.size(28.dp))
         Text(stringResource(R.string.pairing_credit), style = TypeScale.SECONDARY.style(t.textFaint.c()).copy(textAlign = TextAlign.Center))
         Text(
             stringResource(R.string.pairing_about),
             Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clickable(role = Role.Button, onClick = onAbout).padding(horizontal = 16.dp, vertical = 14.dp),
-            style = TypeScale.SECONDARY.style(t.textDim.c()).copy(textDecoration = TextDecoration.Underline),
+            style = TypeScale.SECONDARY.style(t.accent.c()),
         )
     }
     if (pasteOpen) PasteSheet(model, onDismiss = { pasteOpen = false })
@@ -96,24 +92,24 @@ private fun PasteSheet(model: AppModel, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var bad by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    val white = Color(tokens().heroText)
-    val dim = Color(tokens().heroTextDim)
+    val t = tokens()
+    val white = Color(t.heroText)
+    val dim = Color(t.heroTextDim)
     fun pairWith(link: String) {
         if (PairingPayload.parse(link) != null) { model.pair(link); onDismiss() } else bad = true
     }
     BottomSheetHost(onDismiss) {
         Text(stringResource(R.string.paste_title), style = TypeScale.TITLE.style(white))
         Text(stringResource(R.string.paste_hint), Modifier.padding(top = 4.dp, bottom = 12.dp), style = TypeScale.SECONDARY.style(dim))
-        OutlinedTextField(
-            text, { text = it; bad = false }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
-            placeholder = { Text("coucou://pair?…", color = Color(Tokens.DARK.textFaint)) },
+        CoucouTextField(
+            value = text,
+            onValueChange = { text = it; bad = false },
+            placeholder = "coucou://pair?…",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = white, unfocusedTextColor = white, cursorColor = white,
-                focusedBorderColor = white, unfocusedBorderColor = Color(tokens().heroText).copy(alpha = 0.25f),
-            ),
+            clearable = true,
+            onDark = true,
         )
-        if (bad) Text(stringResource(R.string.msg_bad_link), Modifier.padding(top = 8.dp), style = TypeScale.SECONDARY.style(Color(Tokens.DARK.danger)))
+        if (bad) Text(stringResource(R.string.msg_bad_link), Modifier.padding(top = 8.dp), style = TypeScale.SECONDARY.style(t.danger.c()))
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(
                 stringResource(R.string.pair_clipboard),

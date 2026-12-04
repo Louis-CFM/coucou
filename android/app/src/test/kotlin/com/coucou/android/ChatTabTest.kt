@@ -55,18 +55,18 @@ class ChatTabTest {
 }
 
 class BarFitTest {
-    private val labels = listOf("Home", "Chat", "Settings")
+    private val labels = listOf("Home", "Activity", "CouDrop", "Settings")
 
-    @Test fun threeLabelsFitOnTheAverageAndOnTheNarrowestPhoneAtLargeFonts() {
+    @Test fun fourLabelsFitOnTheAverageAndOnTheNarrowestPhoneAtLargeFonts() {
         for (width in listOf(360, 392, 411, 432)) for (scale in listOf(1.0, 1.15, 1.3)) {
             assertTrue("width $width dp, font scale $scale", BarFit.fits(width, labels, scale))
         }
     }
 
     @Test fun theLongestLabelIsTheOneThatDecidesAndStillFitsAt360DpAtOnePointThree() {
-        val w = BarFit.itemWidthDp(360, 3)
+        val w = BarFit.itemWidthDp(360, 4)
         assertTrue(BarFit.labelWidthDp("Settings", 1.3) <= w)
-        assertTrue("room to spare at 1.3x", w - BarFit.labelWidthDp("Settings", 1.3) > 10)
+        assertTrue("room to spare at 1.3x", w - BarFit.labelWidthDp("Settings", 1.3) > 5)
     }
 
     @Test fun theCheckCanFailSoItMeansSomething() {
@@ -90,7 +90,7 @@ class ChatTabSourceTest {
         assertTrue(bar.contains("maxLines = 1, softWrap = false"))
         assertTrue(bar.contains("height(IntrinsicSize.Min).heightIn(min = 64.dp)"))
         assertTrue(bar.contains("BarFit.ITEM_SIDE_PADDING_DP"))
-        assertTrue(Regex("""BAR_SIDE_MARGIN_DP\s*=\s*24""").containsMatchIn(src("core/ChatTab.kt")) && bar.contains("padding(horizontal = 24.dp)"))
+        assertTrue(bar.contains("BarFit.BAR_SIDE_MARGIN_DP"))
     }
 
     @Test fun theChatScreenShowsAnEmptyStateWhenThereIsNothingToChatWithOrRead() {

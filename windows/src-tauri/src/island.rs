@@ -38,8 +38,9 @@ fn is_near(x: f64, y: f64, size: (f64, f64)) -> bool {
 }
 
 /// Margin around the island that still counts as "on the island", in logical px.
-/// Wider than the macOS 6 pt because a click must never be swallowed.
-const HIT_MARGIN: f64 = 14.0;
+/// Tight 4 px cushion preserves border click fidelity without intercepting browser
+/// tabs, close buttons, or toolbar controls underneath the notch.
+const HIT_MARGIN: f64 = 4.0;
 
 #[derive(Serialize, Clone)]
 pub struct CursorPayload {
@@ -72,6 +73,9 @@ pub struct PollGate {
     active: Mutex<bool>,
     cv: Condvar,
     pub collapsed: AtomicBool,
+    /// True when the collapsed window displays a real visible indicator/pill (Smart/Minimal/Closed),
+    /// false when it is only an invisible hidden-mode wake strip (`STRIP_W x STRIP_H`).
+    pub collapsed_interactive: AtomicBool,
     /// The window's logical size while collapsed: the closed island the page
     /// draws, or the wake strip.
     pub collapsed_size: Mutex<(f64, f64)>,
@@ -86,9 +90,10 @@ impl PollGate {
             active: Mutex::new(false),
             cv: Condvar::new(),
             collapsed: AtomicBool::new(true),
+            collapsed_interactive: AtomicBool::new(false),
             collapsed_size: Mutex::new((STRIP_W, STRIP_H)),
             rect: Mutex::new(IslandRect::default()),
-            ignoring: AtomicBool::new(false),
+            ignoring: AtomicBool::new(true),
         }
     }
 
@@ -362,9 +367,29 @@ mod zoom_tests {
     #[test]
     fn a_closed_island_stays_inside_the_panel() {
         assert_eq!(clamp_collapsed((160.0, 26.0)), (160.0, 26.0));
+        assert_eq!(clamp_collapsed((52.0, 9.0)), (52.0, 9.0));
         assert_eq!(clamp_collapsed((5000.0, 900.0)), (PANEL_W, PANEL_H));
-        assert_eq!(clamp_collapsed((0.0, -3.0)), (1.0, 1.0));
+        assert_eq!(clamp_collapsed((STRIP_W, STRIP_H)), (STRIP_W, STRIP_H));
+        assert!(is_wake_strip_size(STRIP_W, STRIP_H));
+        assert!(!is_wake_strip_size(52.0, 9.0));
+        assert_eq!(
+            clamp_collapsed((0.0, -3.0)),
+            (MIN_VISIBLE_COLLAPSED_W, MIN_VISIBLE_COLLAPSED_H)
+        );
         assert_eq!(clamp_collapsed((f64::NAN, 26.0)), (PANEL_W, 26.0));
+    }
+
+    #[test]
+    fn island_hit_test_is_tight_under_tabs_and_bridges_top_edge() {
+        // Floating compact Dynamic Island at y=10..47, centered x=209..511
+        let r = IslandRect { x: 209.0, y: 10.0, w: 302.0, h: 37.0 };
+        assert!(point_in_island_hit(360.0, 25.0, r));
+        // Cursor resting at top edge y=2 above the floating pill stays inside
+        assert!(point_in_island_hit(360.0, 2.0, r));
+        // Tab / toolbar area 10px below bottom edge must NOT be intercepted
+        assert!(!point_in_island_hit(360.0, 57.0, r));
+        // Side tab area outside HIT_MARGIN must NOT be intercepted
+        assert!(!point_in_island_hit(195.0, 25.0, r));
     }
 
     #[test]
@@ -484,11 +509,42 @@ pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>
     }
 }
 
+/// Minimum logical size for any visible collapsed shell (prevents Smart/Minimal 1px sliver collapse
+/// while allowing the ultra-compact 52x9 top-edge Smart Mode indicator).
+pub const MIN_VISIBLE_COLLAPSED_W: f64 = 44.0;
+pub const MIN_VISIBLE_COLLAPSED_H: f64 = 8.0;
+
+pub fn is_wake_strip_size(w: f64, h: f64) -> bool {
+    (w - STRIP_W).abs() < 0.01 && (h - STRIP_H).abs() < 0.01
+}
+
+/// Precision hit-test for the active (720x320) island rect in window-logical coords.
+/// Preserves the 0..r.y top-edge bridge directly above a floating pill so resting on
+/// the screen edge never flickers, while clamping sides and bottom to HIT_MARGIN (4px).
+pub fn point_in_island_hit(x: f64, y: f64, r: IslandRect) -> bool {
+    if r.w <= 0.0 || r.h <= 0.0 || !x.is_finite() || !y.is_finite() {
+        return false;
+    }
+    let in_x = x >= r.x - HIT_MARGIN && x <= r.x + r.w + HIT_MARGIN;
+    if !in_x {
+        return false;
+    }
+    let top = if r.y <= 16.0 { 0.0 } else { r.y - HIT_MARGIN };
+    y >= top && y <= r.y + r.h + HIT_MARGIN
+}
+
 /// A closed island never grows past the panel, and never shrinks below one
-/// pixel (a zero-sized window can't be placed).
+/// pixel (and any visible collapsed shell stays tall/wide enough to remain interactive).
 pub fn clamp_collapsed((w, h): (f64, f64)) -> (f64, f64) {
-    let ok = |v: f64, max: f64| if v.is_finite() { v.clamp(1.0, max) } else { max };
-    (ok(w, PANEL_W), ok(h, PANEL_H))
+    let ok = |v: f64, min: f64, max: f64| if v.is_finite() { v.clamp(min, max) } else { max };
+    if is_wake_strip_size(w, h) {
+        (ok(w, 1.0, PANEL_W), ok(h, 1.0, PANEL_H))
+    } else {
+        (
+            ok(w, MIN_VISIBLE_COLLAPSED_W, PANEL_W),
+            ok(h, MIN_VISIBLE_COLLAPSED_H, PANEL_H),
+        )
+    }
 }
 
 /// Position, size and scale of the monitor the island lives on. Any change here
@@ -517,11 +573,18 @@ pub fn spawn_cursor_poll(app: AppHandle, gate: Arc<PollGate>) {
         // find no cursor costs CPU for nothing.
         let (period, screen_every) = if platform::CURSOR_POLL { (16, 30) } else { (500, 1) };
         loop {
-            // Parked. Folded on Windows, a glance at the cursor four times a
-            // second: on the closed island, it is told to wake up, whether or
-            // not the webview delivers the pointer to such a small window.
+            // Parked. Folded on Windows: poll lightly at 35ms when showing an interactive
+            // ultra-compact notch/pill so hover wakes responsively (<35ms), or 200ms when hidden.
             loop {
-                if gate.wait_active_for(Duration::from_millis(250)) {
+                let is_interactive = platform::CURSOR_POLL
+                    && gate.collapsed.load(Ordering::Relaxed)
+                    && gate.collapsed_interactive.load(Ordering::Relaxed);
+                let timeout = if is_interactive {
+                    Duration::from_millis(35)
+                } else {
+                    Duration::from_millis(200)
+                };
+                if gate.wait_active_for(timeout) {
                     break;
                 }
                 if platform::CURSOR_POLL && gate.collapsed.load(Ordering::Relaxed) {
@@ -558,37 +621,31 @@ pub fn spawn_cursor_poll(app: AppHandle, gate: Arc<PollGate>) {
                 let Some(win) = window(&app) else { continue };
                 let Ok(origin) = win.outer_position() else { continue };
                 let scale = win.scale_factor().unwrap_or(1.0);
-                let Some((cx, cy)) = cursor_physical() else { continue };
+                let Some((cx, cy)) = cursor_physical() else {
+                    // Fail safe to click-through when cursor coordinates are unavailable
+                    // (lock screen, UAC desktop, or secure input transition).
+                    if !gate.ignoring.load(Ordering::Relaxed) {
+                        gate.ignoring.store(true, Ordering::Relaxed);
+                        platform::set_click_through(&win, true);
+                    }
+                    continue;
+                };
                 let x = (cx - origin.x as f64) / scale;
                 let y = (cy - origin.y as f64) / scale;
                 let size = match win.inner_size() {
                     Ok(s) => (s.width as f64 / scale, s.height as f64 / scale),
                     Err(_) => (PANEL_W, PANEL_H),
                 };
-                if (x - last.0).abs() < 1.0 && (y - last.1).abs() < 1.0 {
-                    continue;
-                }
-                last = (x, y);
 
-                // Click-through: the window only takes the mouse over the island
-                // shape. A small entry margin means the flag is already off by the
-                // time a moving cursor reaches a button.
+                // Click-through MUST be evaluated even if the cursor has not moved,
+                // because `gate.rect` or collapse state can shrink underneath a
+                // stationary cursor. Only throttle cursor-move notifications below.
                 let r = *gate.rect.lock().unwrap();
-                let on_island = r.w > 0.0
-                    && x >= r.x - HIT_MARGIN
-                    && x <= r.x + r.w + HIT_MARGIN
-                    && y >= r.y - HIT_MARGIN
-                    && y <= r.y + r.h + HIT_MARGIN;
+                let on_island = point_in_island_hit(x, y, r);
 
-                // A file being dragged has to be able to find us. WS_EX_TRANSPARENT
-                // — what click-through is on Windows — hides the window from
-                // WindowFromPoint, so OLE finds no drop target and shows the "no
-                // drop" cursor. macOS has no such problem: AppKit delivers drags to
-                // registered destinations whatever ignoresMouseEvents says. So while
-                // a button is held anywhere over the panel, the whole panel takes
-                // the mouse, which also makes the drop zone as forgiving as the Mac's.
-                // A press may be the start of a drag: make sure the drop target is
-                // ours before the file arrives.
+                // Keep file-drop friendly in a generous halo immediately around the
+                // visible island without ever making empty 720x320 transparent space
+                // intercept normal drags (Chrome tabs, text selection, window drags).
                 let down = left_button_down();
                 if down && !was_down {
                     let handle = app.clone();
@@ -596,18 +653,15 @@ pub fn spawn_cursor_poll(app: AppHandle, gate: Arc<PollGate>) {
                 }
                 was_down = down;
 
-                let dragging = down
-                    && x >= 0.0
-                    && x <= size.0
-                    && y >= 0.0
-                    && y <= size.1;
+                let drop_hit = down
+                    && r.w > 0.0
+                    && x >= r.x - 32.0
+                    && x <= r.x + r.w + 32.0
+                    && y >= (r.y - 32.0).max(0.0)
+                    && y <= r.y + r.h + 48.0;
 
-                let accept = on_island || dragging;
+                let accept = on_island || drop_hit;
                 if gate.ignoring.load(Ordering::Relaxed) == accept {
-                    // Under the gate's lock, and only while it is open: a tick
-                    // still running as the island folds must not make the
-                    // closed island click-through after set_collapsed made it
-                    // take the mouse — nothing would ever wake it again.
                     let active = gate.active.lock().unwrap();
                     if !*active {
                         break;
@@ -616,8 +670,13 @@ pub fn spawn_cursor_poll(app: AppHandle, gate: Arc<PollGate>) {
                     platform::set_click_through(&win, !accept);
                 }
 
-                // Far from the island: the page hears it once, then nothing.
-                let near = dragging || is_near(x, y, size);
+                // Far from the island or stationary: skip redundant cursor IPC events.
+                let moved = (x - last.0).abs() >= 1.0 || (y - last.1).abs() >= 1.0;
+                if !moved {
+                    continue;
+                }
+                last = (x, y);
+                let near = drop_hit || is_near(x, y, size);
                 if !near && far {
                     continue;
                 }
@@ -628,29 +687,79 @@ pub fn spawn_cursor_poll(app: AppHandle, gate: Arc<PollGate>) {
     });
 }
 
-/// The cursor is on the folded window: it takes the mouse, and the page hears
-/// `closed-hover` (it opens the compact island).
+/// The cursor is on the folded window: visible collapsed tabs take the mouse
+/// only while hovered (and release immediately when cursor leaves), while thin
+/// invisible wake strips remain click-through and emit `closed-hover` to unfold.
 fn wake_if_hovered(app: &AppHandle, gate: &PollGate) {
     let Some(win) = window(app) else { return };
-    let (Ok(origin), Ok(size), Some((cx, cy))) = (win.outer_position(), win.inner_size(), cursor_physical()) else { return };
+    let (Ok(origin), Ok(size)) = (win.outer_position(), win.inner_size()) else { return };
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let lw = size.width as f64 / scale;
+    let lh = size.height as f64 / scale;
+    let visible_pill = gate.collapsed_interactive.load(Ordering::Relaxed)
+        && !is_wake_strip_size(lw, lh);
+    let Some((cx, cy)) = cursor_physical() else {
+        if !gate.ignoring.load(Ordering::Relaxed) {
+            gate.ignoring.store(true, Ordering::Relaxed);
+            platform::set_click_through(&win, true);
+        }
+        return;
+    };
     let x = cx - origin.x as f64;
     let y = cy - origin.y as f64;
-    if x >= 0.0 && y >= 0.0 && x <= size.width as f64 && y <= size.height as f64 + 2.0 {
-        gate.ignoring.store(false, Ordering::Relaxed);
-        platform::set_click_through(&win, false);
-        let _ = win.emit("closed-hover", ());
+    let pad = 2.0 * scale;
+    let inside = x >= -pad && y >= 0.0 && x <= size.width as f64 + pad && y <= size.height as f64 + pad;
+    let accept = inside && visible_pill;
+    if gate.ignoring.load(Ordering::Relaxed) == accept {
+        gate.ignoring.store(!accept, Ordering::Relaxed);
+        platform::set_click_through(&win, !accept);
+    }
+    if inside {
+        let panel_x = (PANEL_W - lw) / 2.0 + (x / scale);
+        let panel_y = y / scale;
+        let _ = win.emit("closed-hover", CursorPayload { x: panel_x, y: panel_y });
     }
 }
 
 /// Re-applies click-through after the window or the island changed shape.
 ///
-/// With the cursor poll (Windows) the window takes the mouse again and the next
-/// tick decides from the cursor. Without it (Linux) the input region is set to
-/// the island itself, or to the whole wake strip while collapsed.
+/// With the cursor poll (Windows) we evaluate hit-testing immediately against
+/// the current cursor (defaulting to click-through if outside, empty, or
+/// collapsed to an invisible wake strip). Without it (Linux) the input region
+/// is set to the island itself, or to the whole wake strip while collapsed.
 pub fn refresh_click_through(app: &AppHandle, gate: &PollGate) {
     if platform::CURSOR_POLL {
-        set_ignore_cursor(app, false);
-        gate.forget_ignore_state();
+        let Some(win) = window(app) else { return };
+        let accept = (|| {
+            if gate.collapsed.load(Ordering::Relaxed) {
+                let size = win.inner_size().ok()?;
+                let scale = win.scale_factor().unwrap_or(1.0);
+                let lw = size.width as f64 / scale;
+                let lh = size.height as f64 / scale;
+                if !gate.collapsed_interactive.load(Ordering::Relaxed) || is_wake_strip_size(lw, lh) {
+                    return Some(false);
+                }
+                let origin = win.outer_position().ok()?;
+                let (cx, cy) = cursor_physical()?;
+                let x = cx - origin.x as f64;
+                let y = cy - origin.y as f64;
+                let pad = 2.0 * scale;
+                return Some(x >= -pad && y >= 0.0 && x <= size.width as f64 + pad && y <= size.height as f64 + pad);
+            }
+            let r = *gate.rect.lock().unwrap();
+            if r.w <= 0.0 {
+                return Some(false);
+            }
+            let origin = win.outer_position().ok()?;
+            let scale = win.scale_factor().unwrap_or(1.0);
+            let (cx, cy) = cursor_physical()?;
+            let x = (cx - origin.x as f64) / scale;
+            let y = (cy - origin.y as f64) / scale;
+            Some(point_in_island_hit(x, y, r))
+        })()
+        .unwrap_or(false);
+        gate.ignoring.store(!accept, Ordering::Relaxed);
+        platform::set_click_through(&win, !accept);
         return;
     }
     let Some(win) = window(app) else { return };
@@ -667,17 +776,11 @@ pub fn refresh_click_through(app: &AppHandle, gate: &PollGate) {
             Some((0.0, 0.0, 0.0, 0.0))
         } else {
             let x0 = (r.x - HIT_MARGIN).max(0.0);
-            let y0 = (r.y - HIT_MARGIN).max(0.0);
+            let y0 = if r.y <= 16.0 { 0.0 } else { (r.y - HIT_MARGIN).max(0.0) };
             let x1 = r.x + r.w + HIT_MARGIN;
             let y1 = r.y + r.h + HIT_MARGIN;
             Some((x0, y0, x1 - x0, y1 - y0))
         }
     };
     platform::set_input_region(&win, region);
-}
-
-pub fn set_ignore_cursor(app: &AppHandle, ignore: bool) {
-    if let Some(win) = window(app) {
-        platform::set_click_through(&win, ignore);
-    }
 }

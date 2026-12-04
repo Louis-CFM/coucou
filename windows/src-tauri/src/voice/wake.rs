@@ -24,26 +24,35 @@ pub fn normalize(text: &str) -> String {
 
 /// How Parakeet may write "OK".
 fn is_ok(word: &str) -> bool {
-    matches!(word, "ok" | "okay" | "oke" | "okey" | "hey")
+    matches!(word, "ok" | "okay" | "oke" | "okey" | "okie" | "hey")
 }
 
 /// How Parakeet may write "coucou", in one word. Said with a Brazilian
 /// Portuguese accent it comes out as "cocku" (#813), with a Spanish accent as
-/// "coco" (the Mac's spotter takes "coco" too); the others are the close spellings
-/// of those accents. Not "cool": "okay, cool" is too common to wake on, nor
-/// "gogo": "okay, go go" is something people say.
+/// "coco" (the Mac's spotter takes "coco" too), and in English often as
+/// "cuckoo", "cocoa", or "koko"; the others are the close spellings of those
+/// accents. Not "cool": "okay, cool" is too common to wake on, nor "gogo":
+/// "okay, go go" is something people say.
 fn is_coucou(word: &str) -> bool {
     matches!(
         word,
         "coucou"
             | "coucous"
             | "cuckoo"
+            | "cucko"
+            | "kuckoo"
+            | "cukoo"
+            | "kukoo"
+            | "kookoo"
             | "cucu"
             | "kuku"
             | "koukou"
             | "cookoo"
             | "coocoo"
+            | "coocou"
             | "cocou"
+            | "couco"
+            | "cucoo"
             | "kukuu"
             | "couscous"
             | "cocku"
@@ -53,6 +62,8 @@ fn is_coucou(word: &str) -> bool {
             | "coku"
             | "kuko"
             | "coco"
+            | "cocoa"
+            | "koko"
     )
 }
 
@@ -60,42 +71,96 @@ fn is_coucou(word: &str) -> bool {
 fn is_coucou_pair(a: &str, b: &str) -> bool {
     matches!(
         (a, b),
-        ("cou", "cou") | ("coo", "coo") | ("ku", "ku") | ("cu", "cu") | ("koo", "koo") | ("cuck", "oo") | ("co", "co")
+        ("cou", "cou")
+            | ("coo", "coo")
+            | ("ku", "ku")
+            | ("cu", "cu")
+            | ("koo", "koo")
+            | ("cuck", "oo")
+            | ("cuk", "oo")
+            | ("co", "co")
+            | ("ko", "ko")
+            | ("co", "coa")
+            | ("cou", "cu")
+            | ("cu", "cou")
+            | ("coo", "cu")
     )
+}
+
+fn token_spans(text: &str) -> Vec<(String, usize, usize)> {
+    let mut out = Vec::new();
+    let mut start: Option<usize> = None;
+    for (idx, ch) in text.char_indices() {
+        if ch.is_alphanumeric() {
+            if start.is_none() {
+                start = Some(idx);
+            }
+        } else if let Some(s) = start.take() {
+            let norm = normalize(&text[s..idx]);
+            if !norm.is_empty() {
+                out.push((norm, s, idx));
+            }
+        }
+    }
+    if let Some(s) = start {
+        let norm = normalize(&text[s..]);
+        if !norm.is_empty() {
+            out.push((norm, s, text.len()));
+        }
+    }
+    out
+}
+
+fn rest_after(text: &str, mut end_byte: usize, tokens: &[(String, usize, usize)], next_idx: usize) -> String {
+    // Skip an attached possessive `'s` after a matched wake word ("OK cuckoo's ...").
+    if let Some((tok, s, e)) = tokens.get(next_idx) {
+        if tok == "s" && matches!(text[end_byte..*s].trim(), "'" | "’") {
+            end_byte = *e;
+        }
+    }
+    text[end_byte..]
+        .trim_start_matches([',', '.', '!', '?', ':', ';', '-', ' '])
+        .trim()
+        .to_string()
+}
+
+/// True when `text` begins with or contains an "ok"/"okay"/"hey" cue.
+pub fn has_ok_prefix(text: &str) -> bool {
+    let tokens = token_spans(text);
+    tokens.iter().enumerate().any(|(i, (w, _, _))| {
+        is_ok(w) || (w == "o" && tokens.get(i + 1).is_some_and(|(n, _, _)| n == "k"))
+    })
 }
 
 /// When `text` holds the wake phrase, what was said after it (maybe nothing).
 /// The words keep their case and punctuation, as Parakeet wrote them.
 pub fn after_wake(text: &str) -> Option<String> {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let norm: Vec<String> = words.iter().map(|w| normalize(w)).collect();
-    // "o.k." and "o k" become two tokens: glue them.
+    let tokens = token_spans(text);
     let mut i = 0;
-    while i < norm.len() {
-        let mut ok_end = None;
-        if is_ok(&norm[i]) {
-            ok_end = Some(i + 1);
-        } else if norm[i] == "o k" || (norm[i] == "o" && norm.get(i + 1).map(String::as_str) == Some("k")) {
-            ok_end = Some(if norm[i] == "o" { i + 2 } else { i + 1 });
+    while i < tokens.len() {
+        let word = tokens[i].0.as_str();
+        let mut ok_next = None;
+        if is_ok(word) {
+            ok_next = Some(i + 1);
+        } else if word == "o" && tokens.get(i + 1).is_some_and(|(n, _, _)| n == "k") {
+            ok_next = Some(i + 2);
         }
-        if let Some(j) = ok_end {
-            // A word made of two ("ok coucou" written as one token is rare but happens).
-            if let Some(w) = norm.get(j) {
-                let parts: Vec<&str> = w.split(' ').collect();
-                if parts.len() == 1 && is_coucou(parts[0]) {
-                    return Some(words[j + 1..].join(" ").trim_start_matches([',', '.', '!', ' ']).trim().to_string());
+        if let Some(j) = ok_next {
+            if let Some((w, _, end_w)) = tokens.get(j) {
+                if is_coucou(w) {
+                    return Some(rest_after(text, *end_w, &tokens, j + 1));
                 }
-                if let Some(next) = norm.get(j + 1) {
+                if let Some((next, _, end_next)) = tokens.get(j + 1) {
                     if is_coucou_pair(w, next) {
-                        return Some(words[j + 2..].join(" ").trim_start_matches([',', '.', '!', ' ']).trim().to_string());
+                        return Some(rest_after(text, *end_next, &tokens, j + 2));
                     }
                 }
             }
         }
         // "okcoucou" in one piece.
-        if let Some(rest) = norm[i].strip_prefix("okay").or_else(|| norm[i].strip_prefix("ok")) {
-            if is_coucou(rest.trim()) {
-                return Some(words[i + 1..].join(" ").trim().to_string());
+        if let Some(rest) = word.strip_prefix("okay").or_else(|| word.strip_prefix("ok")) {
+            if is_coucou(rest) {
+                return Some(rest_after(text, tokens[i].2, &tokens, i + 1));
             }
         }
         i += 1;
@@ -120,13 +185,13 @@ pub struct Vad {
 }
 
 pub const FRAME: usize = 480; // 30 ms at 16 kHz
-const PREROLL: usize = 16_000 * 3 / 10;
-const MAX_SEGMENT: usize = 16_000 * 12;
+const PREROLL: usize = 16_000 * 65 / 100; // 650 ms so "OK" before "Coucou" is preserved
+const MAX_SEGMENT: usize = 16_000 * 28; // Allows multi-sentence voice instructions up to 28 s
 
 impl Default for Vad {
     fn default() -> Self {
         Self {
-            floor: 0.004,
+            floor: 0.0025,
             in_speech: false,
             speech_frames: 0,
             silent_frames: 0,
@@ -139,7 +204,6 @@ impl Default for Vad {
 }
 
 impl Vad {
-    #[cfg(test)]
     pub fn in_speech(&self) -> bool {
         self.in_speech
     }
@@ -153,7 +217,7 @@ impl Vad {
                 continue;
             }
             let rms = (self.frame.iter().map(|x| x * x).sum::<f32>() / FRAME as f32).sqrt();
-            let speech = rms > (self.floor * 3.0).max(0.012);
+            let speech = rms > (self.floor.min(0.015) * 2.4).max(0.0055);
             if !speech && !self.in_speech {
                 self.floor = self.floor * 0.97 + rms * 0.03;
             }
@@ -172,13 +236,13 @@ impl Vad {
                 }
             } else if speech {
                 self.speech_frames += 1;
-                if self.speech_frames >= 3 {
+                if self.speech_frames >= 2 {
                     self.in_speech = true;
                     self.current = self.preroll.drain(..).collect();
                     self.current.extend_from_slice(&self.frame);
                 }
             } else {
-                self.speech_frames = 0;
+                self.speech_frames = self.speech_frames.saturating_sub(1);
             }
             if !self.in_speech {
                 for &x in &self.frame {
@@ -202,6 +266,33 @@ impl Vad {
         self.preroll.clear();
         self.frame.clear();
     }
+}
+
+/// Detects when a short wake tail sounds incomplete (trailing connector/verb without ending punctuation),
+/// so desktop waits briefly for continuation rather than truncating multi-clause speech.
+pub fn looks_incomplete_clause(tail: &str) -> bool {
+    let trimmed = tail.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    if trimmed.ends_with('?') || trimmed.ends_with('!') || trimmed.ends_with('.') {
+        // Explicit sentence-ender still might be clause 1 if very short (< 3 words) and ending with comma earlier
+        if crate::flow::text::word_count(trimmed) >= 4 {
+            return false;
+        }
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.ends_with(',') {
+        return true;
+    }
+    let last_word = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .rfind(|w| !w.is_empty())
+        .unwrap_or("");
+    matches!(
+        last_word,
+        "and" | "then" | "or" | "to" | "for" | "with" | "into" | "on" | "in" | "at" | "from" | "open" | "search"
+    )
 }
 
 /// "fr-FR" for a French answer, else None (the system's language).
@@ -241,6 +332,24 @@ mod tests {
         assert_eq!(after_wake("on a dit coucou à Paul"), None);
         assert_eq!(after_wake("ok let's go"), None);
         assert_eq!(normalize("Ça VA, Élodie ?"), "ca va elodie");
+        // Hyphens, possessives, and common English/accented ASR variants of Coucou.
+        assert_eq!(after_wake("Okay, cou-cou! Play music.").as_deref(), Some("Play music."));
+        assert_eq!(after_wake("OK-Coucou open Chrome").as_deref(), Some("open Chrome"));
+        assert_eq!(after_wake("OK cuckoo's what time is it").as_deref(), Some("what time is it"));
+        assert_eq!(after_wake("Okay, cocoa, tell me the time.").as_deref(), Some("tell me the time."));
+        assert_eq!(after_wake("OK koko.").as_deref(), Some(""));
+    }
+
+    #[test]
+    fn vad_catches_quiet_conversational_speech() {
+        let mut vad = Vad::default();
+        let ambient = vec![0.001f32; 16_000];
+        let quiet_speech: Vec<f32> = (0..6400).map(|i| (i as f32 * 0.1).sin() * 0.011).collect(); // ~0.0078 RMS
+        assert!(vad.feed(&ambient).is_empty());
+        assert!(vad.feed(&quiet_speech).is_empty());
+        assert!(vad.in_speech());
+        let done = vad.feed(&ambient);
+        assert_eq!(done.len(), 1);
     }
 
     #[test]
@@ -262,5 +371,8 @@ mod tests {
     fn french_answers_are_spoken_in_french() {
         assert_eq!(speech_lang("C'est fait, j'ai ajouté Stripe pour toi."), Some("fr-FR"));
         assert_eq!(speech_lang("Done, Stripe is in the island."), None);
+        assert!(looks_incomplete_clause("open Brave browser and"));
+        assert!(looks_incomplete_clause("open YouTube,"));
+        assert!(!looks_incomplete_clause("Open Visual Studio Code and run tests."));
     }
 }

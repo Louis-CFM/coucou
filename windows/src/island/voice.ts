@@ -5,13 +5,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Bridge, IS_TAURI, onEvent } from "../core/bridge";
 import { MAX_DECLARED, availablePills, chooseMainPill, pillDefinition, sanitizeDeclared, toggleDeclared } from "../core/pills";
+import { ShelfStore } from "../core/fileshelf";
 import { Spotify } from "../core/spotify";
 import { State } from "../core/state";
 import { serviceCards } from "./phone-services";
 
 interface Ask {
   id: number;
-  kind: "pills" | "info";
+  kind: "pills" | "info" | "fileshelf";
   input: { action?: string; names?: string[] };
 }
 
@@ -109,12 +110,36 @@ function info(): string {
   });
 }
 
+function fileshelf(): string {
+  const seen = new Set<string>();
+  const parked: Array<{ shelf: string; name: string; path: string; size: number; missing: boolean }> = [];
+  for (const shelf of ShelfStore.getShelves()) {
+    for (const file of shelf.files) {
+      if (!file.path || seen.has(file.path)) continue;
+      seen.add(file.path);
+      parked.push({
+        shelf: shelf.name,
+        name: file.name,
+        path: file.path,
+        size: file.size,
+        missing: Boolean(file.missing),
+      });
+    }
+  }
+  return JSON.stringify(parked);
+}
+
 export function registerVoiceHandlers() {
   if (!IS_TAURI) return;
   void onEvent<Ask>("voice-ask", (ask) => {
     let text: string;
     try {
-      text = ask.kind === "pills" ? pills(ask.input ?? {}) : info();
+      text =
+        ask.kind === "pills"
+          ? pills(ask.input ?? {})
+          : ask.kind === "fileshelf"
+            ? fileshelf()
+            : info();
     } catch (err) {
       text = `error: ${String(err)}`;
     }

@@ -110,6 +110,33 @@ fn outlook_open() -> bool {
     cfg!(windows) && crate::platform::process_running(OUTLOOK_EXE)
 }
 
+/// Read-only cached summary of Outlook Mail messages currently loaded by Coucou.
+pub fn cached_summary(limit: usize) -> Value {
+    let r = rt();
+    let cap = limit.clamp(1, 20);
+    let messages: Vec<Value> = r
+        .last
+        .iter()
+        .take(cap)
+        .map(|m| {
+            json!({
+                "id": m.id(),
+                "account": m.account,
+                "from": sender_of(m),
+                "subject": m.subject,
+                "local": m.local,
+                "unread": m.unread,
+                "flagged": m.flagged,
+            })
+        })
+        .collect();
+    json!({
+        "outlookRunning": outlook_open(),
+        "unread": r.last_unread,
+        "messages": messages,
+    })
+}
+
 fn emit_card(app: &AppHandle, running: bool) {
     let data = {
         let r = rt();

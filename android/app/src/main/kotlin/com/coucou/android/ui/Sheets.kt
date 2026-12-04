@@ -91,12 +91,11 @@ fun BottomSheetHost(onDismiss: () -> Unit, wash: Color? = null, announce: String
         )
         AnimatedVisibility(
             visible = shown, modifier = Modifier.align(Alignment.BottomCenter),
-            enter = if (reducedMotion()) fadeIn(tween(MotionSpec.REDUCED_MS)) else slideInVertically(spring(dampingRatio = 0.72f, stiffness = 400f)) { it } + fadeIn(),
+            enter = if (reducedMotion()) fadeIn(tween(MotionSpec.REDUCED_MS)) else slideInVertically(spring(dampingRatio = 0.78f, stiffness = 420f)) { it },
         ) {
-            val washAlpha = (tokens().washAlpha * 0.9).toFloat()
+            val t = tokens()
             Column(
-                Modifier.fillMaxWidth().clip(shape).background(Color(tokens().sheet)).border(1.dp, Color(tokens().heroLine), shape)
-                    .then(if (wash != null) Modifier.drawBehind { drawWash(wash, washAlpha) } else Modifier)
+                Modifier.fillMaxWidth().clip(shape).background(Color(t.sheet)).border(0.8.dp, Color(t.heroLine), shape)
                     .pointerInput(Unit) { detectTapGestures { } }
                     // A large font can make the sheet taller than the screen: it scrolls, so Deny and Allow are always reachable.
                     .verticalScroll(rememberScrollState())

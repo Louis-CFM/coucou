@@ -4,3 +4,7 @@ design/** linguist-documentation
 android/gradlew text eol=lf
 android/**/*.sh text eol=lf
 android/**/*.mjs text eol=lf
+
+windows/eval/neural/data/** text eol=lf
+windows/eval/neural/requirements.lock text eol=lf
+windows/eval/neural/results/dataset.json text eol=lf

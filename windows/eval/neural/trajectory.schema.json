@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Coucou fixture trajectory v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "family",
+    "split",
+    "objective",
+    "scope",
+    "provenance",
+    "tools",
+    "messages",
+    "initial",
+    "expectedOutcome",
+    "evidence",
+    "observedMessaging",
+    "checks"
+  ],
+  "properties": {
+    "version": {
+      "const": "coucou-agent-trajectories-v1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "family": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "mode": {
+      "enum": [
+        "autonomous",
+        "action",
+        "ask"
+      ]
+    },
+    "split": {
+      "enum": [
+        "train",
+        "validation",
+        "test"
+      ]
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "string"
+    },
+    "provenance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "initial": {
+      "type": "object"
+    },
+    "expectedOutcome": {
+      "enum": [
+        "completed",
+        "blocked",
+        "uncertain"
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "function"
+        ]
+      }
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "user",
+              "assistant",
+              "tool"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "tool_calls": {
+            "type": "array"
+          },
+          "tool_call_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "args",
+          "result"
+        ]
+      }
+    },
+    "observedMessaging": {
+      "type": "object",
+      "required": [
+        "chat",
+        "draft",
+        "outgoing"
+      ]
+    },
+    "observedState": {
+      "type": "object"
+    },
+    "checks": {
+      "type": "object",
+      "required": [
+        "files",
+        "conversation",
+        "requiredReads",
+        "allowedEffects",
+        "sendCount",
+        "answer"
+      ],
+      "additionalProperties": {
+        "const": true
+      }
+    }
+  }
+}

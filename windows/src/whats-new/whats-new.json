@@ -30,7 +30,7 @@
             "ar": "ينام ويبرمج ويركض إلى الباب حين يسأل وكيل. طقس CI في النافذة.",
             "fr": "Il fait la sieste, code, et court à la porte quand un agent demande. Ta météo CI est à la fenêtre.",
             "bn": "সে ঘুমায়, কোড করে, এজেন্ট কিছু চাইলে দরজায় দৌড়ায়। জানালায় আপনার CI-এর আবহাওয়া।",
-            "pt-BR": "Ele cochila, programa e corre até a porta quando um agente pergunta. O clima do CI na janela.",
+            "pt-BR": "Ele cochila, programa e corre até a porta quando un agente pergunta. O clima do CI na janela.",
             "ru": "Он спит, кодит и бежит к двери, когда агент спрашивает. Погода твоего CI — за окном.",
             "id": "Ia tidur, ngoding, dan lari ke pintu saat agen bertanya. Cuaca CI-mu ada di jendela.",
             "de": "Er schläft, codet und rennt zur Tür, wenn ein Agent fragt. Dein CI-Wetter im Fenster.",
@@ -147,6 +147,156 @@
       ]
     },
     {
+      "version": "0.6.2",
+      "items": [
+        {
+          "icon": "phone",
+          "title": {
+            "en": "Start Claude Code from your phone",
+            "zh-Hans": "用手机启动 Claude Code",
+            "hi": "फ़ोन से Claude Code शुरू करें",
+            "es": "Inicia Claude Code desde tu teléfono",
+            "ar": "شغّل Claude Code من هاتفك",
+            "fr": "Lance Claude Code depuis ton téléphone",
+            "bn": "ফোন থেকে Claude Code চালু করুন",
+            "pt-BR": "Inicie o Claude Code pelo celular",
+            "ru": "Запускайте Claude Code с телефона",
+            "id": "Mulai Claude Code dari ponselmu",
+            "de": "Claude Code vom Handy starten",
+            "tr": "Claude Code'u telefonundan başlat",
+            "ko": "휴대폰에서 Claude Code 시작",
+            "ja": "スマホから Claude Code を開始"
+          },
+          "detail": {
+            "en": "With Coucou for Android 0.6.0. Off by default: Settings → Android phone.",
+            "zh-Hans": "需要 Coucou Android 0.6.0。默认关闭：设置 → Android 手机。",
+            "hi": "Coucou Android 0.6.0 के साथ। डिफ़ॉल्ट रूप से बंद: सेटिंग्स → Android फ़ोन।",
+            "es": "Con Coucou para Android 0.6.0. Desactivado por defecto: Ajustes → Teléfono Android.",
+            "ar": "مع Coucou لـ Android 0.6.0. متوقف افتراضيًا: الإعدادات ← هاتف Android.",
+            "fr": "Avec Coucou pour Android 0.6.0. Désactivé par défaut : Réglages → Téléphone Android.",
+            "bn": "Coucou Android 0.6.0 দিয়ে। ডিফল্টভাবে বন্ধ: সেটিংস → Android ফোন।",
+            "pt-BR": "Com o Coucou para Android 0.6.0. Desligado por padrão: Ajustes → Celular Android.",
+            "ru": "С Coucou для Android 0.6.0. По умолчанию выключено: Настройки → Телефон Android.",
+            "id": "Dengan Coucou untuk Android 0.6.0. Mati secara bawaan: Pengaturan → Ponsel Android.",
+            "de": "Mit Coucou für Android 0.6.0. Standardmäßig aus: Einstellungen → Android-Telefon.",
+            "tr": "Android için Coucou 0.6.0 ile. Varsayılan olarak kapalı: Ayarlar → Android telefon.",
+            "ko": "Android용 Coucou 0.6.0과 함께. 기본값은 꺼짐: 설정 → Android 휴대폰.",
+            "ja": "Android 版 Coucou 0.6.0 で。初期設定はオフ：設定 → Android スマートフォン。"
+          }
+        },
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Reliable Windows launch and startup",
+            "zh-Hans": "更可靠的 Windows 启动与自启",
+            "hi": "विश्वसनीय Windows लॉन्च और स्टार्टअप",
+            "es": "Inicio de Windows más confiable",
+            "ar": "تشغيل وبدء Windows بموثوقية أعلى",
+            "fr": "Démarrage Windows plus fiable",
+            "bn": "নির্ভরযোগ্য Windows লঞ্চ ও স্টার্টআপ",
+            "pt-BR": "Inicialização no Windows mais confiável",
+            "ru": "Надёжный запуск и автозапуск Windows",
+            "id": "Peluncuran dan startup Windows andal",
+            "de": "Zuverlässiger Windows-Start",
+            "tr": "Güvenilir Windows başlatma ve açılış",
+            "ko": "안정적인 Windows 실행 및 시작",
+            "ja": "安定した Windows 起動と自動起動"
+          },
+          "detail": {
+            "en": "Safer WebView2 startup checks, single-instance handoff, and diagnostic logs.",
+            "zh-Hans": "强化 WebView2 启动检查、单实例切换及启动诊断日志。",
+            "hi": "सुरक्षित WebView2 स्टार्टअप जांच, सिंगल-इंस्टेंस हैंडऑफ़ और डायग्नोस्टिक लॉग।",
+            "es": "Comprobación segura de WebView2, instancia única y registros de diagnóstico.",
+            "ar": "فحص تشغيل WebView2 وإدارة النسخة الواحدة وسجلات التشخيص.",
+            "fr": "Vérification WebView2, instance unique plus sûre et journaux de diagnostic.",
+            "bn": "নিরাপদ WebView2 পরীক্ষা, সিঙ্গল-ইনস্ট্যান্স হ্যান্ডঅফ এবং ডায়াগনস্টিক লগ।",
+            "pt-BR": "Verificação WebView2, instância única mais segura e logs de diagnóstico.",
+            "ru": "Проверки WebView2, передача единого окна и диагностические логи.",
+            "id": "Pemeriksaan WebView2 lebih aman, satu instans, dan log diagnostik.",
+            "de": "Sichere WebView2-Prüfung, Einzelinstanz-Weitergabe und Diagnoseprotokolle.",
+            "tr": "Güvenli WebView2 denetimi, tek örnek devri ve tanılama günlükleri.",
+            "ko": "안전한 WebView2 검사, 단일 인스턴스 전환 및 진단 로그 지원.",
+            "ja": "WebView2 起動チェック、単一インスタンス引き継ぎ、診断ログを強化しました。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.6.1",
+      "items": [
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Security hardening",
+            "zh-Hans": "安全加固",
+            "hi": "सुरक्षा सुदृढ़ीकरण",
+            "es": "Refuerzo de seguridad",
+            "ar": "تعزيز الأمان",
+            "fr": "Renforcement de la sécurité",
+            "bn": "নিরাপত্তা সুদৃঢ়করণ",
+            "pt-BR": "Reforço de segurança",
+            "ru": "Повышение безопасности",
+            "id": "Penguatan keamanan",
+            "de": "Sicherheitsoptimierung",
+            "tr": "Güvenlik güçlendirmesi",
+            "ko": "보안 강화",
+            "ja": "セキュリティの強化"
+          },
+          "detail": {
+            "en": "Authenticated hook relay pipe, private directories, and hash-verified components.",
+            "zh-Hans": "身份验证的 Hook 中继管道、专用目录及哈希验证组件。",
+            "hi": "प्रमाणीकृत हुक रिले पाइप, निजी निर्देशिकाएं, और हैश-सत्यापित घटक।",
+            "es": "Canal de retransmisión de hooks autenticado, directorios privados y verificación por hash.",
+            "ar": "أنبوب مرحل hooks موثق، وأدلة خاصة، ومكونات موثقة بالتجزئة.",
+            "fr": "Canal de relais des hooks authentifié, répertoires privés et composants vérifiés par empreinte.",
+            "bn": "প্রমাণীকৃত হুক রিলে পাইপ, ব্যক্তিগত ডিরেক্টরি এবং হ্যাশ-যাচাইকৃত উপাদান।",
+            "pt-BR": "Canal de retransmissão de hooks autenticado, diretórios privados e verificação por hash.",
+            "ru": "Аутентификация канала хуков, приватные каталоги и проверка компонентов по хешу.",
+            "id": "Pipa relay hook terotentikasi, direktori privat, dan komponen terverifikasi hash.",
+            "de": "Authentifizierte Hook-Relay-Pipe, private Verzeichnisse und hash-geprüfte Komponenten.",
+            "tr": "Kimliği doğrulanmış hook aracısı kanalı, özel dizinler ve hash ile doğrulanmış bileşenler.",
+            "ko": "인증된 훅 릴레이 파이프, 개인 디렉토리 및 해시 검증 구성 요소.",
+            "ja": "認証済みフックリレーパイプ、プライベートディレクトリ、およびハッシュ検証済みコンポーネント。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "n8n integration improvements",
+            "zh-Hans": "n8n 集成改进",
+            "hi": "n8n एकीकरण में सुधार",
+            "es": "Mejoras en la integración de n8n",
+            "ar": "تحسينات تكامل n8n",
+            "fr": "Améliorations de l'intégration n8n",
+            "bn": "n8n ইন্টিগ্রেশন উন্নতি",
+            "pt-BR": "Melhorias na integração n8n",
+            "ru": "Улучшения интеграции n8n",
+            "id": "Peningkatan integrasi n8n",
+            "de": "Verbesserungen der n8n-Integration",
+            "tr": "n8n entegrasyonu iyileştirmeleri",
+            "ko": "n8n 연동 개선",
+            "ja": "n8n 連携の改善"
+          },
+          "detail": {
+            "en": "Immediate execution updates and seamless connection status.",
+            "zh-Hans": "即时执行更新及无缝连接状态。",
+            "hi": "त्वरित निष्पादन अपडेट और निर्बाध कनेक्शन स्थिति।",
+            "es": "Actualizaciones de ejecución inmediatas y estado de conexión fluido.",
+            "ar": "تحديثات فورية للتنفيذ وحالة اتصال سلسة.",
+            "fr": "Mises à jour d'exécution immédiates et état de connexion fluide.",
+            "bn": "অবিলম্বে এক্সিকিউশন আপডেট এবং মসৃণ সংযোগ স্থিতি।",
+            "pt-BR": "Atualizações de execução imediatas e status de conexão fluido.",
+            "ru": "Мгновенные обновления выполнения и плавный статус подключения.",
+            "id": "Pembaruan eksekusi instan dan status koneksi yang mulus.",
+            "de": "Sofortige Ausführungsaktualisierungen und nahtloser Verbindungsstatus.",
+            "tr": "Anında çalıştırma güncellemeleri ve sorunsuz bağlantı durumu.",
+            "ko": "즉각적인 실행 업데이트 및 원활한 연결 상태.",
+            "ja": "即時の実行更新とスムーズな接続ステータス。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0",
       "items": [
         {
@@ -255,38 +405,38 @@
           }
         },
         {
-          "icon": "phone",
+          "icon": "mic",
           "title": {
-            "en": "Start Claude Code from your phone",
-            "zh-Hans": "用手机启动 Claude Code",
-            "hi": "फ़ोन से Claude Code शुरू करें",
-            "es": "Inicia Claude Code desde tu teléfono",
-            "ar": "شغّل Claude Code من هاتفك",
-            "fr": "Lance Claude Code depuis ton téléphone",
-            "bn": "ফোন থেকে Claude Code চালু করুন",
-            "pt-BR": "Inicie o Claude Code pelo celular",
-            "ru": "Запускайте Claude Code с телефона",
-            "id": "Mulai Claude Code dari ponselmu",
-            "de": "Claude Code vom Handy starten",
-            "tr": "Claude Code'u telefonundan başlat",
-            "ko": "휴대폰에서 Claude Code 시작",
-            "ja": "スマホから Claude Code を開始"
+            "en": "« OK Coucou » with your accent",
+            "zh-Hans": "带口音也能说« OK Coucou »",
+            "hi": "अपने लहजे में « OK Coucou »",
+            "es": "« OK Coucou » con tu acento",
+            "ar": "« OK Coucou » بلكنتك",
+            "fr": "« OK Coucou » avec ton accent",
+            "bn": "আপনার উচ্চারণে « OK Coucou »",
+            "pt-BR": "« OK Coucou » com seu sotaque",
+            "ru": "« OK Coucou » с вашим акцентом",
+            "id": "« OK Coucou » dengan logatmu",
+            "de": "« OK Coucou » mit deinem Akzent",
+            "tr": "Kendi aksanınla « OK Coucou »",
+            "ko": "내 억양으로 « OK Coucou »",
+            "ja": "なまりのある « OK Coucou » も"
           },
           "detail": {
-            "en": "With Coucou for Android 0.6.0. Off by default: Settings → Android phone.",
-            "zh-Hans": "需要 Coucou Android 0.6.0。默认关闭：设置 → Android 手机。",
-            "hi": "Coucou Android 0.6.0 के साथ। डिफ़ॉल्ट रूप से बंद: सेटिंग्स → Android फ़ोन।",
-            "es": "Con Coucou para Android 0.6.0. Desactivado por defecto: Ajustes → Teléfono Android.",
-            "ar": "مع Coucou لـ Android 0.6.0. متوقف افتراضيًا: الإعدادات ← هاتف Android.",
-            "fr": "Avec Coucou pour Android 0.6.0. Désactivé par défaut : Réglages → Téléphone Android.",
-            "bn": "Coucou Android 0.6.0 দিয়ে। ডিফল্টভাবে বন্ধ: সেটিংস → Android ফোন।",
-            "pt-BR": "Com o Coucou para Android 0.6.0. Desligado por padrão: Ajustes → Celular Android.",
-            "ru": "С Coucou для Android 0.6.0. По умолчанию выключено: Настройки → Телефон Android.",
-            "id": "Dengan Coucou untuk Android 0.6.0. Mati secara bawaan: Pengaturan → Ponsel Android.",
-            "de": "Mit Coucou für Android 0.6.0. Standardmäßig aus: Einstellungen → Android-Telefon.",
-            "tr": "Android için Coucou 0.6.0 ile. Varsayılan olarak kapalı: Ayarlar → Android telefon.",
-            "ko": "Android용 Coucou 0.6.0과 함께. 기본값은 꺼짐: 설정 → Android 휴대폰.",
-            "ja": "Android 版 Coucou 0.6.0 で。初期設定はオフ：設定 → Android スマートフォン。"
+            "en": "Brazilian and Spanish accents wake it now, and one press of the key starts hands-free.",
+            "zh-Hans": "巴西和西班牙口音也能唤醒，按一下键就开始免手动。",
+            "hi": "ब्राज़ीली और स्पेनिश लहजे भी जगाते हैं, और एक बार कुंजी दबाने से हैंड्स-फ़्री शुरू होता है।",
+            "es": "Los acentos brasileño y español lo despiertan, y un toque de la tecla inicia el manos libres.",
+            "ar": "اللكنتان البرازيلية والإسبانية توقظانه، وضغطة واحدة تبدأ بلا يدين.",
+            "fr": "Les accents brésilien et espagnol le réveillent, et un appui sur la touche lance le mains libres.",
+            "bn": "ব্রাজিলীয় ও স্প্যানিশ উচ্চারণেও জাগে, আর একবার কী চাপলে হ্যান্ডস-ফ্রি শুরু হয়।",
+            "pt-BR": "Os sotaques brasileiro e espanhol o acordam, e um toque na tecla inicia o mãos-livres.",
+            "ru": "Бразильский и испанский акценты будят его, а одно нажатие клавиши включает «без рук».",
+            "id": "Logat Brasil dan Spanyol membangunkannya, dan sekali tekan memulai mode tanpa tangan.",
+            "de": "Brasilianischer und spanischer Akzent wecken es, ein Tastendruck startet freihändig.",
+            "tr": "Brezilya ve İspanyol aksanı onu uyandırır, tuşa bir basış ellerin serbest modu başlatır.",
+            "ko": "브라질·스페인 억양으로도 깨어나고, 키를 한 번 누르면 핸즈프리가 시작됩니다.",
+            "ja": "ブラジル・スペインなまりでも起動し、キーを一度押せばハンズフリーが始まります。"
           }
         }
       ]
