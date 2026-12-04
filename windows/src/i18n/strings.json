@@ -10877,6 +10877,21 @@
    "ko": "Coucou를 만든 사람",
    "ja": "Coucou の生みの親"
   },
+  "Made with Claude": {
+   "zh-Hans": "与 Claude 一起打造",
+   "hi": "Claude के साथ बनाया",
+   "es": "Hecho con Claude",
+   "ar": "صُنع مع Claude",
+   "fr": "Fait avec Claude",
+   "bn": "Claude-এর সাথে বানানো",
+   "pt-BR": "Feito com o Claude",
+   "ru": "Сделано с Claude",
+   "id": "Dibuat bersama Claude",
+   "de": "Mit Claude gemacht",
+   "tr": "Claude ile yapıldı",
+   "ko": "Claude와 함께 만듦",
+   "ja": "Claude と一緒に作った"
+  },
   "Mail": {
    "zh-Hans": "邮件",
    "hi": "मेल",
