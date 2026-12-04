@@ -2,6 +2,151 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.7.0",
+      "items": [
+        {
+          "icon": "heart",
+          "title": {
+            "en": "Mochi's room",
+            "zh-Hans": "Mochi 的房间",
+            "hi": "Mochi का कमरा",
+            "es": "La habitación de Mochi",
+            "ar": "غرفة Mochi",
+            "fr": "La chambre de Mochi",
+            "bn": "Mochi-র ঘর",
+            "pt-BR": "O quarto do Mochi",
+            "ru": "Комната Mochi",
+            "id": "Kamar Mochi",
+            "de": "Mochis Zimmer",
+            "tr": "Mochi'nin odası",
+            "ko": "Mochi의 방",
+            "ja": "Mochiの部屋"
+          },
+          "detail": {
+            "en": "He naps, codes, and runs to the door when an agent asks. Your CI weather is in the window.",
+            "zh-Hans": "它会睡觉、写代码，代理提问时跑到门口。窗外是你的 CI 天气。",
+            "hi": "वह सोता है, कोड करता है, और एजेंट के पूछने पर दरवाज़े तक दौड़ता है। खिड़की में CI का मौसम।",
+            "es": "Duerme, programa y corre a la puerta cuando un agente pregunta. El clima de tu CI, en la ventana.",
+            "ar": "ينام ويبرمج ويركض إلى الباب حين يسأل وكيل. طقس CI في النافذة.",
+            "fr": "Il fait la sieste, code, et court à la porte quand un agent demande. Ta météo CI est à la fenêtre.",
+            "bn": "সে ঘুমায়, কোড করে, এজেন্ট কিছু চাইলে দরজায় দৌড়ায়। জানালায় আপনার CI-এর আবহাওয়া।",
+            "pt-BR": "Ele cochila, programa e corre até a porta quando um agente pergunta. O clima do CI na janela.",
+            "ru": "Он спит, кодит и бежит к двери, когда агент спрашивает. Погода твоего CI — за окном.",
+            "id": "Ia tidur, ngoding, dan lari ke pintu saat agen bertanya. Cuaca CI-mu ada di jendela.",
+            "de": "Er schläft, codet und rennt zur Tür, wenn ein Agent fragt. Dein CI-Wetter im Fenster.",
+            "tr": "Uyur, kod yazar, bir ajan sorunca kapıya koşar. CI havan pencerede.",
+            "ko": "낮잠 자고 코딩하다가 에이전트가 물으면 문으로 달려가요. 창밖은 CI 날씨.",
+            "ja": "昼寝してコードを書き、エージェントが聞くとドアへ。窓にはCIの天気。"
+          }
+        },
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The Wardrobe: 26 skins",
+            "zh-Hans": "衣橱：26 款皮肤",
+            "hi": "वॉर्डरोब: 26 स्किन",
+            "es": "El armario: 26 skins",
+            "ar": "خزانة الملابس: 26 مظهرًا",
+            "fr": "La garde-robe : 26 skins",
+            "bn": "ওয়ার্ডরোব: ২৬টি স্কিন",
+            "pt-BR": "O guarda-roupa: 26 skins",
+            "ru": "Гардероб: 26 скинов",
+            "id": "Lemari: 26 skin",
+            "de": "Die Garderobe: 26 Skins",
+            "tr": "Gardırop: 26 kostüm",
+            "ko": "옷장: 스킨 26종",
+            "ja": "ワードローブ：26のスキン"
+          },
+          "detail": {
+            "en": "Hats, animals, a robot, a ghost, and your own skins, with big previews in Settings.",
+            "zh-Hans": "帽子、动物、机器人、幽灵，还有你自己的皮肤，在设置里大图预览。",
+            "hi": "टोपियाँ, जानवर, एक रोबोट, एक भूत, और आपकी अपनी स्किन, सेटिंग्स में बड़े प्रीव्यू के साथ।",
+            "es": "Sombreros, animales, un robot, un fantasma y tus propios skins, en grande en Ajustes.",
+            "ar": "قبعات وحيوانات وروبوت وشبح ومظاهرك الخاصة، بمعاينات كبيرة في الإعدادات.",
+            "fr": "Chapeaux, animaux, un robot, un fantôme, et tes propres skins, en grand dans les Réglages.",
+            "bn": "টুপি, প্রাণী, রোবট, ভূত আর আপনার নিজের স্কিন, সেটিংসে বড় প্রিভিউ সহ।",
+            "pt-BR": "Chapéus, animais, um robô, um fantasma e suas próprias skins, em destaque nos Ajustes.",
+            "ru": "Шляпы, животные, робот, призрак и твои скины — с большими превью в настройках.",
+            "id": "Topi, hewan, robot, hantu, dan skin buatanmu, dengan pratinjau besar di Pengaturan.",
+            "de": "Hüte, Tiere, ein Roboter, ein Geist und eigene Skins, groß in den Einstellungen.",
+            "tr": "Şapkalar, hayvanlar, bir robot, bir hayalet ve kendi kostümlerin, Ayarlar'da büyük önizlemeyle.",
+            "ko": "모자, 동물, 로봇, 유령, 직접 만든 스킨까지 설정에서 크게 미리 보기.",
+            "ja": "帽子、動物、ロボット、おばけ、自作スキンも。設定で大きくプレビュー。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "A lighter Coucou window",
+            "zh-Hans": "更轻的 Coucou 窗口",
+            "hi": "हल्की Coucou विंडो",
+            "es": "Una ventana de Coucou más ligera",
+            "ar": "نافذة Coucou أخف",
+            "fr": "Une fenêtre Coucou plus légère",
+            "bn": "হালকা Coucou উইন্ডো",
+            "pt-BR": "Uma janela do Coucou mais leve",
+            "ru": "Окно Coucou стало легче",
+            "id": "Jendela Coucou lebih ringan",
+            "de": "Ein leichteres Coucou-Fenster",
+            "tr": "Daha hafif bir Coucou penceresi",
+            "ko": "더 가벼워진 Coucou 창",
+            "ja": "Coucouのウィンドウが軽く"
+          },
+          "detail": {
+            "en": "Open, it no longer keeps a CPU core busy: about 10 % behind other windows.",
+            "zh-Hans": "打开时不再占满一个 CPU 核心：在其他窗口后面约 10 %。",
+            "hi": "खुली होने पर अब एक CPU कोर नहीं घेरती: दूसरी विंडो के पीछे लगभग 10 %।",
+            "es": "Abierta, ya no ocupa un núcleo entero: cerca del 10 % detrás de otras ventanas.",
+            "ar": "لم تعد تشغل نواة معالج كاملة: نحو 10 % خلف النوافذ الأخرى.",
+            "fr": "Ouverte, elle n'occupe plus tout un cœur du CPU : environ 10 % derrière les autres fenêtres.",
+            "bn": "খোলা অবস্থায় আর পুরো একটি CPU কোর আটকে রাখে না: অন্য উইন্ডোর পেছনে প্রায় ১০ %।",
+            "pt-BR": "Aberta, ela não ocupa mais um núcleo inteiro: cerca de 10 % atrás de outras janelas.",
+            "ru": "Открытое окно больше не грузит ядро CPU: около 10 % за другими окнами.",
+            "id": "Saat terbuka, tak lagi menyita satu inti CPU: sekitar 10 % di balik jendela lain.",
+            "de": "Offen belegt es keinen CPU-Kern mehr: etwa 10 % hinter anderen Fenstern.",
+            "tr": "Açıkken artık bir CPU çekirdeğini meşgul etmiyor: diğer pencerelerin arkasında yaklaşık %10.",
+            "ko": "열어 두어도 CPU 코어 하나를 잡아먹지 않아요. 다른 창 뒤에선 약 10 %.",
+            "ja": "開いていてもCPUコアを占有しません。他のウィンドウの裏では約10 %。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "A pill click opens the agent's window",
+            "zh-Hans": "点击药丸打开代理窗口",
+            "hi": "पिल पर क्लिक से एजेंट की विंडो खुलती है",
+            "es": "Un clic en la píldora abre el agente",
+            "ar": "نقرة على الحبة تفتح نافذة الوكيل",
+            "fr": "Un clic sur une pastille ouvre l'agent",
+            "bn": "পিলে ক্লিক করলে এজেন্টের উইন্ডো খোলে",
+            "pt-BR": "Um clique na pílula abre o agente",
+            "ru": "Клик по пилюле открывает окно агента",
+            "id": "Klik pil membuka jendela agen",
+            "de": "Ein Klick auf die Pille öffnet den Agenten",
+            "tr": "Hapa tıklamak ajanın penceresini açar",
+            "ko": "알약을 클릭하면 에이전트 창이 열려요",
+            "ja": "ピルのクリックでエージェントの画面へ"
+          },
+          "detail": {
+            "en": "Settings → General: one click brings the session's terminal or editor forward.",
+            "zh-Hans": "设置 → 通用：一次点击即可把会话的终端或编辑器调到前面。",
+            "hi": "सेटिंग्स → सामान्य: एक क्लिक से सेशन का टर्मिनल या एडिटर सामने आता है।",
+            "es": "Ajustes → General: un clic trae al frente la terminal o el editor de la sesión.",
+            "ar": "الإعدادات ← عام: نقرة واحدة تُظهر طرفية الجلسة أو محررها في المقدمة.",
+            "fr": "Réglages → Général : un clic amène devant le terminal ou l'éditeur de la session.",
+            "bn": "সেটিংস → সাধারণ: এক ক্লিকে সেশনের টার্মিনাল বা এডিটর সামনে আসে।",
+            "pt-BR": "Ajustes → Geral: um clique traz para a frente o terminal ou editor da sessão.",
+            "ru": "Настройки → Основные: один клик выводит терминал или редактор сессии вперёд.",
+            "id": "Pengaturan → Umum: sekali klik membawa terminal atau editor sesi ke depan.",
+            "de": "Einstellungen → Allgemein: Ein Klick holt Terminal oder Editor der Sitzung nach vorn.",
+            "tr": "Ayarlar → Genel: tek tıkla oturumun terminali ya da editörü öne gelir.",
+            "ko": "설정 → 일반: 한 번 클릭으로 세션의 터미널이나 편집기를 앞으로.",
+            "ja": "設定 → 一般：1クリックでセッションのターミナルやエディタを前面に。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0",
       "items": [
         {

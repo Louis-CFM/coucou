@@ -95,6 +95,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     #if !APPSTORE
+    /// coucou://plans and the other links of CoucouLink, from the website: the Coucou window on that page.
+    /// The Android pairing link (coucou://pair) is the phone's, not the Mac's: it opens nothing here.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme?.lowercased() == CoucouLink.scheme {
+            if let page = CoucouLink.page(for: url) {
+                FlowHubController.shared.show(page)
+            } else if url.host?.lowercased() != "pair" {
+                FlowHubController.shared.show()
+            }
+        }
+    }
+
     /// Right-click on the Dock icon.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()

@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- **Zed on Hyprland** *(Linux)* — "Open terminal" now brings the session's window forward on Hyprland, native Wayland windows such as Zed's included (it used to reach only X11 and KDE windows). Without `code`, "Open terminal" and the diff card's ↗ open the folder or file in Zed (`zeditor`, or `zed` installed in your home folder)
 <!-- Kept for the release that comes out with Botan, the device, and the iPhone app's 3.0 (Coucou & Botan):
 
 Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Coucou & Botan).
@@ -14,7 +13,51 @@ Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Cou
 - **Your services on the iPhone, in detail** — your Mac also writes the totals of Stripe's last 12 months (received, payments, failed, refunded, paid out), reads an older month when the iPhone asks, and sends Cal.com, n8n, Resend, Notion, Crypto and, in the GitHub build, Mail. No key ever leaves your Mac
 - **Denied stays denied** — an action you turned down on the iPhone, on Botan or in the notch shows as *Denied* in the iPhone's turn: it never ran
 - **The relay** forwards a Live Activity to the app its token belongs to (Coucou or Botan), from an allowlist
+- **Talk to your Mochis from Botan** — in Botan's chat, pills above the field pick Botan, a team (its lead) or a Mochi; **Conversations** lists them like a messaging app, with a badge for what waits for a tap. A Mochi's thread shows its runs, folded, and its proposals as cards (Open the PR, Post the review, Drop: only on a tap). `@` picks a Mochi, `/` its commands (/run, /last, /waiting, /pause, /wake, /team), and a sentence such as "every day at 7:30" or "pause until monday" changes it. Run, pause and wake go to the Mac only when iPhone instructions are on
 -->
+
+## 0.10.0 — December 4, 2026
+
+- **Mochi teams with a lead** *(GitHub build)* — Mochis → Team now shows your Mochis by project, each team under its name and repositories, its lead on top. A **Team Lead** reads what its Mochis did, what waits for your click and the team's pull requests, issues and CI, sends up to four of them with a precise ask, and writes one report. In a team whose lead is on, only the lead speaks: no card or message from each Mochi, and what went wrong is in its report. Give a team a mission in one sentence and the lead picks who does what, in what order; you trim the plan and run it. Make or change a team in one sheet; fold it; turning the lead on wakes the whole team. Nothing is merged, closed or posted without your click
+- **Your Mochis on Telegram and WhatsApp** *(GitHub build)* — Mochis → Telegram: paste a @BotFather token (kept in the Keychain), pair one chat with /start and a code, and your Mochis write there after each run or in one morning recap. From the chat: /mochis, /waiting, /recap, /team and a mission, /run, /last, /pause, /wake, or @Name to talk to one. "every day at 7:30" or "pause until monday" changes a Mochi in a sentence. The same works in your own WhatsApp chat, through Coucou's WhatsApp integration. A proposal only reaches GitHub on a button tap. Pick, per Mochi, where it reports: the notch, the iPhone, Telegram or WhatsApp
+- **PR Triage, a Mochi for busy repositories** *(GitHub build)* — a new ready-made Mochi that reads your whole pull request queue against your repository's CLAUDE.md, every Monday at 7:30 (or every morning): the best first, then what needs work, the duplicates and what goes against the rules, what can wait, and the weakest. PRs whose files moved since are noted. What it would close is one proposal, 15 PRs at most each with its own comment, closed only on your click. It never merges, and stays on your Mac
+- **Make your own Mochi in 4 steps** *(GitHub build)* — **New Mochi**: its job (one sentence is enough: Claude writes its name, instructions, wake-up and outfit), what wakes it (a time, GitHub, a mail, a watch, **after another Mochi**), what it may do, and its look, with a hat and a face accessory. A dry run shows what it would write before it's saved. **Hire a Mochi** lists the ready-made ones as job offers, and the creator suggests Mochis from the tasks Memory saw you redo. A Mochi can now **learn from its runs** (a notebook it reads again next time), get a personality (tone, length, language), be given your tools (GitHub, Stripe, Vercel, Resend, Cal.com, n8n, Notion, Crypto, Mail: what Coucou already shows, never a key), be duplicated, pinned, grouped by team, and **exported** to a .mochis.json file or imported from one
+- **What each Mochi got done** *(GitHub build)* — a click on a Mochi opens its sheet: next wake, runs and success over 30 days, the PRs it opened and that were merged, reviews and replies posted, and the time saved (an estimate). A fourth view, the **status board**, moves each Mochi between Asleep, At work, Waiting for your OK and Done today
+- **The community's Mochis** *(GitHub build)* — Mochis → Team → **From the community**: teams shared in Coucou's repository (Maintainer team, Night shift, Solo builder to start), read from GitHub only on your click. Imported Mochis arrive off and asking first. Share yours with a pull request: see community/mochis in the repository
+- **Memory → Copies** *(GitHub build)* — the last 30 texts you copy stay in memory (gone when Coucou quits), and **Keep** saves one on your Mac. Claude can sum a kept text up or correct it, the way Flow cleans up dictation; the correction only replaces it on your click. Passwords copied from a password manager are left out
+- **Memory → Screenshots** *(GitHub build)* — every ⌘⇧S and ⌘⇧2 capture stays 30 days instead of the last 20, day by day: open it, drag it where you want it, copy it, show it in the Finder or put it in the Trash
+- **Plans, said plainly** *(GitHub build)* — each offer says where its AI comes from (your Mac, your Anthropic key, or included), what the credits buy in Mochi runs, and what runs in the Cloud. A link such as `coucou://plans` on the website now opens the page in Coucou
+- **Open the agent's window on a pill click** *(optional)* — Settings → General: a click on a session's pill also brings its terminal or editor forward. A pill with a request waiting stays on its card (#1108 by @rollecode, on Windows and Linux too)
+- **Claude Desktop can be the main pill**, for those who run Claude Code only from the Claude app (#1181 by @m-r-souffir)
+- **Maestri** is recognised as a Claude Code host (#1168 by @Ohualtex)
+- **The crew** — there is a hidden page somewhere in the Coucou window, for everyone who built it. Seven clicks
+- **brain 0.15.6** — `brain team plan|run|set|lead`, `brain mochi draft|try|notes|export|import|schedule|snooze|stats`. `npm install -g coucou-brain`
+
+Fixes:
+
+- **A timed-out approval stays marked on its pill** until the session moves on (#1143 by @Ohualtex)
+- **Mochi on the desktop stays above your windows** after he flies back (#1252 by @tatsuki26)
+- **An island opened by an alert folds again** after the auto-close delay (#1253 by @tatsuki26)
+- **Coucou finds brain when Node comes from nvm** with a short default alias such as `22` (#1254 by @nicolas-de-letter)
+
+## Windows and Linux 0.7.0 — December 4, 2026
+
+- **Mochi's room** — the Mac's room comes to Windows and Linux: a page at the top of the Notch section, off by default. Mochi naps on the bed when nothing runs, sits at the desk while an agent works and runs to the door when one asks something; Deny and Allow wait under the room. The window shows your CI and deploy weather, the frames on the wall your tools (#1162 by @arnavaggarwal-dev)
+- **The Wardrobe** — Settings → Wardrobe, with big previews: 26 new skins (hats, glasses, animals, fruits, a robot, a ghost…), and your own in the skins folder, as small data files checked when they load. The glow behind Mochi can take the skin's colour (#1025 by @CODEX-cpp)
+- **Nine new outfits** — headlamp, hard hat, monocle, knight helm, deerstalker, captain hat, headset, aviator cap and straw hat
+- **Open the agent's window on a pill click** *(optional)* — Settings → General: a click on a session's pill also brings its terminal or editor forward (#1108 by @rollecode)
+- **The island on GNOME** *(Linux)* — on Ubuntu and other GNOME desktops the island sits under the top panel, its buttons answer and hovering it opens it (#1285 by @Mtheusgs)
+- **Zed on Hyprland** *(Linux)* — "Open terminal" now brings the session's window forward on Hyprland, native Wayland windows such as Zed's included. Without `code`, "Open terminal" and the diff card's ↗ open the folder or file in Zed (#1155 by @untypequicode)
+- **Type into the chat right after its shortcut** *(Linux, Wayland)* — the keyboard goes to the island when a shortcut opens it (#1109 by @rollecode)
+- **WhatsApp messages show their time** (#1031 by @ce017)
+- **NixOS module** — `programs.coucou.enable = true;`, with an optional desktop shortcut (#1115 by @DurianTheWAV)
+
+Fixes:
+
+- **The open Coucou window no longer keeps a CPU core busy** — about 100 % of a core on Linux before, 24 % focused and 10 % behind other windows now (#1149 by @Manos-G, fixes #792)
+- **Mochi always finishes shrinking into the closed island**, and no frozen second Mochi stays over the compact island on Linux
+- **The compact island's clock no longer runs under the plan pill**
+- **German says « Erlauben »**, like the Mac
 
 ## 0.9.1 — December 1, 2026
 
