@@ -77,6 +77,8 @@ final class KeychainStore: @unchecked Sendable {
         "elevenlabs-api-key",
         // WhatsApp (local gateway): its address, credentials and the webhook's signing secret
         "whatsapp-url", "whatsapp-api-key", "whatsapp-webhook-secret",
+        // Telegram: the bot that carries the Mochis' messages (Mochis → Telegram)
+        "telegram-bot-token",
         // Portfolio exchange credentials
         "portfolio-binance-key",  "portfolio-binance-secret",
         "portfolio-okx-key",      "portfolio-okx-secret",      "portfolio-okx-passphrase",
@@ -329,6 +331,15 @@ final class ClaudeService {
             state.stateOverride = nil
             return
         }
+        #if !APPSTORE
+        // "@Night Shift …": that Mochi answers or acts (MochiTalk.swift), the chat's model isn't asked
+        if query.hasPrefix("@"), let reply = await MochiTalk.notch(query) {
+            state.chatHistory.append(ChatMessage(role: .assistant, content: reply))
+            state.stateOverride = nil
+            state.view = .prompt
+            return
+        }
+        #endif
         var query = query
         extraSystem = ""
         #if !APPSTORE

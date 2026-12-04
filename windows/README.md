@@ -307,7 +307,10 @@ about new versions (see [New versions](#new-versions)).
 
 With a token in **Settings… → Integrations → GitHub** — a classic token with
 the `repo` scope, or a fine-grained one with read access to Pull requests,
-Commit statuses and Actions — the GitHub pill shows:
+Commit statuses and Actions — the GitHub pill shows the list below. A
+fine-grained token can't read check runs (GitHub offers no Checks permission
+for these tokens), so a CI that runs on GitHub Actions shows its status only
+with a classic token:
 
 - **My PRs**: your open pull requests and their CI status.
 - **To review**: the pull requests waiting for your review.
@@ -464,8 +467,9 @@ npm run pack           # builds the installer and drops it in windows/release/
 to work on the island's looks. It also serves `dev/upload-preview.html`, which
 replays the whole file-drop choreography on a loop — the one part of the UI that
 otherwise needs a real drag from Explorer to see — and `dev/recap-preview.html`,
-the weekly recap card and its shared image on a sample week. None of these pages
-ships in the app.
+the weekly recap card and its shared image on a sample week, and
+`dev/room-preview.html`, Mochi's room on made-up data (`?mochi=idle|working|asking|question`,
+`&weather=sun|cloudy|rain|storm|clear`, `&night=1`). None of these pages ships in the app.
 
 `npm run pack` leaves two files in `windows/release/`, the same names the release
 workflow publishes:
@@ -716,6 +720,23 @@ on; other agents and Claude Desktop ask in their own window.
     leaves to the image. A turn cut short by the session ending still counts.
   - Tray → Pause doesn't stop the history (it stays on the machine anyway);
     switch it off in Settings → General.
+- Mochi's room (Coucou window → Notch → Mochi's room, off by default) is the
+  Mac's, on the same picture and logos, with these differences:
+  - The room and its card read the island's state, which the island sends to
+    the Coucou window only while the room is on screen. Deny and Allow under the
+    room are the island's own buttons; there is no **Always**, as there is none
+    in the island yet. Antigravity also gets **Reply in terminal**, as in the
+    island. Questions are answered in the island (**Open the island**).
+  - n8n's frame shows the latest execution (its workflow and whether it
+    worked), not the runs of the day: the n8n poller here only reports the
+    latest one.
+  - Vercel's poller keeps finished deploys only, so a deploy in progress doesn't
+    cloud the window; a pending CI on a main branch does.
+  - The numbers in the frames come from the pills' pollers, which run for
+    declared pills only: a tool connected but not declared shows its frame with
+    a dash.
+  - Time coded, approvals and the streak come from the weekly recap's history,
+    so they stay at zero while it is turned off.
 - The wardrobe opens with a right-click on Mochi, from the tray menu, or with
   its global shortcut (`Ctrl+Alt+G` by default). In the compact island a tall hat
   is cut by the top edge of the screen, as it is by the notch on a Mac.
@@ -743,7 +764,7 @@ The same app builds for Linux: everything that differs lives in
 ```bash
 sudo apt install build-essential pkg-config \
   libwebkit2gtk-4.1-dev libgtk-layer-shell-dev libayatana-appindicator3-dev \
-  librsvg2-dev libssl-dev libdbus-1-dev patchelf \
+  librsvg2-dev libssl-dev libdbus-1-dev libasound2-dev patchelf \
   gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 npm install
 npm run tauri dev      # live-reloading development build
@@ -862,11 +883,17 @@ What changes on Linux:
   - **KDE Plasma on Wayland**: a few lines of KWin script, loaded over D-Bus
     from `$XDG_RUNTIME_DIR`, activate the window by process ID and are unloaded
     right after; Plasma 5 and 6.
+  - **Hyprland**: `hyprctl -j clients` lists every window with its process ID,
+    native Wayland ones included (Zed, kitty, Alacritty, foot…); the nearest
+    ancestor's window gets a `hyprctl dispatch focuswindow`, which switches to
+    its workspace. `hyprctl` must be on the `PATH` of Coucou's session.
   - **kitty**, anywhere: its tab is selected too when remote control listens on
     a socket (`allow_remote_control` and `listen_on` in kitty.conf).
-  - **GNOME on Wayland** and other Wayland compositors let no app bring another
+  - **GNOME on Wayland** and other Wayland compositors without one of these let no app bring another
     app's native window forward (an XWayland one, such as VS Code's by default,
     still can be). There, and for a session under tmux, screen or ssh, whose
-    terminal is no ancestor, the folder opens in VS Code as before.
+    terminal is no ancestor, the folder opens in VS Code as before — or in Zed
+    when there is no `code` but a `zeditor` (or `zed`, from Zed's own installer
+    in your home folder) on the `PATH`. The diff card's ↗ does the same.
 - The **Claude Desktop** pill opens Anthropic's Linux app (its `.deb`): through
   its `claude-desktop.desktop` entry, else its binary, else the `claude://` link.

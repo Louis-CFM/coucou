@@ -98,15 +98,20 @@ struct BotCanvasView: View {
                     if own != .none { outfit = own }
                 }
                 engine.agentLook = false
+                var accessory = Outfit.none
                 #if !APPSTORE
-                // A Mochi finished: in its card, Mochi wears that Mochi's skin (colour and outfit).
-                // One setOutfit per frame: two different ones would restart the fade every frame.
+                // A Mochi finished: in its card, Mochi wears that Mochi's skin (colour and outfit,
+                // its hat and its face accessory). One setOutfit per frame: two different ones
+                // would restart the fade every frame.
                 if state.mode == .expanded, state.view == .mochi, let skin = MochiCenter.shared.finished {
                     engine.bodyColor = cgColorFromHex(skin.color)
                     engine.agentLook = true
-                    outfit = Outfit(rawValue: skin.outfit) ?? .none
+                    let parts = Outfit.mochiParts(skin.outfit)
+                    outfit = parts.head
+                    accessory = parts.face
                 }
                 #endif
+                engine.accessory = accessory
                 engine.setOutfit(outfit, animated: state.view != .wardrobe)
 
                 #if !APPSTORE

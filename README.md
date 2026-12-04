@@ -74,7 +74,23 @@ Since 0.4, Coucou has its own window and sits in the Dock. On the left, **Flow**
 Since 0.7, two more sections *(macOS, GitHub build)*:
 
 - 🧠 **Memory** — Coucou remembers your Claude Code sessions and your Claude conversations: search them, fly through your projects as a galaxy, see the tasks you keep asking Claude (and turn them into skills), and which memories help the most. Claude Code reads it too, only what relates to what you ask. On your Mac only: `npm install -g coucou-brain`, then `brain index`.
-- 🍡 **Mochis** — small agents that work from that memory: a morning brief of what moved on your projects, a draft reply when a mail arrives, or any task you write for them. They can only write, run on your Claude subscription through Claude Code, show up in the notch when they're done, and never send anything without your click. Since 0.8, nine ready-made Mochis work on your repositories too — Night Shift fixes labelled issues at night, PR Reviewer reviews new PRs, CI Fixer, Issue Triage, Prod Watch… — each in its own copy of the repository, with no network: a draft PR, a review or a reply waits for your click. Since 0.9, **Coucou Cloud** keeps them working while your Mac sleeps — every ready-made Mochi but the Memory Gardener (your memory stays on your Mac), on your own Anthropic key, $9 a month; everything on your Mac stays free.
+- 🍡 **Mochis** — small agents that work from that memory: a morning brief of what moved on your projects, a draft reply when a mail arrives, or any task you write for them. They can only write, run on your Claude subscription through Claude Code, show up in the notch when they're done, and never send anything without your click. Since 0.8, nine ready-made Mochis work on your repositories too — Night Shift fixes labelled issues at night, PR Reviewer reviews new PRs, CI Fixer, Issue Triage, Prod Watch… — each in its own copy of the repository, with no network: a draft PR, a review or a reply waits for your click. Since 0.9, **Coucou Cloud** keeps them working while your Mac sleeps — every ready-made Mochi but the Memory Gardener (your memory stays on your Mac), on your own Anthropic key, $9 a month; everything on your Mac stays free. Since 0.10, Mochis work as **teams with a lead** that reports for them, talk to you on **Telegram and WhatsApp**, **PR Triage** ranks your whole pull request queue every Monday, and you make your own Mochi in 4 steps or import a team from the community.
+- 📋 **Copies and Screenshots** *(since 0.10)* — Memory keeps the last texts you copy (keep one, and Claude can sum it up or correct it) and every ⌘⇧S and ⌘⇧2 screenshot for 30 days.
+
+### Plans
+
+Everything on your Mac is free and open source, for good: the notch, your agents, Flow, Memory and the Mochis, on your own Claude subscription.
+
+**Coucou Cloud** keeps your Mochis working while your Mac is closed: **$9 a month**, up to 9 Mochis in the Cloud, the AI on your own Anthropic key (you pay Anthropic directly, Coucou adds nothing on top). How it works:
+
+1. In Coucou, **Mochis → Cloud**: sign in with GitHub (a code shown in Coucou).
+2. Give your Anthropic key: the Cloud checks it, then keeps it encrypted.
+3. Install the Coucou Cloud app on the repositories your Mochis may work on.
+4. Subscribe on Stripe, in your browser (Coucou never sees your card), and move a Mochi to the Cloud with its switch.
+
+What a Mochi made still waits for your click: a review, a reply, or a draft PR on a branch of its own, never on your main branch. Cancel in one click. Solo, Pro and Max, with the AI included and no key to set up, are coming.
+
+In Coucou (0.10 or later), click **Plans** next to Coucou's name in its window, or use the **Open the plans in Coucou** button on [the website](https://louis-cfm.github.io/coucou/#plans). If Coucou is free for you and saves you time, you can also [buy Mochi a coffee](https://buy.stripe.com/dRm6oGbfa7Kqcqs0hxes003) ☕
 
 Flow dictation and the Notetaker are on the Mac for now; Windows and Linux are next.
 
@@ -172,6 +188,7 @@ macOS releases are published as `v*` tags. See [CHANGELOG.md](CHANGELOG.md) for 
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| [0.10.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.10.0) | Dec 4, 2026 | Mochi teams with a lead; Mochis on Telegram and WhatsApp; PR Triage; make your own Mochi in 4 steps; community Mochis; Memory keeps your copies and screenshots |
 | [0.9.1](https://github.com/Louis-CFM/coucou/releases/tag/v0.9.1) | Dec 1, 2026 | Every ready-made Mochi in the Cloud but the Memory Gardener: triage, night fixes, CI, dependencies, releases, Ship Log, Prod Watch; changes come back as a draft PR on your click |
 | [0.9.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.9.0) | Dec 1, 2026 | A new first launch with Mochi in the notch; Coucou Cloud, Mochis that review your PRs while your Mac sleeps ($9/month, your Anthropic key); Plans; Settings in one place |
 | [0.8.0](https://github.com/Louis-CFM/coucou/releases/tag/v0.8.0) | Nov 29, 2026 | Ready-made Mochis: nine agents for your repositories (night fixes, PR reviews, CI, triage, prod watch), each in its outfit; nothing is pushed or posted without your click |
@@ -209,6 +226,7 @@ Windows and Linux are released together, under the `windows-v*` and `linux-v*` t
 
 | Windows & Linux | Date | Highlights |
 |---------|------|------------|
+| 0.7.0 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.7.0) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.7.0) | Dec 4, 2026 | Mochi's room, the Wardrobe with 26 skins, nine new outfits, the island on GNOME, Zed on Hyprland, a pill click opens the agent's window, a window that no longer keeps a CPU core busy |
 | 0.6.0 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.6.0) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.6.0) | Nov 21, 2026 | Start a Claude Code session from the island or from your Android phone, drop a file on a session, approve Antigravity and OpenCode, Botan founders list |
 | 0.5.9 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.5.9) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.5.9) | Nov 3, 2026 | The island never disappears (Mochi or the time when closed), ✕ to fold it, dictation keeps your language, your own dictation key, silence while you speak |
 | 0.5.8 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.5.8) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.5.8) | Oct 31, 2026 | 14 fixes and features by @Ohualtex: permission requests queue, Claude Desktop cards and pill, plan usage in the compact island, Flow pill in a corner |
@@ -295,7 +313,7 @@ Download **[Coucou-Windows.msi](https://github.com/Louis-CFM/coucou/releases/dow
 
 This is only because the app isn't signed with a paid certificate yet. Coucou is open source, and Microsoft Defender scans the installer as clean.
 
-**Windows and Linux 0.6.0** start a Claude Code session from the island (pick a project, say what to do) or from [Coucou for Android](#coucou-for-android) 0.6.0, drop a file on a session to put its path in the prompt, and approve Antigravity and OpenCode from the island. **0.5.9** keep a small island at the top of the screen once it is closed (Mochi, the time or your Claude usage in it), fold it with ✕, keep your language when you dictate, take any dictation key you like and, on Windows, quiet the other apps while you speak. **0.5.8** bring 14 fixes and features by @Ohualtex: permission requests wait their turn, Claude Desktop cards on Windows and its pill on Linux, plan usage in the compact island. **0.5.7** bring **Mail** to Windows with classic Outlook (search, automatic sorting, mail plans from the chat) and a search field for the settings. **0.5.6** chat on your own AI subscription (Claude Code, Antigravity, Gemini CLI, Codex, Cursor, Copilot) and speak Korean and Japanese. **0.5.5** answer on your Claude plan through Claude Code when no API key is saved. **0.5.4** bring 25 reliability fixes from the community. **0.5.3** bring **WhatsApp** to the island (experimental), with the gateway installed in one click. **0.5.2** turn Mochi blue when a new version waits and show what it brings after the update; they add **GitLab and Gitea** pills. **0.5.1** tell you when a new version is out (once you agree) and, on Windows, install it in one click; they also speak German and Turkish. **0.5.0** caught up with the Mac: Coucou is now an app with its own window in the taskbar, **Flow dictation** anywhere (hold right Ctrl, speak, let go) with Parakeet running offline on your computer, the **Notetaker** for your calls, and **« OK Coucou »** to talk to Mochi, powered by Claude with your key. On Linux, dictation works on X11 and Wayland. 0.4.0 paired with [Coucou for Android](#coucou-for-android): approve, answer and chat from your Android phone (Settings → Android phone, off by default). 0.3.0 added open on hover, your own sounds, a colour of your own for each Mochi and the Mochi-to-desktop shortcut; on Linux, the Spotify pill with Mochi dancing to it, global shortcuts on Wayland and "Open terminal" that brings the terminal forward. 0.2.0 caught up with the Mac: Codex, Copilot CLI, Muse Code and six more agents with approvals from the island, answers to Claude's questions, live diffs, GitHub pull requests and CI, plan usage, local models, the wardrobe, Mochi on the desktop, keyboard shortcuts, the weekly recap and 10 languages. See the [changelog](CHANGELOG.md).
+**Windows and Linux 0.7.0** bring Mochi's room, the Wardrobe (26 skins, and your own), nine new outfits, the island under GNOME's top panel, Zed on Hyprland, and a window that no longer keeps a CPU core busy. **0.6.0** start a Claude Code session from the island (pick a project, say what to do) or from [Coucou for Android](#coucou-for-android) 0.6.0, drop a file on a session to put its path in the prompt, and approve Antigravity and OpenCode from the island. **0.5.9** keep a small island at the top of the screen once it is closed (Mochi, the time or your Claude usage in it), fold it with ✕, keep your language when you dictate, take any dictation key you like and, on Windows, quiet the other apps while you speak. **0.5.8** bring 14 fixes and features by @Ohualtex: permission requests wait their turn, Claude Desktop cards on Windows and its pill on Linux, plan usage in the compact island. **0.5.7** bring **Mail** to Windows with classic Outlook (search, automatic sorting, mail plans from the chat) and a search field for the settings. **0.5.6** chat on your own AI subscription (Claude Code, Antigravity, Gemini CLI, Codex, Cursor, Copilot) and speak Korean and Japanese. **0.5.5** answer on your Claude plan through Claude Code when no API key is saved. **0.5.4** bring 25 reliability fixes from the community. **0.5.3** bring **WhatsApp** to the island (experimental), with the gateway installed in one click. **0.5.2** turn Mochi blue when a new version waits and show what it brings after the update; they add **GitLab and Gitea** pills. **0.5.1** tell you when a new version is out (once you agree) and, on Windows, install it in one click; they also speak German and Turkish. **0.5.0** caught up with the Mac: Coucou is now an app with its own window in the taskbar, **Flow dictation** anywhere (hold right Ctrl, speak, let go) with Parakeet running offline on your computer, the **Notetaker** for your calls, and **« OK Coucou »** to talk to Mochi, powered by Claude with your key. On Linux, dictation works on X11 and Wayland. 0.4.0 paired with [Coucou for Android](#coucou-for-android): approve, answer and chat from your Android phone (Settings → Android phone, off by default). 0.3.0 added open on hover, your own sounds, a colour of your own for each Mochi and the Mochi-to-desktop shortcut; on Linux, the Spotify pill with Mochi dancing to it, global shortcuts on Wayland and "Open terminal" that brings the terminal forward. 0.2.0 caught up with the Mac: Codex, Copilot CLI, Muse Code and six more agents with approvals from the island, answers to Claude's questions, live diffs, GitHub pull requests and CI, plan usage, local models, the wardrobe, Mochi on the desktop, keyboard shortcuts, the weekly recap and 10 languages. See the [changelog](CHANGELOG.md).
 
 There is no notch on a PC, so the island slides out of the top edge of the screen
 instead of hiding inside one. See [`windows/README.md`](windows/README.md) for the
@@ -329,7 +347,7 @@ nix run github:Louis-CFM/coucou
 
 Flakes not turned on yet? Add `--extra-experimental-features 'nix-command flakes'` after `nix`.
 
-**Install it** from your system flake:
+**Install it** in three lines. In your system's `flake.nix`, add the input and its module:
 
 ```nix
 {
@@ -342,18 +360,23 @@ Flakes not turned on yet? Add `--extra-experimental-features 'nix-command flakes
     nixosConfigurations.my-machine = nixpkgs.lib.nixosSystem {
       modules = [
         ./configuration.nix
-        ({ pkgs, ... }: {
-          environment.systemPackages = [
-            coucou.packages.${pkgs.stdenv.hostPlatform.system}.default
-          ];
-        })
+        coucou.nixosModules.default
       ];
     };
   };
 }
 ```
 
-Then `sudo nixos-rebuild switch`. With Home Manager, the same package goes in `home.packages`. To build it against your own nixpkgs rather than the one pinned in Coucou's `flake.lock`, add `coucou.inputs.nixpkgs.follows = "nixpkgs";` (the flake is tested with nixos-unstable).
+Then in `configuration.nix`:
+
+```nix
+programs.coucou.enable = true;
+programs.coucou.desktopShortcut = true;   # optional: a launcher on your desktop
+```
+
+and `sudo nixos-rebuild switch`. Coucou shows up in your applications menu; with `desktopShortcut`, its launcher lands in your desktop folder (`~/Desktop`, `~/Bureau`…) at your next login. No unfree setting is needed: the module uses the flake's own package. To build it against your own nixpkgs rather than the one pinned in Coucou's `flake.lock`, add `coucou.inputs.nixpkgs.follows = "nixpkgs";` (the flake is tested with nixos-unstable).
+
+Without the module, the package is `coucou.packages.${pkgs.stdenv.hostPlatform.system}.default`, for `environment.systemPackages` or Home Manager's `home.packages`.
 
 **Or through the overlay**, as `pkgs.coucou`. Your nixpkgs then has to allow it (see *License* below):
 
@@ -367,7 +390,7 @@ environment.systemPackages = [ pkgs.coucou ];
 
 **Good to know**
 
-- **License.** The package is marked unfree: the code is MIT, but the name, Mochi, the icon and the sounds are not (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)). Building it for yourself is allowed, which is what the flake does; it also keeps Coucou off public binary caches. The flake's `packages` allow it on their own; with the overlay, your config decides.
+- **License.** The package is marked unfree: the code is MIT, but the name, Mochi, the icon and the sounds are not (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)). Building it for yourself is allowed, which is what the flake does; it also keeps Coucou off public binary caches. The flake's module and `packages` allow it on their own; with the overlay, your config decides.
 - **Claude Code hooks** work as on any Linux. Coucou copies its relay to `~/.local/share/coucou/bin/` at each launch, so the hooks in `~/.claude/settings.json` keep working across updates and garbage collections. **Start at login** and the shortcut commands in Settings use `coucou` from your `PATH`, for the same reason.
 - **API keys** go to the Secret Service. GNOME and Plasma have one; on Hyprland, Sway and other window managers, add `services.gnome.gnome-keyring.enable = true;`.
 - **On Wayland**, Flow dictation and global shortcuts go through `xdg-desktop-portal`, which the NixOS GNOME, Plasma and Hyprland modules turn on for you.

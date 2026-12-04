@@ -5,6 +5,19 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # A pull request that only changes Android, Windows, Linux, the relay or docs doesn't build the Mac:
+    # this job builds and tests NotchBuddy/ (Mac and iPhone) with scripts/ and tests/, ~30 min on macOS. A push to main still always builds it.
+    paths:
+      - 'NotchBuddy/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
+
+# Only the newest build of a branch or a pull request is worth its ~30 min on macOS: a new push
+# cancels the one still waiting or running for the same ref (GitHub gives 5 macOS runners at once).
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -187,6 +200,9 @@ jobs:
 
       - name: Test memory settings protection
         run: bash scripts/test-memory-settings.sh
+
+      - name: Find brain in nvm
+        run: bash scripts/test-nvm-brain.sh
 
       - name: Turn end policy tests
         run: bash scripts/test-turn-end-policy.sh

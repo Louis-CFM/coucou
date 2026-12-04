@@ -50,6 +50,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if !APPSTORE
         // Memory → Copies: the last texts you copy, in memory only until you keep one.
         ClipKeeper.shared.start()
+        // Mochis → Telegram: listens to the paired chat, once a bot is set up.
+        TelegramLink.shared.start()
+        #if PHONE_LINK
+        // Mochis → Its tools: the summary of your services the Mochis were given
+        MochiServiceFeed.shared.start()
+        #endif
         // A first launch: the onboarding, after Mochi's greeting in the notch (it opens Coucou at the end).
         OnboardingCenter.shared.showAfterGreeting()
         // Opened by hand (Finder, Dock, Spotlight): the Coucou window shows. Not at login.
@@ -89,6 +95,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     #if !APPSTORE
+    /// coucou://plans and the other links of CoucouLink, from the website: the Coucou window on that page.
+    /// The Android pairing link (coucou://pair) is the phone's, not the Mac's: it opens nothing here.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme?.lowercased() == CoucouLink.scheme {
+            if let page = CoucouLink.page(for: url) {
+                FlowHubController.shared.show(page)
+            } else if url.host?.lowercased() != "pair" {
+                FlowHubController.shared.show()
+            }
+        }
+    }
+
     /// Right-click on the Dock icon.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()

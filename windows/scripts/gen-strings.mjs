@@ -92,9 +92,6 @@ export function generate(catalog) {
     // A Mac key with no English localization is its own English text.
     const en = readLocalization(locs.en, names) ?? convertFormat(macKey, names);
     const key = typeof en === "string" ? en : en.other ?? Object.values(en)[0];
-    // The approval button uses the literal Allow key. The Flow and onboarding
-    // prompts use the same English word with translations for their own context.
-    if (key === "Allow" && macKey !== "Allow") continue;
     const out = {};
     for (const lang of LANGUAGES) {
       if (lang === "en") continue;

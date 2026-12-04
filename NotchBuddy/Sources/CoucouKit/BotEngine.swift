@@ -175,6 +175,8 @@ final class BotEngine: ObservableObject {
     var isMini: Bool = false
     /// A mini Mochi that still draws its outfit (the Mochis agents in the Hub).
     var miniWearsOutfit: Bool = false
+    /// A Mochis agent's face accessory, worn with its hat (glasses, monocle, scarf, bow): drawn as is.
+    var accessory: Outfit = .none
     /// The big Mochi showing a Mochis agent (its finished card): the agent's eyes, as in the Hub.
     var agentLook: Bool = false
     var bodyColor: CGColor? = nil    // override for mini bots
@@ -1339,31 +1341,47 @@ final class BotEngine: ObservableObject {
     }
 
     func drawOutfitBehind(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini || miniWearsOutfit else { return }
+        guard outfit != .none || accessory != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
         // Rigid roll: accessories see roll=0 (they rotate with the body via context transform)
         let outfitRoll: CGFloat = outfitPresence > 0.05 ? 0 : roll
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
-        drawOutfitBehindStatic(context: context, outfit: outfit, H: mH,
-                               cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                               roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
-                               presence: outfitPresence, rollTurns: rollTurns)
+        if outfit != .none {
+            drawOutfitBehindStatic(context: context, outfit: outfit, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: outfitPresence, rollTurns: rollTurns)
+        }
+        if accessory != .none {
+            drawOutfitBehindStatic(context: context, outfit: accessory, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: 1, rollTurns: rollTurns)
+        }
     }
 
     func drawOutfitFront(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini || miniWearsOutfit else { return }
+        guard outfit != .none || accessory != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
         // Rigid roll: accessories see roll=0 (they rotate with the body via context transform)
         let outfitRoll: CGFloat = outfitPresence > 0.05 ? 0 : roll
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
-        drawOutfitFrontStatic(context: context, outfit: outfit, H: mH,
-                              cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                              roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
-                              presence: outfitPresence, rollTurns: rollTurns)
+        if outfit != .none {
+            drawOutfitFrontStatic(context: context, outfit: outfit, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: outfitPresence, rollTurns: rollTurns)
+        }
+        if accessory != .none {
+            drawOutfitFrontStatic(context: context, outfit: accessory, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: 1, rollTurns: rollTurns)
+        }
     }
 
     /// World-space center of Mochi's body (used by BotCanvasView for rigid-roll transform)

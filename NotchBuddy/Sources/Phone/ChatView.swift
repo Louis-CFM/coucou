@@ -6,7 +6,11 @@ struct ChatView: View {
     @State private var chat = BotanChat.shared
     @State private var threads = MochiThreads.shared
     @State private var link = PhoneLink.shared
+    /// A Mochi's runs show folded (title and one line); these ones are unfolded.
+    @State private var unfolded: Set<String> = []
     @State private var text = ""
+    /// The list of conversations: Botan, the teams' leads, the Mochis on their own
+    @State private var inbox = false
     @State private var dictation = Dictation()
     @FocusState private var focused: Bool
 
@@ -56,9 +60,36 @@ struct ChatView: View {
                     }
                 }
             )
+            // the Mac's Mochis may have changed while the app was closed
+            .task { await PhoneLink.shared.refresh() }
+            .animation(.spring(duration: 0.3, bounce: 0.15), value: picker?.id)
+            .sheet(isPresented: $inbox) {
+                MochiInbox(mochis: mochis) { id in
+                    inbox = false
+                    withAnimation(Self.move) { threads.selected = id }
+                }
+                .presentationDetents([.medium, .large])
+            }
             .navigationTitle(current?.name ?? "Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !mochis.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            inbox = true
+                            Haptics.impact()
+                        } label: {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                                .overlay(alignment: .topTrailing) {
+                                    // something waits for a tap somewhere
+                                    if mochis.contains(where: { !$0.waiting.isEmpty }) {
+                                        Circle().fill(Color.botan).frame(width: 8, height: 8).offset(x: 4, y: -3)
+                                    }
+                                }
+                        }
+                        .accessibilityLabel("Conversations")
+                    }
+                }
                 if !chat.messages.isEmpty && current == nil {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -75,15 +106,25 @@ struct ChatView: View {
             .safeAreaInset(edge: .bottom) {
                 if chat.unavailableReason == nil || current != nil {
                     VStack(spacing: 0) {
-                        if !mentions.isEmpty {
-                            mentionRow.padding(.bottom, 8)
+                        if let panel = picker {
+                            pickerPanel(panel)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 8)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                        if current == nil, let plan = link.macMochis?.team,
+                           Date().timeIntervalSince(plan.at) < 3 * 3600, threads.teamDismissed != plan.at {
+                            TeamPlanCard(plan: plan, mochis: mochis)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 8)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                         if !mochis.isEmpty {
                             pillsRow.padding(.bottom, 8)
                         }
                         // Always laid out, folded away once the chat starts: it fades and
                         // shrinks with the rest instead of vanishing.
-                        let showSuggestions = (current == nil ? chat.messages.isEmpty : true) && mentions.isEmpty
+                        let showSuggestions = (current.map { threads.lines(for: $0).isEmpty } ?? chat.messages.isEmpty) && picker == nil
                         suggestionsRow
                             .opacity(showSuggestions ? 1 : 0)
                             .scaleEffect(showSuggestions ? 1 : 0.9, anchor: .bottom)
@@ -245,8 +286,9 @@ struct ChatView: View {
                 pill(name: "Botan", color: "#FF5A24", outfit: .none, waiting: false, selected: current == nil) {
                     threads.selected = nil
                 }
-                ForEach(mochis) { m in
-                    pill(name: m.name, color: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none,
+                // a team shows as its lead: its Mochis are reached through it (or with @)
+                ForEach(mochis.filter { $0.spokenFor != true }) { m in
+                    pill(name: m.name, color: m.color, outfit: Outfit.mochiParts(m.outfit).head,
                          waiting: !m.waiting.isEmpty, selected: current?.id == m.id) {
                         threads.selected = m.id
                     }
@@ -284,26 +326,149 @@ struct ChatView: View {
         .buttonStyle(PressableButtonStyle())
     }
 
-    /// "@Ni…" in Botan's thread: the Mochis whose name starts that way.
-    private var mentions: [PhoneMochi] {
-        guard current == nil, text.hasPrefix("@"), MochiThreads.mention(in: text, among: mochis) == nil else { return [] }
-        let typed = text.dropFirst().lowercased()
-        return mochis.filter { typed.isEmpty || $0.name.lowercased().hasPrefix(typed) }
+    // MARK: @ and / pickers
+
+    /// A slash command: in Botan's thread, or in a Mochi's.
+    struct SlashCommand: Identifiable {
+        let name: String
+        let detail: String
+        let symbol: String
+        /// What it says, as if typed ("" = only fills the field)
+        let says: String
+        var id: String { name }
     }
 
-    private var mentionRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(mentions) { m in
-                    pill(name: "@" + m.name, color: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none,
-                         waiting: false, selected: false) {
+    static let botanCommands = [
+        SlashCommand(name: "/today", detail: "What happened today", symbol: "sun.max", says: "What happened today?"),
+        SlashCommand(name: "/waiting", detail: "Anything waiting for me", symbol: "hand.raised", says: "Anything waiting for me?"),
+        SlashCommand(name: "/mochi", detail: "Talk to one of your Mochis", symbol: "at", says: ""),
+        SlashCommand(name: "/team", detail: "Give your team a mission", symbol: "person.3", says: ""),
+    ]
+
+    static let mochiCommands = [
+        SlashCommand(name: "/run", detail: "Run now, on your Mac", symbol: "play.fill", says: "run"),
+        SlashCommand(name: "/last", detail: "What did you do last?", symbol: "clock.arrow.circlepath", says: "What did you do last?"),
+        SlashCommand(name: "/waiting", detail: "What's waiting for my tap?", symbol: "hand.raised", says: "What's waiting for my tap?"),
+        SlashCommand(name: "/pause", detail: "Turn it off for now", symbol: "pause.fill", says: "pause"),
+        SlashCommand(name: "/wake", detail: "Turn it back on", symbol: "sunrise", says: "wake up"),
+        SlashCommand(name: "/botan", detail: "Back to Botan", symbol: "arrow.uturn.backward", says: ""),
+    ]
+
+    /// What the panel above the field offers while you type "@…" or "/…".
+    enum ChatPicker: Equatable {
+        case mochis([PhoneMochi])
+        case commands([SlashCommand])
+        /// "@" typed, but no Mochi came from the Mac yet
+        case noMochis
+
+        var id: String {
+            switch self {
+            case .mochis(let m):   return "m" + m.map(\.id).joined()
+            case .commands(let c): return "c" + c.map(\.id).joined()
+            case .noMochis:        return "none"
+            }
+        }
+
+        static func == (a: ChatPicker, b: ChatPicker) -> Bool { a.id == b.id }
+    }
+
+    private var picker: ChatPicker? {
+        let typed = text.trimmingCharacters(in: .whitespaces)
+        if typed.hasPrefix("/"), !typed.contains(" ") {
+            let all = current == nil ? Self.botanCommands : Self.mochiCommands
+            let match = all.filter { $0.name.hasPrefix(typed.lowercased()) }
+            return match.isEmpty ? nil : .commands(match)
+        }
+        if current == nil, typed.hasPrefix("@"), MochiThreads.mention(in: text, among: mochis) == nil {
+            if mochis.isEmpty { return .noMochis }
+            let after = typed.dropFirst().lowercased()
+            let match = mochis.filter { after.isEmpty || $0.name.lowercased().hasPrefix(after) }
+            return match.isEmpty ? nil : .mochis(match)
+        }
+        return nil
+    }
+
+    private func pickerPanel(_ p: ChatPicker) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch p {
+            case .mochis(let list):
+                ForEach(list.prefix(6)) { m in
+                    pickerRow {
+                        MochiLive(state: .idle, bodyHex: m.color, outfit: Outfit.mochiParts(m.outfit).head, fps: 30)
+                            .frame(width: 28, height: 28)
+                    } title: { m.name } detail: { m.enabled ? m.wake : "Off · \(m.wake)" } action: {
                         text = "@\(m.name) "
                     }
                 }
+            case .commands(let list):
+                ForEach(list) { c in
+                    pickerRow {
+                        Image(systemName: c.symbol)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.botan)
+                            .frame(width: 28, height: 28)
+                            .background(Color.botan.opacity(0.15), in: Circle())
+                    } title: { c.name } detail: { c.detail } action: {
+                        runCommand(c)
+                    }
+                }
+            case .noMochis:
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "laptopcomputer.and.iphone")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("No Mochis from your Mac yet").font(.subheadline.weight(.semibold))
+                        Text("On the Mac: Coucou → Settings → Devices → iPhone, turn on both switches. They show up here within a minute.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(12)
+            }
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func pickerRow<Icon: View>(@ViewBuilder icon: () -> Icon, title: () -> String, detail: () -> String,
+                                       action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.impact()
+            withAnimation(.spring(duration: 0.3, bounce: 0.15)) { action() }
+        } label: {
+            HStack(spacing: 12) {
+                icon()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title()).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    Text(detail()).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
         }
-        .scrollClipDisabled()
+        .buttonStyle(PressableButtonStyle())
+    }
+
+    /// A command picked, or typed and sent.
+    private func runCommand(_ c: SlashCommand) {
+        switch c.name {
+        case "/mochi": text = "@"
+        case "/team":  text = "/team "
+        case "/botan":
+            text = ""
+            threads.selected = nil
+        default:
+            text = ""
+            ask(c.says)
+        }
     }
 
     /// A Mochi's thread: who it is, what it did (newest at the bottom), what waits for your tap.
@@ -313,7 +478,7 @@ struct ChatView: View {
             LazyVStack(alignment: .leading, spacing: 10) {
                 VStack(spacing: 8) {
                     MochiLive(state: m.running ? .working : (m.enabled ? .idle : .sleeping), bodyHex: m.color,
-                              outfit: Outfit(rawValue: m.outfit) ?? .none)
+                              outfit: Outfit.mochiParts(m.outfit).head)
                         .frame(width: 76)
                     Text(m.name).font(.title3.weight(.semibold))
                     Text(m.enabled ? m.wake : "Off · \(m.wake)")
@@ -338,7 +503,7 @@ struct ChatView: View {
                 ForEach(m.waiting, id: \.t) { p in proposalCard(p, m) }
                 if threads.answering.contains(m.id) {
                     HStack(alignment: .bottom, spacing: 8) {
-                        MochiLive(state: .thinking, bodyHex: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none)
+                        MochiLive(state: .thinking, bodyHex: m.color, outfit: Outfit.mochiParts(m.outfit).head)
                             .frame(width: 30, height: 30)
                         Image(systemName: "ellipsis")
                             .font(.title3.weight(.bold))
@@ -372,16 +537,36 @@ struct ChatView: View {
             }
         } else {
             HStack(alignment: .bottom, spacing: 8) {
-                MochiLive(state: line.failed ? .error : .idle, bodyHex: m.color, outfit: Outfit(rawValue: m.outfit) ?? .none, fps: 30)
+                MochiLive(state: line.failed ? .error : .idle, bodyHex: m.color, outfit: Outfit.mochiParts(m.outfit).head, fps: 30)
                     .frame(width: 30, height: 30)
+                // a run (it has a title) shows folded: its title and one line; a tap unfolds it
+                let run = !line.title.isEmpty
+                let open = !run || unfolded.contains(line.id)
                 VStack(alignment: .leading, spacing: 4) {
-                    if !line.title.isEmpty {
-                        Text(line.title).font(.subheadline.weight(.semibold))
+                    if run {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(line.title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(open ? nil : 2)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.tertiary)
+                                .rotationEffect(.degrees(open ? 180 : 0))
+                        }
                     }
                     if !line.text.isEmpty {
-                        Text(StreamingText.styled(line.text))
-                            .font(line.title.isEmpty ? .body : .subheadline)
-                            .foregroundStyle(line.failed ? .secondary : (line.title.isEmpty ? .primary : .secondary))
+                        if open {
+                            Text(StreamingText.styled(line.text))
+                                .font(run ? .subheadline : .body)
+                                .foregroundStyle(line.failed || run ? .secondary : .primary)
+                                .transition(.opacity)
+                        } else {
+                            Text(MochiThreads.summary(line.text))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
                     }
                     Text(line.date.formatted(.relative(presentation: .named)))
                         .font(.caption2)
@@ -390,8 +575,17 @@ struct ChatView: View {
                 .textSelection(.enabled)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
+                .frame(maxWidth: run ? .infinity : nil, alignment: .leading)
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Color(hex: m.color).opacity(0.25), lineWidth: 0.5))
+                .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                .onTapGesture {
+                    guard run else { return }
+                    Haptics.impact()
+                    withAnimation(.spring(duration: 0.35, bounce: 0.12)) {
+                        if open { unfolded.remove(line.id) } else { unfolded.insert(line.id) }
+                    }
+                }
                 Spacer(minLength: 32)
             }
         }
@@ -483,6 +677,29 @@ struct ChatView: View {
 
     private func ask(_ question: String) {
         dictation.stop()
+        let typed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "/team <mission>": the Mac's team lead makes a plan, shown above the field
+        if current == nil, typed.lowercased().hasPrefix("/team ") {
+            let goal = String(typed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+            guard goal.count >= 3 else { return }
+            text = ""
+            focused = false
+            Haptics.impact()
+            Task { _ = await threads.plan(goal) }
+            return
+        }
+        if typed.hasPrefix("/"), !typed.contains(" ") {
+            let all = current == nil ? Self.botanCommands : Self.mochiCommands
+            if let c = all.first(where: { $0.name == typed.lowercased() }) ?? all.first(where: { $0.name.hasPrefix(typed.lowercased()) }) {
+                runCommand(c)
+                return
+            }
+        }
+        // "@someone" that isn't one of the Mac's Mochis: stays in the field, the panel says why
+        if current == nil, typed.hasPrefix("@"), MochiThreads.mention(in: typed, among: mochis) == nil {
+            Haptics.warning()
+            return
+        }
         // a Mochi's thread, or "@Name …" from Botan's: the words go to that Mochi
         let target: (PhoneMochi, String)? = current.map { ($0, question) } ?? MochiThreads.mention(in: question, among: mochis)
         if let target {

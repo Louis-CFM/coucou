@@ -38,6 +38,8 @@ final class MochiThreads {
     private(set) var answering: Set<String> = []
     /// Proposals tapped, waiting for the Mac (a run's t)
     private(set) var sent: Set<String> = []
+    /// The team lead's card closed by hand (the plan's date)
+    var teamDismissed: Date?
 
     func mochi(_ id: String?) -> PhoneMochi? {
         guard let id else { return nil }
@@ -83,6 +85,18 @@ final class MochiThreads {
         guard !words.isEmpty else { return }
         append(Line(id: UUID().uuidString, date: Date(), fromYou: true, title: "", text: words), to: m.id)
         let link = PhoneLink.shared
+        // "passe à 2 h", "pause cette semaine": the Mac changes it through brain
+        if !words.hasSuffix("?"), let time = MochiPhrases.newTime(in: words) {
+            let ok = await link.sendMochiCommand(.schedule, mochi: m.id, value: MochiPhrases.hhmm(time))
+            reply(ok ? "Done: from now on I wake up at \(MochiPhrases.hhmm(time))." : "I couldn't reach your Mac.", to: m, failed: !ok)
+            return
+        }
+        if !words.hasSuffix("?"), let until = MochiPhrases.snoozeUntil(in: words) {
+            let ok = await link.sendMochiCommand(.snooze, mochi: m.id, value: ISO8601DateFormatter().string(from: until))
+            reply(ok ? "Asleep until \(until.formatted(date: .abbreviated, time: .omitted)). Say \"run\" if you need me before." : "I couldn't reach your Mac.",
+                  to: m, failed: !ok)
+            return
+        }
         switch Self.intent(of: words) {
         case .run:
             let ok = await link.sendMochiCommand(.run, mochi: m.id)
@@ -141,6 +155,18 @@ final class MochiThreads {
             "- \(r.t.formatted(date: .abbreviated, time: .shortened)), \(r.status), woken by \(r.trigger): \(runTitle(r))\n  \(excerpt(r.text, 500))"
         }.joined(separator: "\n")
         let waiting = m.waiting.map { "- \($0.title)" }.joined(separator: "\n")
+        // a lead answers for its team: what each of its Mochis did last
+        let team: String
+        if m.lead == true, let name = m.team {
+            let members = (PhoneLink.shared.macMochis?.mochis ?? []).filter { $0.team == name && $0.lead != true }
+            team = "\nYou lead the team \"\(name)\". Your Mochis, and what each did last:\n" + members.map { x in
+                "- \(x.name) (\(x.enabled ? "on" : "off"), \(x.wake))"
+                    + (x.runs.first.map { ": \($0.t.formatted(date: .abbreviated, time: .shortened)), \($0.status), \(runTitle($0)). \(excerpt($0.text, 300))" } ?? ": never ran")
+                    + (x.waiting.isEmpty ? "" : " Waiting for the user's tap: \(x.waiting.map(\.title).joined(separator: "; ")).")
+            }.joined(separator: "\n")
+        } else {
+            team = ""
+        }
         return """
         You are \(m.name), a Mochi: a small agent that works on the user's Mac. You speak in the \
         first person, short and friendly, like a teammate. What wakes you up: \(m.wake). \
@@ -148,7 +174,7 @@ final class MochiThreads {
         What you did lately, newest first:
         \(runs.isEmpty ? "nothing yet" : runs)
         Waiting for the user's tap:
-        \(waiting.isEmpty ? "nothing" : waiting)
+        \(waiting.isEmpty ? "nothing" : waiting)\(team)
         Answer only from this; if it isn't there, say you don't know. One to three sentences, in \
         the language of the user's message. To make you run, pause or wake up, the user just says \
         so ("run", "pause", "wake up").
@@ -163,15 +189,28 @@ final class MochiThreads {
         case "schedule": return "My scheduled run"
         case "github":   return "Something on GitHub"
         case "mail":     return "A mail"
+        case "chain":    return "Right after another Mochi"
+        case "team":     return "A team mission"
         default:         return "The run you asked for"
         }
+    }
+
+    /// One line about a run: its first real sentence, without Markdown's marks.
+    static func summary(_ text: String) -> String {
+        let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && !$0.allSatisfy { "-*_=|".contains($0) } } ?? ""
+        let plain = line.replacingOccurrences(of: "[`*_]", with: "", options: .regularExpression)
+        if let end = plain.range(of: ". "), plain.distance(from: plain.startIndex, to: end.lowerBound) > 30 {
+            return String(plain[..<end.lowerBound]) + "."
+        }
+        return plain
     }
 
     /// The start of what it wrote, without Markdown's marks.
     static func excerpt(_ text: String, _ count: Int = 700) -> String {
         let plain = text.split(separator: "\n").map { line in
             line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "^#+\\s*", with: "", options: .regularExpression)
-        }.filter { !$0.isEmpty }.joined(separator: "\n")
+        }.filter { !$0.isEmpty && !$0.allSatisfy { "-*_=".contains($0) } }.joined(separator: "\n")
         return plain.count > count ? String(plain.prefix(count)) + "…" : plain
     }
 
@@ -179,9 +218,12 @@ final class MochiThreads {
 
     /// A Mochi finished a run while you were away: a notification with its name.
     static func notify(_ m: PhoneMochi, run: PhoneMochi.Run) async {
-        guard UIApplication.shared.applicationState != .active else { return }
+        // set not to report on the iPhone (its editor on the Mac → Where it reports)
+        guard UIApplication.shared.applicationState != .active, !(m.quiet ?? []).contains("phone") else { return }
+        // its team's lead tells it, or Telegram / WhatsApp already got it: one message, not two
+        guard m.spokenFor != true, m.inChats != true else { return }
         let content = UNMutableNotificationContent()
-        content.title = m.name
+        content.title = m.team.map { m.name.localizedCaseInsensitiveContains($0) ? m.name : "\(m.name) · \($0)" } ?? m.name
         let waiting = m.waiting.isEmpty ? "" : (m.waiting.count == 1 ? "\nOne thing needs you." : "\n\(m.waiting.count) things need you.")
         content.body = (run.status == "error" ? "I ran into a problem: " : "") + runTitle(run) + waiting
         content.threadIdentifier = "mochi-\(m.id)"

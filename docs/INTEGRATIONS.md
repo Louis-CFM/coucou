@@ -142,7 +142,7 @@ Sur `PostToolUse` pour `Edit`, `MultiEdit` et `Write` (Claude Code, Cursor), l'a
 
 **Plateforme** : macOS uniquement (build GitHub)
 
-**Token** : token classique avec scope `repo`, ou token fin avec accès en lecture à Pull requests, Commit statuses et Actions. Stocké dans le Trousseau (`github-token`).
+**Token** : token classique avec scope `repo`, ou token fin avec accès en lecture à Pull requests, Commit statuses et Actions (un token fin ne lit pas les check runs, GitHub ne propose pas de permission Checks pour ces tokens : l'état d'une CI sur GitHub Actions ne s'affiche qu'avec un token classique). Stocké dans le Trousseau (`github-token`).
 
 ### Données récupérées
 
@@ -361,15 +361,41 @@ Pas d'API WhatsApp pour un compte perso : Coucou parle à une **passerelle local
 
 ---
 
-## 6ter. Yandex Music (macOS : build GitHub uniquement ; Windows)
+## 6ter. Telegram et WhatsApp (Mochis, build GitHub uniquement)
+
+Mochis → Telegram. L'utilisateur crée un bot avec @BotFather et colle son token : il est vérifié par `getMe` puis rangé dans le trousseau (`telegram-bot-token`). Coucou interroge ensuite `getUpdates` en long poll (50 s, aucun port ouvert sur le Mac) et ne répond qu'à un seul chat : celui qui a envoyé `/start <code>`, avec le code à 6 chiffres affiché sur la page (nouveau à chaque lancement, jamais stocké). Les autres chats sont ignorés. Appels réseau : `api.telegram.org` uniquement, et seulement quand un token est réglé.
+
+- **Ce qui arrive dans le chat** : après chaque passage d'un Mochi, un récap d'équipe le matin (24 dernières heures, à l'heure choisie), ou les deux. Un Mochi éteint sur la page n'écrit pas et n'apparaît pas dans le récap.
+- **Ce qu'on peut dire** : `/mochis`, `/waiting`, `/recap`, `/team <mission>` (le chef d'équipe propose un plan, bouton « Lancer l'équipe »), `/run`, `/last`, `/pause`, `/wake <nom>`, `@Nom <message>` ou une réponse à un message d'un Mochi. Une question (finie par « ? ») est répondue par Claude (même chemin que Flow) à partir des derniers passages ; une autre phrase propose deux boutons : lancer le Mochi avec cette consigne (`brain mochi run <id> --ask <base64>`) ou juste répondre.
+- **Propositions** : une PR, une review ou une réponse ne part sur GitHub qu'au toucher de son bouton (`brain mochi apply`), vérifiée juste avant contre ce que brain a encore en attente. Un bouton ne sert qu'une fois ; après un redémarrage de Coucou, les anciens boutons sont refusés.
+- **WhatsApp** : même chat, par l'intégration WhatsApp de Coucou (passerelle locale). On envoie `/start <code>` dans son propre chat (« Message à vous-même ») depuis son compte : ce chat devient celui des Mochis. Seuls les messages écrits depuis son propre compte, dans ce chat, sont lus. Pas de boutons sur WhatsApp : les choix arrivent numérotés, on répond par le numéro. L'écho des messages envoyés par Coucou n'est jamais relu comme une commande.
+- **Phrases** (Telegram, WhatsApp, Botan sur l'iPhone, `@Nom` dans le tchat du notch) : « passe à 2 h », « every day at 7:30 » → `brain mochi schedule <id> --at HH:MM` ; « pause cette semaine », « pause jusqu'à lundi », « sleep for 3 days » → `brain mochi snooze <id> --until <date>` (un clic le lance quand même).
+- **Où il rend compte** (éditeur du Mochi) : notch, iPhone, Telegram, WhatsApp, gardé par brain dans `quiet`.
+- Journal : `~/Library/Logs/NotchBuddy/nb.log`, lignes `[Telegram]`.
+
+## 6quater. PR Triage (Mochi, build GitHub uniquement)
+
+Un Mochi prêt à l'emploi pour les dépôts qui reçoivent plus de PR qu'on ne peut en lire. Chaque matin (`on: pr-queue`, 07:30 par défaut), brain lit toute la file avec `gh pr list` (500 au plus), en trie 80 (les nouvelles d'abord, puis le plus vieux du retard) avec le CLAUDE.md du dépôt et la liste de tous les titres pour repérer les doublons : prêtes, à corriger, doublons et hors règles, peut attendre. Ce qu'il propose de fermer (15 au plus, chacune avec son commentaire) est une seule proposition `close` : rien n'est fermé sans le clic, même pour un Mochi autonome. Il ne fusionne jamais. Il reste sur le Mac (pas de Cloud). Les PR déjà triées sont gardées dans `.state/mochis/<id>/triaged.json`. Réglé sur un horaire hebdomadaire (`weekly mon 07:30`, le réglage par défaut du prêt à l'emploi), il trie à la place toutes les PR ouvertes les 7 jours d'avant (150 au plus), qu'elles aient déjà été triées ou non, signale pour chacune les fichiers qu'elle change et que la branche par défaut n'a plus, et commence son compte rendu par « Les meilleures » et « Les moins bonnes ».
+
+## 6quinquies. Équipes et chefs d'équipe (Mochis, build GitHub uniquement)
+
+Une équipe, c'est un projet : le champ `team` d'un Mochi. La page Team range les Mochis par équipe (tuiles ou liste) : le titre de l'équipe et ses dépôts, son chef en haut, puis les Mochis qu'il envoie sous une ligne à la couleur de l'équipe. Une équipe se crée ou se change dans une seule feuille (nom, couleur, Mochis, chef à son heure) : `brain team set <nom> --ids a,b [--was ancien]` puis `brain team lead <nom> --schedule "weekdays 08:00"`. Clic droit sur un Mochi › Mettre dans une équipe (`team set <nom> --add id`).
+
+Le chef (`lead: true`, prêt à l'emploi `team-lead`, absent de la galerie) est un Mochi de type brief. À chaque passage, il lit ce que chaque Mochi de son équipe a fait, ce qui attend un clic, et l'état des dépôts de l'équipe (PR et issues ouvertes, CI de la branche par défaut, avec `gh`). Claude répond en JSON : un résumé, au plus 4 ordres (`id`, demande précise, numéro de PR ou d'issue pour un Mochi de code), ce que seul le mainteneur peut faire. Il n'envoie que les Mochis allumés, ni en pause, ni dans le Cloud, avec du budget ce jour-là ; chacun tourne avec `trigger: team` et la demande dans ses instructions. Son compte rendu (Envoyés, Pour toi) part sur Telegram et WhatsApp comme les autres ; un Mochi envoyé par son chef n'écrit lui-même que s'il a quelque chose qui attend un clic. Rien n'est fusionné, fermé ni posté sans le clic. La mission de la page (`brain team plan|run --team`) passe par le chef de l'équipe dès qu'une équipe en a un. Un chef laissé sans équipe est éteint. Le chef prend la couleur de l'équipe (`--color`, à la création et quand l'équipe change de couleur) ; l'allumer allume toute son équipe (`mochi enable` sur un chef), chaque Mochi se réteint à part. Une équipe se replie sur la page (son titre et les visages de ses Mochis). Qui parle : dans une équipe dont le chef est allumé, seul le chef écrit (carte de l'encoche, notification iPhone, Telegram, WhatsApp) ; ses Mochis se taisent, ce qui a coincé chez eux est dans son compte rendu (« Ce qui a coincé »), il répond pour eux, et l'iPhone ne montre que lui dans les pastilles du chat. La cloche de sa carte choisit où part le compte rendu, sans éteindre personne. L'iPhone ne sonne pas pour ce qui part déjà sur Telegram ou WhatsApp. Les messages disent l'équipe (« PR Triage · coucou »).
+
+## 6sexies. Galerie communautaire de Mochis (build GitHub uniquement)
+
+Des équipes de Mochis partagées dans le dépôt : `community/mochis/<équipe>.mochis.json` (le format d'export de Coucou) et `community/mochis/index.json` (nom, description en anglais et en français, auteur, tags, plus le nombre, les visages et s'il faut un dépôt, remplis par `python3 scripts/community-mochis.py --write`). La CI (`.github/workflows/community.yml`) refuse un fichier avec quelque chose qui ressemble à un secret, un chemin local, un dépôt, un Mochi autonome, ou un index pas à jour. Dans l'app, Mochis › Team › « De la communauté » lit l'index sur GitHub (raw.githubusercontent.com) seulement au clic sur « Voir les équipes » ; « Importer » ouvre la feuille d'import avec l'adresse du fichier : les Mochis arrivent éteints, jamais autonomes, et un Mochi de code demande son dépôt.
+
+---
+
+## 6septies. Yandex Music (macOS : build GitHub uniquement ; Windows)
 
 Pill `integration_yandex_music` (#FFEE00), `githubOnly` sur Mac ; le code macOS est sous `#if !APPSTORE`. L'app Yandex Music (`ru.yandex.desktop.music`, Electron) n'a pas de dictionnaire AppleScript mais publie son morceau dans « À l'écoute » de macOS.
 
 - **macOS** : `YandexMusicNowPlaying.swift` (parsing, détection de l'app, scripts) et `YandexMusicController.swift`. Un `/usr/bin/osascript` (JXA) charge `MediaRemote.framework` et lit le morceau en cours (titre, artiste, album, durée, position) ; Coucou ne garde que ce qui vient de Yandex Music, jamais un autre lecteur. Les commandes (lecture/pause, suivant, précédent, avance) passent par le même `osascript`, refusées si l'app à l'écoute n'est pas Yandex Music.
 - **Quand** : seulement tant que la pill est active et que l'app est ouverte, sinon aucun processus. Pas de permission à accorder, pas de compte. Sur Mac, pas de pochette ni de volume.
 - **Windows** : lu depuis les commandes média du système (SMTC), pochette et volume du mélangeur Windows ; **Ouvrir Yandex Music** passe par `yandexmusic://`, sinon **Obtenir Yandex Music** ouvre la page de téléchargement. Linux n'est pas pris en charge (pas de client officiel).
-
----
 
 ## 7. Permissions macOS demandées (récapitulatif pour Louis)
 

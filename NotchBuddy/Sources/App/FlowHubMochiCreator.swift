@@ -48,7 +48,7 @@ struct MochiCreator: View {
         }
     }
 
-    enum Wake: String, CaseIterable { case schedule, github, mail, manual }
+    enum Wake: String, CaseIterable { case schedule, github, after, mail, manual }
     enum Power: String, CaseIterable { case memory, read, write, auto }
 
     static let outfits = ["none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses", "bow", "scarf",
@@ -76,9 +76,15 @@ struct MochiCreator: View {
     @State private var tone = ""
     @State private var length = ""
     @State private var lang = ""
+    @State private var teamName = ""
+    @State private var learns = false
+    @State private var services: [String] = []
     /// Tasks Memory saw you redo (brain patterns, from its cache): each one can become this Mochi
     @State private var ideas: [BrainPattern] = []
     @State private var ideaWorking: String?
+    /// The Mochis it can follow (wake-up "after another Mochi")
+    @State private var team: [BrainMochi] = []
+    @State private var afterId: String?
 
     @State private var drafting = false
     @State private var drafted = false
@@ -106,20 +112,22 @@ struct MochiCreator: View {
         var d: [String: Any] = [
             "name": name.trimmingCharacters(in: .whitespaces), "instructions": instructions, "schedule": schedule,
             "color": color, "outfit": outfit, "budget": budget, "access": access, "kind": kind, "enabled": turnOn,
-            "tone": tone, "length": length, "lang": lang,
+            "tone": tone, "length": length, "lang": lang, "team": teamName, "learns": learns, "services": services,
         ]
         switch kind {
         case "mail":
             d["level"] = "brouillon"
             d["mail"] = mailFilter == .words ? mailWords.trimmingCharacters(in: .whitespaces) : mailFilter.rawValue
         case "repo":
-            d["on"] = wake == .github ? githubOn : wake == .manual ? "manual" : "schedule"
+            d["on"] = wake == .github ? githubOn : wake == .after ? "after" : wake == .manual ? "manual" : "schedule"
             d["tools"] = power == .read ? "read" : "write"
             d["level"] = power == .auto ? "autonome" : "demander"
             if let repo { d["repo"] = repo }
         default:
             d["level"] = "lire"
+            if wake == .after { d["on"] = "after" }
         }
+        if wake == .after, let afterId { d["after"] = afterId }
         return d
     }
 
@@ -133,7 +141,8 @@ struct MochiCreator: View {
     private func ready(_ s: Step) -> Bool {
         switch s {
         case .job:   return !instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .wake:  return wake != .mail || mailFilter != .words || !mailWords.trimmingCharacters(in: .whitespaces).isEmpty
+        case .wake:  return (wake != .mail || mailFilter != .words || !mailWords.trimmingCharacters(in: .whitespaces).isEmpty)
+                         && (wake != .after || afterId != nil)
         case .power: return kind != "repo" || repo != nil
         case .look:  return !name.trimmingCharacters(in: .whitespaces).isEmpty
         }
@@ -170,6 +179,9 @@ struct MochiCreator: View {
         .background(HubTheme.panel)
         .preferredColorScheme(.dark)
         .task {
+            if let l = try? await BrainRunner.shared.run(["mochi", "list", "--json"], as: BrainMochiList.self) {
+                team = l.mochis.filter { $0.kind != "watch" }
+            }
             await SkillDetection.shared.load()
             ideas = Array((SkillDetection.shared.result?.patterns ?? []).prefix(4))
         }
@@ -179,7 +191,7 @@ struct MochiCreator: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 12) {
                 HubLiveMochi(color: color, size: 86, state: mochiState,
-                             outfit: Outfit(rawValue: outfit) ?? .none, wearsOutfit: true)
+                             look: outfit)
                     .frame(width: 120, height: 100)
                     .background(Circle().fill(Color(hex: color).opacity(0.12)).frame(width: 128, height: 128))
                     .padding(.top, 10)
@@ -426,6 +438,13 @@ struct MochiCreator: View {
                     wake = .github
                     if power == .memory { power = .read }
                 }
+                if !team.isEmpty {
+                    choice(selected: wake == .after, symbol: "arrow.turn.down.right", title: String(localized: "hub.mochis.wake-after"),
+                           detail: String(localized: "hub.mochis.wake-after-detail")) {
+                        wake = .after
+                        if afterId == nil { afterId = team.first?.id }
+                    }
+                }
                 choice(selected: wake == .mail, symbol: "envelope", title: String(localized: "hub.mochis.wake-mail"),
                        detail: String(localized: "hub.mochis.wake-mail-detail")) { wake = .mail }
                 choice(selected: wake == .manual, symbol: "hand.tap", title: String(localized: "hub.mochis.wake-manual"),
@@ -462,6 +481,21 @@ struct MochiCreator: View {
                         radio(selected: githubOn == on, text: MochiEditor.startText(on)) { githubOn = on }
                     }
                     Text(String(localized: "hub.mochis.create-github-note"))
+                        .font(.system(size: 11.5))
+                        .foregroundColor(HubTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            case .after:
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Text(String(localized: "hub.mochis.create-after-label")).font(.system(size: 12.5)).foregroundColor(HubTheme.secondary)
+                        Picker("", selection: $afterId) {
+                            ForEach(team) { m in Text(verbatim: m.name).tag(Optional(m.id)) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    Text(String(localized: "hub.mochis.create-after-note"))
                         .font(.system(size: 11.5))
                         .foregroundColor(HubTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -537,6 +571,10 @@ struct MochiCreator: View {
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(HubTheme.card))
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                HubLabel(String(localized: "hub.mochis.services"))
+                MochiServicesField(services: $services)
+            }
             HStack(alignment: .top, spacing: 28) {
                 VStack(alignment: .leading, spacing: 8) {
                     HubLabel(String(localized: "hub.mochis.field-budget"))
@@ -582,36 +620,14 @@ struct MochiCreator: View {
                 }
                 .fixedSize()
             }
-            VStack(alignment: .leading, spacing: 8) {
-                HubLabel(String(localized: "hub.mochis.look-outfit"))
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 8), count: 6), alignment: .leading, spacing: 8) {
-                    ForEach(Self.outfits, id: \.self) { o in
-                        let picked = outfit == o
-                        Button { outfit = o } label: {
-                            VStack(spacing: 4) {
-                                HubLiveMochi(color: color, size: 30, state: .idle,
-                                             outfit: Outfit(rawValue: o) ?? .none, wearsOutfit: true)
-                                    .frame(width: 40, height: 36)
-                                Text((Outfit(rawValue: o) ?? .none).displayName)
-                                    .font(.system(size: 9.5, weight: .medium))
-                                    .foregroundColor(picked ? HubTheme.text : HubTheme.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                            }
-                            .frame(width: 78, height: 68)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(picked ? Color(hex: color).opacity(0.16) : HubTheme.card))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(picked ? Color(hex: color).opacity(0.7) : HubTheme.line))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
+            MochiOutfitComposer(color: color, outfit: $outfit)
             VStack(alignment: .leading, spacing: 8) {
                 HubLabel(String(localized: "hub.mochis.personality"))
                 MochiPersonalityFields(tone: $tone, length: $length, lang: $lang)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HubLabel(String(localized: "hub.mochis.team-and-notes"))
+                MochiTeamFields(team: $teamName, learns: $learns)
             }
         }
     }

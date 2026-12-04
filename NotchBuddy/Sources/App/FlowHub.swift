@@ -14,8 +14,12 @@ enum HubPage: String, CaseIterable, Identifiable {
     case mailOverview
     case memorySearch, memoryGraph, memoryRecurrences, memoryUsage
     case mochisTeam, mochisResults, mochisCloud
+    /// Your Mochis in a Telegram chat (TelegramLink.swift).
+    case mochisTelegram
     /// The offers, compared (the lit button at the top of the sidebar).
     case plans
+    /// The people who built Coucou: a hidden page (seven clicks on Mochi at the top of the sidebar)
+    case crew
     // Settings
     case app, general, pills, shortcuts, voice, privacy, devices
     /// Flow's dictation settings (the key, the AI, the permission, the recognition).
@@ -32,7 +36,7 @@ enum HubPage: String, CaseIterable, Identifiable {
     static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles]
     static let mailPages: [HubPage] = [.mailOverview]
     static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .clips, .memoryUsage]
-    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud]
+    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud, .mochisTelegram]
 
     static let agentPages: [HubPage] = [.agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
                                         .agentMuse, .agentOpenCode, .agentAmp, .agentHermes]
@@ -136,7 +140,9 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return String(localized: "hub.page.mochis-team")
         case .mochisResults:     return String(localized: "hub.page.mochis-results")
         case .mochisCloud:       return String(localized: "hub.page.mochis-cloud")
+        case .mochisTelegram:    return String(localized: "hub.page.mochis-telegram")
         case .plans:             return String(localized: "hub.page.plans")
+        case .crew:              return String(localized: "hub.crew.title")
         case .memoryUsage:       return String(localized: "hub.page.memory-usage")
         case .memorySettings:    return String(localized: "hub.page.memory-settings")
         }
@@ -176,7 +182,9 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mochisTeam:        return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
         case .mochisResults:     return "tray.full"
         case .mochisCloud:       return "cloud"
+        case .mochisTelegram:    return "paperplane"
         case .plans:             return "sparkles"
+        case .crew:              return "heart"
         case .memoryUsage:       return "chart.bar.xaxis"
         case .memorySettings:    return "archivebox"
         }
@@ -238,8 +246,14 @@ extension HubPage {
 @MainActor
 final class HubRouter: ObservableObject {
     @Published var page: HubPage = .dictation {
-        didSet { if page.isSettings { lastSettings = page } else { lastContent = page } }
+        didSet {
+            // The crew's page covers the whole window: it remembers the page under it, and the rest forget it.
+            if page == .crew { if oldValue != .crew { beforeCrew = oldValue }; return }
+            if page.isSettings { lastSettings = page } else { lastContent = page }
+        }
     }
+    /// The page the crew's page was opened from, where it closes to.
+    private(set) var beforeCrew: HubPage = .dictation
     /// Where the Settings menu's back arrow returns, and where its button opens.
     private(set) var lastContent: HubPage = .dictation
     private(set) var lastSettings: HubPage = .app
@@ -315,9 +329,38 @@ struct FlowHubView: View {
     @ObservedObject var router: HubRouter
     @ObservedObject var windowState: HubWindowState
 
+    private var crew: Bool { router.page == .crew }
+
     var body: some View {
+        ZStack {
+            app
+                // the crew bursts in: the app is blown away behind it
+                .scaleEffect(crew ? 0.86 : 1)
+                .blur(radius: crew ? 24 : 0)
+                .opacity(crew ? 0 : 1)
+                .allowsHitTesting(!crew)
+            #if !APPSTORE
+            if crew {
+                HubCrewPage { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { router.page = router.beforeCrew } }
+                    .transition(.asymmetric(insertion: .scale(scale: 1.25).combined(with: .opacity),
+                                            removal: .scale(scale: 0.9).combined(with: .opacity)))
+                    .zIndex(1)
+            }
+            #endif
+        }
+        .animation(.spring(response: 0.5, dampingFraction: 0.72), value: crew)
+        .background(HubTheme.window)
+        .foregroundColor(HubTheme.text)
+        .preferredColorScheme(.dark)
+        .tint(HubTheme.accent)
+        .environment(\.hubVisible, windowState.visible)
+        .environment(\.hubPage, router.page)
+    }
+
+    private var app: some View {
         HStack(spacing: 0) {
             HubSidebar(router: router)
+                .offset(x: crew ? -260 : 0)
             // The pages sit in one big card, like Wispr Flow's window.
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -331,16 +374,11 @@ struct FlowHubView: View {
                 .padding(.bottom, 10)
                 .padding(.trailing, 10)
         }
-        .background(HubTheme.window)
-        .foregroundColor(HubTheme.text)
-        .preferredColorScheme(.dark)
-        .tint(HubTheme.accent)
-        .environment(\.hubVisible, windowState.visible)
-        .environment(\.hubPage, router.page)
     }
 
     @ViewBuilder private var page: some View {
-        switch router.page {
+        // under the crew's page, the page it was opened from
+        switch crew ? router.beforeCrew : router.page {
         case .dictation:  HubHomePage(router: router)
         case .notes:      HubNotesPage()
         case .insights:   HubInsightsPage()
@@ -363,6 +401,7 @@ struct FlowHubView: View {
         case .mochisTeam:        HubMochisTeamPage(router: router)
         case .mochisResults:     HubMochisResultsPage()
         case .mochisCloud:       HubMochisCloudPage(router: router)
+        case .mochisTelegram:    HubMochisTelegramPage()
         case .plans:             HubPlansPage(router: router)
         case .memoryUsage:       HubMemoryUsagePage()
         case .memorySettings:    HubMemorySettingsPage()
@@ -402,17 +441,34 @@ private struct HubSidebar: View {
 
     private var inSettings: Bool { router.page.isSettings }
 
+    #if !APPSTORE
+    /// Seven clicks in a row on Mochi and the name open the crew's page.
+    @State private var knock = HubSecretKnock()
+    #endif
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 10) {
                 // The scene draws Mochi a little below its middle (room for his
                 // hops and hats): lifted so his body lines up with the name.
-                HubLiveMochi(size: 28)
-                    .offset(y: -4)
-                Text(verbatim: "Coucou")
-                    .font(.system(size: 18, weight: .bold))
-                    .lineLimit(1)
-                    .fixedSize()
+                HStack(spacing: 10) {
+                    HubLiveMochi(size: 28)
+                        .offset(y: -4)
+                    Text(verbatim: "Coucou")
+                        .font(.system(size: 18, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                #if !APPSTORE
+                // seven clicks in a row on Mochi and the name: the crew's page. Counted from the
+                // window's clicks (Mochi answers his own clicks, and the top of the window is the
+                // title bar's), whoever gets them.
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { knock.frame = geo.frame(in: .global) }
+                        .onChange(of: geo.frame(in: .global)) { knock.frame = geo.frame(in: .global) }
+                })
+                #endif
                 #if !APPSTORE
                 Spacer(minLength: 6)
                 HubPlansButton(router: router)
@@ -456,6 +512,15 @@ private struct HubSidebar: View {
         .frame(maxHeight: .infinity)
         .background(HubTheme.sidebar)
         .animation(HubSidebarMotion.slide, value: inSettings)
+        #if !APPSTORE
+        .onAppear {
+            knock.start {
+                NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.proud)
+                router.page = .crew
+            }
+        }
+        .onDisappear { knock.stop() }
+        #endif
         .onChange(of: openSection) { UserDefaults.standard.set(openSection, forKey: "hub.sidebar.open-section") }
         .onChange(of: openGroup) { UserDefaults.standard.set(openGroup, forKey: "hub.sidebar.open-settings-group") }
         .onChange(of: router.page, initial: true) {
@@ -964,7 +1029,9 @@ struct HubWrap: Layout {
             rowHeight = max(rowHeight, size.height)
             widest = max(widest, x - spacing)
         }
-        return CGSize(width: proposal.width ?? widest, height: y + rowHeight)
+        // asked for its ideal size (no width, or an infinite one): its widest row, never infinity
+        let given = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: given ?? widest, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

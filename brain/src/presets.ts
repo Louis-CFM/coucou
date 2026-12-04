@@ -2,7 +2,9 @@
  * The ready-made Mochis: nine agents for a developer's day, each with its own outfit.
  * Adding one writes an ordinary Mochi file (see mochis.ts) the user can read and change.
  */
-export type PresetOn = "schedule" | "manual" | "issue-label" | "ci-failed" | "pr-opened" | "issue-opened" | "watch";
+export type PresetOn = "schedule" | "manual" | "issue-label" | "ci-failed" | "pr-opened" | "issue-opened" | "watch" | "after"
+  /** PR Triage: on its schedule, the whole queue of open pull requests */
+  | "pr-queue";
 
 export interface Preset {
   id: string;
@@ -20,6 +22,8 @@ export interface Preset {
   needsRepo: boolean;
   budget: number;
   model: string;
+  /** Team Lead: runs its team (a team's own Mochi, added from the team, not from the gallery) */
+  lead?: boolean;
   instructions: { fr: string; en: string };
 }
 
@@ -90,6 +94,38 @@ End with:
 ## Why it broke
 ## The fix
 ## Checked with`,
+    },
+  }),
+  P({
+    id: "pr-triage",
+    name: { fr: "PR Triage", en: "PR Triage" },
+    pitch: {
+      fr: "Chaque lundi, toutes les PR de la semaine classées : les meilleures, les moins bonnes, les doublons. Tu fermes en un clic.",
+      en: "Every Monday, the week's PRs ranked: the best, the weakest, the duplicates. Close them in one click.",
+    },
+    color: "#F7B32B", outfit: "roundGlasses", kind: "repo", on: "pr-queue", schedule: "weekly mon 07:30",
+    tools: "read", needsRepo: true, budget: 2, model: "sonnet",
+    instructions: {
+      fr: `Tu tries la file des pull requests du projet pour son mainteneur, qui ne peut pas tout lire.
+
+Pour chaque PR à trier aujourd'hui, range-la dans une seule case :
+- **Prête** : petite ou claire, dans les règles du projet, sans conflit. Dis en une ligne pourquoi elle peut passer.
+- **À corriger** : bonne idée, mais il manque quelque chose (conflit, traduction, règle du CLAUDE.md, trop large). Dis quoi.
+- **Doublon** : une autre PR fait la même chose, en plus complet. Dis laquelle.
+- **Hors règles** : contraire au CLAUDE.md (refait un écran existant sans qu'on l'ait demandé, renomme un ID de pilule, ajoute une dépendance, de la télémétrie…). Dis quelle règle.
+- **Peut attendre** : le reste.
+
+Donne à chacune une note de 1 à 10 : ce qu'elle vaut pour le projet (10 = vrai bug réglé, petite, propre, dans les règles). Coucou écrit le compte rendu à partir de tes cases et de tes notes.`,
+      en: `You sort the project's pull request queue for its maintainer, who can't read everything.
+
+Put each PR to sort today in one box only:
+- **Ready**: small or clear, within the project's rules, no conflict. One line on why it can go in.
+- **Needs work**: a good idea, but something is missing (conflict, translation, a CLAUDE.md rule, too broad). Say what.
+- **Duplicate**: another PR does the same, more completely. Say which.
+- **Against the rules**: against CLAUDE.md (redoes an existing screen nobody asked for, renames a pill ID, adds a dependency, telemetry…). Say which rule.
+- **Can wait**: the rest.
+
+Give each one a score from 1 to 10: what it's worth to the project (10 = a real bug fixed, small, clean, within the rules). Coucou writes the report from your boxes and scores.`,
     },
   }),
   P({
@@ -316,6 +352,38 @@ Lessons and decisions that come back and deserve a line in their project's CLAUD
 What no longer seems true.
 
 Be short; if a section is empty, write "Nothing".`,
+    },
+  }),
+  P({
+    id: "team-lead",
+    name: { fr: "Chef d'équipe", en: "Team Lead" },
+    pitch: {
+      fr: "Il dirige une équipe : chaque matin il regarde le travail, envoie les bons Mochis et t'écrit un seul compte rendu.",
+      en: "It runs a team: every morning it looks at the work, sends the right Mochis and writes you one report.",
+    },
+    color: "#FF7A1A", outfit: "crown", kind: "brief", on: "schedule", schedule: "weekdays 08:00",
+    tools: "read", needsRepo: false, budget: 3, model: "sonnet", lead: true,
+    instructions: {
+      fr: `Tu es le chef de cette équipe de Mochis. Ton travail : que le projet avance sans que son mainteneur ait à tout lire.
+
+À chaque passage :
+- regarde ce que chaque Mochi a fait depuis la dernière fois, ce qui attend un clic, et l'état du dépôt (PR, issues, CI) ;
+- envoie les Mochis qui ont quelque chose d'utile à faire maintenant, avec une demande précise (une PR, une issue, un sujet) ;
+- n'envoie personne pour rien : si tout est calme, dis-le.
+
+Mes priorités (change-les quand tu veux) :
+- d'abord ce qui casse (CI rouge, site en panne), puis les PR prêtes à relire, puis les issues nouvelles ;
+- les PR de contributeurs réguliers avant les autres.`,
+      en: `You lead this team of Mochis. Your job: keep the project moving without its maintainer having to read everything.
+
+At each run:
+- look at what each Mochi did since last time, what waits for a click, and the state of the repository (PRs, issues, CI);
+- send the Mochis that have something useful to do now, with a precise ask (a PR, an issue, a topic);
+- don't send anyone for nothing: if all is calm, say so.
+
+My priorities (change them whenever you like):
+- first what breaks (red CI, site down), then PRs ready for review, then new issues;
+- PRs from regular contributors before the others.`,
     },
   }),
 ];
