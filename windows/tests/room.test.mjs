@@ -5,23 +5,50 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, resolve as pathResolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { installFakeDom } from "./fakedom.mjs";
 import { calls, emit, internals, sent } from "./tauri.mjs";
 
-// The island pulls in stylesheets and a few parameter properties beyond Node's type stripping.
+const srcRoot = pathResolve(dirname(fileURLToPath(import.meta.url)), "../src");
+
+function resolveSrcTarget(basePath) {
+  const candidates = [basePath, `${basePath}.ts`, `${basePath}.tsx`, `${basePath}/index.ts`, `${basePath}/index.tsx`];
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return pathToFileURL(candidate).href;
+  }
+  return null;
+}
+
+// The island pulls in stylesheets, TSX helpers, directory barrels and parameter properties beyond Node's type stripping.
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith(".css")) return { url: new URL(specifier, context.parentURL).href, shortCircuit: true };
+    const ours = !context.parentURL?.includes("/node_modules/");
+    if (ours && specifier.startsWith("@/")) {
+      const hit = resolveSrcTarget(pathResolve(srcRoot, specifier.slice(2)));
+      if (hit) return { url: hit, shortCircuit: true };
+    }
+    if (ours && specifier.startsWith(".") && context.parentURL?.startsWith("file:")) {
+      const hit = resolveSrcTarget(pathResolve(dirname(fileURLToPath(context.parentURL)), specifier));
+      if (hit) return { url: hit, shortCircuit: true };
+    }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
     if (url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
-    if (url.includes("/src/") && url.endsWith(".ts")) {
-      const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
-        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true },
+    if (url.includes("/src/") && (url.endsWith(".ts") || url.endsWith(".tsx"))) {
+      const filePath = fileURLToPath(url);
+      const { outputText } = ts.transpileModule(readFileSync(filePath, "utf8"), {
+        fileName: filePath,
+        compilerOptions: {
+          target: ts.ScriptTarget.ES2022,
+          module: ts.ModuleKind.ESNext,
+          jsx: url.endsWith(".tsx") ? ts.JsxEmit.ReactJSX : ts.JsxEmit.None,
+          verbatimModuleSyntax: true,
+        },
       });
       return { format: "module", source: outputText, shortCircuit: true };
     }
@@ -38,6 +65,19 @@ const nowhere = new Proxy(function () {}, {
 window.addEventListener = noop;
 document.addEventListener = noop;
 globalThis.requestAnimationFrame = () => 0;
+document.nodeType = 9;
+document.defaultView = window;
+document.querySelectorAll ??= () => [];
+const proto = Object.getPrototypeOf(document.createElement("div"));
+proto.ownerDocument = document;
+proto.removeEventListener ??= noop;
+proto.querySelectorAll ??= function () { return []; };
+Object.defineProperties(proto, {
+  firstElementChild: { configurable: true, get() { return this.children[0] ?? null; } },
+  lastElementChild: { configurable: true, get() { const c = this.children; return c[c.length - 1] ?? null; } },
+  lastChild: { configurable: true, get() { const c = this.childNodes; return c[c.length - 1] ?? null; } },
+  innerHTML: { configurable: true, get() { return ""; }, set() {} },
+});
 const make = document.createElement.bind(document);
 document.createElement = (tag) => {
   const el = make(tag);

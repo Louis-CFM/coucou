@@ -96,8 +96,11 @@ class RustDesktopInteropTest {
         override fun onError(code: String, message: String) { errors.add(code) }
         val caps = LinkedBlockingQueue<Set<String>>()
         val chat = LinkedBlockingQueue<String>()
-        // "prefs" (the outfit) is offered to every app that asks, so the other tests leave it out; it has its own test.
-        override fun onCaps(caps: Set<String>) { this.caps.add(caps - Protocol.CAP_PREFS); allCaps.add(caps) }
+        // "prefs", "drop", and "room" are offered to every app that asks, so other feature tests filter them out; prefs/room have dedicated assertions.
+        override fun onCaps(caps: Set<String>) {
+            this.caps.add(caps - setOf(Protocol.CAP_PREFS, Protocol.CAP_DROP, Protocol.CAP_ROOM))
+            allCaps.add(caps)
+        }
         val allCaps = LinkedBlockingQueue<Set<String>>()
         val prefs = LinkedBlockingQueue<String>()
         val serviceCards = LinkedBlockingQueue<List<ServiceCard>>()
@@ -297,7 +300,7 @@ class RustDesktopInteropTest {
         val old = Rec()
         val oldClient = chatClient(info, old, caps = emptyList())
         try {
-            assertEquals(setOf("prefs", "usage"), rec.allCaps.poll(15, TimeUnit.SECONDS))
+            assertEquals(setOf("prefs", "drop", "room", "usage"), rec.allCaps.poll(15, TimeUnit.SECONDS))
             val first = rec.usages.poll(10, TimeUnit.SECONDS)!!
             assertEquals(PlanWindow(63, 1_900_000_000_000), first.claude!!.fiveHour)
             assertEquals("max", first.claude!!.plan)
@@ -334,7 +337,7 @@ class RustDesktopInteropTest {
         val old = Rec()
         val oldClient = chatClient(info, old, caps = emptyList())
         try {
-            assertEquals(setOf("prefs", "recap"), rec.allCaps.poll(15, TimeUnit.SECONDS))
+            assertEquals(setOf("prefs", "drop", "room", "recap"), rec.allCaps.poll(15, TimeUnit.SECONDS))
             val r = rec.recaps.poll(10, TimeUnit.SECONDS)!!.get()
             assertEquals(Recap("2026-10-05", 340, 12, 40, 900, 210, 55, 20, 3, "Claude Code", null), r)
             command("recapnone")
@@ -370,7 +373,7 @@ class RustDesktopInteropTest {
         val old = Rec()
         val oldClient = chatClient(info, old, caps = emptyList())
         try {
-            assertEquals(setOf("prefs", "launch"), rec.allCaps.poll(15, TimeUnit.SECONDS))
+            assertEquals(setOf("prefs", "drop", "room", "launch"), rec.allCaps.poll(15, TimeUnit.SECONDS))
             val list = rec.projects.poll(10, TimeUnit.SECONDS)!!
             // The computer published two full paths: only their folder names arrive, with ids that are not paths.
             assertEquals(listOf("coucou", "site"), list.map { it.name })
@@ -480,10 +483,12 @@ class RustDesktopInteropTest {
         val old = Rec()
         val oldClient = chatClient(info, old, caps = emptyList())
         try {
-            assertEquals(setOf("prefs"), rec.allCaps.poll(15, TimeUnit.SECONDS))
+            assertEquals(setOf("prefs", "drop", "room"), rec.allCaps.poll(15, TimeUnit.SECONDS))
             assertEquals("beanie", rec.prefs.poll(10, TimeUnit.SECONDS))
             command("outfit crown")
             assertEquals("crown", rec.prefs.poll(10, TimeUnit.SECONDS))
+            command("outfit skin:alien")
+            assertEquals("skin:alien", rec.prefs.poll(10, TimeUnit.SECONDS))
             command("outfit topHat") // not a wardrobe value: never sent
             command("outfit auto")
             assertEquals("auto", rec.prefs.poll(10, TimeUnit.SECONDS))

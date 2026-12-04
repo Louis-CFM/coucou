@@ -14,8 +14,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -106,16 +104,15 @@ fun LaunchSheet(model: AppModel, onDismiss: () -> Unit, onSend: (LaunchProject, 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in projects) ProjectRow(p.name, selected = p.id == picked?.id, enabled = !sending) { chosen = p.id }
         }
-        OutlinedTextField(
-            text, { text = it }, Modifier.fillMaxWidth().padding(top = 14.dp), enabled = !sending,
-            minLines = 2, maxLines = 6, shape = RoundedCornerShape(14.dp),
-            placeholder = { Text(stringResource(R.string.launch_prompt_hint), color = Color(Tokens.DARK.textFaint)) },
+        CoucouTextField(
+            value = text,
+            onValueChange = { if (!sending) text = it },
+            placeholder = stringResource(R.string.launch_prompt_hint),
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            singleLine = false,
+            maxLines = 6,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = white, unfocusedTextColor = white, disabledTextColor = dim, cursorColor = white,
-                focusedBorderColor = white, unfocusedBorderColor = Color(tokens().heroText).copy(alpha = 0.25f),
-                disabledBorderColor = Color(tokens().heroText).copy(alpha = 0.15f),
-            ),
+            onDark = true,
         )
         if (LaunchFlow.problem(text) == LaunchFlow.Problem.TOO_LONG) {
             Text(stringResource(R.string.launch_too_long, Protocol.LAUNCH_MAX_TEXT), Modifier.padding(top = 8.dp), style = TypeScale.SECONDARY.style(danger))

@@ -10,13 +10,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigationTest {
-    @Test fun theBarAlwaysHasHomeChatAndSettingsInThatOrder() {
-        assertEquals(listOf(Tab.HOME, Tab.CHAT, Tab.SETTINGS), Nav.tabs())
+    @Test fun theBarAlwaysHasHomeActivityCoudropAndSettingsInThatOrder() {
+        assertEquals(listOf(Tab.HOME, Tab.ACTIVITY, Tab.COUDROP, Tab.SETTINGS), Nav.tabs())
     }
 
-    @Test fun theBarShowsOnTheThreeRootsOnly() {
-        for (s in listOf(Screen.HOME, Screen.CHAT, Screen.SETTINGS)) assertTrue("$s", Nav.barVisible(s, keyboardOpen = false))
-        for (s in listOf(Screen.HISTORY, Screen.GALLERY, Screen.DIAGNOSTICS, Screen.LICENCES, Screen.SESSION, Screen.SCAN)) assertFalse("$s", Nav.barVisible(s, false))
+    @Test fun theBarShowsOnTheFourRootsOnly() {
+        for (s in listOf(Screen.HOME, Screen.ACTIVITY, Screen.COUDROP, Screen.SETTINGS)) assertTrue("$s", Nav.barVisible(s, keyboardOpen = false))
+        for (s in listOf(Screen.CHAT, Screen.HISTORY, Screen.GALLERY, Screen.WARDROBE, Screen.ROOM, Screen.DIAGNOSTICS, Screen.LICENCES, Screen.SESSION, Screen.SCAN)) assertFalse("$s", Nav.barVisible(s, false))
     }
 
     @Test fun theBarHidesWhileTheKeyboardIsOpen() {
@@ -25,12 +25,16 @@ class NavigationTest {
 
     @Test fun backGoesUpOneLevelAndLeavesFromHome() {
         assertNull(Nav.back(Screen.HOME))
+        assertEquals(Screen.HOME, Nav.back(Screen.ACTIVITY))
+        assertEquals(Screen.HOME, Nav.back(Screen.COUDROP))
         assertEquals(Screen.HOME, Nav.back(Screen.CHAT))
         assertEquals(Screen.HOME, Nav.back(Screen.SETTINGS))
         assertEquals(Screen.HOME, Nav.back(Screen.SESSION))
         assertEquals(Screen.HOME, Nav.back(Screen.SCAN))
-        assertEquals(Screen.SETTINGS, Nav.back(Screen.HISTORY))
+        assertEquals(Screen.ACTIVITY, Nav.back(Screen.HISTORY))
         assertEquals(Screen.SETTINGS, Nav.back(Screen.GALLERY))
+        assertEquals(Screen.SETTINGS, Nav.back(Screen.WARDROBE))
+        assertEquals(Screen.SETTINGS, Nav.back(Screen.ROOM))
         assertEquals(Screen.SETTINGS, Nav.back(Screen.DIAGNOSTICS))
     }
 
@@ -47,7 +51,10 @@ class NavigationTest {
     }
 
     @Test fun pagesBelowSettingsKeepSettingsHighlighted() {
-        for (s in listOf(Screen.SETTINGS, Screen.HISTORY, Screen.GALLERY, Screen.DIAGNOSTICS)) assertEquals(Tab.SETTINGS, Nav.tabOf(s))
+        for (s in listOf(Screen.SETTINGS, Screen.ROOM, Screen.GALLERY, Screen.WARDROBE, Screen.DIAGNOSTICS, Screen.LICENCES)) assertEquals(Tab.SETTINGS, Nav.tabOf(s))
+        assertEquals(Tab.ACTIVITY, Nav.tabOf(Screen.HISTORY))
+        assertEquals(Tab.COUDROP, Nav.tabOf(Screen.COUDROP))
+        assertNull(Nav.tabOf(Screen.CHAT))
         assertNull(Nav.tabOf(Screen.SCAN))
         assertNull(Nav.tabOf(Screen.SESSION))
     }

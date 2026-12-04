@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Asked only when the user taps "Scan QR code" to read the pairing code; used on that screen only. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Asked only when the user activates Voice Control to speak commands to the paired computer. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- A phone without a camera can still pair by pasting the link. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Optional, asked only when the user turns on the pill that drops from the top of the screen. -->
@@ -20,11 +22,15 @@
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <!-- Spoken alerts (off by default): lets the app find the phone's own text-to-speech engine. Nothing is sent to it but one short line. -->
+    <!-- Finding Android's offline speech and voice recognition services (API 30+ package visibility). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
@@ -38,6 +44,8 @@
         android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Coucou">
 
         <activity
@@ -77,6 +85,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a private, user-initiated connection to the user's own computer so agent approval requests arrive as notifications." />
         </service>
+
+        <service
+            android:name=".drop.CoudropTransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver android:name=".app.ActionReceiver" android:exported="false" />
 
@@ -169,6 +182,26 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Coudrop": share files, photos, videos, docs straight to paired desktop over TLS -->
+        <activity
+            android:name=".app.CoudropShareActivity"
+            android:exported="true"
+            android:label="@string/coudrop_title"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
 

@@ -1,6 +1,5 @@
-// Settings → General → Updates — port of UpdateSettingsSection
-// (MacUpdateViews.swift): the toggle, what it does, "Check now" (a click, so
-// it works with the toggle off), and "Install X" once a new version is out.
+// Settings → General → Updates — macOS System Settings preference card rows
+// preserving update consent toggle, manual check, install/GitHub action, and version info.
 
 import { Bridge } from "../core/bridge";
 import { NO_UPDATE, isBusy, type UpdateStatus } from "../core/update";
@@ -15,10 +14,17 @@ export let updatesListener: ((status: UpdateStatus) => void) | null = null;
 export function updateRows(toggle: Toggle, version: string): HTMLElement[] {
   let status: UpdateStatus = { ...NO_UPDATE, current: version };
   const sw = toggle(false, (on) => void Bridge.updateSetConsent(on));
+  sw.setAttribute("aria-label", t("Tell me when a new version is out"));
+
   const install = h("button", {
+    class: "general-btn general-btn-accent",
+    type: "button",
     onclick: () => void (status.canInstall ? Bridge.updateShow() : Bridge.updateOpenPage()),
   }) as HTMLButtonElement;
+
   const check = h("button", {
+    class: "general-btn",
+    type: "button",
     text: t("Check now"),
     onclick: async () => {
       check.disabled = true;
@@ -28,9 +34,10 @@ export function updateRows(toggle: Toggle, version: string): HTMLElement[] {
       draw();
     },
   }) as HTMLButtonElement;
-  const feedback = h("span", { class: "hint" });
-  const footer = h("span", { class: "hint", style: "flex:1 1 0;min-width:0" });
-  const current = h("span", { class: "hint" });
+
+  const feedback = h("span", { class: "general-update-feedback" });
+  const footer = h("div", { class: "general-row-desc" });
+  const current = h("span", { class: "general-version-badge" });
 
   function draw() {
     sw.classList.toggle("on", status.consent === true);
@@ -47,6 +54,7 @@ export function updateRows(toggle: Toggle, version: string): HTMLElement[] {
       status.check === "upToDate" ? t("Coucou is up to date")
         : status.check === "unreachable" ? t("Couldn't reach GitHub")
           : "";
+    feedback.classList.toggle("is-error", status.check === "unreachable");
     footer.textContent = status.platform === "linux"
       ? t("Coucou looks at its own releases on GitHub a few times a day and tells you when one is out. Update it the way you installed it: AppImage, .deb, .rpm or your package manager.")
       : t("Coucou looks at its own releases on GitHub a few times a day. An update is installed only after your click, once its SHA-256 matches the one GitHub publishes.");
@@ -63,13 +71,19 @@ export function updateRows(toggle: Toggle, version: string): HTMLElement[] {
   draw();
 
   return [
-    h("div", { class: "row" },
-      h("label", { text: t("Updates") }),
-      sw,
-      h("span", { class: "hint", text: t("Tell me when a new version is out") }),
+    h("div", { class: "general-row" },
+      h("div", { class: "general-row-info" },
+        h("div", { class: "general-row-label", text: t("Updates") }),
+        h("div", { class: "general-row-desc", text: t("Tell me when a new version is out") }),
+      ),
+      h("div", { class: "general-row-control" }, sw),
     ),
-    h("div", { class: "row" }, h("label", {}), install, check, feedback),
-    h("div", { class: "row" }, h("label", {}), footer),
-    h("div", { class: "row" }, h("label", {}), current),
+    h("div", { class: "general-row" },
+      h("div", { class: "general-row-info" },
+        h("div", { class: "general-update-meta" }, current, feedback),
+        footer,
+      ),
+      h("div", { class: "general-row-control" }, install, check),
+    ),
   ];
 }

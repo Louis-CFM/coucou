@@ -42,15 +42,19 @@ You can also [build it yourself](#build-it-yourself).
 
 ## Using it
 
+<img src="screenshots/resting-notch.png" width="292" alt="The resting island with seasonal Mochi and the live charging battery indicator">
 <img src="screenshots/compact.png" width="292" alt="The compact island, with the integration pills as mini Mochis">
 <img src="screenshots/overview.png" width="640" alt="The overview: the focused integration on the left, the other pills on the right">
 <img src="screenshots/approval.png" width="640" alt="A Claude Code permission request, with Deny and Allow">
 <img src="screenshots/chat.png" width="640" alt="Chatting with Claude from the island">
 <img src="screenshots/drop.png" width="640" alt="Mochi turned into a box, waiting for a file">
+<img src="screenshots/fileshelf.png" width="640" alt="File Shelf (Desk) with sidebar shelves, sorting controls, and parked files">
+<img src="screenshots/coudrop.png" width="640" alt="Coudrop bidirectional file transfer tab with paired phone status and recent transfers">
+<img src="screenshots/incoming-call.png" width="420" alt="Dynamic Island incoming call live activity with Decline and Accept buttons">
 
 | What you do | What happens |
 |---|---|
-| Look at the top-centre of the screen | The closed island: a small black island that stays there while Coucou runs, where a Mac has its notch. It shows Mochi, as on a Mac without a notch, or the time, the date and the time, your Claude usage or what's playing (**Settings → General → Closed island shows**). **Hide the island** keeps nothing there: move the pointer to the very top-centre of the screen instead |
+| Look at the top-centre of the screen | The resting island stays at the top of your monitor in **Notch** or floating **Island** style (**Settings → Appearance**). Pick **Always**, **Smart** (full on desktop, tucked over maximized apps), **Minimal**, or **Hidden** visibility, adjust size (**70%–130%**), and choose what shows at rest (your companion, time, date & time, Claude usage, what's playing, or **Coucoudoro timer**), alongside an optional Win32 hardware battery pill and burst-grouped system notification banners |
 | Move the pointer onto the closed island | Mochi peeks out: the compact island |
 | Click the small island | It opens. With **Settings → General → Open on hover**, resting the pointer on it is enough, and it folds again shortly after the pointer leaves (click inside to keep it open) |
 | The **✕** at the top right of the open island | Folds it back to the compact island now, without waiting for the auto-close |
@@ -73,6 +77,10 @@ You can also [build it yourself](#build-it-yourself).
 | `Ctrl+Alt+S` | Mutes or unmutes Mochi |
 | `Ctrl+Alt+G` | Opens the wardrobe |
 | `Ctrl+Alt+D` | Sends Mochi to the desktop, or brings him home |
+| The **File Shelf** tab in the island's header | Park files and folders across **Desk** and custom shelves, sort, rename, multi-select, open in default apps, or reveal in File Explorer |
+| The **Coudrop** tab in the island's header | Drag & drop or pick files to beam straight to your paired Android phone over local Wi-Fi (or receive drops into `%USERPROFILE%\Downloads\Coudrop` or your chosen folder) |
+| `Ctrl+Alt+V` (or the **Clipboard** tab) | Opens the local **Clipboard Manager** (text, links, and captured PNG screenshots with instant search and pinning) |
+| `Ctrl+Alt+P` | **Quick screenshot** — captures the entire screen straight to the clipboard |
 | `Ctrl+Alt+N` | Opens and closes the island (off until you turn it on) |
 | In the open island: `Ctrl+→` `Ctrl+←`, `Ctrl+1`–`Ctrl+9` | Switch pills |
 | In the open island: `Ctrl+↓` `Ctrl+↑`, `Ctrl+O` | Walk the open GitHub list, open the highlighted row |
@@ -153,6 +161,35 @@ Your voice never leaves the computer. With Claude's clean-up (Flow → Styles),
 a call's summary or « OK Coucou », the text — never the audio — goes to
 Anthropic with your key; an ElevenLabs voice for the answers sends them to
 ElevenLabs with yours.
+
+## Workspace, Companion & Dynamic Island features
+
+<table>
+<tr>
+<td width="50%"><img src="screenshots/coudrop.png" alt="Coudrop: drag-and-drop or browse files to send, paired phone indicator, Downloads shortcut, and recent transfers"></td>
+<td width="50%"><img src="screenshots/fileshelf.png" alt="File Shelf (Desk): park files across custom shelves with sorting, selection, and quick actions"></td>
+</tr>
+<tr>
+<td width="50%"><img src="screenshots/incoming-call.png" alt="Dynamic Island incoming call live activity with caller avatar, Decline, and Accept"></td>
+<td width="50%" align="center"><img src="screenshots/resting-notch.png" width="292" alt="Resting island with seasonal Mochi and Win32 hardware battery indicator"></td>
+</tr>
+</table>
+
+Beyond agent approvals and Flow voice tools, Coucou for Windows includes a suite of local productivity and Dynamic Island capabilities:
+
+- **Coudrop — Bidirectional PC ↔ Android File Transfer**: reuses your existing encrypted Phone Link pairing (no second QR scan) over local Wi-Fi with direct binary HTTP/TCP streaming (and TLS fallback when advertised), resumable offsets, SHA-256 verification, pause/resume/cancel controls, and a live Dynamic Island transfer card (`islandcn`). Drag files onto the **Coudrop** island tab, use the multi-file picker, or configure your download folder (default: `%USERPROFILE%\Downloads\Coudrop`) and view recent transfers in **Settings → Coudrop**.
+- **File Shelf (Desk)**: organize working files and folders inside named shelves (**Desk** plus custom shelves). Supports drag-and-drop and Windows multi-file selection (`IFileOpenDialog`), sorting (`Recent`, `Oldest`, `Name`, `Size`, `Type`), multi-select actions, renaming, opening files in their default app, and revealing them in File Explorer.
+- **Clipboard Manager (`Ctrl+Alt+V`)**: a native Win32 background listener (`AddClipboardFormatListener` / `WM_CLIPBOARDUPDATE`) records clipboard text, links, and images locally to `%LOCALAPPDATA%\Coucou\Clipboard\history.json` (PNGs stored in `Clipboard\images\`). Search history, filter by All / Text / Images / Links, preview images, pin important entries, or copy items back with one click.
+- **Coucoudoro Focus Timer**: a built-in Pomodoro work/rest timer (`25 min` work / `5 min` rest by default) with animated barrel-roll digits, pause/resume/stop controls, an optional closed-island countdown view, and a toggle in **Settings → Integrations**.
+- **Smart Notch, Resting Styles, Notifications & Battery Pill**:
+  - **Visibility & Shape** (**Settings → Appearance**): choose **Always**, **Smart** (full notch on the desktop, tucked automatically when a foreground window is maximized or fullscreen), **Minimal**, or **Hidden**; switch between edge-attached **Notch** and floating **Island** shapes; and scale the resting island from **70% to 130%**.
+  - **Customizable Header Tabs**: independently show or hide **Ask (AI Chat)**, **File Shelf**, **Drop & Upload**, **Coudrop**, **Clipboard**, and **Terminal (New Claude Code session)** tabs in **Settings → Appearance → Navigation & Features**.
+  - **System Notification Notch**: monitors Windows Action Center notifications (WhatsApp Desktop, Telegram, Discord, Slack, Mail, system alerts) with burst debouncing and auto-dismiss banners in the resting notch.
+  - **Hardware Battery Indicator**: reads true native power status via Win32 `GetSystemPowerStatus` (bypassing WebView2's static 100% Web Battery stub) with live charging bolt feedback, low/critical charge highlights, and optional numeric percentage.
+- **Personalized AI Companion & Wellness**:
+  - **First-run naming & inline renaming**: name your companion during first-run onboarding in the Hub or Notch (up to 24 graphemes; defaults to **Mochi**) and rename anytime in **Settings → General**.
+  - **Circadian care & wellness**: combines Win32 idle/lock-screen presence (`GetLastInputInfo` / `OpenInputDesktop`), circadian day phases, continuous **WorkStreak** sleepiness cues, configurable **hydration & posture reminders**, preferred display name greetings, four personality modes (*Warm & Playful*, *Witty & Sarcastic*, *Zen & Mindful*, *Focus & Productivity Coach*), and routing between instant **Classic** templates, local **Ollama** (`127.0.0.1`), or your configured cloud APIs with cancellation support and repetition filtering.
+- **macOS-inspired Coucou Window & Preferences**: dark-glass sidebar window for Flow and Notch pages with spring physics (`motion`) and Liquid Glass dropdown menus, custom app brand vector icons in Integrations, and quick full-screen screenshot capture (`Ctrl+Alt+P`).
 
 ## Your pills
 
@@ -407,6 +444,7 @@ API key), and change the port of Coucou's webhook (47823).
   `whatsapp:` links (on Linux, the default `x-scheme-handler/whatsapp`), it
   opens WhatsApp Web in the browser, at the same chat.
 - You type the path to your own GOWA binary instead of picking it.
+- **Incoming & Active WhatsApp Desktop Calls**: Coucou monitors WhatsApp Desktop call windows on Windows using Win32 and Windows UI Automation (UIA) and presents a high-priority Dynamic Island call live activity (`islandcn`) with caller name, call type, live duration timer, and direct **Accept** / **Decline** buttons (`screenshots/incoming-call.png` above).
 
 ## New versions
 
@@ -497,15 +535,20 @@ npm run icons          # regenerates src-tauri/icons from scripts/gen-icons.mjs
 
 ```
 windows/
-  src/                 island front end (TypeScript, no framework)
-    mochi/             Mochi and the launch greeting, in Canvas 2D
+  src/                 front end (TypeScript + React islandcn Dynamic Island engine)
+    mochi/             Mochi canvas engine, wardrobe outfits, work streak & lifecycle
     desktop/           Mochi's own little window, when he lives on the desktop
-    island/            state machine, hooks, integrations
-    views/             every island view
-    settings/          the settings window
-  src-tauri/           Rust backend: window, named pipe, Claude API, pollers
+    island/            state machine, hooks, integrations, shortcuts
+    islandcn/          native hardware battery monitor & activity bridges
+    components/islandcn/ React Dynamic Island engine, Coudrop & WhatsApp call activities
+    lib/island/        reusable Dynamic Island animation primitives (MIT)
+    companion/         context intelligence, policy, memory & local/cloud companion prompts
+    hub/               Coucou Preferences Hub shell, onboarding, spring motion & Flow pages
+    views/             every island view (chat, upload, fileshelf, clipboard, coudrop, coucoudoro…)
+    settings/          Notch preferences pages (general, appearance, agents, chat, phone, coudrop…)
+  src-tauri/           Rust backend (coucou_lib + binaries): window, Win32 monitors, Coudrop, APIs
   hook/                coucou-hook.exe, the Claude Code relay
-  scripts/             icon generator
+  scripts/             i18n sync, icon generator & packaging scripts
 ```
 
 ### Log
@@ -743,6 +786,16 @@ on; other agents and Claude Desktop ask in their own window.
   to the chat. While he
   sleeps, the transparent square around him (120 px) takes the first mouse
   move, which wakes him and gives the rest back to the desktop.
+- **Windows-specific desktop tools & startup hardening**: Windows also adds
+  **Coudrop** PC ↔ Android local Wi-Fi file streaming, **File Shelf (Desk)**,
+  the Win32 **Clipboard Manager** (`Ctrl+Alt+V`), **Quick screenshot**
+  (`Ctrl+Alt+P`), **WhatsApp Desktop call live activity** (UIA), **Smart Notch**
+  visibility over maximized windows, native Win32 **Battery** & **Notification
+  Notch** banners, **Companion onboarding/care**, quoted per-user autostart
+  registry entries honoring Windows `StartupApproved\Run`, race-free `WM_COPYDATA`
+  single-instance handoff, WebView2 low-memory trimming when hidden, native
+  Explorer drag-and-drop path forwarding, and statically linked MSVC CRT builds
+  (`+crt-static`).
 
 ## Linux
 

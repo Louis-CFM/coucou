@@ -10,13 +10,13 @@ import org.junit.Test
 
 class ProtocolPrefsTest {
     @Test fun everyWardrobeValueIsRead() {
-        for (v in Wardrobe.SELECTIONS) {
+        for (v in Wardrobe.SELECTIONS + listOf("skin:alien", "skin:watermelon", "skin:topHat")) {
             assertEquals(ServerMsg.Prefs(v), Wire.decodeServer("""{"type":"prefs","outfit":"$v"}"""))
         }
     }
 
     @Test fun aValueThisBuildDoesNotKnowIsDroppedNotGuessed() {
-        for (bad in listOf("topHat", "", "Beanie", "beanie ", "../x")) {
+        for (bad in listOf("topHat", "", "Beanie", "beanie ", "../x", "skin:", "skin:../bad")) {
             assertNull(bad, Wire.decodeServer("""{"type":"prefs","outfit":"$bad"}"""))
         }
         assertNull(Wire.decodeServer("""{"type":"prefs"}"""))
@@ -30,7 +30,9 @@ class ProtocolPrefsTest {
         assertTrue(o.getJSONArray("caps").toString().contains("prefs"))
     }
 
-    @Test fun nothingIsSentBackAboutIt() {
-        assertFalse(Wire.encode(ClientMsg.Ping).contains("prefs"))
+    @Test fun setPrefsEncodesCleanly() {
+        val json = JSONObject(Wire.encode(ClientMsg.SetPrefs("skin:alien")))
+        assertEquals("setPrefs", json.getString("type"))
+        assertEquals("skin:alien", json.getString("outfit"))
     }
 }

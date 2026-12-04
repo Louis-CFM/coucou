@@ -54,6 +54,28 @@ data class UserSettings(
     val hideIslandInDnd: Boolean = false,
     /** Say one short line when an agent needs the user or finishes (see [SpokenAlertPolicy]). Off by default. */
     val spokenAlerts: Boolean = false,
+    /** Speak verified remote voice replies aloud on this phone when triggered from Voice Control. */
+    val speakVoiceReplies: Boolean = true,
+    /** How voice recording behaves: manual (never auto-submits), auto, or push-to-talk. */
+    val voiceCaptureMode: VoiceCaptureMode = VoiceCaptureMode.MANUAL,
+    /** Auto-submit immediately after Automatic/PTT recognition instead of opening review composer first. */
+    val voiceAutoSubmit: Boolean = false,
+    /** Silence window in milliseconds for Automatic mode (1800 / 3000 / 5000). */
+    val voiceSilenceTimeoutMs: Long = AutoSilenceTimeout.BALANCED_3000.ms,
+    /** Capture backend: Live Android STT vs Offline HD WAV -> Desktop Parakeet transcription. */
+    val voiceAudioBackend: VoiceAudioBackend = VoiceAudioBackend.LIVE_STT,
+    /** Desktop execution autonomy mode: ask (read-only), action, or autonomous. */
+    val voiceExecutionMode: VoiceExecutionMode = VoiceExecutionMode.ACTION,
+    /** Mochi's room (Settings > Mochi's room): off by default; when off draws nothing. */
+    val roomEnabled: Boolean = false,
+    /** Mochi goes to the door when an agent asks something and shows the request card under the room. */
+    val roomDoor: Boolean = true,
+    /** Window shows CI/deploy weather (sun, cloudy, rain, storm). */
+    val roomWeather: Boolean = true,
+    /** Room dims from 8 pm to 7 am with stars/moon and warm lamp light. */
+    val roomDayNight: Boolean = true,
+    /** Room wall tools hidden by user (`stripe`, `github`, `vercel`, `n8n`, `calcom`). */
+    val roomHiddenTools: Set<String> = emptySet(),
 ) {
     companion object {
         private const val SOUND = "sound_on"
@@ -72,6 +94,17 @@ data class UserSettings(
         private const val MUTED = "muted_agents"
         private const val HIDE_IN_DND = "island_hide_in_dnd"
         private const val SPOKEN = "spoken_alerts"
+        private const val VOICE_SPEAK = "voice_speak_replies"
+        private const val VOICE_CAPTURE_MODE = "voice_capture_mode"
+        private const val VOICE_AUTO_SUBMIT = "voice_auto_submit"
+        private const val VOICE_SILENCE_MS = "voice_silence_ms"
+        private const val VOICE_AUDIO_BACKEND = "voice_audio_backend"
+        private const val VOICE_EXEC_MODE = "voice_exec_mode"
+        private const val ROOM_ENABLED = "room_enabled"
+        private const val ROOM_DOOR = "room_door"
+        private const val ROOM_WEATHER = "room_weather"
+        private const val ROOM_DAY_NIGHT = "room_day_night"
+        private const val ROOM_HIDDEN_TOOLS = "room_hidden_tools"
 
         fun load(store: KeyValueStore): UserSettings {
             val d = UserSettings()
@@ -94,6 +127,18 @@ data class UserSettings(
                 mutedAgents = AgentMute.decode(store.getString(MUTED, "")),
                 hideIslandInDnd = store.getBoolean(HIDE_IN_DND, d.hideIslandInDnd),
                 spokenAlerts = store.getBoolean(SPOKEN, d.spokenAlerts),
+                speakVoiceReplies = store.getBoolean(VOICE_SPEAK, d.speakVoiceReplies),
+                voiceCaptureMode = VoiceCaptureMode.parse(store.getString(VOICE_CAPTURE_MODE, d.voiceCaptureMode.key)),
+                voiceAutoSubmit = store.getBoolean(VOICE_AUTO_SUBMIT, d.voiceAutoSubmit),
+                voiceSilenceTimeoutMs = AutoSilenceTimeout.parse(store.getInt(VOICE_SILENCE_MS, d.voiceSilenceTimeoutMs.toInt()).toLong()).ms,
+                voiceAudioBackend = VoiceAudioBackend.parse(store.getString(VOICE_AUDIO_BACKEND, d.voiceAudioBackend.key)),
+                voiceExecutionMode = VoiceExecutionMode.parse(store.getString(VOICE_EXEC_MODE, d.voiceExecutionMode.id)),
+                roomEnabled = store.getBoolean(ROOM_ENABLED, d.roomEnabled),
+                roomDoor = store.getBoolean(ROOM_DOOR, d.roomDoor),
+                roomWeather = store.getBoolean(ROOM_WEATHER, d.roomWeather),
+                roomDayNight = store.getBoolean(ROOM_DAY_NIGHT, d.roomDayNight),
+                roomHiddenTools = store.getString(ROOM_HIDDEN_TOOLS, "")
+                    .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
             )
         }
 
@@ -114,6 +159,17 @@ data class UserSettings(
             store.put(MUTED, AgentMute.encode(s.mutedAgents))
             store.put(HIDE_IN_DND, s.hideIslandInDnd)
             store.put(SPOKEN, s.spokenAlerts)
+            store.put(VOICE_SPEAK, s.speakVoiceReplies)
+            store.put(VOICE_CAPTURE_MODE, s.voiceCaptureMode.key)
+            store.put(VOICE_AUTO_SUBMIT, s.voiceAutoSubmit)
+            store.put(VOICE_SILENCE_MS, s.voiceSilenceTimeoutMs.toInt())
+            store.put(VOICE_AUDIO_BACKEND, s.voiceAudioBackend.key)
+            store.put(VOICE_EXEC_MODE, s.voiceExecutionMode.id)
+            store.put(ROOM_ENABLED, s.roomEnabled)
+            store.put(ROOM_DOOR, s.roomDoor)
+            store.put(ROOM_WEATHER, s.roomWeather)
+            store.put(ROOM_DAY_NIGHT, s.roomDayNight)
+            store.put(ROOM_HIDDEN_TOOLS, s.roomHiddenTools.sorted().joinToString(","))
         }
     }
 }

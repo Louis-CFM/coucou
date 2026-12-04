@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,14 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.coucou.android.R
 import com.coucou.android.app.AppModel
 import com.coucou.android.core.Spacing
-import com.coucou.android.core.Tokens
 import com.coucou.android.core.TypeScale
 
 /**
@@ -50,21 +45,19 @@ fun DiscoveryHint(onPairAgain: () -> Unit, onEnterAddress: () -> Unit) {
 fun AddressSheet(model: AppModel, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var bad by remember { mutableStateOf(false) }
-    val white = Color(tokens().heroText)
-    val dim = Color(tokens().heroTextDim)
+    val t = tokens()
     BottomSheetHost(onDismiss) {
-        Text(stringResource(R.string.address_title), style = TypeScale.TITLE.style(white))
-        Text(stringResource(R.string.address_hint), Modifier.padding(top = 4.dp, bottom = 12.dp), style = TypeScale.SECONDARY.style(dim))
-        OutlinedTextField(
-            text, { text = it; bad = false }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
-            placeholder = { Text("192.168.1.20:47821", color = Color(Tokens.DARK.textFaint)) },
+        Text(stringResource(R.string.address_title), style = TypeScale.TITLE.style(t.heroText.c()))
+        Text(stringResource(R.string.address_hint), Modifier.padding(top = 4.dp, bottom = 12.dp), style = TypeScale.SECONDARY.style(t.heroTextDim.c()))
+        CoucouTextField(
+            value = text,
+            onValueChange = { text = it; bad = false },
+            placeholder = "192.168.1.20:47821",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = white, unfocusedTextColor = white, cursorColor = white,
-                focusedBorderColor = white, unfocusedBorderColor = Color(tokens().heroText).copy(alpha = 0.25f),
-            ),
+            clearable = true,
+            onDark = true,
         )
-        if (bad) Text(stringResource(R.string.address_bad), Modifier.padding(top = 8.dp), style = TypeScale.SECONDARY.style(Color(Tokens.DARK.danger)))
+        if (bad) Text(stringResource(R.string.address_bad), Modifier.padding(top = 8.dp), style = TypeScale.SECONDARY.style(t.danger.c()))
         PillButton(
             stringResource(R.string.address_save),
             { if (model.setAddress(text)) onDismiss() else bad = true },

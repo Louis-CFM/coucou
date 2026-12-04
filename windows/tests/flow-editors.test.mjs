@@ -229,3 +229,68 @@ test("a repeated style event does not unlock the editor while its first save is 
   assert.equal(f.data.styles[0].style, "verbatim");
   assert.equal(f.page.find("select").at(-1).disabled, false);
 });
+
+test("styles page shows compact Claude key banner only when key is missing and navigates to Chat", async t => {
+  const originalInvokeFn = internals.invoke;
+  t.mock.method(internals, "invoke", async (cmd, args) => {
+    if (cmd === "flow_styles") return [{ id: "outlook", name: "Outlook", style: "polished" }];
+    if (cmd === "flow_running_apps") return [{ id: "slack", name: "Slack" }];
+    return originalInvokeFn(cmd, args);
+  });
+
+  const missingKeyPage = root();
+  const navigated = [];
+  const missingStatus = { prefs: { cleanup: true, defaultStyle: "natural" }, hasClaudeKey: false };
+  await stylesPage(missingKeyPage, {
+    hero: root,
+    status: missingStatus,
+    refresh: async () => missingStatus,
+    setPrefs: async change => change(missingStatus.prefs),
+    navigate: id => navigated.push(id),
+  });
+  await flush();
+
+  const banner = missingKeyPage.querySelector(".styles-key-banner");
+  assert.equal(banner.hidden, false);
+  const configureBtn = missingKeyPage.querySelector(".styles-key-action");
+  assert.ok(configureBtn);
+  configureBtn.fire("click");
+  assert.deepEqual(navigated, ["chat"]);
+
+  const hasKeyPage = root();
+  const readyStatus = { prefs: { cleanup: true, defaultStyle: "natural" }, hasClaudeKey: true };
+  await stylesPage(hasKeyPage, {
+    hero: root,
+    status: readyStatus,
+    refresh: async () => readyStatus,
+    setPrefs: async change => change(readyStatus.prefs),
+    navigate: id => navigated.push(id),
+  });
+  await flush();
+  assert.equal(hasKeyPage.querySelector(".styles-key-banner").hidden, true);
+});
+
+test("styles page toggle dims per-app list, prevents duplicate app additions, and renders empty state", async t => {
+  const f = await fixture(t, stylesPage, { styles: [] });
+  assert.ok(f.page.querySelector(".styles-apps-empty"), "empty message shown when no app styles exist");
+
+  const cleanupSwitch = f.page.querySelector(".switch");
+  cleanupSwitch.fire("click");
+  await flush();
+  assert.equal(f.page.querySelector(".styles-app-list").classList.contains("dimmed"), true);
+
+  // Add an app via the fallback select, verify list updates and duplicate add is ignored
+  const add = f.page.find("select").find(select => select.find("option").some(option => option.textContent === "+ Add an app"));
+  add.value = "editor\nEditor";
+  add.fire("change");
+  await flush();
+  assert.equal(f.data.styles.length, 1);
+  assert.equal(f.page.querySelector(".styles-apps-empty"), null);
+  assert.equal(f.page.querySelector(".styles-app-name").textContent, "Editor");
+
+  // Re-dispatching the same id must not duplicate
+  add.value = "editor\nEditor";
+  add.fire("change");
+  await flush();
+  assert.equal(f.data.styles.length, 1);
+});

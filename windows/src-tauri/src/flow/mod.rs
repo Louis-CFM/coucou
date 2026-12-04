@@ -131,6 +131,16 @@ pub fn setup(app: &AppHandle) {
     if prefs.enabled {
         enable(app, &flow);
     }
+    // Preserve existing Claude voice setups on upgrades where voiceProvider was not set yet.
+    if !crate::settings::voice_provider_was_explicit() && prefs.voice && crate::secrets::present(crate::claude::KEY) {
+        if let Some(shared) = app.try_state::<crate::Shared>() {
+            let mut settings = shared.settings.lock().unwrap();
+            if crate::local_chat::configured_servers(&settings).is_empty() {
+                settings.voice_provider = "claude".into();
+                let _ = crate::settings::save(&settings);
+            }
+        }
+    }
     crate::voice::sync(app);
 }
 
@@ -419,7 +429,8 @@ fn process(app: &AppHandle, flow: &Arc<Flow>, samples: &[f32], front: Option<&(S
     let outcome = paste::paste(&final_text, terminal);
     let entry = {
         let mut store = flow.store.lock().unwrap();
-        store.record(&final_text, front.map(|(_, n)| n.as_str()), seconds, store::today(), store::now_ms())
+        let heard = if raw.trim() != final_text.trim() { Some(raw.as_str()) } else { None };
+        store.record_full(&final_text, heard, front.map(|(_, n)| n.as_str()), seconds, store::today(), store::now_ms())
     };
     let _ = app.emit_to(crate::HUB_LABEL, "flow-history", entry);
     match outcome {
@@ -471,10 +482,13 @@ pub struct FlowStatus {
     autostarted: bool,
     /// The user's first name, for "Hello Louis".
     user_name: Option<String>,
+    /// Device / computer name (e.g. "MADHAN").
+    device_name: Option<String>,
 }
 
 #[tauri::command]
 pub fn flow_status(flow: State<Arc<Flow>>) -> FlowStatus {
+    let identity = crate::identity::detect();
     FlowStatus {
         prefs: flow.store.lock().unwrap().prefs.clone(),
         models: speech::status(),
@@ -486,9 +500,8 @@ pub fn flow_status(flow: State<Arc<Flow>>) -> FlowStatus {
         mics: audio::input_devices(),
         platform: if cfg!(windows) { "windows" } else { "linux" },
         autostarted: crate::launched_at_login(),
-        user_name: crate::platform::user_full_name()
-            .and_then(|n| n.split_whitespace().next().map(String::from))
-            .filter(|n| !n.is_empty()),
+        user_name: identity.detected_greeting_name.clone(),
+        device_name: identity.device_name.clone(),
     }
 }
 

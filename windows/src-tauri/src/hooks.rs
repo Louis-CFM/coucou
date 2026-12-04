@@ -596,16 +596,24 @@ mod tests {
         assert_eq!(claude_dir(Some("E:/Claude/data".into()), home), PathBuf::from("E:/Claude/data"));
     }
 
-    /// Everything filesystem-shaped lives in one test on purpose: it points
-    /// the home directory at a temp directory, and that is process-wide.
+    /// Run with a private home without changing the profile seen by other tests.
     #[test]
     fn writing_backs_up_preserves_and_refuses_a_changed_file() {
-        let tmp = std::env::temp_dir().join(format!("coucou-hooks-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&tmp);
+        let Some(tmp) = std::env::var_os("COUCOU_TEST_HOOK_HOME") else {
+            let private = std::env::temp_dir().join(format!("coucou-hooks-{}", std::process::id()));
+            std::fs::create_dir(&private).unwrap();
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "hooks::tests::writing_backs_up_preserves_and_refuses_a_changed_file"])
+                .env("COUCOU_TEST_HOOK_HOME", &private)
+                .env(platform::HOME_VAR, &private)
+                .env_remove("CLAUDE_CONFIG_DIR")
+                .status().unwrap();
+            std::fs::remove_dir_all(private).unwrap();
+            assert!(result.success());
+            return;
+        };
+        let tmp = PathBuf::from(tmp);
         std::fs::create_dir_all(tmp.join(".claude")).unwrap();
-        std::env::set_var(platform::HOME_VAR, &tmp);
-        // A moved Claude folder would point outside the temp directory.
-        std::env::remove_var("CLAUDE_CONFIG_DIR");
 
         let path = settings_path();
         assert!(path.starts_with(&tmp), "the test must not touch the real home");
@@ -647,7 +655,6 @@ mod tests {
         assert!(write(true, "whatever").is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"{ broken");
 
-        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[cfg(windows)]

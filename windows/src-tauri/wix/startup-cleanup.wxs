@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="CoucouCleanupMarker" Guid="b7d8e1a2-5c4f-4a91-9e24-7b1f0f64a811">
+        <RegistryValue Root="HKCU" Key="Software\Coucou" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+    <ComponentGroup Id="CoucouCleanup">
+      <ComponentRef Id="CoucouCleanupMarker" />
+    </ComponentGroup>
+
+    <CustomAction
+      Id="CleanupCoucouStartup"
+      Execute="immediate"
+      Impersonate="yes"
+      Return="ignore"
+      Directory="INSTALLDIR"
+      ExeCommand='powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Remove-ItemProperty -Path &apos;HKCU:\Software\Microsoft\Windows\CurrentVersion\Run&apos;,&apos;HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run&apos; -Name &apos;Coucou&apos; -ErrorAction SilentlyContinue&quot;' />
+
+    <InstallExecuteSequence>
+      <Custom Action="CleanupCoucouStartup" After="InstallInitialize"><![CDATA[REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

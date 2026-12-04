@@ -18,10 +18,8 @@ import com.coucou.android.mochi.outfit.ComposeGfx
 import com.coucou.android.mochi.outfit.Ctx2D
 import com.coucou.android.mochi.outfit.Outfit
 import com.coucou.android.mochi.outfit.OutfitState
-import com.coucou.android.mochi.outfit.PUMPKIN_BODY
+import com.coucou.android.mochi.outfit.SkinOutfits
 import com.coucou.android.mochi.outfit.Css
-import com.coucou.android.mochi.outfit.drawOutfitBehind
-import com.coucou.android.mochi.outfit.drawOutfitFront
 import com.coucou.android.mochi.outfit.makeHead
 import kotlin.math.PI
 import kotlin.math.abs
@@ -58,9 +56,13 @@ object MochiPainter {
     }
 
     /** Draws Mochi centred in this DrawScope. `nowSec` drives spirals, wave and badge pulses. */
-    fun DrawScope.drawMochi(e: MochiEngine, nowSec: Double) {
-        val w = size.width.toDouble()
-        val h = size.height.toDouble()
+    fun DrawScope.drawMochi(e: MochiEngine, nowSec: Double) =
+        drawMochiBox(e, nowSec, size.width.toDouble(), size.height.toDouble())
+
+    /** Draws Mochi inside a square box of `[boxWidth] x [boxHeight]` at the current canvas origin. */
+    fun DrawScope.drawMochiBox(e: MochiEngine, nowSec: Double, boxWidth: Double, boxHeight: Double) {
+        val w = boxWidth
+        val h = boxHeight
         val r = w * 0.3
         val rx = r * 1.14
         val ry = r * 0.88
@@ -82,11 +84,11 @@ object MochiPainter {
             if (e.tilt != 0.0) c.rotate((e.tilt * 180 / PI).toFloat())
             c.scale(e.sx.toFloat(), e.sy.toFloat())
 
-            val dressed = !e.isMini && e.outfit != Outfit.NONE
+            val dressed = !e.isMini && e.outfitId != Outfit.NONE.id
             val head = if (dressed) makeHead(r, e.yaw, e.pitch, e.physDx, e.physDy) else null
             val outfitState = OutfitState(e.outfitPresence, e.morph)
             val outfitCtx = if (head != null) Ctx2D(ComposeGfx(c, Rect(Offset(-w.toFloat(), -h.toFloat()), Offset(w.toFloat(), h.toFloat())))) else null
-            if (head != null && outfitCtx != null) drawOutfitBehind(outfitCtx, e.outfit, head, outfitState)
+            if (head != null && outfitCtx != null) SkinOutfits.drawOutfitBehind(outfitCtx, e.outfitId, head, outfitState)
 
             val body = bodyPath(e, rx, ry, r)
             drawBody(c, e, body, r, rx, ry)
@@ -108,10 +110,12 @@ object MochiPainter {
                 c.restore()
             }
 
+            if (head != null && outfitCtx != null) SkinOutfits.drawOutfitBody(outfitCtx, e.outfitId, head, outfitState)
+
             drawEyes(c, e, nowSec, body, r, rx, ry)
             if (e.morph > 0.05) drawMouth(c, e, body, r)
 
-            if (head != null && outfitCtx != null) drawOutfitFront(outfitCtx, e.outfit, head, outfitState)
+            if (head != null && outfitCtx != null) SkinOutfits.drawOutfitFront(outfitCtx, e.outfitId, head, outfitState)
             c.restore()
             c.restore()
 
@@ -136,23 +140,24 @@ object MochiPainter {
             c.drawPath(body, p)
         }
 
-        // The pumpkin's orange comes and goes with the outfit; a flat-coloured body only gets the shading while it is a pumpkin.
-        val pumpkin = if (e.isMini || e.outfit != Outfit.PUMPKIN) 0.0 else min(1.0, e.outfitPresence * 2.5) * (1 - e.morph)
+        // The pumpkin and fruit/animal/robot skins recolour the body as they arrive; a flat-coloured body only gets shading while worn.
+        val recolor = if (e.isMini) null else SkinOutfits.bodyColors(e.outfitId)
+        val recolorAmt = if (recolor == null) 0.0 else min(1.0, e.outfitPresence * 2.5) * (1 - e.morph)
         var tail = 1f
-        if (pumpkin > 0.001) {
+        if (recolor != null && recolorAmt > 0.001) {
             val pg = Paint().apply {
                 isAntiAlias = true
-                alpha = pumpkin.toFloat().coerceIn(0f, 1f)
+                alpha = recolorAmt.toFloat().coerceIn(0f, 1f)
                 shader = LinearGradientShader(
                     Offset((rx * 0.7).toFloat(), (-ry * 0.85).toFloat()), Offset((-rx * 0.8).toFloat(), (ry * 0.9).toFloat()),
-                    listOf(cssColor(PUMPKIN_BODY.first), cssColor(PUMPKIN_BODY.second)),
+                    listOf(cssColor(recolor.first), cssColor(recolor.second)),
                 )
             }
             c.drawPath(body, pg)
-            if (bodyColor != null) tail = pumpkin.toFloat().coerceIn(0f, 1f)
+            if (bodyColor != null) tail = recolorAmt.toFloat().coerceIn(0f, 1f)
         }
 
-        val effectiveTint = e.tint * (1 - e.morph)
+        val effectiveTint = e.tint * (1 - e.morph) * SkinOutfits.stateTintScale(e.state, e.outfitId)
         if (effectiveTint > 0.01) {
             val tg = Paint().apply {
                 isAntiAlias = true

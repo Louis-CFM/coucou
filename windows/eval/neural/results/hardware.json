@@ -1,0 +1,87 @@
+{
+  "timestamp": "2026-12-03T07:10:00.3727794+00:00",
+  "cpu": "AMD Ryzen 7 7435HS                             ",
+  "cores": 8,
+  "threads": 16,
+  "os": "Microsoft Windows 11 Home Single Language",
+  "osBuild": "26300",
+  "visibleRamBytes": 25439199232,
+  "freeRamBytes": 8606793728,
+  "drives": [
+    {
+      "DeviceID": "C:",
+      "Size": 196817711104,
+      "FreeSpace": 39988912128
+    },
+    {
+      "DeviceID": "D:",
+      "Size": 312902414336,
+      "FreeSpace": 185873526784
+    }
+  ],
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "computeCapability": "8.9",
+  "driver": "621.14",
+  "vramTotalMiB": 6141,
+  "vramFreeMiB": 323,
+  "ollamaVersion": "0.40.17",
+  "original": "qwen3:8b",
+  "manifestSha256": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "installedBytes": 5225388164,
+  "format": "gguf",
+  "quantization": "Q4_K_M",
+  "family": "qwen3",
+  "parameters": 8190735360,
+  "contextCapacity": 40960,
+  "tokenizer": "gpt2",
+  "preTokenizer": "qwen2",
+  "capabilities": [
+    "completion",
+    "tools",
+    "thinking"
+  ],
+  "templateSha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+  "licenseSha256": "d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+  "modelfileParameters": "repeat_penalty                 1\nstop                           \"<|im_start|>\"\nstop                           \"<|im_end|>\"\ntemperature                    0.6\ntop_k                          20\ntop_p                          0.95",
+  "trainingBase": "Qwen/Qwen3-8B",
+  "trainingRevision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "shards": [
+    {
+      "file": "model-00001-of-00005.safetensors",
+      "bytes": 3996250744,
+      "sha256": "31d6a825ae35f11fb85b195b4c42c146c051e446433125a215336abdf95cbf5f"
+    },
+    {
+      "file": "model-00002-of-00005.safetensors",
+      "bytes": 3993160032,
+      "sha256": "5991236cea6fe21f3d43cab0f0e84448734fbbe0789816202989f2ddc9d18282"
+    },
+    {
+      "file": "model-00003-of-00005.safetensors",
+      "bytes": 3959604768,
+      "sha256": "c5185c4794be2d8a9784d5753c9922db38df478ce11f9ed0b415b7304d896836"
+    },
+    {
+      "file": "model-00004-of-00005.safetensors",
+      "bytes": 3187841392,
+      "sha256": "b5ee7de71fbf17db3d5704e0c8f2bc7d005ca9e1d7ca2aeb19827b0cfcaa917a"
+    },
+    {
+      "file": "model-00005-of-00005.safetensors",
+      "bytes": 1244659840,
+      "sha256": "20c2d6366ab85c90786ccdd829cd2b9e7d30ef3b2ebbb998280e7e4014b542ff"
+    }
+  ],
+  "trainingWeightBytes": 16381516776,
+  "unquantizedEmbeddingAndHeadParams": 1244659712,
+  "baseResidentLowerBoundBytes": 8451676672,
+  "residentFitsPhysicalVram": false,
+  "residentFitsCurrentFreeVram": false,
+  "hybridGpuResidentFloorBytes": 3473037824,
+  "hybridCpuBf16Bytes": 2489319424,
+  "hybridFitsPhysicalVram": true,
+  "hybridFitsAfterOllamaUnload": true,
+  "dDriveFreeBytes": 185873526784,
+  "pilotThroughput": null,
+  "trainingEta": null
+}
