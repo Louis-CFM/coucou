@@ -131,6 +131,8 @@ pub async fn roam_capture(_app: AppHandle, area: Option<Area>) -> Result<String,
     })
     .await
     .map_err(|e| e.to_string())?
+    // The overlay only says it couldn't see: the reason goes to coucou.log.
+    .inspect_err(|err| log::line(format!("roam screenshot failed: {err}")))
 }
 
 /// Mochi is back in the island: hide the overlay and hand the screenshot over.

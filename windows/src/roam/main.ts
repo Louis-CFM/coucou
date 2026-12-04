@@ -236,6 +236,7 @@ async function snap() {
   scanT = -1;
   // Two frames so the cleared canvas is actually on screen before the capture.
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  let failure = "";
   try {
     // As fractions of the overlay, which is the whole monitor.
     const part = area && {
@@ -248,6 +249,7 @@ async function snap() {
   } catch (err) {
     console.error("[coucou] screenshot failed", err);
     shot = null;
+    failure = String(err);
   }
   hidden = false;
   if (cancelled) {
@@ -276,9 +278,19 @@ async function snap() {
     setTimeout(() => Sound.play("question"), 650);
   } else {
     engine.setState("error", true);
-    bubble = { text: "I couldn't see the screen", at: performance.now() + 200 };
+    bubble = { text: failureBubble(failure), at: performance.now() + 200 };
   }
   setPhase("peer");
+}
+
+/**
+ * What Mochi says when the capture failed. On Linux without a screenshot tool
+ * he names the ones to install (roam_linux.rs), since a stock Ubuntu 24.04
+ * ships none of them; any other failure keeps the short line.
+ */
+export function failureBubble(err: string): string {
+  const missing = /^no screenshot tool found: install (.+)$/.exec(err);
+  return missing ? `I need a screenshot tool to see.\nInstall ${missing[1]}` : "I couldn't see the screen";
 }
 
 /** Esc, right-click, or a drop on the island: no screenshot, Mochi goes home. */
@@ -858,8 +870,10 @@ function drawBubble(text: string) {
   ctx.save();
   ctx.font = `600 15px system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif`;
   const padX = 14;
-  const w = ctx.measureText(text).width + padX * 2;
-  const h = 38;
+  const lines = text.split("\n");
+  const lineH = 20;
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + padX * 2;
+  const h = 38 + (lines.length - 1) * lineH;
   // Beside Mochi, on whichever side has room.
   const right = pos.x + BOT * zoom * 0.6 + w < innerWidth - 12;
   const bx = right ? pos.x + BOT * zoom * 0.62 : pos.x - BOT * zoom * 0.62 - w;
@@ -885,7 +899,7 @@ function drawBubble(text: string) {
   ctx.shadowColor = "transparent";
   ctx.fillStyle = "#f5f6f8";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, bx + padX, by + h / 2 + 1);
+  lines.forEach((l, i) => ctx.fillText(l, bx + padX, by + 19 + i * lineH + 1));
   ctx.restore();
 }
 
