@@ -35,6 +35,7 @@ export function flowKeyId(prefs: { key: FlowKey; keyCombo?: string[] }): FlowKey
 }
 export type Edge = "bottom" | "bottom-left" | "bottom-right" | "left" | "right";
 export type Style = "verbatim" | "natural" | "polished";
+export type SpeechModel = "parakeet" | "whisper-turbo" | "whisper-large-v3";
 
 export interface FlowPrefs {
   enabled: boolean;
@@ -58,6 +59,10 @@ export interface FlowPrefs {
   muteOthers: boolean;
   /** One short press of the key starts hands-free dictation, instead of two. */
   oneTapHandsFree: boolean;
+  /** Which speech-to-text model runs on this computer. */
+  speechModel: SpeechModel;
+  /** Language hint for Whisper ("tr", "en", …); empty = auto-detect. */
+  speechLanguage: string;
 }
 
 export type ModelState =
@@ -68,6 +73,7 @@ export type ModelState =
 
 export interface ModelsStatus {
   parakeet: ModelState;
+  model?: SpeechModel;
   downloadMb: number;
 }
 
