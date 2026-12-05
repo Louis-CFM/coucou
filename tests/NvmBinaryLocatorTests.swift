@@ -74,6 +74,49 @@ enum NvmBinaryLocatorTests {
         precondition(sorted.map(\.dirName) == ["v9.0.0", "v22.9.0", "v22.10.0"], "numeric order")
         precondition(NodeVersion(dirName: "system") == nil, "not a version folder")
 
+        // 10. fnm: one folder per Node, the default one behind aliases/default (a symlink).
+        let home = fm.temporaryDirectory
+            .appendingPathComponent("coucou-fnm-\(ProcessInfo.processInfo.processIdentifier)").path
+        try? fm.removeItem(atPath: home)
+        defer { try? fm.removeItem(atPath: home) }
+        let fnm = "\(home)/.local/share/fnm"
+        func fnmInstall(_ version: String, brain: Bool, in dir: String = fnm) throws {
+            let bin = "\(dir)/node-versions/\(version)/installation/bin"
+            try fm.createDirectory(atPath: bin, withIntermediateDirectories: true)
+            fm.createFile(atPath: "\(bin)/node", contents: Data(), attributes: [.posixPermissions: 0o755])
+            if brain {
+                fm.createFile(atPath: "\(bin)/brain", contents: Data(), attributes: [.posixPermissions: 0o755])
+            }
+        }
+        func fnmDefault(_ version: String) throws {
+            try fm.createDirectory(atPath: "\(fnm)/aliases", withIntermediateDirectories: true)
+            try? fm.removeItem(atPath: "\(fnm)/aliases/default")
+            try fm.createSymbolicLink(atPath: "\(fnm)/aliases/default",
+                                      withDestinationPath: "\(fnm)/node-versions/\(version)/installation")
+        }
+        func fnmFound() -> String? {
+            FnmBinaryLocator.find("brain", home: home).map { $0.replacingOccurrences(of: home, with: "~") }
+        }
+
+        precondition(fnmFound() == nil, "no fnm: nothing found")
+        try fnmInstall("v20.11.1", brain: true)
+        try fnmInstall("v22.9.0", brain: true)
+        try fnmInstall("v24.1.0", brain: false)
+        precondition(fnmFound() == "~/.local/share/fnm/node-versions/v22.9.0/installation/bin/brain",
+                     "no default: newest with brain, got \(fnmFound() ?? "nil")")
+        try fnmDefault("v20.11.1")
+        precondition(fnmFound() == "~/.local/share/fnm/aliases/default/bin/brain",
+                     "default alias wins, got \(fnmFound() ?? "nil")")
+        try fnmDefault("v24.1.0")
+        precondition(fnmFound() == "~/.local/share/fnm/node-versions/v22.9.0/installation/bin/brain",
+                     "default without brain: fallback, got \(fnmFound() ?? "nil")")
+
+        // 11. fnm on macOS keeps its folder in Application Support.
+        try fm.removeItem(atPath: fnm)
+        try fnmInstall("v22.9.0", brain: true, in: "\(home)/Library/Application Support/fnm")
+        precondition(fnmFound() == "~/Library/Application Support/fnm/node-versions/v22.9.0/installation/bin/brain",
+                     "Application Support, got \(fnmFound() ?? "nil")")
+
         print("NvmBinaryLocator: all tests passed")
     }
 }
