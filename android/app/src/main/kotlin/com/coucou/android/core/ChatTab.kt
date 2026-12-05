@@ -30,11 +30,11 @@ object ChatTab {
  * also keeps every label on one line.
  */
 object BarFit {
-    const val BAR_SIDE_MARGIN_DP = 24
-    const val BAR_PADDING_DP = 6
-    const val ITEM_GAP_DP = 4
+    const val BAR_SIDE_MARGIN_DP = 8
+    const val BAR_PADDING_DP = 2
+    const val ITEM_GAP_DP = 2
     const val ITEM_SIDE_PADDING_DP = 4
-    const val LABEL_SP = 12
+    const val LABEL_SP = 11
     private const val EM_PER_CHAR = 0.6
 
     fun itemWidthDp(screenWidthDp: Int, items: Int): Double =

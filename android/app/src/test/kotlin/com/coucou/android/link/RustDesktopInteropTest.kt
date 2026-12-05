@@ -96,8 +96,11 @@ class RustDesktopInteropTest {
         override fun onError(code: String, message: String) { errors.add(code) }
         val caps = LinkedBlockingQueue<Set<String>>()
         val chat = LinkedBlockingQueue<String>()
-        // "prefs" (the outfit) is offered to every app that asks, so the other tests leave it out; it has its own test.
-        override fun onCaps(caps: Set<String>) { this.caps.add(caps - Protocol.CAP_PREFS); allCaps.add(caps) }
+        // "prefs" (the outfit) and "drop" are offered whenever the desktop supports them and the phone asks, so other tests filter them out.
+        override fun onCaps(caps: Set<String>) {
+            this.caps.add(caps - setOf(Protocol.CAP_PREFS, Protocol.CAP_DROP))
+            allCaps.add(caps - Protocol.CAP_DROP)
+        }
         val allCaps = LinkedBlockingQueue<Set<String>>()
         val prefs = LinkedBlockingQueue<String>()
         val serviceCards = LinkedBlockingQueue<List<ServiceCard>>()
