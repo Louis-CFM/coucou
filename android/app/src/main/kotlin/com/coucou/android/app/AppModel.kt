@@ -264,6 +264,16 @@ class AppModel(private val context: Context) : LinkListener {
     fun dress(today: java.time.LocalDate = java.time.LocalDate.now()): com.coucou.android.mochi.outfit.Outfit =
         com.coucou.android.mochi.outfit.Wardrobe.resolve(outfitSelection, today)
 
+    /** What Mochi wears today as an outfit ID or `skin:<id>` selection ("auto" resolved seasonally). */
+    fun dressSelection(today: java.time.LocalDate = java.time.LocalDate.now()): String =
+        com.coucou.android.mochi.outfit.Wardrobe.resolveSelection(outfitSelection, today)
+
+    /** Sends a wardrobe selection back to the connected computer when `prefs` is offered. */
+    fun syncOutfitToComputer(selection: String = outfitSelection): Boolean {
+        val target = if (selection == com.coucou.android.mochi.outfit.Wardrobe.FOLLOW) computerOutfit else selection
+        return link?.setOutfit(target) == true
+    }
+
     /** The phone's own list of decisions. Never sent anywhere. */
     private val decisionLog = DecisionLog(kv)
     var decisions by mutableStateOf(decisionLog.all()); private set
@@ -308,6 +318,12 @@ class AppModel(private val context: Context) : LinkListener {
     var recap by mutableStateOf<com.coucou.android.link.Recap?>(null); private set
     /** The read-only service cards the user allowed on the computer; empty: none. */
     var services by mutableStateOf<List<com.coucou.android.link.ServiceCard>>(emptyList()); private set
+    /** Live capability flag: true when the connected desktop offered `prefs`. */
+    var prefsOffered by mutableStateOf(false); private set
+    /** Live capability flag: true when the connected desktop offered `room`. */
+    var roomOffered by mutableStateOf(false); private set
+    /** Latest aggregate room snapshot sent by the computer (or demo). Null when unavailable. */
+    var roomSnapshot by mutableStateOf<com.coucou.android.link.RoomSnapshotMsg?>(null); private set
 
     /** What the Chat tab shows: not paired, not reachable, chat off on the computer, no model allowed, or ready. */
     val chatTabState: ChatTabState get() = ChatTab.state(
@@ -779,6 +795,9 @@ class AppModel(private val context: Context) : LinkListener {
         usage = null
         recap = null
         services = emptyList()
+        prefsOffered = false
+        roomOffered = false
+        roomSnapshot = null
         fallback?.stop()
         fallback = null
         relayConnector = null
@@ -856,7 +875,10 @@ class AppModel(private val context: Context) : LinkListener {
             if (state == LinkState.CONNECTED) finder.connected() // found it (or never lost it): stop looking
             // A card for a request we can no longer answer would only produce "no longer pending".
             if (state != LinkState.CONNECTED && mode == Mode.PAIRED) dropApprovals()
-            if (state != LinkState.CONNECTED) chatLinkLost()
+            if (state != LinkState.CONNECTED) {
+                chatLinkLost()
+                roomSnapshot = null
+            }
             refreshIsland()
         }
     }
@@ -870,10 +892,13 @@ class AppModel(private val context: Context) : LinkListener {
             chatOffered = Protocol.CAP_CHAT in caps
             detailsOffered = Protocol.CAP_DETAILS in caps
             diffsOffered = Protocol.CAP_DIFFS in caps
+            prefsOffered = Protocol.CAP_PREFS in caps
+            roomOffered = Protocol.CAP_ROOM in caps
             launchOffered = Protocol.CAP_LAUNCH in caps
             if (!launchOffered) launchProjects = emptyList()
             if (Protocol.CAP_USAGE !in caps) usage = null
             if (Protocol.CAP_RECAP !in caps) recap = null
+            if (!roomOffered) roomSnapshot = null
             pushGlance() // the Usage Ring says to turn it on
             if (Protocol.CAP_SERVICES !in caps) services = emptyList()
         }
@@ -896,6 +921,10 @@ class AppModel(private val context: Context) : LinkListener {
 
     override fun onPrefs(outfit: String) {
         main.post { applyComputerOutfit(outfit) }
+    }
+
+    override fun onRoom(snapshot: com.coucou.android.link.RoomSnapshotMsg?) {
+        main.post { roomSnapshot = snapshot }
     }
 
     fun applyComputerOutfit(outfit: String) {

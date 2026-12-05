@@ -69,6 +69,9 @@ fun reducedMotion(): Boolean {
 fun TypeStep.style(color: Color = Color.Unspecified) =
     TextStyle(fontSize = sizeSp.sp, lineHeight = lineSp.sp, fontWeight = FontWeight(weight), color = color)
 
+/** Tabular numerals for timestamps and counters. */
+fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
+
 /**
  * The island panel: `panel` colour, a thin border, radius 20. With [wash], a soft glow of that colour
  * rises from the bottom edge (the PC's `.wash`). No shadow: depth comes from the border and the glow.
@@ -188,8 +191,8 @@ fun ListRow(
 
 /** The thin line between two rows of one panel. */
 @Composable
-fun RowDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(tokens().line.c()))
+fun RowDivider(startIndent: Dp = 0.dp) {
+    Box(Modifier.fillMaxWidth().padding(start = startIndent).height(1.dp).background(tokens().line.c()))
 }
 
 /** The coloured dot of an agent or a connection. */

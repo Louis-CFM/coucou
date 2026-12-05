@@ -54,6 +54,16 @@ data class UserSettings(
     val hideIslandInDnd: Boolean = false,
     /** Say one short line when an agent needs the user or finishes (see [SpokenAlertPolicy]). Off by default. */
     val spokenAlerts: Boolean = false,
+    /** Mochi's room (Settings > Mochi's room): off by default; when off draws nothing. */
+    val roomEnabled: Boolean = false,
+    /** Mochi goes to the door when an agent asks something and shows the request card under the room. */
+    val roomDoor: Boolean = true,
+    /** Window shows CI/deploy weather (sun, cloudy, rain, storm). */
+    val roomWeather: Boolean = true,
+    /** Room dims from 8 pm to 7 am with stars/moon and warm lamp light. */
+    val roomDayNight: Boolean = true,
+    /** Room wall tools hidden by user (`stripe`, `github`, `vercel`, `n8n`, `calcom`). */
+    val roomHiddenTools: Set<String> = emptySet(),
 ) {
     companion object {
         private const val SOUND = "sound_on"
@@ -72,6 +82,11 @@ data class UserSettings(
         private const val MUTED = "muted_agents"
         private const val HIDE_IN_DND = "island_hide_in_dnd"
         private const val SPOKEN = "spoken_alerts"
+        private const val ROOM_ENABLED = "room_enabled"
+        private const val ROOM_DOOR = "room_door"
+        private const val ROOM_WEATHER = "room_weather"
+        private const val ROOM_DAY_NIGHT = "room_day_night"
+        private const val ROOM_HIDDEN_TOOLS = "room_hidden_tools"
 
         fun load(store: KeyValueStore): UserSettings {
             val d = UserSettings()
@@ -94,6 +109,12 @@ data class UserSettings(
                 mutedAgents = AgentMute.decode(store.getString(MUTED, "")),
                 hideIslandInDnd = store.getBoolean(HIDE_IN_DND, d.hideIslandInDnd),
                 spokenAlerts = store.getBoolean(SPOKEN, d.spokenAlerts),
+                roomEnabled = store.getBoolean(ROOM_ENABLED, d.roomEnabled),
+                roomDoor = store.getBoolean(ROOM_DOOR, d.roomDoor),
+                roomWeather = store.getBoolean(ROOM_WEATHER, d.roomWeather),
+                roomDayNight = store.getBoolean(ROOM_DAY_NIGHT, d.roomDayNight),
+                roomHiddenTools = store.getString(ROOM_HIDDEN_TOOLS, "")
+                    .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
             )
         }
 
@@ -114,6 +135,11 @@ data class UserSettings(
             store.put(MUTED, AgentMute.encode(s.mutedAgents))
             store.put(HIDE_IN_DND, s.hideIslandInDnd)
             store.put(SPOKEN, s.spokenAlerts)
+            store.put(ROOM_ENABLED, s.roomEnabled)
+            store.put(ROOM_DOOR, s.roomDoor)
+            store.put(ROOM_WEATHER, s.roomWeather)
+            store.put(ROOM_DAY_NIGHT, s.roomDayNight)
+            store.put(ROOM_HIDDEN_TOOLS, s.roomHiddenTools.sorted().joinToString(","))
         }
     }
 }
