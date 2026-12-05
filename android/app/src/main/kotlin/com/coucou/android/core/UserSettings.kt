@@ -54,6 +54,18 @@ data class UserSettings(
     val hideIslandInDnd: Boolean = false,
     /** Say one short line when an agent needs the user or finishes (see [SpokenAlertPolicy]). Off by default. */
     val spokenAlerts: Boolean = false,
+    /** Speak verified voice control answers aloud using TTS. */
+    val speakVoiceReplies: Boolean = true,
+    /** How voice recording behaves: manual (never auto-submits), auto, or push-to-talk. */
+    val voiceCaptureMode: VoiceCaptureMode = VoiceCaptureMode.MANUAL,
+    /** Auto-submit immediately after Automatic/PTT recognition instead of opening review composer first. */
+    val voiceAutoSubmit: Boolean = false,
+    /** Silence window in milliseconds for Automatic mode (1800 / 3000 / 5000). */
+    val voiceSilenceTimeoutMs: Long = AutoSilenceTimeout.BALANCED_3000.ms,
+    /** Capture backend: Live Android STT vs Offline HD WAV -> Desktop Parakeet transcription. */
+    val voiceAudioBackend: VoiceAudioBackend = VoiceAudioBackend.LIVE_STT,
+    /** Desktop execution autonomy mode: ask (read-only), action, or autonomous. */
+    val voiceExecutionMode: VoiceExecutionMode = VoiceExecutionMode.ACTION,
 ) {
     companion object {
         private const val SOUND = "sound_on"
@@ -72,6 +84,12 @@ data class UserSettings(
         private const val MUTED = "muted_agents"
         private const val HIDE_IN_DND = "island_hide_in_dnd"
         private const val SPOKEN = "spoken_alerts"
+        private const val VOICE_SPEAK = "voice_speak_replies"
+        private const val VOICE_CAPTURE_MODE = "voice_capture_mode"
+        private const val VOICE_AUTO_SUBMIT = "voice_auto_submit"
+        private const val VOICE_SILENCE_MS = "voice_silence_ms"
+        private const val VOICE_AUDIO_BACKEND = "voice_audio_backend"
+        private const val VOICE_EXEC_MODE = "voice_exec_mode"
 
         fun load(store: KeyValueStore): UserSettings {
             val d = UserSettings()
@@ -94,6 +112,12 @@ data class UserSettings(
                 mutedAgents = AgentMute.decode(store.getString(MUTED, "")),
                 hideIslandInDnd = store.getBoolean(HIDE_IN_DND, d.hideIslandInDnd),
                 spokenAlerts = store.getBoolean(SPOKEN, d.spokenAlerts),
+                speakVoiceReplies = store.getBoolean(VOICE_SPEAK, d.speakVoiceReplies),
+                voiceCaptureMode = VoiceCaptureMode.parse(store.getString(VOICE_CAPTURE_MODE, d.voiceCaptureMode.key)),
+                voiceAutoSubmit = store.getBoolean(VOICE_AUTO_SUBMIT, d.voiceAutoSubmit),
+                voiceSilenceTimeoutMs = AutoSilenceTimeout.parse(store.getInt(VOICE_SILENCE_MS, d.voiceSilenceTimeoutMs.toInt()).toLong()).ms,
+                voiceAudioBackend = VoiceAudioBackend.parse(store.getString(VOICE_AUDIO_BACKEND, d.voiceAudioBackend.key)),
+                voiceExecutionMode = VoiceExecutionMode.parse(store.getString(VOICE_EXEC_MODE, d.voiceExecutionMode.id)),
             )
         }
 
@@ -114,6 +138,12 @@ data class UserSettings(
             store.put(MUTED, AgentMute.encode(s.mutedAgents))
             store.put(HIDE_IN_DND, s.hideIslandInDnd)
             store.put(SPOKEN, s.spokenAlerts)
+            store.put(VOICE_SPEAK, s.speakVoiceReplies)
+            store.put(VOICE_CAPTURE_MODE, s.voiceCaptureMode.key)
+            store.put(VOICE_AUTO_SUBMIT, s.voiceAutoSubmit)
+            store.put(VOICE_SILENCE_MS, s.voiceSilenceTimeoutMs.toInt())
+            store.put(VOICE_AUDIO_BACKEND, s.voiceAudioBackend.key)
+            store.put(VOICE_EXEC_MODE, s.voiceExecutionMode.id)
         }
     }
 }

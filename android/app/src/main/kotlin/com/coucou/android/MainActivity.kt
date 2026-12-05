@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,6 +121,9 @@ import com.coucou.android.ui.RecapPanel
 import com.coucou.android.ui.WardrobeScreen
 import com.coucou.android.ui.HeroCard
 import com.coucou.android.ui.RecentPanel
+import com.coucou.android.ui.ActivityScreen
+import com.coucou.android.ui.VoiceCommandCard
+import com.coucou.android.ui.VoiceSheet
 import com.coucou.android.ui.BarClearance
 import com.coucou.android.ui.BottomBar
 import com.coucou.android.ui.PairConfirm
@@ -147,7 +151,16 @@ class MainActivity : ComponentActivity() {
     private var questionPill by mutableStateOf<String?>(null)
     /** The "New Claude Code session" sheet is open. */
     private var launchOpen by mutableStateOf(false)
+    /** Interactive Voice Control sheet is open. */
+    private var voiceOpen by mutableStateOf(false)
     private var confirming = false
+    private val micPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && voiceOpen) {
+            model.startVoiceCapture()
+        } else if (!granted && voiceOpen) {
+            model.voiceCaptureError = getString(R.string.voice_perm_needed)
+        }
+    }
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.coucou.android.app.AppLanguage.wrap(newBase))
     }
@@ -184,6 +197,13 @@ class MainActivity : ComponentActivity() {
                                 onText = { text -> model.requestPairing(text).also { if (it) screen = Screen.HOME } },
                             )
                             Screen.CHAT -> ChatScreen(model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS })
+                            Screen.ACTIVITY -> ActivityScreen(
+                                model,
+                                onOpenVoice = {
+                                    voiceOpen = true
+                                    model.refreshVoiceProviders()
+                                },
+                            )
                             Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
                             Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
                             Screen.SETTINGS -> SettingsScreen(
@@ -200,6 +220,17 @@ class MainActivity : ComponentActivity() {
                                 onSession = { detailPill = it; screen = Screen.SESSION },
                                 onScan = { screen = Screen.SCAN }, onReview = { closedApproval = null }, onQuestion = { questionPill = it },
                                 onHistory = { screen = Screen.HISTORY }, onDiagnostics = { screen = Screen.DIAGNOSTICS },
+                                onChat = { screen = Screen.CHAT },
+                                onVoice = {
+                                    voiceOpen = true
+                                    model.refreshVoiceProviders()
+                                    val canAutoStart = !model.voicePhase.isRunning &&
+                                        !model.voiceRecordingState.isActiveCapture &&
+                                        model.voiceRecordingState != com.coucou.android.core.VoiceRecordingState.REVIEWING_TRANSCRIPT &&
+                                        model.settings.voiceCaptureMode != com.coucou.android.core.VoiceCaptureMode.PUSH_TO_TALK &&
+                                        model.voiceMicPermitted()
+                                    if (canAutoStart) model.startVoiceCapture()
+                                },
                                 onLaunch = { model.launchReset(); launchOpen = true },
                             )
                         }
@@ -208,6 +239,18 @@ class MainActivity : ComponentActivity() {
                             BottomBar(
                                 tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
                                 alert = model.approvals.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                            )
+                        }
+                        if (voiceOpen) {
+                            VoiceSheet(
+                                model = model,
+                                onDismiss = {
+                                    voiceOpen = false
+                                    model.discardVoiceCapture()
+                                    model.stopVoiceSpeaking()
+                                },
+                                onRequestMicPermission = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                onOpenChat = { screen = Screen.CHAT },
                             )
                         }
                         // A request for permission rises over whatever is on screen until it is decided or closed.
@@ -248,6 +291,13 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         model.inForeground = false
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            model.releaseVoiceResources()
+        }
+        super.onDestroy()
     }
 
     /**
@@ -352,7 +402,7 @@ class MainActivity : ComponentActivity() {
 private fun Home(
     model: AppModel, onApprove: (ApprovalRequest) -> Unit, onOverlay: (Boolean) -> Unit, onSession: (String) -> Unit,
     onScan: () -> Unit, onHistory: () -> Unit, onReview: () -> Unit, onQuestion: (String) -> Unit, onDiagnostics: () -> Unit,
-    onLaunch: () -> Unit,
+    onChat: () -> Unit, onVoice: () -> Unit, onLaunch: () -> Unit,
 ) {
     val engines = remember { HashMap<String, MochiEngine>() }
     val miniEngines = remember { HashMap<String, MochiEngine>() }
@@ -422,6 +472,29 @@ private fun Home(
         }
         model.message?.let { msg ->
             item { Box(Modifier.padding(horizontal = Gutter)) { MessagePanel(msg) { model.message = null } } }
+        }
+
+        item {
+            Box(Modifier.padding(horizontal = Gutter)) {
+                val activePhaseText = when (model.voicePhase) {
+                    com.coucou.android.core.VoicePhase.LISTENING -> stringResource(R.string.voice_listening)
+                    com.coucou.android.core.VoicePhase.EXECUTING -> stringResource(R.string.voice_executing, model.activeVoiceProvider)
+                    com.coucou.android.core.VoicePhase.PAUSED -> stringResource(R.string.voice_paused)
+                    com.coucou.android.core.VoicePhase.AWAITING_APPROVAL -> stringResource(R.string.voice_awaiting_approval)
+                    com.coucou.android.core.VoicePhase.THINKING -> stringResource(R.string.voice_thinking)
+                    else -> null
+                }
+                VoiceCommandCard(
+                    activeProvider = model.activeVoiceProvider,
+                    providers = model.voiceProviders,
+                    connected = model.linkState == LinkState.CONNECTED,
+                    voicePhaseText = activePhaseText,
+                    onSelectProvider = { model.setVoiceProvider(it) },
+                    onSpeak = onVoice,
+                    onChat = onChat,
+                    onNewSession = if (model.mode == Mode.PAIRED && model.launchOffered) onLaunch else null,
+                )
+            }
         }
 
 

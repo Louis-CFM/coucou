@@ -10,8 +10,10 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Held for at most 15 seconds, only while the periodic alarm checks that the link to the computer is alive. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Asked only when the user taps "Scan QR code" to read the pairing code; used on that screen only. -->
+    <!-- Asked only when the user activates Scan QR code to read the pairing code; used on that screen only. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Asked contextually only when the user activates Voice Control capture; audio is never uploaded to cloud servers in Parakeet WAV mode (pinned TLS to paired computer only), and Android Live STT uses the OS RecognitionService. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- A phone without a camera can still pair by pasting the link. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Optional, asked only when the user turns on the pill that drops from the top of the screen. -->
@@ -21,10 +23,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Spoken alerts (off by default): lets the app find the phone's own text-to-speech engine. Nothing is sent to it but one short line. -->
+    <!-- Package visibility (API 30+): local TTS engine for spoken alerts/replies and Android's speech recognition service for Voice Control. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
