@@ -1,0 +1,16 @@
+The Dynamic Island UI primitives in this directory (artwork, avatar, glyph,
+glyphs, island-button, island-layout, island-style, island-text, level-meter,
+linear-progress, media-row, now-playing-activity, progress-ring, steady-number,
+theme, ticking-time, use-activity) are derived from islandcn
+(https://github.com/opencoredev/islandcn), licensed under the MIT License:
+
+Copyright (c) 2026 Leo
+
+See ../lib/island/LICENSE for the full MIT License text.
+
+Icon definitions in glyphs.tsx use @hugeicons/core-free-icons (MIT License).
+
+Coucou-specific activity adapters and hosts in this directory
+(activity-dispatcher, call-adapter, call-activity, call-activity-view,
+nearby-transfer-activity, nearby-transfer-host, transfer-adapter) are licensed
+under the root repository MIT License (see ../../../LICENSE).

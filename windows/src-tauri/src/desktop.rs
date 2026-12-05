@@ -39,14 +39,6 @@ const FLIGHT_MS: u64 = 450;
 const SNAP_MS: u64 = 250;
 const TICK_MS: u64 = 16;
 
-/// Windows never hides his window: it parks it off-screen. tao shows a hidden
-/// window again with SW_SHOW, which may take the keyboard focus from whatever
-/// the user is typing in each time he flies out; a window created visible
-/// (shown without activation) and only ever moved never is. Same as the
-/// island, which is never re-shown either.
-const PARK: bool = cfg!(windows);
-const PARKED: (f64, f64) = (-32000.0, -32000.0);
-
 // ── Pure geometry ─────────────────────────────────────────────────────────────
 
 pub mod logic {
@@ -309,9 +301,9 @@ fn page_url(app: &AppHandle) -> WebviewUrl {
 }
 
 fn create_window(app: &AppHandle, _mode: DesktopMode) -> Option<WebviewWindow> {
-    let mut builder = WebviewWindowBuilder::new(app, LABEL, page_url(app))
+    let builder = WebviewWindowBuilder::new(app, LABEL, page_url(app))
         .additional_browser_args(crate::BROWSER_ARGS)
-        .title("Mochi")
+        .title(&crate::settings::active_companion_name())
         .inner_size(SIZE, SIZE)
         // GTK won't size a non-resizable window below its natural size (see
         // island::apply_geometry). Windows would grow resize borders instead.
@@ -328,10 +320,7 @@ fn create_window(app: &AppHandle, _mode: DesktopMode) -> Option<WebviewWindow> {
         .closable(false)
         .disable_drag_drop_handler()
         .focusable(false)
-        .visible(PARK);
-    if PARK {
-        builder = builder.position(PARKED.0, PARKED.1);
-    }
+        .visible(false);
     let built = builder.build();
     match built {
         Ok(win) => {
@@ -452,10 +441,12 @@ fn show(app: &AppHandle, d: &Desktop, at: (f64, f64)) {
     d.inner.lock().unwrap().shown = true;
     if let Some(win) = window(app) {
         crate::webview_memory::set_low(&win, false);
-        if !PARK {
+        if d.mode == DesktopMode::Poll {
+            platform::set_overlay_visible(&win, true);
+        } else {
             let _ = win.show();
+            let _ = win.set_always_on_top(true);
         }
-        let _ = win.set_always_on_top(true);
     }
     refresh(app, d);
     // The page draws only while he is on screen.
@@ -473,11 +464,11 @@ fn hide(app: &AppHandle, d: &Desktop) {
     refresh(app, d);
     if let Some(win) = window(app) {
         crate::webview_memory::set_low(&win, true); // nothing to draw while he is home
-    }
-    if PARK {
-        place(app, d, PARKED);
-    } else if let Some(win) = window(app) {
-        let _ = win.hide();
+        if d.mode == DesktopMode::Poll {
+            platform::set_overlay_visible(&win, false);
+        } else {
+            let _ = win.hide();
+        }
     }
     let _ = app.emit_to(LABEL, "desktop-visible", false);
 }
@@ -640,7 +631,14 @@ fn spawn_poll(app: AppHandle, d: Arc<Desktop>) {
         while d.gate.is_active() {
             std::thread::sleep(Duration::from_millis(TICK_MS));
             let Some(win) = window(&app) else { continue };
-            let Some((cx, cy)) = platform::cursor_physical() else { continue };
+            let Some((cx, cy)) = platform::cursor_physical() else {
+                let mut i = d.inner.lock().unwrap();
+                if i.ignoring != Some(true) {
+                    i.ignoring = Some(true);
+                    platform::set_click_through(&win, true);
+                }
+                continue;
+            };
             let carry = d.inner.lock().unwrap().carry;
 
             if let Some(c) = carry {

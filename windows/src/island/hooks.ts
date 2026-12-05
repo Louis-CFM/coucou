@@ -16,6 +16,7 @@ import { parseClaudePlan, restorePlanUsage } from "../core/plan";
 import { setClaudePlanUsage, storedClaudePlanUsage } from "../views/usage";
 import { N_, t } from "../i18n/i18n";
 import { Launch } from "../core/launch";
+import { GlobalWorkStreak } from "../mochi/work-streak";
 
 const CLAUDE_ID = "integration_claude";
 const CURSOR_ID = "agent_cursor";
@@ -112,6 +113,9 @@ export function restoreAlertFocus(): void {
 
 /** Events after which a pending permission request of the same session is moot. */
 const TURN_OVER = new Set(["Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "Interrupt"]);
+
+/** The events that mean an agent is working with you (Mochi's work streak). */
+const WORK_HOOK_EVENTS = new Set(["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"]);
 
 /**
  * True when `name` (from `agentId`'s session) shows the pending card was
@@ -380,6 +384,9 @@ function handleHook(island: Island, payload: HookPayload) {
   }
 
   const name = payload.hook_event_name ?? "";
+  if (WORK_HOOK_EVENTS.has(name)) {
+    GlobalWorkStreak.activity(Date.now());
+  }
   const cwd = payload.cwd ?? "";
   const raw = lastPathComponent(cwd);
   const projectName = aliasProjectName(raw || "Session");
@@ -395,6 +402,8 @@ function handleHook(island: Island, payload: HookPayload) {
 
   /** Alerts force the island open; work events only reveal the compact island. */
   const surface = (view: Parameters<Island["alert"]>[0], isAlert: boolean) => {
+    // Keep active pills tracking silently without disrupting active first-run companion naming.
+    if (State.mode === "expanded" && State.view === "onboarding") return;
     if (State.mode === "expanded") {
       if (isAlert) island.setView(view);
     } else if (isAlert) {
@@ -565,10 +574,15 @@ function handleHook(island: Island, payload: HookPayload) {
     }
 
     case "Interrupt":
-      // Codex: the user stopped the turn. Back to idle, nothing to celebrate.
+      // Codex: the user stopped the turn. Back to idle; transient coucou-voice pill cleans up.
       supersedeStop();
-      State.updateTask(agentId, "idle");
-      State.setPillBadge(agentId, null);
+      if (validAgent === "coucou-voice") {
+        if (State.mode !== "expanded") restoreAlertFocus();
+        State.removeTask(agentId);
+      } else {
+        State.updateTask(agentId, "idle");
+        State.setPillBadge(agentId, null);
+      }
       break;
 
     case "StopFailure":
@@ -577,6 +591,17 @@ function handleHook(island: Island, payload: HookPayload) {
       Sound.play("error");
       if (showsAlert(agentId, focused)) surface("error", true);
       else State.setPillBadge(agentId, "error");
+      if (validAgent === "coucou-voice") {
+        cancelStopTimer(agentId);
+        stopTimers.set(
+          agentId,
+          window.setTimeout(() => {
+            stopTimers.delete(agentId);
+            if (State.mode !== "expanded") restoreAlertFocus();
+            State.removeTask(agentId);
+          }, 5200),
+        );
+      }
       break;
 
     case "SessionEnd":
@@ -609,7 +634,7 @@ function handleHook(island: Island, payload: HookPayload) {
       // CLI, Muse Code, and Antigravity's commands when that is turned on — same
       // as the Mac) get a card. Anyone else's request is declined at once, so the
       // agent asks in its own terminal.
-      if (isExternalAgent && !takesCard(validAgent, payload.coucou_kind)) {
+      if (isExternalAgent && payload.coucou_kind !== "coucou_voice_approval" && !takesCard(validAgent, payload.coucou_kind)) {
         if (payload.request_id) void Bridge.approvalDecline(payload.request_id);
         break;
       }

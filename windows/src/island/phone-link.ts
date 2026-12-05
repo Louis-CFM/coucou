@@ -6,10 +6,11 @@
 // Rust (which answers the waiting hook) and only the card on the island is
 // closed here. While the link is off nothing is computed and no timer runs.
 
-import { Bridge, onEvent, type PhoneLinkPlan, type PhoneLinkUsage, type PhoneLinkApproval, type PhoneLinkDiff, type PhoneLinkFile, type PhoneLinkQuestion, type PhoneLinkSession } from "../core/bridge";
+import { Bridge, onEvent, type PhoneLinkPlan, type PhoneLinkUsage, type PhoneLinkApproval, type PhoneLinkDiff, type PhoneLinkFile, type PhoneLinkQuestion, type PhoneLinkRoomFrame, type PhoneLinkRoomSnapshot, type PhoneLinkSession } from "../core/bridge";
 import { fileName, parseDiffStep, type FileDiff } from "../core/diff";
 import { Launch } from "../core/launch";
 import type { PlanUsage, CodexPlanUsage } from "../core/plan";
+import { ROOM_TOOLS, deploysToday, frames as roomFrames, roomSnapshot, roomWeather, today as roomToday, type RoomToday } from "../core/room";
 import { State } from "../core/state";
 import { parseOutfit } from "../mochi/wardrobe";
 import { recapForPhone, recapWeekKey } from "../recap/phone";
@@ -152,6 +153,13 @@ export function registerPhoneLink(island: Island): () => void {
   let lastRecapWeek = "";
   /** The projects last sent, as JSON; "" before anything was. */
   let lastProjects = "";
+  /** The Mochi's room telemetry last sent, as JSON; "" before anything was. */
+  let lastRoom = "";
+  let connectedTools = new Set<string>();
+  let toolsCheckedAt = 0;
+  let dayStats: RoomToday = { minutes: 0, allowed: 0, denied: 0, streak: 0 };
+  let dayCheckedAt = 0;
+  let hasClients = false;
   let timer: number | null = null;
 
   const publish = () => {
@@ -162,6 +170,7 @@ export function registerPhoneLink(island: Island): () => void {
     publishRecap();
     publishServices();
     publishProjects();
+    publishRoom();
     const snapshot = linkSnapshot();
     const key = JSON.stringify(snapshot);
     if (key === last) return;
@@ -227,6 +236,65 @@ export function registerPhoneLink(island: Island): () => void {
     void Bridge.phoneLinkPublishProjects(JSON.parse(key));
   };
 
+  const emitRoomSnapshot = () => {
+    const now = new Date();
+    const snap = roomSnapshot({
+      tasks: State.tasks,
+      focusTask: State.focusTask,
+      pendingApproval: State.pendingApproval,
+      approvalQueue: State.approvalQueue,
+      integrations: State.integrations,
+    });
+    const frameList: PhoneLinkRoomFrame[] = roomFrames(snap, connectedTools, new Set(), now)
+      .filter((f): f is NonNullable<typeof f> => f !== null)
+      .map((f) => ({
+        id: f.tool.id,
+        value: f.value,
+        label: f.label,
+        ...(f.dot ? { dot: f.dot } : {}),
+      }));
+    const payload: PhoneLinkRoomSnapshot = {
+      minutes: dayStats.minutes,
+      allowed: dayStats.allowed,
+      denied: dayStats.denied,
+      streak: dayStats.streak,
+      weather: roomWeather(snap),
+      deploysToday: deploysToday(snap, now),
+      connectedTools: [...connectedTools],
+      frames: frameList,
+    };
+    const key = JSON.stringify(payload);
+    if (key === lastRoom) return;
+    lastRoom = key;
+    void Bridge.phoneLinkPublishRoom(payload);
+  };
+
+  const publishRoom = () => {
+    emitRoomSnapshot();
+    if (!hasClients) return;
+    const nowMs = Date.now();
+    const needTools = toolsCheckedAt === 0 || nowMs - toolsCheckedAt >= 60_000;
+    const needToday = dayCheckedAt === 0 || nowMs - dayCheckedAt >= 15_000;
+    if (!needTools && !needToday) return;
+    if (needTools) toolsCheckedAt = nowMs;
+    if (needToday) dayCheckedAt = nowMs;
+    void (async () => {
+      if (needTools) {
+        const next = new Set<string>();
+        for (const tool of ROOM_TOOLS) {
+          let all = true;
+          for (const key of tool.keys) all = all && ((await Bridge.secretPresent(key)) ?? false);
+          if (all) next.add(tool.id);
+        }
+        connectedTools = next;
+      }
+      if (needToday) {
+        dayStats = roomToday(await Bridge.recapHistory(0), new Date());
+      }
+      if (running) emitRoomSnapshot();
+    })();
+  };
+
   const schedule = () => {
     if (!running || timer != null) return;
     timer = window.setTimeout(publish, DEBOUNCE_MS);
@@ -235,6 +303,7 @@ export function registerPhoneLink(island: Island): () => void {
   const refresh = async () => {
     const status = await Bridge.phoneLinkStatus();
     const now = status?.running ?? false;
+    hasClients = (status?.clients ?? 0) > 0;
     if (now === running) return;
     running = now;
     last = ""; // a link that has just come up needs the whole picture
@@ -244,6 +313,9 @@ export function registerPhoneLink(island: Island): () => void {
     lastServices = "";
     lastRecapWeek = "";
     lastProjects = "";
+    lastRoom = "";
+    toolsCheckedAt = 0;
+    dayCheckedAt = 0;
     if (running) schedule();
     else if (timer != null) {
       window.clearTimeout(timer);
@@ -259,8 +331,19 @@ export function registerPhoneLink(island: Island): () => void {
     if (running) schedule();
     void refresh();
   });
+  void onEvent("coudrop-phone-connected", () => {
+    hasClients = true;
+    toolsCheckedAt = 0;
+    dayCheckedAt = 0;
+    if (running) schedule();
+  });
+  void onEvent("coudrop-phone-disconnected", () => {
+    void refresh();
+  });
   // The phone answered: Rust has already told the agent; the card goes.
   void onEvent<string>("phone-link-decided", (requestId) => {
+    dayCheckedAt = 0;
+    if (running) schedule();
     if (State.pendingApproval?.requestId === requestId) dropPendingCard(island);
   });
   // A phone asked for a file's diff: the answer goes to that phone only (Rust cuts it to the limits).

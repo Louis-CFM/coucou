@@ -35,6 +35,7 @@ use super::admission::{Admission, Ticket};
 use super::chat::ChatLink;
 use super::hub::{constant_eq, Hub, Out};
 use super::pairing::Identity;
+use super::voice_bridge::VoiceLink;
 
 pub const PROTOCOL: u64 = 1;
 pub const MAX_LINE: usize = 64 * 1024;
@@ -55,6 +56,82 @@ mod idle_tests {
         assert!(super::IDLE_TIMEOUT <= std::time::Duration::from_secs(30 * 60));
     }
 }
+const WRITE_TIMEOUT: Duration = Duration::from_secs(6);
+const KEEPALIVE_IDLE_MS: u32 = 3_000;
+const KEEPALIVE_INTERVAL_MS: u32 = 600;
+const KEEPALIVE_PROBES: i32 = 5;
+
+/// Enables aggressive OS TCP Keep-Alive probes so half-open silent disconnects (e.g. phone Wi-Fi off)
+/// abort in ~6 s without disturbing sleeping phones whose Wi-Fi radio ACKs transport keepalives.
+#[cfg(windows)]
+pub(crate) fn configure_tcp_keepalive(stream: &TcpStream) -> bool {
+    use std::os::windows::io::AsRawSocket;
+
+    #[repr(C)]
+    struct TcpKeepAlive {
+        onoff: u32,
+        keepalivetime: u32,
+        keepaliveinterval: u32,
+    }
+
+    #[link(name = "ws2_32")]
+    extern "system" {
+        fn setsockopt(s: usize, level: i32, optname: i32, optval: *const i8, optlen: i32) -> i32;
+        fn WSAIoctl(
+            s: usize,
+            dw_io_control_code: u32,
+            lpv_in_buffer: *mut std::ffi::c_void,
+            cb_in_buffer: u32,
+            lpv_out_buffer: *mut std::ffi::c_void,
+            cb_out_buffer: u32,
+            lpcb_bytes_returned: *mut u32,
+            lp_overlapped: *mut std::ffi::c_void,
+            lp_completion_routine: *mut std::ffi::c_void,
+        ) -> i32;
+    }
+
+    const SOL_SOCKET: i32 = 0xffff;
+    const SO_KEEPALIVE: i32 = 0x0008;
+    const IPPROTO_TCP: i32 = 6;
+    const TCP_KEEPCNT: i32 = 16;
+    const SIO_KEEPALIVE_VALS: u32 = 2550136836;
+
+    let raw = stream.as_raw_socket() as usize;
+    let on: i32 = 1;
+    let mut alive = TcpKeepAlive {
+        onoff: 1,
+        keepalivetime: KEEPALIVE_IDLE_MS,
+        keepaliveinterval: KEEPALIVE_INTERVAL_MS,
+    };
+    let mut returned: u32 = 0;
+
+    unsafe {
+        if setsockopt(raw, SOL_SOCKET, SO_KEEPALIVE, &on as *const i32 as *const i8, std::mem::size_of::<i32>() as i32) != 0 {
+            return false;
+        }
+        let ioctl_res = WSAIoctl(
+            raw,
+            SIO_KEEPALIVE_VALS,
+            &mut alive as *mut TcpKeepAlive as *mut std::ffi::c_void,
+            std::mem::size_of::<TcpKeepAlive>() as u32,
+            std::ptr::null_mut(),
+            0,
+            &mut returned,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        );
+        // Supported since Windows 10 1709+; safely ignored on older kernels.
+        let cnt = KEEPALIVE_PROBES;
+        let _ = setsockopt(raw, IPPROTO_TCP, TCP_KEEPCNT, &cnt as *const i32 as *const i8, std::mem::size_of::<i32>() as i32);
+        ioctl_res == 0
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn configure_tcp_keepalive(_stream: &TcpStream) -> bool {
+    false
+}
+
 /// Pause before answering a wrong token.
 const AUTH_PENALTY: Duration = Duration::from_millis(400);
 
@@ -112,13 +189,27 @@ pub struct Shared {
     pub clock: fn() -> u64,
     /// Chat from the phone; None where the feature is not wired in. Offered only to a phone that asks for it.
     pub chat: Option<Arc<ChatLink>>,
+    /// Remote voice commands from an authenticated phone; None in standalone server tests.
+    pub voice: Option<Arc<VoiceLink>>,
     pub features: Arc<dyn Features>,
     admission: Arc<Admission>,
 }
 
 impl Shared {
+    #[cfg(test)]
     pub fn with_features(hub: Arc<Hub>, token: String, name: String, chat: Option<Arc<ChatLink>>, features: Arc<dyn Features>) -> Arc<Shared> {
-        Arc::new(Shared { hub, token: Mutex::new(token), name, clock: now_ms, chat, features, admission: Admission::new() })
+        Arc::new(Shared { hub, token: Mutex::new(token), name, clock: now_ms, chat, voice: None, features, admission: Admission::new() })
+    }
+
+    pub fn with_voice(
+        hub: Arc<Hub>,
+        token: String,
+        name: String,
+        chat: Option<Arc<ChatLink>>,
+        voice: Option<Arc<VoiceLink>>,
+        features: Arc<dyn Features>,
+    ) -> Arc<Shared> {
+        Arc::new(Shared { hub, token: Mutex::new(token), name, clock: now_ms, chat, voice, features, admission: Admission::new() })
     }
 }
 
@@ -159,6 +250,9 @@ impl Handle {
         if let Some(chat) = &self.shared.chat {
             chat.shutdown();
         }
+        if let Some(voice) = &self.shared.voice {
+            voice.shutdown();
+        }
     }
 }
 
@@ -195,6 +289,7 @@ pub fn serve(listener: TcpListener, acceptor: TlsAcceptor, shared: Arc<Shared>) 
             let (shared, acceptor) = (shared.clone(), acceptor.clone());
             tokio::spawn(async move {
                 let _ = tcp.set_nodelay(true);
+                let _ = configure_tcp_keepalive(&tcp);
                 one_connection(tcp, acceptor, &shared, Arc::new(ticket)).await;
             });
         }
@@ -221,6 +316,26 @@ async fn one_connection(tcp: TcpStream, acceptor: TlsAcceptor, shared: &Arc<Shar
     run_with(tls, shared, Some(ticket)).await;
 }
 
+fn finish_subscription(
+    shared: &Arc<Shared>,
+    active_sub: &Mutex<Option<(u64, String)>>,
+    reason: &str,
+) {
+    let Some((id, device_name)) = active_sub.lock().unwrap().take() else {
+        return;
+    };
+    match shared.hub.unsubscribe(id) {
+        Some(remaining) => {
+            crate::log::line(format!("phone link: stale connection dropped ({reason}); another client remains active"));
+            shared.hub.drop_event("phone-connected", &serde_json::json!({ "device": remaining.name }));
+        }
+        None => {
+            crate::log::line(format!("phone link: client disconnected ({reason})"));
+            shared.hub.drop_event("phone-disconnected", &serde_json::json!({ "device": device_name }));
+        }
+    }
+}
+
 /// The conversation over a byte stream (TLS in the app), holding its admission ticket until it ends.
 pub(super) async fn run_with<S>(stream: S, shared: &Arc<Shared>, ticket: Option<Arc<Ticket>>)
 where
@@ -228,23 +343,50 @@ where
 {
     let (read, mut write) = tokio::io::split(stream);
     let (tx, mut rx) = mpsc::channel::<Out>(64);
+    let active_sub: Arc<Mutex<Option<(u64, String)>>> = Arc::new(Mutex::new(None));
 
-    let reader = tokio::spawn(read_loop(read, tx, shared.clone(), ticket));
+    let reader = tokio::spawn(read_loop(read, tx, shared.clone(), ticket, active_sub.clone()));
+    let mut exit_reason = "writer_closed";
 
     while let Some(out) = rx.recv().await {
         let (line, last) = match out {
             Out::Line(l) => (l.to_string(), false),
             Out::Close { code, message } => (json!({ "type": "error", "code": code, "message": message }).to_string(), true),
         };
-        if write.write_all(line.as_bytes()).await.is_err() || write.write_all(b"\n").await.is_err() || write.flush().await.is_err() || last {
+        let wrote = tokio::time::timeout(WRITE_TIMEOUT, async {
+            write.write_all(line.as_bytes()).await?;
+            write.write_all(b"\n").await?;
+            write.flush().await
+        })
+        .await;
+        match wrote {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => {
+                exit_reason = "write_error";
+                break;
+            }
+            Err(_) => {
+                exit_reason = "write_timeout";
+                break;
+            }
+        }
+        if last {
             break;
         }
     }
     reader.abort();
+    let _ = reader.await;
+    finish_subscription(shared, &active_sub, exit_reason);
     let _ = write.shutdown().await;
 }
 
-async fn read_loop<R>(read: R, tx: mpsc::Sender<Out>, shared: Arc<Shared>, ticket: Option<Arc<Ticket>>)
+async fn read_loop<R>(
+    read: R,
+    tx: mpsc::Sender<Out>,
+    shared: Arc<Shared>,
+    ticket: Option<Arc<Ticket>>,
+    active_sub: Arc<Mutex<Option<(u64, String)>>>,
+)
 where
     R: AsyncRead + Unpin,
 {
@@ -283,6 +425,8 @@ where
     let asked_chat = hello["caps"].as_array().is_some_and(|c| c.iter().any(|x| x == "chat"));
     let chat = shared.chat.clone().filter(|c| asked_chat && c.enabled());
     let asked = |cap: &str| hello["caps"].as_array().is_some_and(|c| c.iter().any(|x| x == cap));
+    let voice = shared.voice.clone().filter(|v| asked("voice") && v.enabled());
+    let device_name = hello["device"].as_str().filter(|s| !s.trim().is_empty()).unwrap_or("Android Phone").to_string();
     let details = asked("details") && shared.features.details();
     let answers = asked("answers") && shared.features.answers();
     // The outfit is no secret and says nothing about the user's work: offered whenever the phone asks.
@@ -291,11 +435,16 @@ where
     let usage = asked("usage") && shared.features.usage();
     let recap = asked("recap") && shared.features.recap();
     let relay = asked("relay") && shared.features.relay();
+    let drop = asked("drop");
+    let room = asked("room");
     let services: Vec<String> = if asked("services") { shared.features.services() } else { Vec::new() };
     let launch = asked("launch") && shared.features.launch();
     let mut offered: Vec<&str> = Vec::new();
     if chat.is_some() {
         offered.push("chat");
+    }
+    if voice.is_some() {
+        offered.push("voice");
     }
     if details {
         offered.push("details");
@@ -318,6 +467,12 @@ where
     if relay {
         offered.push("relay");
     }
+    if drop {
+        offered.push("drop");
+    }
+    if room {
+        offered.push("room");
+    }
     if !services.is_empty() {
         offered.push("services");
     }
@@ -329,23 +484,51 @@ where
         welcome["caps"] = json!(offered);
     }
     let _ = say(welcome).await;
-    let (id, evicted) = shared.hub.subscribe_with(tx.clone(), (shared.clock)(), crate::phone_link::hub::Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch });
+    let (id, evicted) = shared.hub.subscribe_with(
+        tx.clone(),
+        (shared.clock)(),
+        crate::phone_link::hub::Caps {
+            details,
+            answers,
+            prefs,
+            diffs,
+            usage,
+            recap,
+            relay,
+            services,
+            launch,
+            drop,
+            room,
+            device_name: device_name.clone(),
+        },
+    );
+    *active_sub.lock().unwrap() = Some((id, device_name.clone()));
+    crate::log::line(format!("phone link: client connected (drop={drop})"));
+    let active_device = shared.hub.connected_device().map(|d| d.name).unwrap_or_else(|| device_name.clone());
+    shared.hub.drop_event("phone-connected", &serde_json::json!({ "device": active_device }));
 
     // 2. the conversation
-    loop {
+    let read_reason = loop {
         let line = match tokio::time::timeout(IDLE_TIMEOUT, lines.next()).await {
             Ok(Next::Line(l)) => l,
             Ok(Next::TooLong) => {
                 let _ = tx.send(Out::Close { code: "protocol", message: "line too long" }).await;
-                break;
+                break "line_too_long";
             }
-            _ => break, // closed, failed or silent for too long
+            Ok(Next::Closed) => {
+                break "peer_closed";
+            }
+            Err(_) => {
+                break "idle_timeout";
+            }
         };
-        let Ok(msg) = serde_json::from_slice::<serde_json::Value>(&line) else { break };
+        let Ok(msg) = serde_json::from_slice::<serde_json::Value>(&line) else {
+            break "bad_json";
+        };
         // The hub stopped sending to this phone because it could not keep up:
         // close, and the phone reconnects to a fresh picture (it pings every 20 s).
         if evicted.load(Ordering::SeqCst) {
-            break;
+            break "evicted";
         }
         match msg["type"].as_str() {
             Some("ping") => {
@@ -379,18 +562,36 @@ where
                 let field = |k: &str| msg[k].as_str().unwrap_or("").to_string();
                 shared.hub.launch(id, &field("id"), &field("project"), &field("prompt"), shared.features.launch(), (shared.clock)());
             }
-            Some("bye") => break,
+            Some(t) if t.starts_with("drop") => {
+                shared.hub.handle_drop_message(&msg);
+            }
+            Some("setPrefs") if prefs => {
+                if let Some(outfit) = msg["outfit"].as_str() {
+                    shared.hub.set_prefs(outfit);
+                }
+            }
+            Some("bye") => {
+                break "bye";
+            }
             Some(t) if t.starts_with("chat") => {
                 if let Some(chat) = &chat {
                     chat.handle(id, &tx, &msg, (shared.clock)());
                 }
             }
+            Some(t) if t.starts_with("voice") => {
+                if let Some(voice) = &voice {
+                    voice.handle(id, &tx, &msg, (shared.clock)());
+                }
+            }
             _ => {} // unknown types are ignored
         }
-    }
-    shared.hub.unsubscribe(id);
+    };
+    finish_subscription(&shared, &active_sub, read_reason);
     if let Some(chat) = &chat {
         chat.cancel_conn(id);
+    }
+    if let Some(voice) = &voice {
+        voice.cancel_conn(id);
     }
 }
 
@@ -467,5 +668,18 @@ mod tests {
         for no in ["8.8.8.8", "172.32.0.1", "100.64.0.1", "2001:db8::1", "::ffff:8.8.8.8", "0.0.0.0"] {
             assert!(!is_local(no.parse().unwrap()), "{no}");
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn configure_tcp_keepalive_succeeds_on_accepted_socket() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let _client = TcpStream::connect(addr).await.unwrap();
+            let (server_tcp, _) = listener.accept().await.unwrap();
+            assert!(configure_tcp_keepalive(&server_tcp), "TCP keepalive ioctl must succeed on accepted Windows socket");
+        });
     }
 }

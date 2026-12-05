@@ -22,11 +22,15 @@ export type IslandViewName =
   | "note"
   | "settings"
   | "greeting"
+  | "onboarding"
   | "recap"
   | "wardrobe"
   | "update"
   | "whatsNew"
-  | "launch";
+  | "launch"
+  | "fileshelf"
+  | "coudrop"
+  | "clipboard";
 
 export type BotStateName =
   | "idle"
@@ -102,8 +106,13 @@ export const VIEW_LAYOUTS: Record<IslandViewName, ViewLayout> = {
   // Taller than a card, for two rows of items with their line (and, on the
   // second step, the Botan line under the thanks).
   whatsNew: { height: 248, botX: 62, botY: null, botDiameter: 58, agentMode: "none" },
+  onboarding: { height: 196, botX: 68, botY: 97, botDiameter: 62, agentMode: "none" },
   // A new Claude Code session: Mochi on the left, the project and the prompt (Mac: .launch).
   launch: { height: 160, botX: 58, botY: null, botDiameter: 52, agentMode: "none" },
+  // File Shelf: Staging dock for parked files and folders
+  fileshelf: { height: 240, botX: 46, botY: 80, botDiameter: 0, agentMode: "none" },
+  coudrop: { height: 250, botX: 46, botY: 80, botDiameter: 0, agentMode: "none" },
+  clipboard: { height: 275, botX: 46, botY: 80, botDiameter: 0, agentMode: "none" },
 };
 
 // The upload views above are only the fallback geometry. Once a file is actually
@@ -114,7 +123,8 @@ export const VIEW_LAYOUTS: Record<IslandViewName, ViewLayout> = {
 export const QUESTION_PICKER_H = 200;
 
 /** Chat view grows with the conversation — IslandContainer.chatPromptHeight. */
-export function chatPromptHeight(messageCount: number): number {
+export function chatPromptHeight(messageCount: number, picking = false): number {
+  if (picking) return 300;
   return Math.min(300, 240 + messageCount * 40);
 }
 
@@ -122,6 +132,7 @@ export function islandSize(
   mode: IslandMode,
   view: IslandViewName,
   chatCount = 0,
+  chatPicking = false,
 ): { w: number; h: number } {
   switch (mode) {
     case "hidden":
@@ -131,7 +142,7 @@ export function islandSize(
     case "compact":
       return { w: COMPACT_W, h: NOTCH_H };
     case "expanded": {
-      const h = view === "prompt" ? chatPromptHeight(chatCount) : VIEW_LAYOUTS[view].height;
+      const h = view === "prompt" ? chatPromptHeight(chatCount, chatPicking) : VIEW_LAYOUTS[view].height;
       return { w: EXPANDED_W, h };
     }
   }
@@ -158,6 +169,9 @@ export function botPosition(
       return { cx: 40, cy: 16, diameter: 20, opacity: 1 };
     case "expanded": {
       const layout = VIEW_LAYOUTS[view];
+      if (layout.botDiameter === 0) {
+        return { cx: layout.botX, cy: layout.botY ?? 0, diameter: 0, opacity: 0 };
+      }
       if (view === "uploading") {
         return {
           cx: 36 + uploadProgress * 526,

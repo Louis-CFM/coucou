@@ -22,7 +22,7 @@ use ::windows::Win32::Security::{
     TOKEN_USER,
 };
 use ::windows::Win32::System::Com::{
-    CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
 };
 use ::windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
@@ -40,14 +40,17 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_CONTROL, VK_LBUTTON, VK_MENU, VK_SHIFT,
 };
 use ::windows::Win32::UI::Shell::{
+    FOLDERID_LocalAppData, FOLDERID_RoamingAppData, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
     ShellExecuteExW, SHELLEXECUTEINFOW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC,
 };
 use ::windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumChildWindows, EnumWindows, GetClassNameW, GetCursorPos,
     GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId,
-    IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, ShowWindow,
-    GWL_EXSTYLE, GW_OWNER, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW,
+    IsIconic, IsWindow, IsWindowVisible, MessageBoxW, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_OWNER, HWND_TOPMOST, IDYES, MB_ICONERROR, MB_OK,
+    MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE, SW_SHOWNORMAL,
+    WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 use super::LocalTime;
@@ -64,20 +67,107 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
-/// %APPDATA%\Coucou — preferences.
-pub fn config_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
+const WEBVIEW2_BOOTSTRAPPER_URL: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+
+fn known_folder_dir(folder_id: &::windows::core::GUID) -> Option<PathBuf> {
+    unsafe {
+        SHGetKnownFolderPath(folder_id, KNOWN_FOLDER_FLAG(0), None)
+            .ok()
+            .and_then(|pwstr| {
+                let s = pwstr.to_string().ok();
+                CoTaskMemFree(Some(pwstr.0.cast()));
+                s.filter(|p| !p.trim().is_empty()).map(PathBuf::from)
+            })
+    }
+}
+
+fn non_empty_env(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("Coucou")
+}
+
+pub(crate) fn resolve_app_dir(
+    env_dir: Option<PathBuf>,
+    known_dir: Option<PathBuf>,
+    profile_dir: Option<PathBuf>,
+    profile_sub: &[&str],
+    temp_dir: PathBuf,
+) -> PathBuf {
+    if let Some(p) = env_dir.or(known_dir) {
+        return p.join("Coucou");
+    }
+    if let Some(mut p) = profile_dir {
+        for part in profile_sub {
+            p.push(part);
+        }
+        return p.join("Coucou");
+    }
+    temp_dir.join("Coucou")
+}
+
+/// %APPDATA%\Coucou — preferences. Falls back to Known Folders, USERPROFILE, or TEMP (never read-only CWD `.`).
+pub fn config_dir() -> PathBuf {
+    resolve_app_dir(
+        non_empty_env("APPDATA"),
+        known_folder_dir(&FOLDERID_RoamingAppData),
+        non_empty_env("USERPROFILE"),
+        &["AppData", "Roaming"],
+        std::env::temp_dir(),
+    )
 }
 
 /// %LOCALAPPDATA%\Coucou — where coucou-hook.exe, the inbox and the log live.
 pub fn local_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("Coucou")
+    resolve_app_dir(
+        non_empty_env("LOCALAPPDATA"),
+        known_folder_dir(&FOLDERID_LocalAppData),
+        non_empty_env("USERPROFILE"),
+        &["AppData", "Local"],
+        std::env::temp_dir(),
+    )
+}
+
+/// Shows a native Windows error box when Coucou cannot open its UI (never shown in unit tests).
+pub fn show_fatal_dialog(title: &str, body: &str) {
+    if cfg!(test) {
+        return;
+    }
+    let title_w = HSTRING::from(title);
+    let body_w = HSTRING::from(body);
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(body_w.as_ptr()),
+            PCWSTR(title_w.as_ptr()),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST,
+        );
+    }
+}
+
+/// Prompts the user to download/install WebView2 Runtime instead of hanging invisibly when WebView2 is absent.
+pub fn prompt_webview2_missing(log_path: &std::path::Path) {
+    if cfg!(test) {
+        return;
+    }
+    let title_w = HSTRING::from("Coucou — Microsoft Edge WebView2 Required");
+    let body_w = HSTRING::from(format!(
+        "Coucou could not find a working Microsoft Edge WebView2 Runtime on this PC.\r\n\r\n\
+         Would you like to open the official Microsoft WebView2 installer download page?\r\n\r\n\
+         Diagnostics log: {}",
+        log_path.display()
+    ));
+    let choice = unsafe {
+        MessageBoxW(
+            None,
+            PCWSTR(body_w.as_ptr()),
+            PCWSTR(title_w.as_ptr()),
+            MB_YESNO | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST,
+        )
+    };
+    if choice == IDYES {
+        open_url(WEBVIEW2_BOOTSTRAPPER_URL);
+    }
 }
 
 /// Where a saved image goes, best first: Pictures (also where OneDrive moves
@@ -404,7 +494,18 @@ pub fn make_non_activating(win: &WebviewWindow) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let want = overlay_bits(ex | WS_EX_NOACTIVATE.0 as isize);
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+        if want != ex {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
     }
 }
 
@@ -423,7 +524,18 @@ pub fn set_activating(win: &WebviewWindow, activating: bool) {
         } else {
             ex | WS_EX_NOACTIVATE.0 as isize
         });
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+        if want != ex {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
     }
 }
 
@@ -433,20 +545,63 @@ fn overlay_bits(ex: isize) -> isize {
     (ex | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize)
 }
 
-/// Click-through on or off. The windowing layer rebuilds the extended style
-/// from its own flags when it does this, dropping the overlay bits, so they are
-/// put back right after, queued on the UI thread behind that change (the cursor
-/// polls call this from their own threads).
+/// Toggle `WS_EX_TRANSPARENT | WS_EX_LAYERED` directly via Win32 on the UI
+/// thread instead of `win.set_ignore_cursor_events`, because Tao's
+/// `WindowState::apply_diff` rewrites `GWL_EXSTYLE` without `WS_EX_TOOLWINDOW`
+/// (briefly exposing `WS_EX_APPWINDOW` and risking `SW_SHOW` focus changes).
 pub fn set_click_through(win: &WebviewWindow, ignore: bool) {
-    let _ = win.set_ignore_cursor_events(ignore);
     let w = win.clone();
     let _ = win.run_on_main_thread(move || {
         let Some(hwnd) = hwnd_of(&w) else { return };
         unsafe {
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            let want = overlay_bits(ex);
+            let passthrough = (WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0) as isize;
+            let want = overlay_bits(if ignore {
+                ex | passthrough
+            } else {
+                ex & !passthrough
+            });
             if want != ex {
                 SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+        }
+    });
+}
+
+/// Shows or hides an overlay window without stealing focus or clearing tool-window
+/// flags (`ShowWindow(SW_SHOWNOACTIVATE)` / `SW_HIDE`).
+pub fn set_overlay_visible(win: &WebviewWindow, visible: bool) {
+    let w = win.clone();
+    let _ = win.run_on_main_thread(move || {
+        let Some(hwnd) = hwnd_of(&w) else { return };
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let want = overlay_bits(ex | WS_EX_NOACTIVATE.0 as isize);
+            if want != ex {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+            }
+            if visible {
+                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            } else {
+                let _ = ShowWindow(hwnd, SW_HIDE);
             }
         }
     });
@@ -598,7 +753,7 @@ pub fn window_owners(ancestors: &[u32]) -> Vec<u32> {
     first_with_window(ancestors).into_iter().collect()
 }
 
-fn bring_forward(raw: isize) -> bool {
+pub fn bring_forward(raw: isize) -> bool {
     let hwnd = HWND(raw as *mut _);
     unsafe {
         if !IsWindow(Some(hwnd)).as_bool() {
@@ -793,6 +948,62 @@ pub fn pick_folder(app: &AppHandle, start: Option<&str>, title: &str) -> Option<
     .flatten()
 }
 
+/// "Choose files…": the system's file picker (IFileOpenDialog with
+/// FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST), over the island.
+pub fn pick_files(app: &AppHandle, start: Option<&str>, title: &str) -> Option<Vec<String>> {
+    use ::windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER};
+    use ::windows::Win32::UI::Shell::{
+        FileOpenDialog, IFileOpenDialog, IShellItem, IShellItemArray, SHCreateItemFromParsingName,
+        FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, SIGDN_FILESYSPATH,
+    };
+
+    let owner = app
+        .get_webview_window(crate::island::WINDOW_LABEL)
+        .and_then(|w| hwnd_of(&w))
+        .map(|h| h.0 as isize);
+    let start = start.map(HSTRING::from);
+    let title = HSTRING::from(title);
+    std::thread::spawn(move || unsafe {
+        let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        if initialized.is_err() && initialized != RPC_E_CHANGED_MODE {
+            return None;
+        }
+        let picked = (|| -> Option<Vec<String>> {
+            let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+            let options = dialog.GetOptions().ok()?;
+            dialog.SetOptions(options | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM).ok()?;
+            let _ = dialog.SetTitle(&title);
+            if let Some(start) = &start {
+                if let Ok(folder) = SHCreateItemFromParsingName::<_, _, IShellItem>(start, None) {
+                    let _ = dialog.SetFolder(&folder);
+                }
+            }
+            dialog.Show(owner.map(|raw| HWND(raw as *mut _))).ok()?;
+            let items: IShellItemArray = dialog.GetResults().ok()?;
+            let count = items.GetCount().ok()?;
+            let mut paths = Vec::with_capacity(count as usize);
+            for i in 0..count {
+                if let Ok(item) = items.GetItemAt(i) {
+                    if let Ok(name) = item.GetDisplayName(SIGDN_FILESYSPATH) {
+                        if let Ok(path) = name.to_string() {
+                            paths.push(path);
+                        }
+                        CoTaskMemFree(Some(name.0 as *const _));
+                    }
+                }
+            }
+            if paths.is_empty() { None } else { Some(paths) }
+        })();
+        if initialized.is_ok() {
+            CoUninitialize();
+        }
+        picked
+    })
+    .join()
+    .ok()
+    .flatten()
+}
+
 #[cfg(test)]
 mod claude_launch_tests {
     use super::open_claude_with;
@@ -879,6 +1090,7 @@ pub fn desktop_mode() -> super::DesktopMode {
 /// is created without a taskbar button).
 pub fn prepare_desktop_window(win: &WebviewWindow, _mode: super::DesktopMode) -> bool {
     make_non_activating(win);
+    set_click_through(win, true);
     true
 }
 
@@ -902,13 +1114,52 @@ pub fn layer_display(_island: &WebviewWindow, _mochi: &WebviewWindow) -> Option<
 
 pub fn prepare_pill_window(win: &WebviewWindow, _mode: super::DesktopMode) -> bool {
     make_non_activating(win);
-    let _ = win.set_ignore_cursor_events(true);
+    set_click_through(win, true);
     true
 }
 
 pub fn set_pill_edge(_win: &WebviewWindow, _edge: &str) {}
 
 pub fn set_pill_input(_win: &WebviewWindow, _rects: Vec<(f64, f64, f64, f64)>) {}
+
+/// Triggers a whole-screen screenshot, copying it to clipboard (VK_SNAPSHOT).
+pub fn take_screenshot() -> Result<(), String> {
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VK_SNAPSHOT,
+    };
+    let inputs = [
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_SNAPSHOT,
+                    wScan: 0,
+                    dwFlags: KEYBD_EVENT_FLAGS(0),
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        },
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_SNAPSHOT,
+                    wScan: 0,
+                    dwFlags: KEYEVENTF_KEYUP,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        },
+    ];
+    let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+    if sent == 2 {
+        Ok(())
+    } else {
+        Err("Failed to trigger screenshot".into())
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -958,5 +1209,18 @@ mod tests {
         assert!(pipe_client_is_same_user(server.as_raw_handle()));
         drop(client);
         drop(server);
+    }
+
+    #[test]
+    fn resolve_app_dir_never_falls_back_to_cwd() {
+        let temp = PathBuf::from(r"C:\Temp");
+        assert_eq!(
+            resolve_app_dir(None, None, Some(PathBuf::from(r"C:\Users\Alex")), &["AppData", "Local"], temp.clone()),
+            PathBuf::from(r"C:\Users\Alex\AppData\Local\Coucou")
+        );
+        assert_eq!(
+            resolve_app_dir(None, None, None, &["AppData", "Roaming"], temp),
+            PathBuf::from(r"C:\Temp\Coucou")
+        );
     }
 }

@@ -24,6 +24,7 @@ let hovered = false;
 let tooltip: string | null = null;
 let unhover: number | null = null;
 let visible = false;
+let automationActive = false;
 const levels = new Array<number>(BANDS).fill(0);
 const target = new Array<number>(BANDS).fill(0);
 
@@ -229,6 +230,17 @@ function bubble(): HTMLElement | null {
     if (v.heard) b.append(el("span", "heard", v.heard));
     if (v.answer) b.append(el("span", "answer", v.answer));
     else if (!v.heard) b.append(el("span", "heard", t("Listening…")));
+    const stopBtn = el("button", "act", t("Stop"));
+    stopBtn.addEventListener("click", () => void FlowBridge.voiceEmergencyStop());
+    b.append(stopBtn);
+    return b;
+  }
+  if (automationActive) {
+    const b = el("div", "bubble voice");
+    b.append(el("span", "heard", t("Automating desktop…")));
+    const stopBtn = el("button", "act", t("Stop"));
+    stopBtn.addEventListener("click", () => void FlowBridge.voiceEmergencyStop());
+    b.append(stopBtn);
     return b;
   }
   const text = tooltip ?? (vertical() ? messageText() : null);
@@ -485,28 +497,62 @@ async function sayWithSystem(text: string, lang: string | null, gender: string):
   await FlowBridge.sayNative(text, lang);
 }
 
-async function sayMp3(base64: string): Promise<boolean> {
+let activeAudio: HTMLAudioElement | null = null;
+let saySeq = 0;
+
+function stopSpeech() {
+  saySeq += 1;
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.src = "";
+    } catch {}
+    activeAudio = null;
+  }
+  try {
+    window.speechSynthesis?.cancel();
+  } catch {}
+  speaking = false;
+  wake();
+}
+
+async function sayMp3(base64: string, seq: number): Promise<boolean> {
   try {
     const audio = new Audio(`data:audio/mpeg;base64,${base64}`);
+    activeAudio = audio;
     await audio.play();
+    if (seq !== saySeq) {
+      audio.pause();
+      return true;
+    }
     await new Promise<void>((resolve) => {
       audio.onended = () => resolve();
       audio.onerror = () => resolve();
     });
+    if (activeAudio === audio) activeAudio = null;
     return true;
   } catch {
+    if (activeAudio) activeAudio = null;
     return false;
   }
 }
 
 async function say(s: Say) {
+  stopSpeech();
+  const seq = saySeq;
   speaking = true;
   wake();
   try {
-    if (!(s.audio && (await sayMp3(s.audio)))) await sayWithSystem(s.text, s.lang, s.gender);
+    if (seq !== saySeq) return;
+    if (!(s.audio && (await sayMp3(s.audio, seq)))) {
+      if (seq !== saySeq) return;
+      await sayWithSystem(s.text, s.lang, s.gender);
+    }
   } finally {
-    speaking = false;
-    void FlowBridge.voiceDone(s.id);
+    if (seq === saySeq) {
+      speaking = false;
+      void FlowBridge.voiceDone(s.id);
+    }
   }
 }
 
@@ -543,6 +589,12 @@ async function main() {
     if (!inside) setHovered(false);
   });
   void onEvent<Say>("voice-say", (s) => void say(s));
+  void onEvent("voice-stop", () => stopSpeech());
+  void onEvent<{ active: boolean }>("desktop-automation-status", (ev) => {
+    automationActive = Boolean(ev?.active);
+    visible = automationActive || state.enabled || state.noteStartedAt !== null || state.announcement !== null || state.voice !== null || state.phase !== "idle";
+    render();
+  });
   void onEvent<Settings>("settings-changed", (s) => {
     setLanguage(resolveLanguage(s.language, systemLanguages()));
     render();

@@ -4,9 +4,11 @@ import "./style.css";
 import { Bridge, IS_TAURI, onEvent } from "./core/bridge";
 import { Sound } from "./core/sound";
 import { State, type Settings } from "./core/state";
+import { needsCompanionOnboarding } from "./core/companion-identity";
 import { Island } from "./island/island";
 import { registerHookHandlers } from "./island/hooks";
 import { loadUserSkins } from "./mochi/skin-loader";
+import { isSkinSelection } from "./mochi/skins";
 import { registerPhoneLink } from "./island/phone-link";
 import { registerIntegrationHandlers, refreshConfigured } from "./island/integrations";
 import { registerShortcutHandlers } from "./island/shortcuts";
@@ -21,6 +23,12 @@ import { Recap } from "./recap/recap";
 import { Updates } from "./island/update";
 import { WhatsNew } from "./whats-new/controller";
 import { onLanguageChange, resolveLanguage, setLanguage, systemLanguages } from "./i18n/i18n";
+import { GlobalNotifications } from "./core/notifications";
+import { GlobalWelcomeMessages } from "./core/welcome";
+import { Diagnostics } from "./core/diagnostics";
+import { nearbyTransferManager } from "./components/islandcn/transfer-adapter";
+import { BatteryMonitor } from "./islandcn";
+import { CompanionOrchestrator } from "./companion/orchestrator";
 
 /** Shows the language Settings asks for ("" = the system's, when Coucou has it). */
 function applyLanguage() {
@@ -31,7 +39,10 @@ async function main() {
   const root = document.getElementById("root");
   if (!root) return;
 
+  Diagnostics.record("boot_start");
   void Sound.preload();
+  void GlobalWelcomeMessages.initIdentity();
+  void CompanionOrchestrator.probeHealth("ollama", GlobalWelcomeMessages.localEndpoint);
 
   // Before the island exists: its canvases size their bitmaps from the pixel
   // ratio once, so the zoom correction has to land first. If zoom was adjusted,
@@ -45,15 +56,19 @@ async function main() {
     }
   }
 
-  const island = new Island(root);
-  // The dev previews (dev/*.html) drive the island from the console.
-  if (import.meta.env.DEV) Object.assign(window, { __island: island, __state: State });
-
   const boot = await Bridge.boot();
+  Diagnostics.record("boot_bridge_ready");
   if (boot) {
     State.settings = { ...State.settings, ...boot.settings };
+    if (boot.screen?.width > 0) {
+      State.screenWidth = boot.screen.width;
+    }
+    if (boot.battery) {
+      BatteryMonitor.initialize(boot.battery);
+    }
   }
   void loadUserSkins(); // the user's own skins (<config>/skins), for a chosen skin
+
   // A language change redraws the island in place: the texts given as tl(…)
   // relabel themselves (views/dom.ts) and the views redraw the rest on this
   // sync. Nothing is rebuilt, so tasks, steps and the chat stay as they are.
@@ -61,6 +76,21 @@ async function main() {
   applyLanguage();
   // Rust shows the tray and its errors in the same language as the webview.
   void Bridge.setSystemLanguages(systemLanguages());
+
+  const island = new Island(root);
+
+  // The dev previews (dev/*.html) drive the island from the console.
+  if (import.meta.env.DEV) {
+    Object.assign(window, {
+      __island: island,
+      __state: State,
+      __welcome: GlobalWelcomeMessages,
+      __notifications: GlobalNotifications,
+      __nearbyTransfer: nearbyTransferManager,
+      __batteryMonitor: BatteryMonitor,
+    });
+  }
+
   island.applySettings();
   State.loadIntegrationTasks();
   if (boot && !boot.cursorPoll) island.followPageCursor();
@@ -71,7 +101,7 @@ async function main() {
   await onEvent<boolean>("pointer-inside", (inside) => island.setPointerInside(inside));
   // X11: the pointer off the island too, for Mochi's eyes (platform/linux.rs).
   await onEvent<{ x: number; y: number }>("cursor-global", ({ x, y }) => island.onGlobalCursor(x, y));
-  await onEvent<null>("closed-hover", () => island.wakeFromClosed());
+  await onEvent<{ x?: number; y?: number } | null>("closed-hover", (payload) => island.wakeFromClosed(payload));
 
   /** Pause has to reach Rust too, or the pollers keep calling out. */
   const setPaused = (on: boolean) => {
@@ -157,9 +187,25 @@ async function main() {
   // The settings window writes preferences; apply them here without a restart.
   await onEvent<Settings>("settings-changed", (s) => {
     const previousMain = State.mainPillId;
+    const previousCompanion = State.companionName;
     State.settings = { ...State.settings, ...s };
+    if (State.companionName !== previousCompanion) {
+      GlobalWelcomeMessages.invalidateForCompanionRename();
+    }
+    if (State.mode === "expanded" && State.view === "onboarding" && !needsCompanionOnboarding(State.settings)) {
+      island.fsm.pinned = false;
+      State.isPinned = false;
+      State.view = State.defaultView();
+      island.fsm.forceHidden();
+    }
     applyLanguage();
     island.applySettings();
+    if (s.mochiOutfit?.startsWith("skin:") && !isSkinSelection(s.mochiOutfit)) {
+      void loadUserSkins().then(() => {
+        island.applySettings();
+        State.notify();
+      });
+    }
     State.loadIntegrationTasks();
     // A new main tool comes to the front, as on macOS.
     if (State.mainPillId !== previousMain) State.setFocus(State.mainPillId);
@@ -187,11 +233,22 @@ async function main() {
   }
 
   // Monday recap: app start (greeting over), an agent starting work, waking up.
-  const checkRecap = () => void Recap.check(island);
+  const checkRecap = () => {
+    if (needsCompanionOnboarding(State.settings)) return;
+    void Recap.check(island);
+  };
   // What's new, once after an update: when the greeting is over, or a few
   // seconds in when there is no greeting (the card waits for a quiet island).
-  const whatsNew = () => void WhatsNew.launch(island);
+  const whatsNew = () => {
+    if (needsCompanionOnboarding(State.settings)) return;
+    void WhatsNew.launch(island);
+  };
   island.onGreetingDone = () => {
+    checkRecap();
+    whatsNew();
+    GlobalWelcomeMessages.onAppLaunch();
+  };
+  island.onOnboardingComplete = () => {
     checkRecap();
     whatsNew();
   };
@@ -199,13 +256,57 @@ async function main() {
   island.onWake = checkRecap;
   await onEvent<null>("recap-check", checkRecap);
 
-  island.launch();
+  if (IS_TAURI) {
+    Diagnostics.record("intro_launch");
+    island.launchIntro();
+  }
 
-  // In a plain browser there is no wake strip behind the cursor: make the whole
-  // page wake the island so the visuals can be checked with `npm run dev`.
+  // In a plain browser there is no wake strip behind the cursor:
   if (!IS_TAURI) {
-    document.addEventListener("click", () => Sound.resume(), { once: true });
+    document.documentElement.style.background = "#0c0d12";
+    document.body.style.background = "#0c0d12";
+
+    if (new URLSearchParams(window.location.search).has("onboard")) {
+      island.enterOnboarding(false);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      if (e.key === "w" || e.key === "W") {
+        island.fsm.forceHidden();
+        GlobalWelcomeMessages.onUserReturned(15);
+      } else if (e.key === "n" || e.key === "N") {
+        island.fsm.forceHidden();
+        GlobalNotifications.push({ app: "WhatsApp", title: "Alice", body: "Hello!" });
+      } else if (e.key === "h" || e.key === "H") {
+        if (State.mode === "hidden") {
+          island.wakeFromClosed();
+        } else {
+          island.fsm.forceHidden();
+        }
+      }
+    });
+
+    // In browser mode, stay in resting closed notch by default to showcase the Balanced Dynamic Island.
+    // Press H to toggle wake/closed, W for Welcome Back message, N for Notification.
   }
 }
 
-void main();
+window.addEventListener("error", (ev) => {
+  const msg = ev.error instanceof Error ? (ev.error.stack || ev.error.message) : (ev.message || "Unknown error");
+  void Bridge.logClientError("island-error", msg);
+});
+
+window.addEventListener("unhandledrejection", (ev) => {
+  const reason = ev.reason instanceof Error ? (ev.reason.stack || ev.reason.message) : String(ev.reason);
+  void Bridge.logClientError("island-rejection", reason);
+});
+
+void main().catch((err) => {
+  const detail = err instanceof Error ? (err.stack || err.message) : String(err);
+  console.error("[coucou] fatal boot error:", err);
+  void Bridge.logClientError("island-boot", detail);
+  // Reveal the native window instead of leaving Coucou invisibly stuck on startup failure.
+  if (IS_TAURI) void Bridge.islandReady();
+});

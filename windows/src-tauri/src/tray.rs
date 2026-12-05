@@ -38,19 +38,27 @@ fn update_label(version: &str) -> String {
 }
 
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
-    let mut items = Vec::new();
-    for (id, label) in ITEMS {
-        items.push((label, MenuItem::with_id(app, id, t(label), true, None::<&str>)?));
-    }
-    let [open, recap, wardrobe, settings, pause, quit] = [0, 1, 2, 3, 4, 5].map(|i| &items[i].1);
-    let sep1 = PredefinedMenuItem::separator(app)?;
-    let sep2 = PredefinedMenuItem::separator(app)?;
+    let (menu, should_create) = if let Some(update) = app.try_state::<UpdateItem>() {
+        (update.menu.clone(), app.tray_by_id("coucou").is_none())
+    } else {
+        let mut items = Vec::new();
+        for (id, label) in ITEMS {
+            items.push((label, MenuItem::with_id(app, id, t(label), true, None::<&str>)?));
+        }
+        let [open, recap, wardrobe, settings, pause, quit] = [0, 1, 2, 3, 4, 5].map(|i| &items[i].1);
+        let sep1 = PredefinedMenuItem::separator(app)?;
+        let sep2 = PredefinedMenuItem::separator(app)?;
 
-    let menu = Menu::with_items(app, &[open, recap, &sep1, wardrobe, settings, pause, &sep2, quit])?;
-    app.manage(Items(items));
-    // Its click goes to the island like the others (id "update"): it opens the update card.
-    let update = MenuItem::with_id(app, "update", "", true, None::<&str>)?;
-    app.manage(UpdateItem { menu: menu.clone(), item: update, version: Mutex::new(None) });
+        let menu = Menu::with_items(app, &[open, recap, &sep1, wardrobe, settings, pause, &sep2, quit])?;
+        app.manage(Items(items));
+        // Its click goes to the island like the others (id "update"): it opens the update card.
+        let update = MenuItem::with_id(app, "update", "", true, None::<&str>)?;
+        app.manage(UpdateItem { menu: menu.clone(), item: update, version: Mutex::new(None) });
+        (menu, true)
+    };
+    if !should_create {
+        return Ok(());
+    }
 
     let mut builder = TrayIconBuilder::with_id("coucou")
         .tooltip("Coucou")

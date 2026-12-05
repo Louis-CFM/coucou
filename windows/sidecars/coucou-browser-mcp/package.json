@@ -1,0 +1,15 @@
+{
+  "name": "coucou-browser-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Apache-2.0 Playwright-core browser automation MCP sidecar for OK Coucou",
+  "main": "cdp-server.mjs",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "scripts": {
+    "check": "node cdp-server.mjs --check"
+  }
+}

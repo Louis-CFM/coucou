@@ -48,6 +48,7 @@ test("the catalog holds the Mac's pills with the Claude Code label for Windows a
     ["integration_mail", "Mail", "#2F8CFF", "service", "Integration"],
     ["integration_whatsapp", "WhatsApp", "#25D366", "service", "Integration"],
     ["integration_yandex_music", "Yandex Music", "#FFEE00", "service", "Integration"],
+    ["integration_coucoudoro", "Coucoudoro", "#0EA5E9", "service", "Integration"],
   ];
   assert.deepEqual(
     PILL_CATALOG.filter((p) => !["integration_gitlab", "integration_gitea"].includes(p.id))
