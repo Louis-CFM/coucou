@@ -68,6 +68,12 @@ struct ClaudeHost: Equatable {
         hostApp == nil ? "VS Code" : "Claude Code"
     }
 
+    /// A pill's name on the iPhone (session list, Live Activity). As in the notch, Claude Code's
+    /// pill is named after where the session runs; any other pill keeps its own name.
+    static func phoneName(pillId: String, hostApp: String?, otherwise name: String) -> String {
+        pillId == "integration_claude" ? pillName(hostApp: hostApp) : name
+    }
+
     /// Brings the session's terminal forward (launching it if needed). false when not a terminal host.
     @discardableResult
     static func activate(_ hostBundleId: String?) -> Bool {
