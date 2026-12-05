@@ -12,6 +12,7 @@ import fs from "node:fs";
 import { spawnSync as _spawnSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 import { loadConfig } from "./config.js";
 import { expandHome, toSlug } from "./utils.js";
 import {
@@ -627,7 +628,7 @@ program
     // Priority: --golden flag > local state file (private, gitignored) > example file
     const localGoldenPath = path.join(expandHome(config.brainPath), ".state", "golden-set.json");
     const exampleGoldenPath = path.join(
-      path.dirname(new URL(import.meta.url).pathname),
+      path.dirname(fileURLToPath(import.meta.url)),
       "..",
       "tests",
       "golden-set.example.json"
@@ -1453,7 +1454,7 @@ async function quiet(json: boolean | undefined, fn: () => Promise<void>): Promis
 // ── mochis ───────────────────────────────────────────────────────────────────
 
 const mochi = program.command("mochi").description("Mochis: small agents that work from your memory");
-const cliPath = () => new URL(import.meta.url).pathname;
+const cliPath = () => fileURLToPath(import.meta.url);
 
 mochi
   .command("list")
@@ -2343,7 +2344,7 @@ program
     // Registered via `claude mcp add --scope user` → stored in ~/.claude.json (not settings.json)
     let hasMcp = false;
     const claudeJsonPath = path.join(
-      process.env.CLAUDE_CONFIG_DIR ?? path.join(process.env.HOME ?? "~", ".claude"),
+      process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"),
       "..",
       ".claude.json"
     );
@@ -2372,8 +2373,8 @@ program
     }
 
     // ── 3. Hooks config ───────────────────────────────────────────────────────
-    const claudeDir = process.env.CLAUDE_CONFIG_DIR ?? `${process.env.HOME}/.claude`;
-    const hooksConfigPath = `${claudeDir}/brain-hooks.json`;
+    const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
+    const hooksConfigPath = path.join(claudeDir, "brain-hooks.json");
     if (fs.existsSync(hooksConfigPath)) {
       const cfg = JSON.parse(fs.readFileSync(hooksConfigPath, "utf8")) as { updatedAt?: string };
       console.log(`  [✓] Hooks config : ${hooksConfigPath} (${cfg.updatedAt?.slice(0, 16) ?? "?"} UTC)`);
@@ -2382,7 +2383,7 @@ program
     }
 
     // ── 4. Hook smoke test ────────────────────────────────────────────────────
-    const hooksDir = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "hooks");
+    const hooksDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "hooks");
     const hookScript = path.join(hooksDir, "brain-session-start.js");
     if (fs.existsSync(hookScript)) {
       const fakeInput = JSON.stringify({ session_id: "test-doctor", cwd: process.cwd() });

@@ -138,7 +138,7 @@ describe("patterns", () => {
       fs.writeFileSync(path.join(proj, "CLAUDE.md"), `# App\nEvery release adds its CHANGELOG section and a row in the README. Token ghp_${"a".repeat(36)}`);
       fs.writeFileSync(path.join(proj, "scripts", "release.sh"), "#!/bin/sh");
       fs.writeFileSync(path.join(proj, ".claude", "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: Déployer le site\n---\n");
-      const enc = path.join(config.claudeProjectsPath, proj.replace(/[\\/]/g, "-"));
+      const enc = path.join(config.claudeProjectsPath, proj.replace(/[^a-zA-Z0-9]/g, "-"));
       fs.mkdirSync(enc, { recursive: true });
       fs.writeFileSync(path.join(enc, "s1.jsonl"), JSON.stringify({ type: "user", cwd: proj }) + "\n");
       seed([{ conv: "a1", title: "Bug", date: "2026-11-20", project: "app", msgs: [["human", "corrige ce bug"]] }]);

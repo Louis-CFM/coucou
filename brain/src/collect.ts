@@ -9,7 +9,7 @@ import path from "node:path";
 import os from "node:os";
 import { execSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { expandHome, sha256File, estimateTokens, projectNameFromClaudePath, decodeClaudeProjectPath } from "./utils.js";
+import { expandHome, sha256File, estimateTokens, projectNameFromClaudePath, decodeClaudeProjectPath, isBrainScratchProjectDir } from "./utils.js";
 import { maskSecrets, type MaskedItem } from "./mask.js";
 import type { BrainConfig } from "./config.js";
 
@@ -363,6 +363,8 @@ export function discoverSessions(
 
     // Skip explicitly excluded project dirs
     if (config.excludeProjectDirs?.includes(proj)) continue;
+    // Skip what brain's own `claude -p` left behind (its temporary brain-digest-… folders)
+    if (isBrainScratchProjectDir(proj)) continue;
     // Skip any project whose decoded filesystem path is inside ~/CoucouBrain/
     // (covers .state/digestion/ and any brain sub-directory).
     // The encoded name encodes '/' as '-', so we check by trying to decode.

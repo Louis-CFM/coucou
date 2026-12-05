@@ -25,6 +25,7 @@ mod launch;
 mod local_chat;
 mod log;
 mod mail;
+mod memory;
 mod net;
 mod notes;
 mod openai_compat;
@@ -531,6 +532,92 @@ fn agent_hooks_apply(agent: String, install: bool, fingerprint: String) -> Resul
     Ok(backups)
 }
 
+// ── Memory (coucou-brain) ─────────────────────────────────────────────────────
+
+/// Where brain is, and what of Memory is switched on. Read-only.
+#[tauri::command]
+async fn memory_info() -> Option<memory::MemoryInfo> {
+    tauri::async_runtime::spawn_blocking(memory::info).await.ok()
+}
+
+/// `brain <args>` for the Memory pages, its JSON output. Only the subcommands
+/// and flags they use are let through (memory::allowed).
+#[tauri::command]
+async fn memory_run(args: Vec<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || memory::run(&args))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The diff of settings.json the user looks at before brain's hooks go in or out.
+#[tauri::command]
+fn memory_hooks_preview(install: bool) -> Result<config_file::Plan, String> {
+    memory::hooks_preview(install)
+}
+
+/// Only ever called from an explicit click, with the fingerprint of the preview.
+#[tauri::command]
+fn memory_hooks_apply(install: bool, fingerprint: String) -> Result<String, String> {
+    let backup = memory::hooks_apply(install, &fingerprint)?;
+    log::line(format!("memory hooks {}", if install { "installed" } else { "removed" }));
+    Ok(backup)
+}
+
+/// The `claude mcp …` command the user reads before confirming.
+#[tauri::command]
+fn memory_mcp_preview(install: bool) -> Result<String, String> {
+    memory::mcp_preview(install)
+}
+
+/// Only ever called from an explicit click.
+#[tauri::command]
+async fn memory_mcp_apply(install: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || memory::mcp_apply(install))
+        .await
+        .map_err(|e| e.to_string())??;
+    log::line(format!("memory mcp {}", if install { "added" } else { "removed" }));
+    Ok(())
+}
+
+/// Creates or deletes the hourly `brain index` task. Only from an explicit click.
+#[tauri::command]
+async fn memory_schedule_set(on: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || memory::schedule_set(on))
+        .await
+        .map_err(|e| e.to_string())??;
+    log::line(format!("memory schedule {}", if on { "on" } else { "off" }));
+    Ok(())
+}
+
+/// Imports a Claude.ai export the user picks in the Open dialog. None when
+/// the dialog was cancelled.
+#[tauri::command]
+async fn memory_import(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
+    if window.label() != HUB_LABEL { return Err(i18n::t("Not available on this system.")); }
+    #[cfg(windows)]
+    {
+        let owner = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        let Some(file) = memory::pick::choose(owner).await? else { return Ok(None) };
+        tauri::async_runtime::spawn_blocking(move || memory::import(&file))
+            .await
+            .map_err(|e| e.to_string())?
+            .map(Some)
+    }
+    #[cfg(not(windows))]
+    {
+        Err(i18n::t("Not available on this system."))
+    }
+}
+
+/// ~/CoucouBrain in the file manager.
+#[tauri::command]
+fn memory_open_folder() {
+    let folder = memory::brain_folder();
+    if folder.is_dir() {
+        platform::reveal_folder(&folder.to_string_lossy());
+    }
+}
+
 // ── Plan usage ────────────────────────────────────────────────────────────────
 
 /// The diff of putting the plan usage relay into (or taking it out of) the
@@ -1007,6 +1094,15 @@ pub fn run() {
             agent_hooks_status,
             hooks_preview,
             hooks_apply,
+            memory_info,
+            memory_run,
+            memory_hooks_preview,
+            memory_hooks_apply,
+            memory_mcp_preview,
+            memory_mcp_apply,
+            memory_schedule_set,
+            memory_open_folder,
+            memory_import,
             agent_hooks_list,
             agent_hooks_preview,
             agent_hooks_apply,

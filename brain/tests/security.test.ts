@@ -103,7 +103,8 @@ beforeAll(() => {
     }
     if (type === "result") {
       resultText = (event.result as string) ?? "";
-      if (resultText.includes("Not logged in")) skipped = true;
+      // no usable login in this environment (CI, a nested session): nothing to check
+      if (/Not logged in|Failed to authenticate|OAuth session expired/.test(resultText)) skipped = true;
     }
   }
 

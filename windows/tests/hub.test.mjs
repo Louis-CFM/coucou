@@ -38,8 +38,8 @@ window.addEventListener = () => {};
 
 const { h } = await import("../src/views/dom.ts");
 const { onLanguageChange, setLanguage, t } = await import("../src/i18n/i18n.ts");
-const { FLOW_PAGES, NOTCH_PAGES, startHub } = await import("../src/hub/shell.ts");
-const pages = [...FLOW_PAGES, ...NOTCH_PAGES];
+const { FLOW_PAGES, MEMORY_PAGES, NOTCH_PAGES, startHub } = await import("../src/hub/shell.ts");
+const pages = [...FLOW_PAGES, ...MEMORY_PAGES, ...NOTCH_PAGES];
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 /** The sidebar button of Notch → General (Mochi's room comes before it). */
 const GENERAL = pages.findIndex((page) => page.id === "general");
@@ -84,7 +84,8 @@ test("language redraw relabels sidebar nodes and preserves selection and navigat
       assert.deepEqual(buttons.map((button) => button.find("SPAN")[0]), labels);
       assert.deepEqual(buttons.map((button) => button.textContent), pages.map((page) => page.title()));
       assert.equal(groups[0].textContent, "Flow");
-      assert.equal(groups[1].textContent, t("Notch"));
+      assert.equal(groups[1].textContent, t("Memory"));
+      assert.equal(groups[2].textContent, t("Notch"));
       assert.equal(root.find(".hub-status")[0].textContent, t("Dictation is off"));
       assert.equal(root.find(".hub-brand")[0].find("CANVAS")[0], logo);
       assert.equal(hub.current(), "general");
@@ -129,7 +130,8 @@ test("the sidebar uses the selected language on its first render", async () => {
   const { root, off, buttons } = await openHub();
   try {
     assert.deepEqual(buttons.map((button) => button.textContent), pages.map((page) => page.title()));
-    assert.equal(root.find(".hub-group")[1].textContent, t("Notch"));
+    assert.equal(root.find(".hub-group")[1].textContent, t("Memory"));
+    assert.equal(root.find(".hub-group")[2].textContent, t("Notch"));
     assert.equal(root.find(".hub-status")[0].textContent, t("Dictation is off"));
   } finally {
     off();

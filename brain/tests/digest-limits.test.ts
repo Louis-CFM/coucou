@@ -32,14 +32,18 @@ function session(text: string): SessionCondensed {
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "digest-limits"));
   oldPath = process.env.PATH;
-  process.env.PATH = `${dir}:${oldPath}`;
+  process.env.PATH = `${dir}${path.delimiter}${oldPath}`;
 });
 afterEach(() => {
   process.env.PATH = oldPath;
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe("digest model", () => {
+// The fake `claude` is a shell script: Windows can't run it, and spawnSync("claude") would find the
+// real claude.exe instead (real calls, real sessions). These run on macOS and Linux only.
+const posixOnly = process.platform === "win32" ? describe.skip : describe;
+
+posixOnly("digest model", () => {
   it("reads sessions with Sonnet unless digestModel says otherwise", () => {
     expect(digestModelOf(config())).toBe("sonnet");
     expect(digestModelOf(config({ digestModel: "haiku" }))).toBe("haiku");
@@ -52,7 +56,7 @@ describe("digest model", () => {
   });
 });
 
-describe("limits are not retried", () => {
+posixOnly("limits are not retried", () => {
   it("stops after one call when Claude says the usage limit is reached", async () => {
     fakeClaude(`echo "Claude AI usage limit reached|1764500000"; exit 1`);
     await expect(digestSessionWithRetry(session("bonjour"), config())).rejects.toBeInstanceOf(ClaudeLimitError);
