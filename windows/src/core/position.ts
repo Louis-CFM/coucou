@@ -26,6 +26,16 @@ export function isSideEdge(edge: IslandEdge): boolean {
   return edge === "left" || edge === "right";
 }
 
+/** Views that keep the full card width on a side edge: drop canvases, and approval/question
+ *  cards whose button rows wrap awkwardly in the narrow column. */
+const WIDE_SIDE_VIEWS: ReadonlySet<string> = new Set([
+  "upload", "uploading", "choose", "approval", "question",
+]);
+
+export function isWideOnSide(view: string): boolean {
+  return WIDE_SIDE_VIEWS.has(view);
+}
+
 /** The open column on a side edge: its width, and the most of its window's height it takes. */
 export const SIDE_W = 380;
 export const SIDE_MAX_H = 680;

@@ -15,7 +15,7 @@ import {
 } from "../core/layout";
 import { Sound } from "../core/sound";
 import { State } from "../core/state";
-import { type PlacedIsland, islandEdge, placeIsland, standsUp, isSideEdge, SIDE_W, sideHeight } from "../core/position";
+import { type PlacedIsland, islandEdge, placeIsland, standsUp, isSideEdge, isWideOnSide, SIDE_W, sideHeight } from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting } from "../mochi/greeting";
@@ -57,9 +57,6 @@ const UPLOAD_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading"
 const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
 
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
-
-/** The drop views draw a canvas as wide as the open island: on a side edge they keep that shape. */
-const WIDE_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading", "choose"]);
 
 export class Island {
   readonly fsm = new IslandStateMachine();
@@ -875,7 +872,7 @@ export class Island {
 
   /** On the left or right edge the open island is a tall column (core/position.ts). */
   private get sidePanel(): boolean {
-    return State.mode === "expanded" && !WIDE_VIEWS.has(State.view) &&
+    return State.mode === "expanded" && !isWideOnSide(State.view) &&
       isSideEdge(islandEdge(State.settings.islandPosition));
   }
 

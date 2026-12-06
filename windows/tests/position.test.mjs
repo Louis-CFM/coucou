@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SIDE_MAX_H, isSideEdge, islandEdge, placeIsland, sideHeight, standsUp } from "../src/core/position.ts";
+import { SIDE_MAX_H, isSideEdge, isWideOnSide, islandEdge, placeIsland, sideHeight, standsUp } from "../src/core/position.ts";
 
 test("an unknown or missing position is the top", () => {
   assert.equal(islandEdge(undefined), "top");
@@ -40,4 +40,12 @@ test("on a side the open island is a column as tall as what it holds", () => {
   assert.equal(sideHeight(160, 50), 160);
   assert.equal(sideHeight(160, 400), 454);
   assert.equal(sideHeight(160, 5000), SIDE_MAX_H);
+});
+
+test("drop canvases and approval/question cards keep full width on a side edge", () => {
+  assert.equal(isWideOnSide("approval"), true);
+  assert.equal(isWideOnSide("question"), true);
+  assert.equal(isWideOnSide("upload"), true);
+  assert.equal(isWideOnSide("overview"), false);
+  assert.equal(isWideOnSide("prompt"), false);
 });
