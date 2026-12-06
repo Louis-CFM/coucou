@@ -34,6 +34,7 @@ struct ClaudeHost: Equatable {
         "com.conductor.app":          "Conductor", // runs Claude Code with no TERM_PROGRAM
         "com.t3tools.t3code":         "T3 Code",
         "com.evercraftlabs.Maestro":  "Maestri",
+        "dev.herdr.app":              "Herdr",
     ]
     private static let termPrograms: [String: String] = [
         "warpterminal":   "dev.warp.Warp-Stable",
