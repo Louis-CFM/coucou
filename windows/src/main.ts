@@ -17,6 +17,9 @@ import { registerRoomLink } from "./island/room";
 import { SPOTIFY_ID } from "./core/spotify";
 import { applyYandexMusic, registerYandexMusicHandlers } from "./island/yandex-music";
 import { YANDEX_MUSIC_ID } from "./core/yandex-music";
+import { applyDeezer, registerDeezerHandlers } from "./island/deezer";
+import { DEEZER_ID } from "./core/deezer";
+import { DeezerBridge } from "./core/deezer-bridge";
 import { Recap } from "./recap/recap";
 import { Updates } from "./island/update";
 import { WhatsNew } from "./whats-new/controller";
@@ -172,6 +175,7 @@ async function main() {
   registerShortcutHandlers(island, () => setPaused(false));
   registerVoiceHandlers();
   registerSpotifyHandlers(island);
+  registerDeezerHandlers(island);
   registerWhatsAppHandlers(island);
   registerYandexMusicHandlers(island);
   // Mochi's room, in the Coucou window: fed only while it is on screen.
@@ -184,6 +188,9 @@ async function main() {
   }
   if (State.settings.activeIntegrations.includes(YANDEX_MUSIC_ID)) {
     void Bridge.yandexMusicRefresh().then((s) => s && applyYandexMusic(island, s));
+  }
+  if (State.settings.activeIntegrations.includes(DEEZER_ID)) {
+    void DeezerBridge.refresh().then((s) => s && applyDeezer(island, s));
   }
 
   // Monday recap: app start (greeting over), an agent starting work, waking up.

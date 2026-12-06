@@ -661,6 +661,12 @@ on; other agents and Claude Desktop ask in their own window.
   repeat), and Mochi dances while it plays. **Open Yandex Music** goes through
   its `yandexmusic:` link, and without it **Get Yandex Music** opens its
   download page. Not on Linux: there is no official client.
+- **Deezer** (Settings → Integrations) is read the same way, from the system
+  media controls: pill and card with cover, title, artist, progress bar you can
+  drag, play/pause, previous, next and the volume (Deezer's own in the Windows
+  mixer). Deezer publishes no album, shuffle, repeat or ad flag in that session,
+  so the card shows none of them. Without Deezer, **Get Deezer** opens the
+  Microsoft Store's search for it.
 - Not in this version: sending a dropped file by email and dragging Mochi onto
   a window to attach it as context. On the Mac, email goes through Resend or
   Apple Mail's scripting; neither has a safe equivalent that attaches a file
