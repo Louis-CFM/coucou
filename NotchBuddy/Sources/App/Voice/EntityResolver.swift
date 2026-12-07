@@ -62,6 +62,7 @@ enum EntityResolver {
         "calcom":               "integration_calcom",
         "cal":                  "integration_calcom",
         "spotify":              "integration_spotify",
+        "obsidian":             "integration_obsidian",
         "apple music":          "integration_music",
         "music":                "integration_music",
         "musique":              "integration_music",

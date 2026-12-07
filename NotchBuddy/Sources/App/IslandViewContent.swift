@@ -307,6 +307,10 @@ struct OverviewView: View {
             #endif
         case "integration_coucoudoro":
             break
+        case "integration_obsidian":
+            #if !APPSTORE
+            ObsidianController.shared.open(nil)
+            #endif
         case "integration_crypto":
             let exchange = CryptoSettings.exchange
             if let first = CryptoSettings.coins.first,
@@ -2108,6 +2112,12 @@ struct IntegrationCardView: View {
             return true  // public market data: no key, nothing to set up
         case "integration_coucoudoro":
             return true  // a local countdown: nothing to connect
+        case "integration_obsidian":
+            #if !APPSTORE
+            return true  // local files: its card says when no vault is found
+            #else
+            return false
+            #endif
         case "integration_portfolio":
             return PortfolioSettings.hasAnyAccount
         case "ai_anthropic":  return KeychainStore.shared.get("anthropic-api-key") != nil || AppState.shared.subscriptionReady(.anthropic)
@@ -2377,6 +2387,12 @@ struct IntegrationCardView: View {
         } else if task.id == CoucoudoroController.pillId {
             CoucoudoroCardView()
                 .transition(.opacity)
+        } else if task.id == "integration_obsidian" {
+            // Its own card in every state (no vault, vault with notes).
+            #if !APPSTORE
+            ObsidianCardView()
+                .transition(.opacity)
+            #endif
         } else if task.id == "integration_portfolio" {
             PortfolioCardView()
                 .transition(.opacity)
