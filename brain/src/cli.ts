@@ -6,6 +6,7 @@
  *             [--session <id...>] [--repo <name...>] [--repos-only] [--sessions-only]
  * brain stats
  */
+import { claudeBin } from "./claude-cli.js";
 import { Command } from "commander";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -2353,7 +2354,7 @@ program
       hasMcp = "coucou-brain" in servers;
       if (!hasMcp) {
         // Also try via `claude mcp list` output as fallback
-        const mcpCheck = spawnSync("claude", ["mcp", "list"], { encoding: "utf8", timeout: 5000 });
+        const mcpCheck = spawnSync(claudeBin(), ["mcp", "list"], { encoding: "utf8", timeout: 5000 });
         hasMcp = (mcpCheck.stdout ?? "").includes("coucou-brain");
       }
     } catch {}

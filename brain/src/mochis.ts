@@ -14,6 +14,7 @@
  * today and that hasn't run since runs then (so a Mac asleep at 8:30 still gets its brief when it
  * wakes). Each Mochi has a budget of runs per day: every run uses the user's AI quota.
  */
+import { claudeBin, claudeError, envelopeFailed } from "./claude-cli.js";
 import { repoSystem } from "./prompt-core.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -983,18 +984,18 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
     const env = modelEnv(m);
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "brain-mochi-"));
     try {
-      const r = spawnSync("claude", [
+      const r = spawnSync(claudeBin(env), [
         "--print", "--output-format", "json", "--model", m.model,
         "--system-prompt", systemPrompt(config),
         "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
         "--tools", "", "--disallowed-tools", "LSP",
       ], { input: prompt, cwd: tmp, timeout: m.on === "pr-queue" ? 600_000 : 360_000, maxBuffer: 20 * 1024 * 1024, encoding: "utf8", env });
       if (r.error) throw new Error(`claude : ${r.error.message}`);
-      if (r.status !== 0) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr ?? "").slice(0, 300)}`);
-      try {
-        const j = JSON.parse(r.stdout);
-        return { text: String(j.result ?? r.stdout), usage: usageOf(j) };
-      } catch { return r.stdout; }
+      if (r.status !== 0) throw claudeError(r.status, r.stdout, r.stderr, french(config));
+      let j: { result?: unknown };
+      try { j = JSON.parse(r.stdout); } catch { return r.stdout; }
+      if (envelopeFailed(j)) throw claudeError(r.status, r.stdout, r.stderr, french(config));
+      return { text: String(j.result ?? r.stdout), usage: usageOf(j) };
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
