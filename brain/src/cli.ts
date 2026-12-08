@@ -106,6 +106,13 @@ program
 
     if (!opts.dryRun) {
       ensureBrainDir(config);
+      // Clean what brain's own sessions brought into the memory, once (idempotent).
+      const { forgetInternalSessions } = await import("./internal.js");
+      const gone = forgetInternalSessions(config);
+      if (gone.records || gone.memories) {
+        rebuildAllPages(config);
+        console.log(`\n  🧹 ${gone.sessions} session(s) de brain lui-même retirée(s) : ${gone.records} fiche(s), ${gone.memories} souvenir(s)`);
+      }
     }
 
     // Collect repo paths for file normalization

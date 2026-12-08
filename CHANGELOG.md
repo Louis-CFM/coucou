@@ -7,6 +7,7 @@
 - **Mochis: memory and Ship Log work again** *(Memory, Mochis)* — the hourly memory and the Mochis now find Claude Code where its installer puts it (`~/.local/bin`) even when the background task's PATH leaves it out: every session had been failing with `spawnSync claude ENOENT`, so the memory stopped growing and Ship Log had nothing to write from
 - **Ship Log and the briefs read what was merged on GitHub** — the commits of the week are read from the remote's default branch after a fetch, not only from your local copy, which is often behind
 - **A failed Mochi says why** — the error Claude Code writes in its reply is shown instead of an empty `claude a échoué (1) :`, in your language; when your Claude login has expired, Coucou says so and how to fix it (`claude`, then `/login`) (#1336)
+- **The memory keeps out brain's own sessions** *(Memory)* — the conversations brain has with Claude to digest your memory or run a Mochi are never digested themselves, even when their marker sits too far in the file: they're recognised by their temporary folder. A memory that took some in is cleaned at the next ingestion: their pages go, and so do the memories only they brought (coucou-brain 0.15.7)
 
 <!-- Kept for the release that comes out with Botan, the device, and the iPhone app's 3.0 (Coucou & Botan):
 

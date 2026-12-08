@@ -4,6 +4,7 @@
  * Tool results are compressed to one-line summaries.
  * Thinking blocks and file-history snapshots are discarded.
  */
+import { isBrainTempPath } from "./internal.js";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -321,6 +322,8 @@ export function readSession(jsonlPath: string): SessionCondensed {
 
 /** Returns true if the JSONL session was launched by brain itself (should be excluded). */
 function isInternalSession(jsonlPath: string): boolean {
+  // brain's own runs start from a temporary folder: that alone is enough (see internal.ts)
+  if (isBrainTempPath(jsonlPath)) return true;
   try {
     // Only need to check the first few KB — the marker is in the first user message
     const buf = Buffer.alloc(4096);
@@ -435,6 +438,7 @@ export function discoverSessions(
       if (entry.name === "skill-injections.jsonl") continue;
 
       const jsonlPath = path.join(projDir, entry.name);
+      if (isBrainTempPath(jsonlPath)) continue; // brain's own run: not even listed as active
       const stat = fs.statSync(jsonlPath);
       const date = stat.mtime.toISOString().slice(0, 10);
       if (opts.sinceDate && date < opts.sinceDate) continue;
