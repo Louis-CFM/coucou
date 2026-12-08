@@ -8,27 +8,31 @@ import SwiftUI
 final class FileDropNSView: NSView {
     var onDragEntered: ((CGPoint) -> Void)?
     var onDragUpdated: ((CGPoint) -> Void)?
-    var onDragExited:  (() -> Void)?
+    var onDragExited: (() -> Void)?
     var onFilesDropped: (([URL]) -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         registerForDraggedTypes([.fileURL])
     }
+
     required init?(coder: NSCoder) { fatalError() }
 
-    // Pass all mouse events through — drag-drop uses NSDraggingDestination, not hitTest
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         onDragEntered?(sender.draggingLocation)
         return .copy
     }
+
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         onDragUpdated?(sender.draggingLocation)
         return .copy
     }
-    override func draggingExited(_ sender: NSDraggingInfo?) { onDragExited?() }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        onDragExited?()
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard let urls = sender.draggingPasteboard.readObjects(

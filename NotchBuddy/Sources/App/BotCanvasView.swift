@@ -251,8 +251,8 @@ struct BotCanvasView: View {
         }
         let botX = botPoint(islandH: islandH)
         // The chat view grows with the conversation: vertical look uses its real height.
-        let actualH: CGFloat = (state.mode == .expanded && state.view == .prompt)
-            ? min(300, 240 + CGFloat(state.chatHistory.count) * 40)
+        let actualH = (state.mode == .expanded && state.view == .prompt)
+            ? state.chatIslandHeight
             : islandH
         let botY = actualH == islandH ? botX : botPoint(islandH: actualH)
         return (tanh((mouse.x - botX.x) / 260),

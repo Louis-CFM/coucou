@@ -1487,19 +1487,104 @@ struct DictationLanguageMenu: View {
 
 struct PromptView: View {
     @ObservedObject var state: AppState
-    @State private var text: String = ""
     @FocusState private var focused: Bool
     @State private var showModelPicker = false
+    @State private var hoveredChatTabID: UUID?
+    private let chatTabHoverAnimation = Animation.spring(response: 0.28, dampingFraction: 0.78)
+
+    private var attachedFileName: String? {
+        guard let context = state.promptContext,
+              case let .file(name, _) = context else { return nil }
+        return name
+    }
 
     @State private var dictation = MacDictation()
     var body: some View {
         ZStack(alignment: .leading) {
             CardBackground(wash: .indigo)
 
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color(hex: "#6366F1").opacity(0), location: 0),
+                            .init(color: Color(hex: "#6366F1").opacity(0.12), location: 0.42),
+                            .init(color: Color(hex: "#6366F1").opacity(0.12), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .allowsHitTesting(false)
+
             VStack(alignment: .leading, spacing: 6) {
-                if let ctx = state.promptContext {
-                    ContextChip(context: ctx).padding(.top, 4)
+                HStack(spacing: 4) {
+                    ForEach(state.chatTabs) { tab in
+                        let isHovered = hoveredChatTabID == tab.id && state.chatTabs.count > 1
+
+                        Button {
+                            state.selectChatTab(tab.id)
+                        } label: {
+                            Text(tab.title)
+                                .font(.system(size: 10, weight: state.activeChatTabID == tab.id ? .semibold : .regular))
+                                .foregroundColor(Color(hex: state.activeChatTabID == tab.id ? "#F5F6F8" : "#9297A0"))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.leading, 8)
+                                .padding(.trailing, isHovered ? 20 : 8)
+                                .padding(.vertical, 5)
+                                .background(Color.white.opacity(state.activeChatTabID == tab.id ? 0.12 : 0.05))
+                                .clipShape(Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .animation(chatTabHoverAnimation, value: isHovered)
+                        .overlay(alignment: .trailing) {
+                            if isHovered {
+                                Button {
+                                    state.closeChatTab(tab.id)
+                                } label: {
+                                    Color.clear
+                                        .frame(width: 24, height: 24)
+                                        .contentShape(Rectangle())
+                                        .overlay {
+                                            Image(systemName: "xmark")
+                                                .font(.system(size: 8, weight: .semibold))
+                                                .foregroundColor(Color(hex: "#9297A0"))
+                                        }
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(tab.isSending)
+                                .help(String(localized: "Close chat"))
+                            }
+                        }
+                        .onHover { hovering in
+                            withAnimation(chatTabHoverAnimation) {
+                                hoveredChatTabID = hovering ? tab.id : (hoveredChatTabID == tab.id ? nil : hoveredChatTabID)
+                            }
+                        }
+                    }
+
+                    if state.chatTabs.count < 3 {
+                        Button {
+                            _ = state.addChatTab()
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(Color(hex: "#A4A9B1"))
+                                .frame(width: 24, height: 24)
+                                .background(Color.white.opacity(0.06))
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(String(localized: "New chat"))
+                    }
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 0)
 
                 if !state.chatHistory.isEmpty {
                     ScrollViewReader { proxy in
@@ -1508,25 +1593,53 @@ struct PromptView: View {
                                 ForEach(state.chatHistory) { msg in
                                     ChatBubble(
                                         message: msg,
-                                        isStreaming: state.stateOverride != nil
+                                        isStreaming: state.activeChatTab.isSending
                                             && msg.role == .assistant
                                             && msg.id == state.chatHistory.last?.id
-                                    ).id(msg.id)
+                                    )
+                                    .background {
+                                        GeometryReader { proxy in
+                                            Color.clear.preference(
+                                                key: ChatBubbleHeightsPreferenceKey.self,
+                                                value: [msg.id.uuidString: proxy.size.height]
+                                            )
+                                        }
+                                    }
+                                    .id(msg.id)
                                 }
-                                if state.stateOverride != nil {
+                                let lastMessage = state.chatHistory.last
+                                let isWaitingForResponse = state.activeChatTab.isSending
+                                    && !(lastMessage?.role == .assistant && !(lastMessage?.content.isEmpty ?? true))
+                                if isWaitingForResponse {
                                     HStack { TypingDotsView(); Spacer(minLength: 32) }
+                                        .background {
+                                            GeometryReader { proxy in
+                                                Color.clear.preference(
+                                                    key: ChatBubbleHeightsPreferenceKey.self,
+                                                    value: ["typing": proxy.size.height]
+                                                )
+                                            }
+                                        }
                                         .id("typing")
                                 }
                             }
                             .padding(.vertical, 2)
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                         .onChange(of: state.chatHistory) { _, _ in
                             if let last = state.chatHistory.last(where: { !$0.content.isEmpty }) {
                                 proxy.scrollTo(last.id, anchor: .bottom)
                             }
                         }
-                        .onChange(of: state.stateOverride) { _, v in
-                            if v != nil {
+                        .onChange(of: state.activeChatTabID) { _, _ in
+                            if state.activeChatTab.isSending {
+                                withAnimation { proxy.scrollTo("typing", anchor: .bottom) }
+                            } else if let last = state.chatHistory.last(where: { !$0.content.isEmpty }) {
+                                withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                            }
+                        }
+                        .onChange(of: state.activeChatTab.isSending) { _, isSending in
+                            if isSending {
                                 withAnimation { proxy.scrollTo("typing", anchor: .bottom) }
                             } else if let last = state.chatHistory.last(where: { !$0.content.isEmpty }) {
                                 withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
@@ -1544,6 +1657,36 @@ struct PromptView: View {
                 }
 
                 HStack(spacing: 6) {
+                    if let attachedFileName {
+                        HStack(spacing: 6) {
+                            Image(systemName: "doc.text")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(Color(hex: "#AEB4BE"))
+                            Text(attachedFileName)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(Color(hex: "#D5D7DB"))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .fixedSize(horizontal: true, vertical: false)
+                            Button {
+                                state.promptContext = nil
+                                state.droppedFile = nil
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 8, weight: .semibold))
+                                    .foregroundColor(Color(hex: "#9297A0"))
+                                    .frame(width: 16, height: 16)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(String(localized: "Remove"))
+                        }
+                        .padding(.leading, 7)
+                        .padding(.trailing, 4)
+                        .padding(.vertical, 3)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(Capsule())
+                    }
                     Spacer()
                     #if !APPSTORE
                     ChatMailToggle(state: state)
@@ -1555,7 +1698,7 @@ struct PromptView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(Color(hex: state.chatProvider.accentHex))
+                                .fill(Color(hex: state.activeChatProvider.accentHex))
                                 .frame(width: 6, height: 6)
                             Text(state.chatChipLabel)
                                 .font(.system(size: 10.5, weight: .medium))
@@ -1574,11 +1717,14 @@ struct PromptView: View {
                         ModelPickerView(state: state, isPresented: $showModelPicker)
                             .frame(width: 300)
                     }
+                    .onChange(of: showModelPicker) { _, isPresented in
+                        state.isChatModelPickerOpen = isPresented
+                    }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 0)
 
                 HStack(spacing: 8) {
-                    TextField(state.chatHistory.isEmpty ? String(localized: "Ask me anything…") : String(localized: "Continue…"), text: $text)
+                    TextField(state.chatHistory.isEmpty ? String(localized: "Ask me anything…") : String(localized: "Continue…"), text: $state.chatDraft)
                         .textFieldStyle(.plain)
                         .font(.system(size: 13))
                         .focused($focused)
@@ -1589,8 +1735,8 @@ struct PromptView: View {
                     // Dictate instead of typing (on-device speech recognition when available)
                     Button {
                         Task {
-                            if dictation.isRecording { text = await dictation.finish() }
-                            else { await dictation.start(from: text) }
+                            if dictation.isRecording { state.chatDraft = await dictation.finish() }
+                            else { await dictation.start(from: state.chatDraft) }
                         }
                     } label: {
                         Image(systemName: dictation.isRecording ? "mic.fill" : "mic")
@@ -1603,16 +1749,16 @@ struct PromptView: View {
                     .help(dictation.isRecording ? String(localized: "Stop dictation") : String(localized: "Dictate (right-click to choose the language)"))
                     .contextMenu { DictationLanguageMenu(dictation: dictation) }
                     .onChange(of: dictation.transcript) { _, _ in
-                        if dictation.isRecording { text = dictation.text }
+                        if dictation.isRecording { state.chatDraft = dictation.text }
                     }
 
-                    Button(action: sendMessage) {
-                        Image(systemName: "arrow.up")
+                    Button(action: sendOrStopMessage) {
+                        Image(systemName: state.activeChatTab.isSending ? "stop.fill" : "arrow.up")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(Color(hex: "#0B0C0E"))
                     }
                     .buttonStyle(SendButtonStyle())
-                    .disabled(text.isEmpty)
+                    .disabled(!state.activeChatTab.isSending && state.chatDraft.isEmpty)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Color.white.opacity(0.07))
@@ -1628,13 +1774,16 @@ struct PromptView: View {
         .onAppear { focused = true }
         .onChange(of: state.view) { _, view in
             if view == .prompt {
-                state.fetchModelsIfNeeded(for: state.chatProvider)
+                state.fetchModelsIfNeeded(for: state.activeChatProvider)
             }
         }
-        .onChange(of: state.chatProvider) { _, provider in
+        .onChange(of: state.activeChatProvider) { _, provider in
             if state.view == .prompt {
                 state.fetchModelsIfNeeded(for: provider)
             }
+        }
+        .onChange(of: showModelPicker) { _, isPresented in
+            state.isChatModelPickerOpen = isPresented
         }
         .onReceive(NotificationCenter.default.publisher(for: .islandSendMessage)) { _ in
             guard state.view == .prompt else { return }
@@ -1642,35 +1791,55 @@ struct PromptView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .islandNewConversation)) { _ in
             guard state.view == .prompt else { return }
-            text = ""
-            state.chatHistory = []
-            ClaudeService.shared.clearConversation()
+            state.clearActiveChatTab()
             focused = true
         }
     }
 
     private func sendMessage() {
+        guard !state.activeChatTab.isSending else { return }
+        #if !APPSTORE
         // Still dictating: take the final words (and the right language) before sending.
         if dictation.isRecording {
             Task {
-                text = await dictation.finish()
+                state.chatDraft = await dictation.finish()
                 sendMessage()
             }
             return
         }
-        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        #endif
+        let query = state.chatDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
-        text = ""
+        let tabID = state.activeChatTabID
+        state.chatDraft = ""
         focused = false
         state.chatHistory.append(ChatMessage(role: .user, content: query))
-        state.stateOverride = .thinking
-        Task {
-            await ClaudeService.shared.chat(query: query, context: state.promptContext, state: state)
-            await MainActor.run { focused = true }
+        ClaudeService.shared.startChat(
+            query: query,
+            context: state.promptContext,
+            state: state,
+            tabID: tabID
+        ) {
+            focused = true
+        }
+    }
+
+    private func sendOrStopMessage() {
+        if state.activeChatTab.isSending {
+            ClaudeService.shared.cancelChat(tabID: state.activeChatTabID)
+        } else {
+            sendMessage()
         }
     }
 }
 
+struct ChatBubbleHeightsPreferenceKey: PreferenceKey {
+    static let defaultValue: [String: CGFloat] = [:]
+
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
+    }
+}
 
 // MARK: - Model / provider picker
 
@@ -1710,18 +1879,18 @@ struct ModelPickerView: View {
         VStack(alignment: .leading, spacing: 12) {
             // Provider chips — wrap; hide local providers when not connected and not already active
             let visibleProviders = ChatProvider.allCases.filter { p in
-                if p == .ollama   { return !AppState.shared.ollamaServerURL.isEmpty   || state.chatProvider == .ollama }
-                if p == .lmstudio { return !AppState.shared.lmstudioServerURL.isEmpty || state.chatProvider == .lmstudio }
+                if p == .ollama   { return !AppState.shared.ollamaServerURL.isEmpty   || state.activeChatProvider == .ollama }
+                if p == .lmstudio { return !AppState.shared.lmstudioServerURL.isEmpty || state.activeChatProvider == .lmstudio }
                 // Cursor and Copilot answer only through the subscription switched on in Settings.
-                if p.subscriptionOnly { return state.usesSubscription(p) || state.chatProvider == p }
+                if p.subscriptionOnly { return state.usesSubscription(p) || state.activeChatProvider == p }
                 return true
             }
             ChipFlowLayout(spacing: 6) {
                 ForEach(visibleProviders, id: \.self) { provider in
                     Button {
-                        guard provider != state.chatProvider else { return }
+                        guard provider != state.activeChatProvider else { return }
                         withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
-                            state.chatProvider = provider
+                            state.selectChatProvider(provider)
                         }
                         NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.surprised)
                         SoundEngine.shared.play("pop")
@@ -1731,15 +1900,15 @@ struct ModelPickerView: View {
                                 .fill(Color(hex: provider.accentHex))
                                 .frame(width: 7, height: 7)
                             Text(provider.displayName)
-                                .font(.system(size: 12, weight: state.chatProvider == provider ? .semibold : .regular))
+                                .font(.system(size: 12, weight: state.activeChatProvider == provider ? .semibold : .regular))
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(state.chatProvider == provider
+                        .background(state.activeChatProvider == provider
                                     ? Color(hex: provider.accentHex).opacity(0.18)
                                     : Color.white.opacity(0.06))
                         .overlay(Capsule().stroke(
-                            state.chatProvider == provider
+                            state.activeChatProvider == provider
                                 ? Color(hex: provider.accentHex).opacity(0.5)
                                 : Color.white.opacity(0.1),
                             lineWidth: 1))
@@ -1759,13 +1928,13 @@ struct ModelPickerView: View {
         .background(Color(hex: "#16171B"))
         .onAppear {
             // Force-refresh local providers every time the picker opens
-            if state.chatProvider.isLocal {
-                state.fetchedProviderModels[state.chatProvider] = nil
-                state.providerModelFetchError[state.chatProvider] = nil
+            if state.activeChatProvider.isLocal {
+                state.fetchedProviderModels[state.activeChatProvider] = nil
+                state.providerModelFetchError[state.activeChatProvider] = nil
             }
-            state.fetchModelsIfNeeded(for: state.chatProvider)
+            state.fetchModelsIfNeeded(for: state.activeChatProvider)
         }
-        .onChange(of: state.chatProvider) { _, provider in
+        .onChange(of: state.activeChatProvider) { _, provider in
             if provider.isLocal {
                 state.fetchedProviderModels[provider] = nil
                 state.providerModelFetchError[provider] = nil
@@ -1776,7 +1945,7 @@ struct ModelPickerView: View {
 
     @ViewBuilder
     private var modelListView: some View {
-        if state.loadingProviderModels.contains(state.chatProvider) {
+        if state.loadingProviderModels.contains(state.activeChatProvider) {
             HStack(spacing: 8) {
                 ProgressView().scaleEffect(0.7)
                 Text("Loading models…")
@@ -1785,29 +1954,19 @@ struct ModelPickerView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 4)
-        } else if let error = state.providerModelFetchError[state.chatProvider] {
+        } else if let error = state.providerModelFetchError[state.activeChatProvider] {
             Text(error)
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: "#8A8F98"))
                 .padding(.vertical, 4)
-        } else if let models = state.fetchedProviderModels[state.chatProvider] {
+        } else if let models = state.fetchedProviderModels[state.activeChatProvider] {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(models, id: \.id) { model in
                         Button {
                             // The tool's own default model: nothing to pick.
                             guard !model.id.isEmpty else { isPresented = false; return }
-                            switch state.chatProvider {
-                            case .anthropic: state.claudeModel = model.id
-                            case .google:    state.googleChatModel = model.id
-                            case .openai:    state.openAIChatModel = model.id
-                            case .ollama:    state.ollamaChatModel = model.id
-                            case .lmstudio:  state.lmstudioChatModel = model.id
-                            case .deepseek:  state.deepseekChatModel = model.id
-                            case .qwen:      state.qwenChatModel = model.id
-                            case .moonshot:  state.moonshotChatModel = model.id
-                            case .cursor, .copilot: break
-                            }
+                            state.selectChatModel(model.id)
                             isPresented = false
                             SoundEngine.shared.play("blip")
                         } label: {
@@ -1815,19 +1974,19 @@ struct ModelPickerView: View {
                                 Text(model.label)
                                     .font(.system(size: 12))
                                     .foregroundColor(state.pickerModel == model.id
-                                                     ? Color(hex: state.chatProvider.accentHex)
+                                                     ? Color(hex: state.activeChatProvider.accentHex)
                                                      : Color(hex: "#C8CDD4"))
                                 Spacer()
                                 if state.pickerModel == model.id {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 10, weight: .semibold))
-                                        .foregroundColor(Color(hex: state.chatProvider.accentHex))
+                                        .foregroundColor(Color(hex: state.activeChatProvider.accentHex))
                                 }
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
                             .background(state.pickerModel == model.id
-                                        ? Color(hex: state.chatProvider.accentHex).opacity(0.1)
+                                        ? Color(hex: state.activeChatProvider.accentHex).opacity(0.1)
                                         : Color.clear)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
@@ -1934,9 +2093,6 @@ struct SearchingView: View {
             CardBackground(wash: .indigo)
 
             VStack(alignment: .leading, spacing: 8) {
-                if let ctx = state.promptContext {
-                    ContextChip(context: ctx)
-                }
                 ShimmeringText(label)
                     .font(.system(size: 13.5))
             }
