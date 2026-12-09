@@ -111,7 +111,7 @@ program
       const gone = forgetInternalSessions(config);
       if (gone.records || gone.memories) {
         rebuildAllPages(config);
-        console.log(`\n  🧹 ${gone.sessions} session(s) de brain lui-même retirée(s) : ${gone.records} fiche(s), ${gone.memories} souvenir(s)`);
+        console.log(`\n  🧹 Travail de brain lui-même retiré de la mémoire : ${gone.records} fiche(s), ${gone.memories} souvenir(s)`);
       }
     }
 
@@ -1954,6 +1954,11 @@ mochi
       },
     });
     for (const r of ran) if (!noted.has(r.t + r.status)) console.log(`${stamp()} ${r.status} ${r.file ?? r.error ?? ""}`);
+    // what waits for a click but no longer matters (closed, merged, a week old): once an hour
+    const { pruneAllProposals } = await import("./mochis.js");
+    for (const p of pruneAllProposals(config)) {
+      if (p.dropped) console.log(`${stamp()} ${p.name} (${p.id}) · ${p.dropped} proposal(s) dropped · ${JSON.stringify(p.reasons)}`);
+    }
   });
 
 mochi
@@ -2025,6 +2030,29 @@ mochi
       if (opts.json) { console.log(JSON.stringify({ state: "failed", error: (e as Error).message })); return; }
       console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
     }
+  });
+
+mochi
+  .command("prune [id]")
+  .description("Drop what waits for a click but no longer matters: closed or merged PRs and issues, duplicates, older than a week")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string | undefined, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { pruneAllProposals, pruneProposals } = await import("./mochis.js");
+    const res = id ? [pruneProposals(config, id, { force: true })].filter(r => r !== null) : pruneAllProposals(config, { force: true });
+    if (opts.json) { console.log(JSON.stringify(res)); return; }
+    const fr = (config.language ?? "fr").toLowerCase().startsWith("fr");
+    const label: Record<string, string> = fr
+      ? { closed: "fermées ou mergées", duplicate: "en double", old: "de plus d'une semaine" }
+      : { closed: "closed or merged", duplicate: "duplicates", old: "older than a week" };
+    let total = 0;
+    for (const r of res) {
+      total += r.dropped;
+      const why = Object.entries(r.reasons).map(([k, n]) => `${n} ${label[k] ?? k}`).join(", ");
+      const gh = r.github ? "" : fr ? " (GitHub injoignable : âge et doublons seulement)" : " (GitHub unreachable: age and duplicates only)";
+      if (r.dropped || !r.github) console.log(`  ${r.name}${fr ? " :" : ":"} ${r.dropped}${why ? ` (${why})` : ""}${gh}`);
+    }
+    console.log(fr ? `✓ ${total} proposition(s) retirée(s)` : `✓ ${total} proposal(s) dropped`);
   });
 
 mochi

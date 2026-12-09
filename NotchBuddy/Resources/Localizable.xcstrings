@@ -180371,6 +180371,27 @@
         }
       }
     },
+    "tg.recap-see-waiting %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اعرض ما ينتظرك (%lld)" } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আপনার অপেক্ষায় যা আছে দেখুন (%lld)" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ansehen, was auf dich wartet (%lld)" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See what's waiting (%lld)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ver lo que te espera (%lld)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Voir ce qui t'attend (%lld)" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "देखें क्या इंतज़ार कर रहा है (%lld)" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Lihat yang menunggumu (%lld)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "待っているものを見る（%lld）" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "기다리는 항목 보기 (%lld)" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Ver o que espera por você (%lld)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Посмотреть, что ждёт (%lld)" } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ดูสิ่งที่รอคุณอยู่ (%lld)" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Seni bekleyenleri gör (%lld)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "查看等你处理的内容（%lld）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "查看等你處理的內容（%lld）" } }
+      }
+    },
     "tg.recap-title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -181480,6 +181501,27 @@
             "value" : "等你處理：%lld"
           }
         }
+      }
+    },
+    "tg.waiting-more %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "و%lld أخرى بانتظارك في Coucou." } },
+        "bn" : { "stringUnit" : { "state" : "translated", "value" : "আরও %lld টি Coucou-তে আপনার অপেক্ষায়।" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld weitere warten in Coucou auf dich." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld more wait for you in Coucou." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%lld más te esperan en Coucou." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%lld de plus t'attendent dans Coucou." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "%lld और Coucou में आपका इंतज़ार कर रहे हैं।" } },
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "%lld lagi menunggumu di Coucou." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほかに %lld 件が Coucou で待っています。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Coucou에서 %lld개가 더 기다리고 있어요." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Mais %lld esperam por você no Coucou." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ещё %lld ждут тебя в Coucou." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "อีก %lld รายการรอคุณอยู่ใน Coucou" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Coucou'da seni bekleyen %lld tane daha var." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还有 %lld 项在 Coucou 里等你处理。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還有 %lld 項在 Coucou 裡等你處理。" } }
       }
     },
     "tg.welcome %@" : {
