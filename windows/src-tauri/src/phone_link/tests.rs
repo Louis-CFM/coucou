@@ -39,6 +39,9 @@ impl Host for Recorder {
     }
     /// Stands in for the memory: records the query and answers by it. "boom" fails, "gone" is not available, "many" is
     /// far more than a phone may get, "weird" has items that must be dropped or cleaned, anything else is two items.
+    fn agents(&self) -> Vec<&'static str> {
+        vec!["antigravity", "codex", "codex", "gemini", "antigravity"]
+    }
     fn memory_search(&self, query: &str) -> Result<Vec<MemoryItem>, &'static str> {
         self.5.lock().unwrap().push(query.to_string());
         let item = |n: usize| MemoryItem { title: format!("Session {n}"), snippet: format!("what was said in {n}"), date: "2026-12-01".into(), source: "code".into() };
@@ -2050,6 +2053,21 @@ mod launch {
             c.send(ask("a2", &list[1]["id"], "line one\nline two")).await;
             assert_eq!(c.expect("launchResult").await["ok"], true);
             assert_eq!(launched(&rig)[1], (SITE.to_string(), "line one line two".to_string()));
+        });
+    }
+
+    #[test]
+    fn the_projects_message_lists_the_agents_this_computer_can_start() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (_c, _) = ready(&rig).await;
+            let mut c = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+            c.send(json!({ "type": "hello", "v": 1, "token": TOKEN, "device": "p", "caps": ["launch"] })).await;
+            c.expect("welcome").await;
+            let line = c.expect("projects").await;
+            // The recorder host offers codex and a duplicate, an unknown id and no claude: claude comes first anyway.
+            assert_eq!(line["agents"], json!(["claude", "codex", "antigravity"]));
+            assert_eq!(line["projects"].as_array().unwrap().len(), 2, "the projects are still there");
         });
     }
 

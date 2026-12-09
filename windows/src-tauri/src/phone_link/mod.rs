@@ -81,6 +81,17 @@ impl Host for TauriHost {
         crate::launch::launch_from_phone(folder, prompt, agent)
     }
 
+    fn agents(&self) -> Vec<&'static str> {
+        // The same four programs launch.rs accepts; only the ones installed here (found as the terminal will find them).
+        crate::launch::PhoneAgent::IDS
+            .into_iter()
+            .filter(|id| {
+                let agent = crate::launch::PhoneAgent::parse(id);
+                agent.is_some_and(|a| a == crate::launch::PhoneAgent::Claude || crate::platform::find_on_path(a.program()).is_some())
+            })
+            .collect()
+    }
+
     fn memory_search(&self, query: &str) -> Result<Vec<hub::MemoryItem>, &'static str> {
         // The Memory of this computer (brain.rs), read only. Neither the question nor what was found is logged.
         log::line("phone link: a phone searched the memory");

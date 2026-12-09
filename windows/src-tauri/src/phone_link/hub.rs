@@ -90,6 +90,12 @@ pub trait Host: Send + Sync {
         false
     }
 
+    /// The agents this computer can start from a phone, as ids of [`LAUNCH_AGENTS`]: the ones whose program is installed.
+    /// The hub keeps only known ids, each once, and puts `claude` first whatever this says.
+    fn agents(&self) -> Vec<&'static str> {
+        vec!["claude"]
+    }
+
     /// A phone searched the Memory of this computer (`query` is clean and 1 to 200 characters). Runs the search, which
     /// may take seconds: the hub calls it off the connection's task. The items may be longer than the phone gets: the
     /// hub cuts them. The error is a short reason: `bad_query`, `unavailable` (Memory is off, not installed or not
@@ -753,7 +759,7 @@ impl Hub {
         }
         if launch {
             // Always, even empty: the phone then knows there is no project to pick yet.
-            let _ = tx.try_send(Out::Line(projects_line(&inner.projects)));
+            let _ = tx.try_send(Out::Line(projects_line(&inner.projects, &agents_list(&*self.host))));
         }
         let evicted = Arc::new(AtomicBool::new(false));
         inner.subs.push(Sub { id, tx, evicted: evicted.clone(), details, answers, prefs, diffs, usage, recap, relay, services, diff_asks: Vec::new(), launch, memory });
@@ -850,9 +856,15 @@ struct Project {
     path: String,
 }
 
-fn projects_line(projects: &[Project]) -> Arc<str> {
+/// `claude` always, then the host's agents that are known ids, in the phone's order, each once.
+fn agents_list(host: &dyn Host) -> Vec<&'static str> {
+    let offered = host.agents();
+    LAUNCH_AGENTS.iter().copied().filter(|a| *a == "claude" || offered.contains(a)).collect()
+}
+
+fn projects_line(projects: &[Project], agents: &[&str]) -> Arc<str> {
     let list: Vec<serde_json::Value> = projects.iter().map(|p| json!({ "id": p.id, "name": p.name })).collect();
-    json!({ "type": "projects", "projects": list }).to_string().into()
+    json!({ "type": "projects", "projects": list, "agents": agents }).to_string().into()
 }
 
 fn launch_result(id: &str, refused: Option<&str>) -> Arc<str> {
@@ -905,7 +917,7 @@ impl Hub {
             return;
         }
         inner.projects = projects;
-        let line = projects_line(&inner.projects);
+        let line = projects_line(&inner.projects, &agents_list(&*self.host));
         inner.subs.retain(|s| {
             if !s.launch {
                 return true;

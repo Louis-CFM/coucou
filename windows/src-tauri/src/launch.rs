@@ -87,7 +87,6 @@ pub enum PhoneAgent {
 }
 
 impl PhoneAgent {
-    #[cfg(test)]
     pub const IDS: [&'static str; 4] = ["claude", "codex", "cursor", "antigravity"];
 
     /// The wire id: exactly one of [`PhoneAgent::IDS`]; anything else is not an agent.
