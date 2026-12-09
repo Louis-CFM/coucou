@@ -37,11 +37,12 @@ impl Host for Recorder {
         self.4.lock().unwrap().push(agent.to_string());
         !folder.ends_with("broken")
     }
-    /// Stands in for the memory: records the query and answers by it. "boom" fails, "gone" is not available, "many" is
-    /// far more than a phone may get, "weird" has items that must be dropped or cleaned, anything else is two items.
+    /// Offers what the hub must tidy: a duplicate, an unknown id, no claude.
     fn agents(&self) -> Vec<&'static str> {
         vec!["antigravity", "codex", "codex", "gemini", "antigravity"]
     }
+    /// Stands in for the memory: records the query and answers by it. "boom" fails, "gone" is not available, "many" is
+    /// far more than a phone may get, "weird" has items that must be dropped or cleaned, anything else is two items.
     fn memory_search(&self, query: &str) -> Result<Vec<MemoryItem>, &'static str> {
         self.5.lock().unwrap().push(query.to_string());
         let item = |n: usize| MemoryItem { title: format!("Session {n}"), snippet: format!("what was said in {n}"), date: "2026-12-01".into(), source: "code".into() };
@@ -2029,7 +2030,8 @@ mod launch {
                 let id = p["id"].as_str().unwrap();
                 assert!(id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit()), "{id}");
             }
-            let text = line.to_string();
+            // Only the projects are checked: `agents` holds ids like "codex" that are not paths.
+            let text = line["projects"].to_string();
             for secret in ["someone", "/home", "Users", "code", "Sites", "C:"] {
                 assert!(!text.contains(secret), "{secret} left the computer: {text}");
             }
