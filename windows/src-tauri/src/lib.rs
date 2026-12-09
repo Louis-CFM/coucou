@@ -56,7 +56,9 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_autostart::{ManagerExt, MacosLauncher};
+#[cfg(not(windows))]
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_autostart::MacosLauncher;
 
 use chat::{Chat, ChatContext, ChatReply, ModelInfo};
 use files::DroppedFile;
@@ -135,11 +137,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         log::line(format!("could not save settings: {err}"));
     }
     if autostart_changed {
-        let manager = app.autolaunch();
-        let result = if settings.autostart { manager.enable() } else { manager.disable() };
-        if let Err(err) = result {
-            eprintln!("[coucou] autostart: {err}");
-        }
+        set_autostart(&app, settings.autostart);
     }
     if screen_changed {
         let collapsed = shared.gate.collapsed.load(Ordering::Relaxed);
@@ -924,6 +922,26 @@ pub fn show_hub(app: &AppHandle, page: Option<&str>) {
 /// The argument the login item starts Coucou with.
 const AUTOSTART_ARG: &str = "--autostart";
 
+/// Registers or removes the login item. On Windows the command is quoted and
+/// matches the installer; the plugin's own writer leaves the path unquoted.
+fn set_autostart(app: &AppHandle, enabled: bool) {
+    #[cfg(windows)]
+    {
+        let name = app.package_info().name.clone();
+        if let Err(err) = platform::set_login_item(&name, enabled) {
+            eprintln!("[coucou] autostart: {err}");
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let manager = app.autolaunch();
+        let result = if enabled { manager.enable() } else { manager.disable() };
+        if let Err(err) = result {
+            eprintln!("[coucou] autostart: {err}");
+        }
+    }
+}
+
 /// Coucou started with the computer, not opened by the user: the window stays hidden.
 pub fn launched_at_login() -> bool {
     std::env::args().any(|a| a == AUTOSTART_ARG)
@@ -936,8 +954,16 @@ fn open_settings_window(app: AppHandle, page: Option<String>) {
 
 pub fn run() {
     platform::prepare_environment();
-    let loaded = settings::load();
+    let mut loaded = settings::load();
     i18n::set_picked(&loaded.language);
+    // The installer's finish page writes this once. Apply it before the login
+    // item is refreshed, so Settings and the Run key agree.
+    if let Some(on) = settings::take_installer_autostart() {
+        loaded.autostart = on;
+        if let Err(err) = settings::save(&loaded) {
+            eprintln!("[coucou] autostart: could not save settings: {err}");
+        }
+    }
     let gate = Arc::new(PollGate::new());
 
     let mut builder = tauri::Builder::default()
@@ -1212,7 +1238,7 @@ pub fn run() {
             if loaded.autostart {
                 // Login items written before 0.5 start Coucou without --autostart:
                 // writing it again adds it, so the window stays hidden at login.
-                let _ = handle.autolaunch().enable();
+                set_autostart(&handle, true);
             }
             let open_window = flow::get(&handle).map(|f| f.store.lock().unwrap().prefs.open_at_launch).unwrap_or(true);
             if open_window && !launched_at_login() {

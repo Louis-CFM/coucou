@@ -216,6 +216,26 @@ pub fn load() -> Settings {
     load_from(&settings_path())
 }
 
+const INSTALLER_AUTOSTART_FILE: &str = "autostart.requested";
+
+/// `1` / `true` and `0` / `false` are the installer's marker. Anything else is ignored.
+pub fn parse_installer_autostart(text: &str) -> Option<bool> {
+    match text.trim() {
+        "1" | "true" => Some(true),
+        "0" | "false" => Some(false),
+        _ => None,
+    }
+}
+
+/// The installer leaves this beside settings.json. Read once, then delete it,
+/// so a later change in Settings is what sticks.
+pub fn take_installer_autostart() -> Option<bool> {
+    let path = config_dir().join(INSTALLER_AUTOSTART_FILE);
+    let text = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    parse_installer_autostart(&text)
+}
+
 pub fn save(settings: &Settings) -> std::io::Result<()> {
     let dir = config_dir();
     crate::platform::ensure_private_dir(&dir)?;
@@ -1096,5 +1116,15 @@ mod tests {
         let loaded = load_from(&file);
         assert!(loaded.sound_volume >= 0.0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_installer_marker_is_only_one_or_zero() {
+        assert_eq!(parse_installer_autostart("1"), Some(true));
+        assert_eq!(parse_installer_autostart("true\n"), Some(true));
+        assert_eq!(parse_installer_autostart("0"), Some(false));
+        assert_eq!(parse_installer_autostart("false"), Some(false));
+        assert_eq!(parse_installer_autostart(""), None);
+        assert_eq!(parse_installer_autostart("yes"), None);
     }
 }
