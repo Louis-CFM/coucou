@@ -1283,7 +1283,15 @@ function tooOld(t: string, now: Date): boolean {
   return Number.isFinite(at) && now.getTime() - at > PROPOSAL_DAYS * 86_400_000;
 }
 
-export interface PruneResult { id: string; name: string; dropped: number; reasons: Record<string, number>; github: boolean }
+export interface PruneResult {
+  id: string; name: string;
+  /** What waited before, what was dropped (by reason), what still waits */
+  waiting: number; dropped: number; reasons: Record<string, number>; kept: number;
+  /** GitHub was asked which PRs and issues are still open */
+  github: boolean;
+  /** Runs that came from the Cloud and were dropped here: the Cloud is told too (`brain mochi due`, `prune`) */
+  cloudRuns: string[];
+}
 
 /**
  * Drops what waits for a click but no longer can matter: a review or a reply for a PR or an issue
@@ -1291,16 +1299,17 @@ export interface PruneResult { id: string; name: string; dropped: number; reason
  * issue as a newer one, and anything older than PROPOSAL_DAYS. Nothing is posted: a dropped
  * proposal is discarded (its local branch deleted), as if you had clicked Discard.
  * Asks GitHub at most once an hour per Mochi, unless forced; without GitHub only age and
- * duplicates count.
+ * duplicates count. A Mochi in the Cloud too: its runs are dropped here, and their ids returned
+ * so the caller tells the Cloud (that call is async, this one isn't).
  */
 export function pruneProposals(config: BrainConfig, id: string, opts: { sh?: Sh; now?: Date; force?: boolean } = {}): PruneResult | null {
   const m = loadMochi(config, id);
-  if (!m || m.kind !== "repo" || !m.repo || m.cloud) return null;
+  if (!m || m.kind !== "repo" || !m.repo) return null;
   const now = opts.now ?? new Date();
   const sh = opts.sh ?? realSh;
   const states = readProposalStates(config, id);
   const waiting = readRuns(config, id).filter(r => r.proposal && isWaiting(states[r.t]));
-  const res: PruneResult = { id, name: m.name, dropped: 0, reasons: {}, github: false };
+  const res: PruneResult = { id, name: m.name, waiting: waiting.length, dropped: 0, reasons: {}, kept: waiting.length, github: false, cloudRuns: [] };
   if (!waiting.length) return res;
   const stamp = path.join(stateDir(config, id), "pruned");
   let last = 0;
@@ -1332,9 +1341,12 @@ export function pruneProposals(config: BrainConfig, id: string, opts: { sh?: Sh;
     else if (n !== null && seen.has(n)) why = "duplicate";
     if (n !== null) seen.add(n);
     if (!why) continue;
-    try { discardProposal(m.repo, p, sh); } catch { /* the branch may be gone already */ }
+    // a Cloud run's branch lives in the Cloud; a local one's here
+    if (r.cloud) res.cloudRuns.push(r.cloud);
+    else try { discardProposal(m.repo, p, sh); } catch { /* the branch may be gone already */ }
     setProposalState(config, id, r.t, { state: "discarded", auto: true, error: why });
     res.dropped++;
+    res.kept--;
     res.reasons[why] = (res.reasons[why] ?? 0) + 1;
   }
   return res;

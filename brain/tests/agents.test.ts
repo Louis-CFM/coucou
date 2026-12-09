@@ -5,7 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { BrainConfig } from "../src/config.js";
 import {
-  addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
+  addPreset, appendRun, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
   presetList, pruneProposals, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, usageSummary, type RepoRunner,
 } from "../src/mochis.js";
 import {
@@ -443,5 +443,24 @@ describe("proposals nobody will click", () => {
     expect(later.calls.filter(c => c.cmd === "gh")).toHaveLength(0);
     // forced (`brain mochi prune`): asks now, and PR #9 is closed
     expect(pruneProposals(config, m.id, { sh: later.sh, now: new Date("2026-12-09T08:30:00Z"), force: true })!.reasons).toEqual({ closed: 1 });
+  });
+
+  it("cleans a Mochi that runs in the Cloud too, and says which Cloud runs to drop", () => {
+    const m = addPreset(config, "pr-reviewer", { repo });
+    appendRun(config, m.id, { t: "2026-11-01T10:00:00.000Z", trigger: "github", status: "ok", ms: 1, cloud: "run_old", proposal: review(3) });
+    appendRun(config, m.id, { t: "2026-12-08T10:00:00.000Z", trigger: "github", status: "ok", ms: 1, cloud: "run_new", proposal: review(4) });
+    const { sh, calls } = fakeSh({ "gh pr list": JSON.stringify([{ number: 3 }, { number: 4 }]), "gh issue list": "[]" });
+    const res = pruneProposals(config, m.id, { sh, now: new Date("2026-12-09T08:00:00Z"), force: true })!;
+    expect(res).toMatchObject({ waiting: 2, dropped: 1, kept: 1, cloudRuns: ["run_old"], reasons: { old: 1 } });
+    // no local branch to delete for a Cloud run
+    expect(calls.some(c => c.cmd === "git" && c.args[0] === "branch")).toBe(false);
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting.map(w => w.t)).toEqual(["2026-12-08T10:00:00.000Z"]);
+  });
+
+  it("a Mochi with nothing waiting doesn't ask GitHub", () => {
+    const m = addPreset(config, "deps-security", { repo });
+    const { sh, calls } = fakeSh({});
+    expect(pruneProposals(config, m.id, { sh, force: true })).toMatchObject({ waiting: 0, dropped: 0, kept: 0 });
+    expect(calls).toHaveLength(0);
   });
 });
