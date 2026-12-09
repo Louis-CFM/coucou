@@ -5,6 +5,7 @@
 
 import "./settings.css";
 import { Bridge, onEvent, type HookPreview, type HookStatus, type ShortcutsReport, type SubscriptionStatus } from "../core/bridge";
+import { DeezerBridge } from "../core/deezer-bridge";
 import { CUSTOM_SERVER_KEY, providerDef, urlExposure } from "../core/providers";
 import {
   ISLAND_SHORTCUTS, SHORTCUTS, SHORTCUT_TEXT, activeKeys, displayKeys, duplicates, effective,
@@ -906,6 +907,8 @@ const INTEGRATIONS: IntegrationDef[] = [
   { id: "integration_spotify", name: "Spotify", color: "#1DB954", fields: [] },
   // Nothing to enter: Yandex Music is read from the OS (src-tauri/src/yandex_music.rs).
   { id: "integration_yandex_music", name: N_("Yandex Music"), color: "#FFEE00", fields: [] },
+  // Nothing to enter either: Deezer is read from the OS, on Windows (src-tauri/src/deezer.rs).
+  { id: "integration_deezer", name: "Deezer", color: "#A238FF", fields: [] },
 ];
 
 const MAX_ACTIVE = MAX_DECLARED;
@@ -989,6 +992,13 @@ function integrationsSection(present: Record<string, boolean>): HTMLElement {
       const hint = h("div", { class: "hint", style: "padding-top:5px" });
       rows.append(hint);
       void Bridge.yandexMusicInstalled().then((ok) => {
+        hint.textContent = ok === false ? t("Not installed") : "";
+      });
+    }
+    if (def.id === "integration_deezer") {
+      const hint = h("div", { class: "hint", style: "padding-top:5px" });
+      rows.append(hint);
+      void DeezerBridge.installed().then((ok) => {
         hint.textContent = ok === false ? t("Not installed") : "";
       });
     }

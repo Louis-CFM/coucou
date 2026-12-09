@@ -17,6 +17,8 @@ import { Sound } from "../core/sound";
 import { State, type AgentTask } from "../core/state";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { YANDEX_MUSIC_ID, yandexIslandDances } from "../core/yandex-music";
+import { DEEZER_ID } from "../core/deezer";
+import { DeezerBridge } from "../core/deezer-bridge";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting } from "../mochi/greeting";
 import { createMiniBot, pruneMiniBots, syncMiniBotStates, tickMiniBots } from "../mochi/minibots";
@@ -272,6 +274,7 @@ export class Island {
         else if (task.id === "integration_gitea") void Bridge.openGitea();
         else if (task.id === SPOTIFY_ID) void Bridge.spotifyOpen();
         else if (task.id === YANDEX_MUSIC_ID) void Bridge.yandexMusicOpen();
+        else if (task.id === DEEZER_ID) void DeezerBridge.open();
         else if (urls[task.id]) void Bridge.openUrl(urls[task.id]);
       },
       openUrl: (url) => {

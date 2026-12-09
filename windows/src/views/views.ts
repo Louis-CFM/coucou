@@ -26,6 +26,8 @@ import { buildWhatsNew } from "./whatsnew";
 import { buildLaunch } from "./launch";
 import { buildSpotifyCard, buildSpotifyPill, type SpotifyPillHost } from "./spotify";
 import { SPOTIFY_ID } from "../core/spotify";
+import { buildDeezerCard, buildDeezerPill, type DeezerPillHost } from "./deezer";
+import { DEEZER_ID } from "../core/deezer";
 import { buildWhatsAppCard } from "./whatsapp";
 import { WHATSAPP_ID } from "../core/whatsapp";
 import { MAIL_ID } from "../core/mail";
@@ -225,6 +227,9 @@ function buildOverview(actions: ViewActions): ViewHost {
   // runs on, and a slider being dragged must not be rebuilt under the pointer.
   const spotifyCard = buildSpotifyCard();
   let spotifyPill: SpotifyPillHost | null = null;
+  // Deezer's the same way.
+  const deezerCard = buildDeezerCard();
+  let deezerPill: DeezerPillHost | null = null;
   // WhatsApp's card too: its reply field keeps the draft and the keyboard while messages arrive.
   // Mail's card too (classic Outlook): the search field keeps its text and the keyboard.
   const mailCard = buildMailCard({ keyboard: (on) => actions.keyboard(on) });
@@ -244,7 +249,7 @@ function buildOverview(actions: ViewActions): ViewHost {
   let pillIds = "";
   let detailOpen = false;
   let lastFocus: string | null = null;
-  let mode: "ticker" | "card" | "plan" | "diff" | "spotify" | "whatsapp" | "mail" | "yandex" | null = null;
+  let mode: "ticker" | "card" | "plan" | "diff" | "spotify" | "deezer" | "whatsapp" | "mail" | "yandex" | null = null;
   let cardKey = "";
   /** The list row highlighted at the last sync, to scroll only when it moves. */
   let shownSelection: number | null = null;
@@ -401,6 +406,14 @@ function buildOverview(actions: ViewActions): ViewHost {
           cardKey = "";
         }
         spotifyCard.sync();
+      } else if (task && task.id === DEEZER_ID) {
+        if (mode !== "deezer") {
+          clear(leftBody);
+          leftBody.append(deezerCard.el);
+          mode = "deezer";
+          cardKey = "";
+        }
+        deezerCard.sync();
       } else if (task && task.id === MAIL_ID) {
         if (mode !== "mail") {
           clear(leftBody);
@@ -457,6 +470,7 @@ function buildOverview(actions: ViewActions): ViewHost {
         clear(pills);
         spotifyPill = null;
         yandexMusicPill = null;
+        deezerPill = null;
         for (const t of others) {
           if (t.id === SPOTIFY_ID) {
             spotifyPill = buildSpotifyPill(t, () => actions.setFocus(t.id));
@@ -464,6 +478,9 @@ function buildOverview(actions: ViewActions): ViewHost {
           } else if (t.id === YANDEX_MUSIC_ID) {
             yandexMusicPill = buildYandexMusicPill(t, () => actions.setFocus(t.id));
             pills.append(yandexMusicPill.el);
+          } else if (t.id === DEEZER_ID) {
+            deezerPill = buildDeezerPill(t, () => actions.setFocus(t.id));
+            pills.append(deezerPill.el);
           } else {
             pills.append(buildPill(t, actions));
           }
@@ -472,6 +489,7 @@ function buildOverview(actions: ViewActions): ViewHost {
       }
       spotifyPill?.sync();
       yandexMusicPill?.sync();
+      deezerPill?.sync();
     },
   };
 }
