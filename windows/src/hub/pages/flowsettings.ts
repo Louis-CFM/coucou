@@ -5,7 +5,7 @@
 import { h, clear } from "../../views/dom";
 import { t } from "../../i18n/i18n";
 import { onEvent } from "../../core/bridge";
-import { FlowBridge, flowKeyId, type Edge, type FlowKey, type ModelsStatus } from "../../core/flow";
+import { FlowBridge, flowKeyId, type Edge, type FlowKey, type ModelsStatus, type SpeechModel } from "../../core/flow";
 import { comboFromKeys } from "../keys";
 import type { HubContext } from "../shell";
 import { pageSave } from "../save";
@@ -138,10 +138,57 @@ export async function flowSettingsPage(page: HTMLElement, ctx: HubContext) {
 
   // ── Recognition ──
   page.append(label(t("Recognition")));
-  page.append(anchor("flow.recognition", card(
-    row(t("Parakeet, on your computer"), t("The most accurate, offline, 25 languages. Downloaded once (about {0} MB).", { 0: number(status.models.downloadMb) }), modelsControl(ctx)),
-    h("div", { class: "hub-note", text: t("Your voice never leaves this computer: Parakeet turns it into text here, and the recording is dropped as soon as it is pasted.") }),
-  )));
+  const speechModel: SpeechModel = prefs.speechModel ?? "parakeet";
+  const modelOptions: [SpeechModel, string][] = [
+    ["parakeet", t("Parakeet TDT v3 (25 languages, fast)")],
+    ["whisper-turbo", t("Whisper Large v3 Turbo (99 languages, fast)")],
+    ["whisper-large-v3", t("Whisper Large v3 (99 languages, most accurate)")],
+  ];
+  const languageOptions: [string, string][] = [
+    ["", t("Auto-detect")],
+    ["ar", "العربية (ar)"],
+    ["de", "Deutsch (de)"],
+    ["en", "English (en)"],
+    ["es", "Español (es)"],
+    ["fr", "Français (fr)"],
+    ["it", "Italiano (it)"],
+    ["ja", "日本語 (ja)"],
+    ["ko", "한국어 (ko)"],
+    ["nl", "Nederlands (nl)"],
+    ["pl", "Polski (pl)"],
+    ["pt", "Português (pt)"],
+    ["ru", "Русский (ru)"],
+    ["tr", "Türkçe (tr)"],
+    ["zh", "中文 (zh)"],
+  ];
+  const isWhisper = speechModel !== "parakeet";
+  const modelTitle = isWhisper
+    ? (speechModel === "whisper-large-v3" ? t("Whisper Large v3, on your computer") : t("Whisper Large v3 Turbo, on your computer"))
+    : t("Parakeet, on your computer");
+  const modelDetail = (mb: number) => isWhisper
+    ? t("99 languages, offline. Downloaded once (about {0} MB).", { 0: number(mb) })
+    : t("The most accurate, offline, 25 languages. Downloaded once (about {0} MB).", { 0: number(mb) });
+  const downloadRow = row(modelTitle, modelDetail(status.models.downloadMb), modelsControl(ctx));
+  const detailEl = downloadRow.querySelector(".detail") as HTMLElement | null;
+  void onEvent<ModelsStatus>("speech-models", (models) => {
+    if (!downloadRow.isConnected || !detailEl) return;
+    detailEl.textContent = modelDetail(models.downloadMb);
+  });
+  const recognitionCard = card(
+    row(t("Speech model"), t("Choose between Parakeet (fastest for 25 European languages) and Whisper (99 languages)."),
+      select(modelOptions, speechModel, (model) => void ctx.setPrefs((p) => (p.speechModel = model)).then(() => ctx.navigate("flowsettings")))),
+    ...(isWhisper
+      ? [
+          divider(),
+          row(t("Language"), t("Lock a language for faster, more accurate Whisper dictation, or leave on Auto-detect."),
+            select(languageOptions, prefs.speechLanguage ?? "", (lang) => void ctx.setPrefs((p) => (p.speechLanguage = lang)))),
+        ]
+      : []),
+    divider(),
+    downloadRow,
+    h("div", { class: "hub-note", text: t("Your voice never leaves this computer: the speech model turns it into text here, and the recording is dropped as soon as it is pasted.") }),
+  );
+  page.append(anchor("flow.recognition", recognitionCard));
 
   // ── Notetaker ──
   page.append(label(t("Notetaker")));

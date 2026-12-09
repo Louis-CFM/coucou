@@ -123,6 +123,7 @@ pub fn setup(app: &AppHandle) {
     app.manage(flow.clone());
     pill::setup(app);
     let prefs = flow.store.lock().unwrap().prefs.clone();
+    speech::configure(prefs.speech_model, &prefs.speech_language);
     pill::update(app, |s| {
         s.edge = pill::edge_name(prefs.edge).into();
         s.hide_idle = prefs.hide_pill;
@@ -522,6 +523,12 @@ pub fn flow_set_prefs(app: AppHandle, flow: State<Arc<Flow>>, prefs: Prefs) {
             crate::voice::restart(&app);
         } else {
             crate::voice::sync(&app);
+        }
+    }
+    if before.speech_model != prefs.speech_model || before.speech_language != prefs.speech_language {
+        speech::apply_config(&app, prefs.speech_model, &prefs.speech_language);
+        if prefs.enabled && speech::is_ready() {
+            speech::preload();
         }
     }
     let _ = app.emit("flow-prefs", &prefs);
