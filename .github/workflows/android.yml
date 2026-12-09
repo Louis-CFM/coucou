@@ -19,7 +19,7 @@ jobs:
       - name: English strings are up to date
         run: node scripts/gen-strings.mjs --check
       - name: Tests, debug build, lint
-        run: ./gradlew test assembleDebug lint --console=plain
+        run: bash scripts/gradle-ci.sh test assembleDebug lint --console=plain
       - name: No ads, billing or analytics (condition of the author's permission)
         run: "! grep -rEi 'admob|play-services-ads|billingclient|firebase-analytics|crashlytics|com.google.android.gms' app/build.gradle.kts"
       - uses: actions/upload-artifact@v7

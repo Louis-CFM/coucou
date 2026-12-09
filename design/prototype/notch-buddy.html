@@ -665,7 +665,7 @@ class Bot{
       case 'line': x.rotate(-sd*.2); rr(x,-w*.78,-w*.21,w*1.56,w*.42,w*.21); x.fill(); break;
       case 'flat': rr(x,-w*.72,-w*.2,w*1.44,w*.4,w*.2); x.fill(); break;
       case 'happy': x.lineWidth=w*.5; x.lineCap='round'; x.beginPath(); x.arc(0,h*.18,w*.82,Math.PI*1.12,Math.PI*1.88); x.stroke(); break;
-      case 'closed': x.lineWidth=w*.36; x.lineCap='round'; x.beginPath(); x.arc(0,-h*.08,w*.78,Math.PI*.15,Math.PI*.85); x.stroke(); break;
+      case 'closed': x.lineWidth=w*.32; x.lineCap='round'; x.beginPath(); x.arc(0,h*.05,w*.5,Math.PI/9,Math.PI*8/9); x.stroke(); break;
       case 'spiral': { x.lineWidth=w*.22; x.lineCap='round'; x.beginPath(); for(let a=0;a<4.4*Math.PI;a+=.2){ const r=w*.06+a*w*.058, aa=a+t*9*sd; const px=Math.cos(aa)*r, py=Math.sin(aa)*r; a?x.lineTo(px,py):x.moveTo(px,py) } x.stroke(); break }
       case 'heart': x.fillStyle='#FF4D6D'; heart(x,w*1.2); x.fill(); x.fillStyle=P.ink; break;
       case 'star': x.fillStyle='#F7B32B'; x.rotate(t*1.5*sd); star(x,w*1.05,w*.46); x.fill(); x.fillStyle=P.ink; break;

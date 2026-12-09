@@ -31,7 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Ignore SIGPIPE — prevents crash when nb-hook closes socket before we write response
         signal(SIGPIPE, SIG_IGN)
         #if !APPSTORE
-        // Before anything writes its settings: did Coucou just update itself? (What's new, once.)
+        // Before anything writes its settings: a first launch (the onboarding)? Then: did Coucou
+        // just update itself? (What's new, once.)
+        OnboardingCenter.shared.noteLaunch()
         WhatsNewCenter.shared.noteLaunch()
         #endif
         // Warm up Keychain cache on main thread BEFORE any poller or view touches it
@@ -46,8 +48,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupIsland()
         MachineVitals.shared.start()
         #if !APPSTORE
+        // Memory → Copies: the last texts you copy, in memory only until you keep one.
+        ClipKeeper.shared.start()
+        // Mochis → Telegram: listens to the paired chat, once a bot is set up.
+        TelegramLink.shared.start()
+        #if PHONE_LINK
+        // Mochis → Its tools: the summary of your services the Mochis were given
+        MochiServiceFeed.shared.start()
+        #endif
+        // A first launch: the onboarding, after Mochi's greeting in the notch (it opens Coucou at the end).
+        OnboardingCenter.shared.showAfterGreeting()
         // Opened by hand (Finder, Dock, Spotlight): the Coucou window shows. Not at login.
-        if FlowHubController.openAtLaunch && !FlowHubController.launchedAtLogin() {
+        if FlowHubController.openAtLaunch && !FlowHubController.launchedAtLogin() && !OnboardingCenter.shared.showAtLaunch {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(600))
                 FlowHubController.shared.show()
@@ -67,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if !APPSTORE
         // Coucou for Android (off unless the user turned it on in Settings)
         AndroidLinkService.shared.startIfEnabled()
+        // Botan, the little screen with a button (off unless the user turned it on in Settings)
+        BotanLinkService.shared.startIfEnabled()
         #endif
     }
 
@@ -81,6 +95,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     #if !APPSTORE
+    /// coucou://plans and the other links of CoucouLink, from the website: the Coucou window on that page.
+    /// The Android pairing link (coucou://pair) is the phone's, not the Mac's: it opens nothing here.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme?.lowercased() == CoucouLink.scheme {
+            if let page = CoucouLink.page(for: url) {
+                FlowHubController.shared.show(page)
+            } else if url.host?.lowercased() != "pair" {
+                FlowHubController.shared.show()
+            }
+        }
+    }
+
     /// Right-click on the Dock icon.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
@@ -369,10 +395,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if !APPSTORE
         _ = MusicController.shared
         _ = SpotifyController.shared
+        _ = YandexMusicController.shared
         MailController.shared.start()
         WhatsAppController.shared.start()
         MacUpdater.shared.start()
         ClaudeDesktopChatWatcher.shared.start()
+        MochiCenter.shared.start()
         #endif
         CryptoController.shared.start()
         CoucoudoroController.shared.start()

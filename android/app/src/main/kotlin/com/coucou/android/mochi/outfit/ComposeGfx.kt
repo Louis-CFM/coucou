@@ -3,6 +3,7 @@ package com.coucou.android.mochi.outfit
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
@@ -10,6 +11,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.StrokeCap
@@ -55,6 +57,20 @@ class ComposeGfx(private val c: Canvas, private val bounds: Rect) : Gfx {
         c.drawPath(toPath(path, false), paint)
         paint.shader = null
         paint.style = PaintingStyle.Fill
+    }
+
+    override fun strokeDashed(path: Path2D, style: Style, width: Double, cap: Cap, join: Join, dash: DoubleArray) {
+        // An odd number of lengths repeats, like the browser.
+        val d = if (dash.size % 2 == 1) dash + dash else dash
+        paint.pathEffect = PathEffect.dashPathEffect(FloatArray(d.size) { max(0.001, d[it]).toFloat() }, 0f)
+        stroke(path, style, width, cap, join)
+        paint.pathEffect = null
+    }
+
+    override fun fillAdditive(path: Path2D, style: Style) {
+        paint.blendMode = BlendMode.Plus
+        fill(path, style)
+        paint.blendMode = BlendMode.SrcOver
     }
 
     override fun layer(alpha: Double, block: () -> Unit) {

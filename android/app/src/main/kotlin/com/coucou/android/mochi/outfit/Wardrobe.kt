@@ -12,6 +12,7 @@ object Wardrobe {
     val SELECTIONS: List<String> = listOf(
         "auto", "none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses",
         "bow", "scarf", "witchHat", "pumpkin", "santaHat", "bunnyEars",
+        "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
     )
     const val AUTO = "auto"
     const val DEFAULT = AUTO
@@ -29,6 +30,8 @@ object Wardrobe {
         "auto" to "Auto (seasons)", "none" to "None", "partyHat" to "Party hat", "beanie" to "Beanie", "crown" to "Crown",
         "sunglasses" to "Sunglasses", "roundGlasses" to "Round glasses", "bow" to "Bow", "scarf" to "Scarf",
         "witchHat" to "Witch hat", "pumpkin" to "Pumpkin", "santaHat" to "Santa hat", "bunnyEars" to "Bunny ears",
+        "headlamp" to "Headlamp", "hardHat" to "Hard hat", "monocle" to "Monocle", "knightHelm" to "Knight helm",
+        "deerstalker" to "Deerstalker", "captainHat" to "Captain hat", "headset" to "Headset", "aviator" to "Aviator cap", "gardenHat" to "Straw hat",
     )
 
     /** A stored value, or one received from the computer, to a selection; anything unknown means "auto" (like the Mac). */
