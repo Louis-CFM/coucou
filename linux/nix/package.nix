@@ -66,9 +66,10 @@ let
     inherit (sherpaOnnxArchive) hash;
   };
 
-  # The Tauri app without local build output, plus the sounds its Vite build copies
-  # from the Mac app. The rest of the repo (the Mac app, Android, docs…) does not
-  # trigger rebuilds.
+  # The Tauri app without local build output, plus what its Vite build takes from the
+  # Mac app (see SOUNDS_DIR and fs.allow in windows/vite.config.ts): the sounds, and
+  # the pictures and logos of Mochi's room. The rest of the repo (the Mac app,
+  # Android, docs…) does not trigger rebuilds.
   src = lib.fileset.toSource {
     root = ../..;
     fileset = lib.fileset.unions [
@@ -84,6 +85,7 @@ let
         )
       ))
       ../../NotchBuddy/Resources/sounds
+      ../../NotchBuddy/Assets.xcassets/Room
     ];
   };
 in
