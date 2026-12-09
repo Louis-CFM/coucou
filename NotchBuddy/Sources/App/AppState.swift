@@ -93,6 +93,21 @@ final class AppState: ObservableObject {
             if changed { tasks = repainted }
         }
     }
+    /// An outfit of the user's own for each pill's Mochi (pill id → outfit) — persisted.
+    /// Empty means bare, as before.
+    @Published var pillOutfits: [String: Outfit] = [:] {
+        didSet { PillOutfits.stored = pillOutfits }
+    }
+    /// Dresses a pill's Mochi; .none takes the outfit off.
+    func setPillOutfit(_ id: String, _ outfit: Outfit) {
+        var next = pillOutfits
+        if outfit == .none || outfit == .auto { next.removeValue(forKey: id) } else { next[id] = outfit }
+        pillOutfits = next
+    }
+    /// What a pill's Mochi wears (a session's own pill wears its client's).
+    func pillOutfit(for id: String) -> Outfit {
+        pillOutfits[PillCatalog.basePillId(id)] ?? .none
+    }
     /// Picks a colour for a pill's Mochi; nil, or the pill's own catalog colour, goes back to the default.
     func setPillColor(_ id: String, _ hex: String?) {
         guard let def = PillCatalog.definition(for: id) else { return }
@@ -329,6 +344,10 @@ final class AppState: ObservableObject {
     // Hovering the island opens it (folds shortly after the pointer leaves) — persisted, off by default
     @Published var openOnHover: Bool = false {
         didSet { UserDefaults.standard.set(openOnHover, forKey: "openOnHover") }
+    }
+    /// A click on an agent's pill brings its terminal or app forward too — persisted, off by default.
+    @Published var clickOpensWindow: Bool = false {
+        didSet { UserDefaults.standard.set(clickOpensWindow, forKey: "clickOpensWindow") }
     }
     /// A pill other than the one shown finishes or fails: show its card for a moment (#683).
     @Published var alertsFromAllPills: Bool = false {
@@ -576,6 +595,7 @@ final class AppState: ObservableObject {
         if let v = ud.object(forKey: "soundVolume")  as? Double { soundVolume  = v }
         mochiOutfitSelection = Outfit.stored
         pillColors = PillColors.stored
+        pillOutfits = PillOutfits.stored
         if let v = ud.string(forKey: "claudeModel"),
            !v.trimmingCharacters(in: .whitespaces).isEmpty { claudeModel = v }
         if let v = ud.string(forKey: "chatProvider"), let p = ChatProvider(rawValue: v) { chatProvider = p }
@@ -590,6 +610,7 @@ final class AppState: ObservableObject {
         if let v = ud.string(forKey: "lmstudioServerURL"), !v.isEmpty { lmstudioServerURL = v }
         // Migrate old 60s default → 15s
         if let v = ud.object(forKey: "openOnHover") as? Bool { openOnHover = v }
+        if let v = ud.object(forKey: "clickOpensWindow") as? Bool { clickOpensWindow = v }
         if let v = ud.object(forKey: "alertsFromAllPills") as? Bool { alertsFromAllPills = v }
         if let v = ud.object(forKey: "autoCloseInterval") as? Double {
             autoCloseInterval = (v == 60) ? 15 : v
@@ -611,7 +632,7 @@ final class AppState: ObservableObject {
         if let d = ud.data(forKey: "activeIntegrations"),
            let a = try? JSONDecoder().decode([String].self, from: d) { activeIntegrations = Set(a) }
         if let v = ud.string(forKey: "mainPill"), !v.isEmpty,
-           PillCatalog.available.contains(where: { $0.id == v && $0.category == .workspace && !$0.comingSoon }) {
+           PillCatalog.available.contains(where: { $0.id == v && $0.canBeMain }) {
             mainPillId = v
         }
         if let d = ud.data(forKey: "claudePlanUsage"),
@@ -741,7 +762,7 @@ final class AppState: ObservableObject {
         let catalogIds = Set(catalog.map { $0.id })
         activeIntegrations = activeIntegrations.filter { catalogIds.contains($0) }
         // Validate mainPillId: must be a non-comingSoon workspace pill in the catalog
-        if !PillCatalog.available.contains(where: { $0.id == mainPillId && $0.category == .workspace && !$0.comingSoon }) {
+        if !PillCatalog.available.contains(where: { $0.id == mainPillId && $0.canBeMain }) {
             mainPillId = PillCatalog.defaultMainPillId
         }
         // mainPillId must never be in activeIntegrations (migration + invariant)
@@ -770,7 +791,7 @@ final class AppState: ObservableObject {
     /// Switch the always-on workspace pill. Mirrors what the Settings Picker does.
     func setMainPill(_ id: String) {
         guard PillCatalog.available.contains(where: {
-            $0.id == id && $0.category == .workspace && !$0.comingSoon
+            $0.id == id && $0.canBeMain
         }) else { return }
         mainPillId = id
         activeIntegrations.remove(id)

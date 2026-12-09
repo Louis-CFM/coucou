@@ -2,6 +2,151 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.7.0",
+      "items": [
+        {
+          "icon": "heart",
+          "title": {
+            "en": "Mochi's room",
+            "zh-Hans": "Mochi 的房间",
+            "hi": "Mochi का कमरा",
+            "es": "La habitación de Mochi",
+            "ar": "غرفة Mochi",
+            "fr": "La chambre de Mochi",
+            "bn": "Mochi-র ঘর",
+            "pt-BR": "O quarto do Mochi",
+            "ru": "Комната Mochi",
+            "id": "Kamar Mochi",
+            "de": "Mochis Zimmer",
+            "tr": "Mochi'nin odası",
+            "ko": "Mochi의 방",
+            "ja": "Mochiの部屋"
+          },
+          "detail": {
+            "en": "He naps, codes, and runs to the door when an agent asks. Your CI weather is in the window.",
+            "zh-Hans": "它会睡觉、写代码，代理提问时跑到门口。窗外是你的 CI 天气。",
+            "hi": "वह सोता है, कोड करता है, और एजेंट के पूछने पर दरवाज़े तक दौड़ता है। खिड़की में CI का मौसम।",
+            "es": "Duerme, programa y corre a la puerta cuando un agente pregunta. El clima de tu CI, en la ventana.",
+            "ar": "ينام ويبرمج ويركض إلى الباب حين يسأل وكيل. طقس CI في النافذة.",
+            "fr": "Il fait la sieste, code, et court à la porte quand un agent demande. Ta météo CI est à la fenêtre.",
+            "bn": "সে ঘুমায়, কোড করে, এজেন্ট কিছু চাইলে দরজায় দৌড়ায়। জানালায় আপনার CI-এর আবহাওয়া।",
+            "pt-BR": "Ele cochila, programa e corre até a porta quando um agente pergunta. O clima do CI na janela.",
+            "ru": "Он спит, кодит и бежит к двери, когда агент спрашивает. Погода твоего CI — за окном.",
+            "id": "Ia tidur, ngoding, dan lari ke pintu saat agen bertanya. Cuaca CI-mu ada di jendela.",
+            "de": "Er schläft, codet und rennt zur Tür, wenn ein Agent fragt. Dein CI-Wetter im Fenster.",
+            "tr": "Uyur, kod yazar, bir ajan sorunca kapıya koşar. CI havan pencerede.",
+            "ko": "낮잠 자고 코딩하다가 에이전트가 물으면 문으로 달려가요. 창밖은 CI 날씨.",
+            "ja": "昼寝してコードを書き、エージェントが聞くとドアへ。窓にはCIの天気。"
+          }
+        },
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The Wardrobe: 26 skins",
+            "zh-Hans": "衣橱：26 款皮肤",
+            "hi": "वॉर्डरोब: 26 स्किन",
+            "es": "El armario: 26 skins",
+            "ar": "خزانة الملابس: 26 مظهرًا",
+            "fr": "La garde-robe : 26 skins",
+            "bn": "ওয়ার্ডরোব: ২৬টি স্কিন",
+            "pt-BR": "O guarda-roupa: 26 skins",
+            "ru": "Гардероб: 26 скинов",
+            "id": "Lemari: 26 skin",
+            "de": "Die Garderobe: 26 Skins",
+            "tr": "Gardırop: 26 kostüm",
+            "ko": "옷장: 스킨 26종",
+            "ja": "ワードローブ：26のスキン"
+          },
+          "detail": {
+            "en": "Hats, animals, a robot, a ghost, and your own skins, with big previews in Settings.",
+            "zh-Hans": "帽子、动物、机器人、幽灵，还有你自己的皮肤，在设置里大图预览。",
+            "hi": "टोपियाँ, जानवर, एक रोबोट, एक भूत, और आपकी अपनी स्किन, सेटिंग्स में बड़े प्रीव्यू के साथ।",
+            "es": "Sombreros, animales, un robot, un fantasma y tus propios skins, en grande en Ajustes.",
+            "ar": "قبعات وحيوانات وروبوت وشبح ومظاهرك الخاصة، بمعاينات كبيرة في الإعدادات.",
+            "fr": "Chapeaux, animaux, un robot, un fantôme, et tes propres skins, en grand dans les Réglages.",
+            "bn": "টুপি, প্রাণী, রোবট, ভূত আর আপনার নিজের স্কিন, সেটিংসে বড় প্রিভিউ সহ।",
+            "pt-BR": "Chapéus, animais, um robô, um fantasma e suas próprias skins, em destaque nos Ajustes.",
+            "ru": "Шляпы, животные, робот, призрак и твои скины — с большими превью в настройках.",
+            "id": "Topi, hewan, robot, hantu, dan skin buatanmu, dengan pratinjau besar di Pengaturan.",
+            "de": "Hüte, Tiere, ein Roboter, ein Geist und eigene Skins, groß in den Einstellungen.",
+            "tr": "Şapkalar, hayvanlar, bir robot, bir hayalet ve kendi kostümlerin, Ayarlar'da büyük önizlemeyle.",
+            "ko": "모자, 동물, 로봇, 유령, 직접 만든 스킨까지 설정에서 크게 미리 보기.",
+            "ja": "帽子、動物、ロボット、おばけ、自作スキンも。設定で大きくプレビュー。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "A lighter Coucou window",
+            "zh-Hans": "更轻的 Coucou 窗口",
+            "hi": "हल्की Coucou विंडो",
+            "es": "Una ventana de Coucou más ligera",
+            "ar": "نافذة Coucou أخف",
+            "fr": "Une fenêtre Coucou plus légère",
+            "bn": "হালকা Coucou উইন্ডো",
+            "pt-BR": "Uma janela do Coucou mais leve",
+            "ru": "Окно Coucou стало легче",
+            "id": "Jendela Coucou lebih ringan",
+            "de": "Ein leichteres Coucou-Fenster",
+            "tr": "Daha hafif bir Coucou penceresi",
+            "ko": "더 가벼워진 Coucou 창",
+            "ja": "Coucouのウィンドウが軽く"
+          },
+          "detail": {
+            "en": "Open, it no longer keeps a CPU core busy: about 10 % behind other windows.",
+            "zh-Hans": "打开时不再占满一个 CPU 核心：在其他窗口后面约 10 %。",
+            "hi": "खुली होने पर अब एक CPU कोर नहीं घेरती: दूसरी विंडो के पीछे लगभग 10 %।",
+            "es": "Abierta, ya no ocupa un núcleo entero: cerca del 10 % detrás de otras ventanas.",
+            "ar": "لم تعد تشغل نواة معالج كاملة: نحو 10 % خلف النوافذ الأخرى.",
+            "fr": "Ouverte, elle n'occupe plus tout un cœur du CPU : environ 10 % derrière les autres fenêtres.",
+            "bn": "খোলা অবস্থায় আর পুরো একটি CPU কোর আটকে রাখে না: অন্য উইন্ডোর পেছনে প্রায় ১০ %।",
+            "pt-BR": "Aberta, ela não ocupa mais um núcleo inteiro: cerca de 10 % atrás de outras janelas.",
+            "ru": "Открытое окно больше не грузит ядро CPU: около 10 % за другими окнами.",
+            "id": "Saat terbuka, tak lagi menyita satu inti CPU: sekitar 10 % di balik jendela lain.",
+            "de": "Offen belegt es keinen CPU-Kern mehr: etwa 10 % hinter anderen Fenstern.",
+            "tr": "Açıkken artık bir CPU çekirdeğini meşgul etmiyor: diğer pencerelerin arkasında yaklaşık %10.",
+            "ko": "열어 두어도 CPU 코어 하나를 잡아먹지 않아요. 다른 창 뒤에선 약 10 %.",
+            "ja": "開いていてもCPUコアを占有しません。他のウィンドウの裏では約10 %。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "A pill click opens the agent's window",
+            "zh-Hans": "点击药丸打开代理窗口",
+            "hi": "पिल पर क्लिक से एजेंट की विंडो खुलती है",
+            "es": "Un clic en la píldora abre el agente",
+            "ar": "نقرة على الحبة تفتح نافذة الوكيل",
+            "fr": "Un clic sur une pastille ouvre l'agent",
+            "bn": "পিলে ক্লিক করলে এজেন্টের উইন্ডো খোলে",
+            "pt-BR": "Um clique na pílula abre o agente",
+            "ru": "Клик по пилюле открывает окно агента",
+            "id": "Klik pil membuka jendela agen",
+            "de": "Ein Klick auf die Pille öffnet den Agenten",
+            "tr": "Hapa tıklamak ajanın penceresini açar",
+            "ko": "알약을 클릭하면 에이전트 창이 열려요",
+            "ja": "ピルのクリックでエージェントの画面へ"
+          },
+          "detail": {
+            "en": "Settings → General: one click brings the session's terminal or editor forward.",
+            "zh-Hans": "设置 → 通用：一次点击即可把会话的终端或编辑器调到前面。",
+            "hi": "सेटिंग्स → सामान्य: एक क्लिक से सेशन का टर्मिनल या एडिटर सामने आता है।",
+            "es": "Ajustes → General: un clic trae al frente la terminal o el editor de la sesión.",
+            "ar": "الإعدادات ← عام: نقرة واحدة تُظهر طرفية الجلسة أو محررها في المقدمة.",
+            "fr": "Réglages → Général : un clic amène devant le terminal ou l'éditeur de la session.",
+            "bn": "সেটিংস → সাধারণ: এক ক্লিকে সেশনের টার্মিনাল বা এডিটর সামনে আসে।",
+            "pt-BR": "Ajustes → Geral: um clique traz para a frente o terminal ou editor da sessão.",
+            "ru": "Настройки → Основные: один клик выводит терминал или редактор сессии вперёд.",
+            "id": "Pengaturan → Umum: sekali klik membawa terminal atau editor sesi ke depan.",
+            "de": "Einstellungen → Allgemein: Ein Klick holt Terminal oder Editor der Sitzung nach vorn.",
+            "tr": "Ayarlar → Genel: tek tıkla oturumun terminali ya da editörü öne gelir.",
+            "ko": "설정 → 일반: 한 번 클릭으로 세션의 터미널이나 편집기를 앞으로.",
+            "ja": "設定 → 一般：1クリックでセッションのターミナルやエディタを前面に。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0",
       "items": [
         {
@@ -42,20 +187,20 @@
         {
           "icon": "terminal",
           "title": {
-            "en": "Start a session from the notch",
-            "zh-Hans": "从刘海直接开始会话",
-            "hi": "नॉच से सत्र शुरू करें",
-            "es": "Inicia una sesión desde el notch",
-            "ar": "ابدأ جلسة من النوتش",
-            "fr": "Lance une session depuis le notch",
-            "bn": "নচ থেকে সেশন শুরু করুন",
-            "pt-BR": "Inicie uma sessão pelo notch",
-            "ru": "Новая сессия прямо из выреза",
-            "id": "Mulai sesi dari notch",
-            "de": "Eine Sitzung aus der Notch starten",
-            "tr": "Çentikten oturum başlat",
-            "ko": "노치에서 세션 시작",
-            "ja": "ノッチからセッションを開始"
+            "en": "Start a session from the island",
+            "zh-Hans": "从岛上直接开始会话",
+            "hi": "आइलैंड से सत्र शुरू करें",
+            "es": "Inicia una sesión desde la isla",
+            "ar": "ابدأ جلسة من الجزيرة",
+            "fr": "Lance une session depuis l'île",
+            "bn": "আইল্যান্ড থেকে সেশন শুরু করুন",
+            "pt-BR": "Inicie uma sessão pela ilha",
+            "ru": "Новая сессия прямо с острова",
+            "id": "Mulai sesi dari island",
+            "de": "Eine Sitzung von der Insel starten",
+            "tr": "Adadan oturum başlat",
+            "ko": "아일랜드에서 세션 시작",
+            "ja": "アイランドからセッションを開始"
           },
           "detail": {
             "en": "Pick a project, say what to do: your terminal opens with Claude Code and your words.",
@@ -110,38 +255,38 @@
           }
         },
         {
-          "icon": "mic",
+          "icon": "phone",
           "title": {
-            "en": "« OK Coucou » with your accent",
-            "zh-Hans": "带口音也能说« OK Coucou »",
-            "hi": "अपने लहजे में « OK Coucou »",
-            "es": "« OK Coucou » con tu acento",
-            "ar": "« OK Coucou » بلكنتك",
-            "fr": "« OK Coucou » avec ton accent",
-            "bn": "আপনার উচ্চারণে « OK Coucou »",
-            "pt-BR": "« OK Coucou » com seu sotaque",
-            "ru": "« OK Coucou » с вашим акцентом",
-            "id": "« OK Coucou » dengan logatmu",
-            "de": "« OK Coucou » mit deinem Akzent",
-            "tr": "Kendi aksanınla « OK Coucou »",
-            "ko": "내 억양으로 « OK Coucou »",
-            "ja": "なまりのある « OK Coucou » も"
+            "en": "Start Claude Code from your phone",
+            "zh-Hans": "用手机启动 Claude Code",
+            "hi": "फ़ोन से Claude Code शुरू करें",
+            "es": "Inicia Claude Code desde tu teléfono",
+            "ar": "شغّل Claude Code من هاتفك",
+            "fr": "Lance Claude Code depuis ton téléphone",
+            "bn": "ফোন থেকে Claude Code চালু করুন",
+            "pt-BR": "Inicie o Claude Code pelo celular",
+            "ru": "Запускайте Claude Code с телефона",
+            "id": "Mulai Claude Code dari ponselmu",
+            "de": "Claude Code vom Handy starten",
+            "tr": "Claude Code'u telefonundan başlat",
+            "ko": "휴대폰에서 Claude Code 시작",
+            "ja": "スマホから Claude Code を開始"
           },
           "detail": {
-            "en": "Brazilian and Spanish accents wake it now, and one press of the key starts hands-free.",
-            "zh-Hans": "巴西和西班牙口音也能唤醒，按一下键就开始免手动。",
-            "hi": "ब्राज़ीली और स्पेनिश लहजे भी जगाते हैं, और एक बार कुंजी दबाने से हैंड्स-फ़्री शुरू होता है।",
-            "es": "Los acentos brasileño y español lo despiertan, y un toque de la tecla inicia el manos libres.",
-            "ar": "اللكنتان البرازيلية والإسبانية توقظانه، وضغطة واحدة تبدأ بلا يدين.",
-            "fr": "Les accents brésilien et espagnol le réveillent, et un appui sur la touche lance le mains libres.",
-            "bn": "ব্রাজিলীয় ও স্প্যানিশ উচ্চারণেও জাগে, আর একবার কী চাপলে হ্যান্ডস-ফ্রি শুরু হয়।",
-            "pt-BR": "Os sotaques brasileiro e espanhol o acordam, e um toque na tecla inicia o mãos-livres.",
-            "ru": "Бразильский и испанский акценты будят его, а одно нажатие клавиши включает «без рук».",
-            "id": "Logat Brasil dan Spanyol membangunkannya, dan sekali tekan memulai mode tanpa tangan.",
-            "de": "Brasilianischer und spanischer Akzent wecken es, ein Tastendruck startet freihändig.",
-            "tr": "Brezilya ve İspanyol aksanı onu uyandırır, tuşa bir basış ellerin serbest modu başlatır.",
-            "ko": "브라질·스페인 억양으로도 깨어나고, 키를 한 번 누르면 핸즈프리가 시작됩니다.",
-            "ja": "ブラジル・スペインなまりでも起動し、キーを一度押せばハンズフリーが始まります。"
+            "en": "With Coucou for Android 0.6.0. Off by default: Settings → Android phone.",
+            "zh-Hans": "需要 Coucou Android 0.6.0。默认关闭：设置 → Android 手机。",
+            "hi": "Coucou Android 0.6.0 के साथ। डिफ़ॉल्ट रूप से बंद: सेटिंग्स → Android फ़ोन।",
+            "es": "Con Coucou para Android 0.6.0. Desactivado por defecto: Ajustes → Teléfono Android.",
+            "ar": "مع Coucou لـ Android 0.6.0. متوقف افتراضيًا: الإعدادات ← هاتف Android.",
+            "fr": "Avec Coucou pour Android 0.6.0. Désactivé par défaut : Réglages → Téléphone Android.",
+            "bn": "Coucou Android 0.6.0 দিয়ে। ডিফল্টভাবে বন্ধ: সেটিংস → Android ফোন।",
+            "pt-BR": "Com o Coucou para Android 0.6.0. Desligado por padrão: Ajustes → Celular Android.",
+            "ru": "С Coucou для Android 0.6.0. По умолчанию выключено: Настройки → Телефон Android.",
+            "id": "Dengan Coucou untuk Android 0.6.0. Mati secara bawaan: Pengaturan → Ponsel Android.",
+            "de": "Mit Coucou für Android 0.6.0. Standardmäßig aus: Einstellungen → Android-Telefon.",
+            "tr": "Android için Coucou 0.6.0 ile. Varsayılan olarak kapalı: Ayarlar → Android telefon.",
+            "ko": "Android용 Coucou 0.6.0과 함께. 기본값은 꺼짐: 설정 → Android 휴대폰.",
+            "ja": "Android 版 Coucou 0.6.0 で。初期設定はオフ：設定 → Android スマートフォン。"
           }
         }
       ]

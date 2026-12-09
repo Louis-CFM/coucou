@@ -19,6 +19,13 @@ import {
   sanitizeDeclared, toggleDeclared, type PillDefinition,
 } from "../core/pills";
 import { h, clear } from "../views/dom";
+import { drawWardrobeIcon } from "../mochi/skin-outfits";
+import { loadUserSkins } from "../mochi/skin-loader";
+import { isSkinSelection, onSkinsChange, skinLabel, skinSelections } from "../mochi/skins";
+import {
+  OUTFIT_KEYS, OUTFIT_SELECTIONS, WARDROBE_STRINGS, parseOutfit, seasonalOutfit, wardrobeHeader,
+  type OutfitSelection,
+} from "../mochi/wardrobe";
 import { startHub, type PageId } from "../hub/shell";
 import { FLOW_PAGE_RENDERERS } from "../hub/pages";
 import { claudeModelControl } from "./claude-models";
@@ -219,6 +226,12 @@ function claudeSection(status: HookStatus): HTMLElement {
         text: t("coucou-hook.exe is not in place yet. Restart Coucou; if it still fails, build it with `cargo build -p coucou-hook`."),
       }));
     }
+    if (status.relayError) {
+      body.append(h("div", {
+        class: "notice warn",
+        text: t("The hook relay could not start ({error}). Hooks will not reach Coucou.", { error: status.relayError }),
+      }));
+    }
 
     const actions = h("div", { class: "row" });
     const install = h("button", {
@@ -244,6 +257,11 @@ function claudeSection(status: HookStatus): HTMLElement {
   }
 
   draw();
+  void onEvent<string | null>("pipe-error", (err) => {
+    if (!section.isConnected) return;
+    status.relayError = err ?? null;
+    redraw();
+  });
   return section;
 }
 
@@ -886,6 +904,8 @@ const INTEGRATIONS: IntegrationDef[] = [
     fields: [{ key: "calcom-api-key", label: N_("API key"), placeholder: "cal_…", secret: true }] },
   // Nothing to enter: Spotify is read from the OS (src-tauri/src/spotify.rs).
   { id: "integration_spotify", name: "Spotify", color: "#1DB954", fields: [] },
+  // Nothing to enter: Yandex Music is read from the OS (src-tauri/src/yandex_music.rs).
+  { id: "integration_yandex_music", name: N_("Yandex Music"), color: "#FFEE00", fields: [] },
 ];
 
 const MAX_ACTIVE = MAX_DECLARED;
@@ -961,6 +981,14 @@ function integrationsSection(present: Record<string, boolean>): HTMLElement {
       const hint = h("div", { class: "hint", style: "padding-top:5px" });
       rows.append(hint);
       void Bridge.spotifyInstalled().then((ok) => {
+        hint.textContent = ok === false ? t("Not installed") : "";
+      });
+    }
+    if (def.id === "integration_yandex_music") {
+      // Same as Spotify's row: said only when there is no Yandex Music to launch.
+      const hint = h("div", { class: "hint", style: "padding-top:5px" });
+      rows.append(hint);
+      void Bridge.yandexMusicInstalled().then((ok) => {
         hint.textContent = ok === false ? t("Not installed") : "";
       });
     }
@@ -1126,6 +1154,11 @@ function generalSection(): HTMLElement {
     ),
     h("div", { class: "hint", text: t("When a pill other than the one shown finishes or hits an error, the notch shows it for a moment, then the pill you had comes back.") }),
     h("div", { class: "row" },
+      h("label", { text: t("Clicking an agent opens its window") }),
+      toggle(settings.clickOpensWindow, (v) => { settings.clickOpensWindow = v; void save(); }),
+    ),
+    h("div", { class: "hint", text: t("A click on a session's pill brings its terminal or editor forward, as Open terminal does.") }),
+    h("div", { class: "row" },
       h("label", { text: t("Show clock in the island") }),
       toggle(settings.showClock, (v) => { settings.showClock = v; void save(); }),
     ),
@@ -1152,6 +1185,107 @@ function generalSection(): HTMLElement {
     ...updateRows(toggle, version),
     languageRow(),
   );
+}
+
+/**
+ * Settings → Wardrobe: what Mochi wears. The built-in outfits and every skin (the
+ * shipped ones and the user's folder), a click keeps one. The island learns of it
+ * through the saved settings, like any other preference.
+ */
+let wardrobeOff: (() => void) | null = null;
+
+/**
+ * Paints an icon on `canvas` so that it is whole and inside it, `margin` pixels from
+ * every edge. The icon is first drawn on a canvas twice as large (a tall hat, wide
+ * wings, a scarf's tail, or a body the icon code itself would cut at its own edge all
+ * come out complete), then scaled down and moved only as far as needed.
+ */
+function paintFitted(canvas: HTMLCanvasElement, dpr: number, margin: number, paint: (ctx: CanvasRenderingContext2D) => void) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const { width: W, height: H } = canvas;
+  const big = document.createElement("canvas");
+  big.width = W * 2;
+  big.height = H * 2;
+  const bctx = big.getContext("2d", { willReadFrequently: true });
+  if (!bctx) return;
+  // The icon's own origin lands half a canvas inside the large one, so it can overflow on every side.
+  bctx.setTransform(dpr, 0, 0, dpr, W / 2, H / 2);
+  paint(bctx);
+  const px = bctx.getImageData(0, 0, W * 2, H * 2).data;
+  let [x0, y0, x1, y1] = [W * 2, H * 2, -1, -1];
+  for (let y = 0; y < H * 2; y++) {
+    for (let x = 0; x < W * 2; x++) {
+      if (px[(y * W * 2 + x) * 4 + 3] > 8) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (x1 < 0) return;
+  // The picture's edges in the icon's own coordinates, then after shrinking about the middle.
+  const [l, r, t, b] = [x0 - W / 2, x1 + 1 - W / 2, y0 - H / 2, y1 + 1 - H / 2];
+  const s = Math.min(1, (W - 2 * margin) / (r - l), (H - 2 * margin) / (b - t));
+  const [sl, sr] = [W / 2 + (l - W / 2) * s, W / 2 + (r - W / 2) * s];
+  const [st, sb] = [H / 2 + (t - H / 2) * s, H / 2 + (b - H / 2) * s];
+  const dx = sl < margin ? margin - sl : sr > W - margin ? W - margin - sr : 0;
+  const dy = st < margin ? margin - st : sb > H - margin ? H - margin - sb : 0;
+  ctx.setTransform(s, 0, 0, s, W / 2 - s * W + dx, H / 2 - s * H + dy);
+  ctx.drawImage(big, 0, 0);
+}
+
+function wardrobeSection(): HTMLElement {
+  const ICON = 72;
+  const note = h("span", { class: "hint" });
+  const grid = h("div", { class: "wardrobe-set" });
+  const buttons = new Map<OutfitSelection, HTMLButtonElement>();
+
+  const nameOf = (sel: OutfitSelection) => (isSkinSelection(sel) ? skinLabel(sel) : t(OUTFIT_KEYS[sel]));
+  const refresh = () => {
+    const current = parseOutfit(settings.mochiOutfit);
+    for (const [sel, button] of buttons) button.classList.toggle("on", sel === current);
+    note.textContent = wardrobeHeader(null, current, new Date());
+  };
+  const draw = () => {
+    clear(grid);
+    buttons.clear();
+    const season = seasonalOutfit(new Date());
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const all = [...new Set<OutfitSelection>([...OUTFIT_SELECTIONS, ...(skinSelections() as OutfitSelection[])])];
+    for (const sel of all) {
+      const canvas = h("canvas") as HTMLCanvasElement;
+      canvas.width = canvas.height = Math.round(ICON * dpr);
+      paintFitted(canvas, dpr, Math.round(3 * dpr), (ctx) => {
+        drawWardrobeIcon(ctx, ICON, sel, season, WARDROBE_STRINGS.autoBadge);
+      });
+      const button = h("button", { class: "wardrobe-pick", title: nameOf(sel), "aria-label": nameOf(sel) },
+        canvas, h("span", { text: nameOf(sel) }));
+      button.addEventListener("click", () => {
+        settings.mochiOutfit = sel;
+        void save();
+        refresh();
+      });
+      buttons.set(sel, button);
+      grid.append(button);
+    }
+    refresh();
+  };
+
+  wardrobeOff?.();
+  wardrobeOff = onSkinsChange(draw);
+  void loadUserSkins();
+  declaredViews.push(refresh);
+  draw();
+  const folder = h("div", { class: "row" },
+    h("label", { text: t("Your own skins") }),
+    h("button", { text: t("Open skins folder"), onclick: () => void Bridge.openSkinsFolder() }),
+    h("span", { class: "hint", text: t("Drop a skin file (.json) in it: it shows up here by itself.") }),
+  );
+  return h("section", {}, h("h2", {}, h("span", { text: t("Wardrobe") }), note), grid, folder);
 }
 
 /**
@@ -1538,6 +1672,7 @@ async function render() {
   clear(root);
   const sections: Partial<Record<PageId, () => HTMLElement[]>> = {
     general: () => [generalSection()],
+    wardrobe: () => [wardrobeSection()],
     pills: () => [activePillsSection(connected)],
     agents: () => [claudeSection(status), agentsSection(agents), planSection(status)],
     chat: () => [subscriptionsSection(), apiSection(hasKey, claudeRelay), chatProvidersSection(chatKeys, keyChanged), localSection(customKey)],

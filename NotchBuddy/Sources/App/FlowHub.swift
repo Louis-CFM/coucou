@@ -3,40 +3,118 @@ import AppKit
 import Carbon
 import SwiftUI
 
-/// The pages of the Coucou window: Flow (the dictation, the Notetaker) and the notch's settings.
+/// The pages of the Coucou window: what Coucou does (Flow, Mail, Mochis, Memory) in the sidebar,
+/// and every setting in one place, behind the sidebar's Settings button.
 enum HubPage: String, CaseIterable, Identifiable {
-    case dictation, notes, insights, dictionary, snippets, styles, settings
-    case general, pills, agents, chat, integrations, voice, shortcuts
-    case mailOverview, mailRules, mailBanned, mailVIP
+    case dictation, notes, insights, dictionary, snippets, styles
+    /// Every screenshot taken with ⌘⇧S and ⌘⇧2.
+    case captures
+    /// The texts you copy, to keep (ClipKeeper.swift).
+    case clips
+    case mailOverview
+    case memorySearch, memoryGraph, memoryRecurrences, memoryUsage
+    case mochisTeam, mochisResults, mochisCloud
+    /// Your Mochis in a Telegram chat (TelegramLink.swift).
+    case mochisTelegram
+    /// The offers, compared (the lit button at the top of the sidebar).
+    case plans
+    /// The people who built Coucou: a hidden page (seven clicks on Mochi at the top of the sidebar)
+    case crew
+    // Settings
+    case app, general, pills, shortcuts, voice, privacy, devices
+    /// Flow's dictation settings (the key, the AI, the permission, the recognition).
+    case settings, notetakerSettings
+    case agentClaude, agentCodex, agentGemini, agentAntigravity, agentCopilot, agentMuse, agentOpenCode, agentAmp, agentHermes
+    /// Every agent on one page (kept for links from the notch; the Settings menu lists them one by one).
+    case agents
+    case chat, integrations
+    case mailRules, mailBanned, mailVIP
+    case memorySettings
 
     var id: String { rawValue }
 
-    static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles, .settings]
-    static let notchPages: [HubPage] = [.general, .pills, .agents, .chat, .integrations, .voice, .shortcuts]
-    static let mailPages: [HubPage] = [.mailOverview, .mailRules, .mailBanned, .mailVIP]
+    static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles]
+    static let mailPages: [HubPage] = [.mailOverview]
+    static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .clips, .memoryUsage]
+    static let mochiPages: [HubPage] = [.mochisTeam, .mochisResults, .mochisCloud, .mochisTelegram]
 
-    /// The section of Settings this page shows, for the notch's pages.
+    static let agentPages: [HubPage] = [.agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
+                                        .agentMuse, .agentOpenCode, .agentAmp, .agentHermes]
+
+    /// A page of the Settings menu: the sidebar shows the Settings menu while it is open.
+    var isSettings: Bool { HubSettingsGroup.all.contains { $0.pages.contains(self) } || self == .agents }
+
+    /// The section of Settings this page shows ("agents.codex": the Codex box of the agents).
     var settingsSection: String? {
         switch self {
-        case .general:      return "general"
-        case .pills:        return "activepills"
-        case .agents:       return "agents"
-        case .chat:         return "chat"
-        case .integrations: return "integrations"
-        case .voice:        return "voice"
-        case .shortcuts:    return "shortcuts"
-        default:            return nil
+        case .general:          return "general.notch"
+        case .app:              return "general.app"
+        case .devices:          return "general.devices"
+        case .pills:            return "activepills"
+        case .agents:           return "agents"
+        case .agentClaude:      return "agents.claude"
+        case .agentCodex:       return "agents.codex"
+        case .agentGemini:      return "agents.gemini"
+        case .agentAntigravity: return "agents.antigravity"
+        case .agentCopilot:     return "agents.copilot"
+        case .agentMuse:        return "agents.muse"
+        case .agentOpenCode:    return "agents.opencode"
+        case .agentAmp:         return "agents.amp"
+        case .agentHermes:      return "agents.hermes"
+        case .chat:             return "chat"
+        case .integrations:     return "integrations"
+        case .voice:            return "voice"
+        case .shortcuts:        return "shortcuts"
+        default:                return nil
         }
     }
 
-    /// The page showing a section of Settings ("chat", "voice"…).
+    /// The page showing a section of Settings ("chat", "voice"…), for the notch's links.
     static func forSettings(_ section: String) -> HubPage {
-        notchPages.first { $0.settingsSection == section } ?? .general
+        switch section {
+        case "general":      return .general
+        case "activepills":  return .pills
+        case "agents":       return .agentClaude
+        case "chat":         return .chat
+        case "integrations": return .integrations
+        case "voice":        return .voice
+        case "shortcuts":    return .shortcuts
+        default:             return allCases.first { $0.settingsSection == section } ?? .general
+        }
+    }
+
+    /// The colour of an agent's dot in the Settings menu (its pill's colour).
+    var agentColor: String? {
+        switch self {
+        case .agentClaude:      return "#D97757"
+        case .agentCodex:       return "#2DD4BF"
+        case .agentGemini:      return "#8AB4F8"
+        case .agentAntigravity: return "#E879F9"
+        case .agentCopilot:     return "#818CF8"
+        case .agentMuse:        return "#38BDF8"
+        case .agentOpenCode:    return "#4ADE80"
+        case .agentAmp:         return "#F59E0B"
+        case .agentHermes:      return "#C084FC"
+        default:                return nil
+        }
     }
 
     var title: String {
         switch self {
-        case .general:      return String(localized: "General")
+        case .app:          return String(localized: "hub.settings.app")
+        case .general:      return String(localized: "hub.section.notch")
+        case .privacy:      return String(localized: "hub.settings.privacy")
+        case .devices:      return String(localized: "hub.settings.devices")
+        case .notetakerSettings: return String(localized: "hub.page.notes")
+        case .agentClaude:      return "Claude Code"
+        case .agentCodex:       return "Codex"
+        case .agentGemini:      return "Gemini CLI"
+        case .agentAntigravity: return "Antigravity"
+        case .agentCopilot:     return "Copilot CLI"
+        case .agentMuse:        return "Muse Code"
+        case .agentOpenCode:    return "OpenCode"
+        case .agentAmp:         return "Amp"
+        case .agentHermes:      return "Hermes"
         case .pills:        return String(localized: "Active pills")
         case .agents:       return String(localized: "Agents")
         case .chat:         return String(localized: "Chat")
@@ -49,11 +127,24 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .dictionary: return String(localized: "hub.page.dictionary")
         case .snippets:   return String(localized: "hub.page.snippets")
         case .styles:     return String(localized: "hub.page.styles")
-        case .settings:   return String(localized: "hub.page.settings")
+        case .captures:   return String(localized: "hub.page.captures")
+        case .clips:      return String(localized: "hub.page.clips")
+        case .settings:   return String(localized: "hub.page.dictation")
         case .mailOverview: return String(localized: "hub.mail.overview")
         case .mailRules:    return String(localized: "hub.mail.rules")
         case .mailBanned:   return String(localized: "hub.mail.banned")
         case .mailVIP:      return String(localized: "hub.mail.vip")
+        case .memorySearch:      return String(localized: "hub.page.memory-search")
+        case .memoryGraph:       return String(localized: "hub.page.memory-graph")
+        case .memoryRecurrences: return String(localized: "hub.page.memory-recurrences")
+        case .mochisTeam:        return String(localized: "hub.page.mochis-team")
+        case .mochisResults:     return String(localized: "hub.page.mochis-results")
+        case .mochisCloud:       return String(localized: "hub.page.mochis-cloud")
+        case .mochisTelegram:    return String(localized: "hub.page.mochis-telegram")
+        case .plans:             return String(localized: "hub.page.plans")
+        case .crew:              return String(localized: "hub.crew.title")
+        case .memoryUsage:       return String(localized: "hub.page.memory-usage")
+        case .memorySettings:    return String(localized: "hub.page.memory-settings")
         }
     }
 
@@ -65,8 +156,16 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .dictionary: return "book.closed"
         case .snippets:   return "bolt"
         case .styles:     return "textformat"
-        case .settings:   return "slider.horizontal.3"
-        case .general:      return "gearshape"
+        case .captures:   return "camera.viewfinder"
+        case .clips:      return "doc.on.clipboard"
+        case .settings:   return "mic"
+        case .notetakerSettings: return "record.circle"
+        case .app:          return "macwindow"
+        case .privacy:      return "hand.raised"
+        case .devices:      return "iphone"
+        case .agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
+             .agentMuse, .agentOpenCode, .agentAmp, .agentHermes: return "terminal"
+        case .general:      return "rectangle.topthird.inset.filled"
         case .pills:        return "square.grid.2x2"
         case .agents:       return "terminal"
         case .chat:         return "bubble.left.and.bubble.right"
@@ -77,6 +176,17 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .mailRules:    return "line.3.horizontal.decrease"
         case .mailBanned:   return "nosign"
         case .mailVIP:      return "star"
+        case .memorySearch:      return "magnifyingglass"
+        case .memoryGraph:       return "point.3.connected.trianglepath.dotted"
+        case .memoryRecurrences: return "arrow.trianglehead.2.counterclockwise.rotate.90"
+        case .mochisTeam:        return "person.2"   // only where an SF Symbol is required; lists draw MochiCrewIcon
+        case .mochisResults:     return "tray.full"
+        case .mochisCloud:       return "cloud"
+        case .mochisTelegram:    return "paperplane"
+        case .plans:             return "sparkles"
+        case .crew:              return "heart"
+        case .memoryUsage:       return "chart.bar.xaxis"
+        case .memorySettings:    return "archivebox"
         }
     }
 }
@@ -135,7 +245,18 @@ extension HubPage {
 
 @MainActor
 final class HubRouter: ObservableObject {
-    @Published var page: HubPage = .dictation
+    @Published var page: HubPage = .dictation {
+        didSet {
+            // The crew's page covers the whole window: it remembers the page under it, and the rest forget it.
+            if page == .crew { if oldValue != .crew { beforeCrew = oldValue }; return }
+            if page.isSettings { lastSettings = page } else { lastContent = page }
+        }
+    }
+    /// The page the crew's page was opened from, where it closes to.
+    private(set) var beforeCrew: HubPage = .dictation
+    /// Where the Settings menu's back arrow returns, and where its button opens.
+    private(set) var lastContent: HubPage = .dictation
+    private(set) var lastSettings: HubPage = .app
 }
 
 /// Opens the Coucou Flow window: the history of the dictations, the Notetaker, the numbers, the
@@ -208,9 +329,38 @@ struct FlowHubView: View {
     @ObservedObject var router: HubRouter
     @ObservedObject var windowState: HubWindowState
 
+    private var crew: Bool { router.page == .crew }
+
     var body: some View {
+        ZStack {
+            app
+                // the crew bursts in: the app is blown away behind it
+                .scaleEffect(crew ? 0.86 : 1)
+                .blur(radius: crew ? 24 : 0)
+                .opacity(crew ? 0 : 1)
+                .allowsHitTesting(!crew)
+            #if !APPSTORE
+            if crew {
+                HubCrewPage { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { router.page = router.beforeCrew } }
+                    .transition(.asymmetric(insertion: .scale(scale: 1.25).combined(with: .opacity),
+                                            removal: .scale(scale: 0.9).combined(with: .opacity)))
+                    .zIndex(1)
+            }
+            #endif
+        }
+        .animation(.spring(response: 0.5, dampingFraction: 0.72), value: crew)
+        .background(HubTheme.window)
+        .foregroundColor(HubTheme.text)
+        .preferredColorScheme(.dark)
+        .tint(HubTheme.accent)
+        .environment(\.hubVisible, windowState.visible)
+        .environment(\.hubPage, router.page)
+    }
+
+    private var app: some View {
         HStack(spacing: 0) {
             HubSidebar(router: router)
+                .offset(x: crew ? -260 : 0)
             // The pages sit in one big card, like Wispr Flow's window.
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -224,35 +374,52 @@ struct FlowHubView: View {
                 .padding(.bottom, 10)
                 .padding(.trailing, 10)
         }
-        .background(HubTheme.window)
-        .foregroundColor(HubTheme.text)
-        .preferredColorScheme(.dark)
-        .tint(HubTheme.accent)
-        .environment(\.hubVisible, windowState.visible)
-        .environment(\.hubPage, router.page)
     }
 
     @ViewBuilder private var page: some View {
-        switch router.page {
+        // under the crew's page, the page it was opened from
+        switch crew ? router.beforeCrew : router.page {
         case .dictation:  HubHomePage(router: router)
         case .notes:      HubNotesPage()
         case .insights:   HubInsightsPage()
         case .dictionary: HubDictionaryPage()
         case .snippets:   HubSnippetsPage()
         case .styles:     HubStylesPage(router: router)
-        case .settings:   HubSettingsPage()
+        case .captures:   HubCapturesPage()
+        case .clips:      HubClipsPage()
+        case .settings:          HubSettingsPage(part: .dictation)
+        case .notetakerSettings: HubSettingsPage(part: .notetaker)
+        case .privacy:           HubSettingsPage(part: .privacy)
         case .mailOverview: HubMailOverviewPage()
         case .mailRules:    HubMailRulesPage()
         case .mailBanned:   HubMailBannedPage()
         case .mailVIP:      HubMailVIPPage()
+        #if !APPSTORE
+        case .memorySearch:      HubMemorySearchPage()
+        case .memoryGraph:       HubMemoryGraphPage()
+        case .memoryRecurrences: HubMemoryRecurrencesPage(router: router)
+        case .mochisTeam:        HubMochisTeamPage(router: router)
+        case .mochisResults:     HubMochisResultsPage()
+        case .mochisCloud:       HubMochisCloudPage(router: router)
+        case .mochisTelegram:    HubMochisTelegramPage()
+        case .plans:             HubPlansPage(router: router)
+        case .memoryUsage:       HubMemoryUsagePage()
+        case .memorySettings:    HubMemorySettingsPage()
+        #endif
         default:
             if let section = router.page.settingsSection {
                 VStack(alignment: .leading, spacing: 0) {
                     HubHero(page: router.page, title: router.page.title, subtitle: HubPage.notchSubtitle(router.page))
                         .padding(.horizontal, 28)
                         .padding(.top, 24)
-                    SettingsView(embeddedSection: section)
-                        .id(section)
+                    if router.page == .app {
+                        // Coucou's window and its onboarding, above the app's startup, updates and language
+                        SettingsView(embeddedSection: section, top: AnyView(HubAppCard()))
+                            .id(section)
+                    } else {
+                        SettingsView(embeddedSection: section)
+                            .id(section)
+                    }
                 }
             }
         }
@@ -265,16 +432,47 @@ private struct HubSidebar: View {
     @ObservedObject var router: HubRouter
     @ObservedObject private var flow = FlowDictation.shared
     @ObservedObject private var search = SettingsSearch.shared
+    /// The open section ("flow", "mochis", "mail", "memory"; "" = all closed). A @State, so
+    /// opening and closing ride the click's animation (a change of @AppStorage arrives outside it,
+    /// and the group would snap shut); kept between launches through UserDefaults.
+    @State private var openSection = UserDefaults.standard.string(forKey: "hub.sidebar.open-section") ?? "flow"
+    /// The same, for the groups of the Settings menu.
+    @State private var openGroup = UserDefaults.standard.string(forKey: "hub.sidebar.open-settings-group") ?? "general"
+
+    private var inSettings: Bool { router.page.isSettings }
+
+    #if !APPSTORE
+    /// Seven clicks in a row on Mochi and the name open the crew's page.
+    @State private var knock = HubSecretKnock()
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 10) {
                 // The scene draws Mochi a little below its middle (room for his
                 // hops and hats): lifted so his body lines up with the name.
-                HubLiveMochi(size: 28)
-                    .offset(y: -4)
-                Text(verbatim: "Coucou")
-                    .font(.system(size: 18, weight: .bold))
+                HStack(spacing: 10) {
+                    HubLiveMochi(size: 28)
+                        .offset(y: -4)
+                    Text(verbatim: "Coucou")
+                        .font(.system(size: 18, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                #if !APPSTORE
+                // seven clicks in a row on Mochi and the name: the crew's page. Counted from the
+                // window's clicks (Mochi answers his own clicks, and the top of the window is the
+                // title bar's), whoever gets them.
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { knock.frame = geo.frame(in: .global) }
+                        .onChange(of: geo.frame(in: .global)) { knock.frame = geo.frame(in: .global) }
+                })
+                #endif
+                #if !APPSTORE
+                Spacer(minLength: 6)
+                HubPlansButton(router: router)
+                #endif
             }
             .padding(.horizontal, 8)
             // Halfway between the window's buttons and "FLOW".
@@ -287,39 +485,87 @@ private struct HubSidebar: View {
             ScrollView {
                 if !search.query.trimmingCharacters(in: .whitespaces).isEmpty {
                     HubSearchResults(router: router)
+                } else if inSettings {
+                    settingsMenu
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HubSidebarHeader(text: "Flow")
-                        ForEach(HubPage.flowPages) { page in
-                            HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
-                        }
-                        HubSidebarHeader(text: String(localized: "hub.section.notch"))
-                            .padding(.top, 14)
-                        ForEach(HubPage.notchPages) { page in
-                            HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
-                        }
-                        HubSidebarHeader(text: "Mail")
-                            .padding(.top, 14)
-                        ForEach(HubPage.mailPages) { page in
-                            HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
-                        }
-                    }
+                    // One section open at a time: a click on a section's name opens it and closes the others.
+                    sections(HubSidebarSection.all, open: $openSection)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
             .scrollIndicators(.never)
+            .clipped()
+
+            if !inSettings {
+                // Apart from the sections: every setting of Coucou, in one place.
+                HubSidebarSettingsButton { withAnimation(HubSidebarMotion.slide) { router.page = router.lastSettings } }
+                    .padding(.top, 6)
+                    .transition(.opacity)
+            }
             status
-                .padding(.top, 8)
+                .padding(.top, 6)
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 14)
         .frame(width: 228)
         .frame(maxHeight: .infinity)
         .background(HubTheme.sidebar)
+        .animation(HubSidebarMotion.slide, value: inSettings)
+        #if !APPSTORE
+        .onAppear {
+            knock.start {
+                NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.proud)
+                router.page = .crew
+            }
+        }
+        .onDisappear { knock.stop() }
+        #endif
+        .onChange(of: openSection) { UserDefaults.standard.set(openSection, forKey: "hub.sidebar.open-section") }
+        .onChange(of: openGroup) { UserDefaults.standard.set(openGroup, forKey: "hub.sidebar.open-settings-group") }
+        .onChange(of: router.page, initial: true) {
+            if let section = HubSidebarSection.all.first(where: { $0.pages.contains(router.page) }), section.id != openSection {
+                withAnimation(HubSidebarMotion.open) { openSection = section.id }
+            }
+            if let group = HubSettingsGroup.all.first(where: { $0.pages.contains(router.page) }), group.id != openGroup {
+                withAnimation(HubSidebarMotion.open) { openGroup = group.id }
+            }
+        }
+    }
+
+    /// The Settings menu: the way back, then the settings by what they belong to.
+    private var settingsMenu: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HubSidebarBack(title: String(localized: "hub.page.settings")) {
+                withAnimation(HubSidebarMotion.slide) { router.page = router.lastContent }
+            }
+            .padding(.bottom, 8)
+            sections(HubSettingsGroup.all.map { HubSidebarSection(id: $0.id, title: $0.title, pages: $0.pages) }, open: $openGroup)
+        }
+    }
+
+    private func sections(_ list: [HubSidebarSection], open: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { index, section in
+                HubSidebarHeader(text: section.title, open: open.wrappedValue == section.id) {
+                    withAnimation(HubSidebarMotion.open) {
+                        open.wrappedValue = open.wrappedValue == section.id ? "" : section.id
+                    }
+                }
+                .padding(.top, index == 0 ? 0 : 8)
+                HubSidebarGroup(open: open.wrappedValue == section.id) {
+                    ForEach(Array(section.pages.enumerated()), id: \.element) { i, page in
+                        HubSidebarItem(page: page, selected: router.page == page) { router.page = page }
+                            .modifier(HubSidebarReveal(open: open.wrappedValue == section.id, index: i, count: section.pages.count))
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder private var status: some View {
         let ready = flow.isEnabled && flow.trusted
-        Button { router.page = .settings } label: {
+        Button { withAnimation(HubSidebarMotion.slide) { router.page = .settings } } label: {
             HStack(spacing: 8) {
                 Circle()
                     .fill(ready ? HubTheme.green : (flow.isEnabled ? HubTheme.accent : HubTheme.muted))
@@ -340,17 +586,182 @@ private struct HubSidebar: View {
     }
 }
 
-/// "FLOW", "NOTCH": the small capitals above a group of pages.
-private struct HubSidebarHeader: View {
-    let text: String
+/// The sections of the sidebar, in order.
+private struct HubSidebarSection: Identifiable {
+    let id: String
+    let title: String
+    let pages: [HubPage]
+
+    static var all: [HubSidebarSection] {
+        var list = [
+            HubSidebarSection(id: "flow", title: "Flow", pages: HubPage.flowPages),
+            HubSidebarSection(id: "mail", title: "Mail", pages: HubPage.mailPages),
+        ]
+        #if !APPSTORE
+        list.append(HubSidebarSection(id: "mochis", title: "Mochis", pages: HubPage.mochiPages))
+        list.append(HubSidebarSection(id: "memory", title: String(localized: "hub.section.memory"), pages: HubPage.memoryPages))
+        #endif
+        return list
+    }
+}
+
+/// The groups of the Settings menu, in order: every setting of Coucou, by what it belongs to.
+struct HubSettingsGroup: Identifiable {
+    let id: String
+    let title: String
+    let pages: [HubPage]
+
+    static let all: [HubSettingsGroup] = [
+        HubSettingsGroup(id: "general", title: String(localized: "General"),
+                         pages: [.app, .general, .pills, .shortcuts, .voice, .privacy, .devices]),
+        HubSettingsGroup(id: "flow", title: "Flow", pages: [.settings, .notetakerSettings]),
+        HubSettingsGroup(id: "agents", title: String(localized: "Agents"), pages: HubPage.agentPages + [.chat]),
+        HubSettingsGroup(id: "integrations", title: String(localized: "Integrations"), pages: [.integrations]),
+        HubSettingsGroup(id: "mail", title: "Mail", pages: [.mailRules, .mailBanned, .mailVIP]),
+        HubSettingsGroup(id: "memory", title: String(localized: "hub.section.memory"), pages: [.memorySettings]),
+    ]
+}
+
+/// "Settings", at the foot of the sidebar, set apart from the sections.
+private struct HubSidebarSettingsButton: View {
+    let action: () -> Void
+    @State private var hover = false
 
     var body: some View {
-        Text(text.uppercased(with: .current))
-            .font(.system(size: 10.5, weight: .bold))
-            .tracking(1.2)
-            .foregroundColor(HubTheme.muted)
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 20)
+                Text(String(localized: "hub.page.settings"))
+                    .font(.system(size: 14))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .opacity(hover ? 1 : 0.5)
+            }
+            .foregroundColor(hover ? HubTheme.text : Color(hex: "#B7BBC2"))
             .padding(.horizontal, 10)
-            .padding(.bottom, 4)
+            .frame(height: 34)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(hover ? 0.05 : 0)))
+            .overlay(alignment: .top) { Rectangle().fill(HubTheme.line).frame(height: 1).offset(y: -4) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// The top of the Settings menu: the way back to the pages.
+private struct HubSidebarBack: View {
+    let title: String
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 20)
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                Spacer(minLength: 0)
+            }
+            .foregroundColor(hover ? HubTheme.text : Color(hex: "#D5D8DD"))
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(hover ? 0.05 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// A section's pages, unfolding: the group's height grows from 0 to its full height (measured,
+/// so the pages below slide down with it), and the pages appear one after the other.
+private enum HubSidebarMotion {
+    static var open: Animation { .spring(response: 0.38, dampingFraction: 0.86) }
+    /// Into the Settings menu and back.
+    static var slide: Animation { .spring(response: 0.42, dampingFraction: 0.9) }
+}
+
+private struct HubSidebarGroup<Content: View>: View {
+    let open: Bool
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) { content() }
+            .padding(.top, 2)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(GeometryReader { g in
+                Color.clear.preference(key: HubSidebarHeightKey.self, value: g.size.height)
+            })
+            .onPreferenceChange(HubSidebarHeightKey.self) { height = $0 }
+            .frame(height: open ? height : 0, alignment: .top)
+            .clipped()
+            .animation(HubSidebarMotion.open, value: open)
+            .allowsHitTesting(open)
+            .accessibilityHidden(!open)
+    }
+}
+
+private struct HubSidebarHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Each page of an opening section fades in and drops into place a beat after the one above it;
+/// closing, they leave together, bottom first.
+private struct HubSidebarReveal: ViewModifier {
+    let open: Bool
+    let index: Int
+    let count: Int
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(open ? 1 : 0)
+            .offset(y: open ? 0 : -8)
+            .scaleEffect(open ? 1 : 0.97, anchor: .topLeading)
+            .animation(open
+                       ? .spring(response: 0.36, dampingFraction: 0.82).delay(0.04 + Double(index) * 0.028)
+                       : .easeIn(duration: 0.2).delay(Double(count - 1 - index) * 0.02),
+                       value: open)
+    }
+}
+
+/// "FLOW", "NOTCH": the small capitals above a group of pages. A click opens or closes the group;
+/// the chevron says which.
+private struct HubSidebarHeader: View {
+    let text: String
+    var open = false
+    var action: () -> Void = {}
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(text.uppercased(with: .current))
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(1.2)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .rotationEffect(.degrees(open ? 90 : 0))
+                    .opacity(hover || open ? 1 : 0.6)
+            }
+            .foregroundColor(open || hover ? Color(hex: "#B7BBC2") : HubTheme.muted)
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(hover ? 0.03 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(open ? String(localized: "hub.section.open") : String(localized: "hub.section.closed"))
     }
 }
 
@@ -363,9 +774,13 @@ private struct HubSidebarItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 14, weight: .medium))
-                    .frame(width: 20)
+                if let dot = page.agentColor {
+                    // an agent: its pill's colour
+                    Circle().fill(Color(hex: dot)).frame(width: 8, height: 8).frame(width: 20)
+                } else {
+                    page.icon(size: 14)
+                        .frame(width: 20)
+                }
                 Text(page.title)
                     .font(.system(size: 14, weight: selected ? .semibold : .regular))
                 Spacer(minLength: 0)
@@ -383,6 +798,50 @@ private struct HubSidebarItem: View {
 }
 
 // MARK: - Shared pieces
+
+extension HubPage {
+    /// The page's icon in lists: an SF Symbol, or for Mochis a little crew of Mochis drawn in the
+    /// same line weight.
+    @ViewBuilder
+    func icon(size: CGFloat) -> some View {
+        if self == .mochisTeam {
+            MochiCrewIcon().frame(width: size * 1.45, height: size * 1.05)
+        } else {
+            Image(systemName: symbol).font(.system(size: size, weight: .medium))
+        }
+    }
+}
+
+/// Two Mochis: a big one in outline and a little solid one beside it, both with their eyes — the
+/// icon of the Mochis page. Drawn in the current foreground colour, like an SF Symbol.
+struct MochiCrewIcon: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 20, line = max(1.2, 1.45 * k)
+            func eyes(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ eyeW: CGFloat, _ eyeH: CGFloat) -> Path {
+                var p = Path()
+                let cy = (y + h * 0.5) * k, gap = w * 0.18 * k
+                for dx in [-gap, gap] {
+                    p.addRoundedRect(in: CGRect(x: (x + w / 2) * k + dx - eyeW * k / 2, y: cy - eyeH * k / 2, width: eyeW * k, height: eyeH * k),
+                                     cornerSize: CGSize(width: eyeW * k / 2, height: eyeW * k / 2))
+                }
+                return p
+            }
+            func body(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+                Path(roundedRect: CGRect(x: x * k, y: y * k, width: w * k, height: h * k), cornerRadius: h * 0.4 * k, style: .continuous)
+            }
+            // the big one: outline + eyes
+            ctx.stroke(body(0.9, 2.5, 11.6, 9.4), with: .foreground, lineWidth: line)
+            ctx.fill(eyes(0.9, 2.5, 11.6, 9.4, 1.5, 2.7), with: .foreground)
+            // the little one: solid, its eyes cut out
+            ctx.drawLayer { l in
+                l.fill(body(13.6, 5.8, 6.2, 5.4), with: .foreground)
+                l.blendMode = .destinationOut
+                l.fill(eyes(13.6, 5.8, 6.2, 5.4, 1.1, 1.8), with: .color(.black))
+            }
+        }
+    }
+}
 
 /// Mochi as a small logo: the white body and its two eyes.
 struct HubMochi: View {
@@ -570,7 +1029,9 @@ struct HubWrap: Layout {
             rowHeight = max(rowHeight, size.height)
             widest = max(widest, x - spacing)
         }
-        return CGSize(width: proposal.width ?? widest, height: y + rowHeight)
+        // asked for its ideal size (no width, or an infinite one): its widest row, never infinity
+        let given = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: given ?? widest, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

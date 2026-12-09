@@ -71,6 +71,15 @@ fun outfitLabelRes(id: String): Int = when (id) {
     "witchHat" -> R.string.outfit_witchHat
     "pumpkin" -> R.string.outfit_pumpkin
     "santaHat" -> R.string.outfit_santaHat
+    "headlamp" -> R.string.outfit_headlamp
+    "hardHat" -> R.string.outfit_hardHat
+    "monocle" -> R.string.outfit_monocle
+    "knightHelm" -> R.string.outfit_knightHelm
+    "deerstalker" -> R.string.outfit_deerstalker
+    "captainHat" -> R.string.outfit_captainHat
+    "headset" -> R.string.outfit_headset
+    "aviator" -> R.string.outfit_aviator
+    "gardenHat" -> R.string.outfit_gardenHat
     else -> R.string.outfit_bunnyEars
 }
 

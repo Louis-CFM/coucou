@@ -274,7 +274,7 @@ object MochiPainter {
             }
             EyeShape.FLAT -> roundRect(c, -w * 0.72, -w * 0.2, w * 1.44, w * 0.4, w * 0.2, fill)
             EyeShape.HAPPY -> arcStroke(c, 0.0, h * 0.18, w * 0.82, PI * 1.12, PI * 1.88, strokePaint(ink, (w * 0.5).toFloat()))
-            EyeShape.CLOSED -> arcStroke(c, 0.0, -h * 0.08, w * 0.78, PI * 0.15, PI * 0.85, strokePaint(ink, (w * 0.36).toFloat()))
+            EyeShape.CLOSED -> arcStroke(c, 0.0, h * 0.05, w * 0.5, PI / 9, PI * 8 / 9, strokePaint(ink, (w * 0.32).toFloat()))  // same as the Mac
             EyeShape.SPIRAL -> {
                 val path = Path()
                 var a = 0.0

@@ -7,8 +7,8 @@ import AppKit
 ///   drag it where you like (a chat, a folder, a mail), click it to open it, swipe it to the right
 ///   to put it away. It goes by itself after a few seconds, unless the pointer rests on it.
 ///
-/// The screen is the one the pointer is on. The image stays on the Mac, in the temporary folder
-/// Coucou keeps its captures in (the last 20 of them).
+/// The screen is the one the pointer is on. The image stays on the Mac, in Coucou's history of
+/// screenshots (Memory → Screenshots, 30 days).
 @MainActor
 final class QuickScreenshot {
     static let shared = QuickScreenshot()
@@ -16,10 +16,8 @@ final class QuickScreenshot {
     private var running = false
     private var thumbnail: ScreenshotThumbnail? = nil
 
-    /// The same folder as ⌘⇧S's captures.
-    private static var folder: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("CoucouCaptures", isDirectory: true)
-    }
+    /// The same folder as ⌘⇧S's captures: the history (Memory → Screenshots).
+    private static var folder: URL { CaptureHistory.folder }
 
     private init() {}
 
@@ -89,18 +87,9 @@ final class QuickScreenshot {
         prune(keeping: file)
     }
 
-    /// Keeps the last 20 captures, and never the one on the island or on screen.
+    /// The history keeps it, and lets the old ones go (never the one on the island or on screen).
     private func prune(keeping current: URL) {
-        let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: [.creationDateKey]) else { return }
-        let sorted = files.sorted {
-            let a = (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-            let b = (try? $1.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-            return a > b
-        }
-        for old in sorted.dropFirst(20) where old != current && old != ScreenCapture.shared.url {
-            try? fm.removeItem(at: old)
-        }
+        CaptureHistory.shared.added(keeping: Set([current, ScreenCapture.shared.url].compactMap { $0 }))
     }
 }
 
