@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import type { BrainConfig } from "../src/config.js";
 import {
   addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
-  presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, usageSummary, type RepoRunner,
+  presetList, pruneProposals, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, usageSummary, type RepoRunner,
 } from "../src/mochis.js";
 import {
   applyProposal, checkRepo, githubRepo, prDiff, realSh, turnLimit, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
@@ -407,5 +407,41 @@ describe("Ship Log", () => {
     runMochi(config, m.id, { llm: p => { prompts.push(p); return "Title: x"; } });
     expect(prompts[0]).toContain("Add the memory graph");
     expect(saveMochi(config, { id: m.id, name: m.name, instructions: "x" }).repo).toBe(repo);
+  });
+});
+
+describe("proposals nobody will click", () => {
+  const runner = (proposal: ReturnType<RepoRunner>["proposal"]): RepoRunner => () => ({ summary: "## Review\nok", proposal });
+  const review = (pr: number) => ({ type: "review" as const, pr, body: `## Review of #${pr}` });
+
+  it("drops reviews of closed PRs, older duplicates and week-old ones; keeps the rest", () => {
+    const m = addPreset(config, "pr-reviewer", { repo });
+    const at = (d: string) => new Date(d);
+    const old = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(5)), now: at("2026-11-20T10:00:00Z"), item: { type: "pr", key: "pr#5", number: 5, title: "five" } });
+    const closed = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(6)), now: at("2026-12-08T10:00:00Z"), item: { type: "pr", key: "pr#6", number: 6, title: "six" } });
+    const first = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(7)), now: at("2026-12-08T11:00:00Z"), item: { type: "pr", key: "pr#7", number: 7, title: "seven" } });
+    const again = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(7)), now: at("2026-12-08T12:00:00Z"), item: { type: "pr", key: "pr#7b", number: 7, title: "seven" } });
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(4);
+
+    const { sh } = fakeSh({
+      "gh pr list": JSON.stringify([{ number: 5 }, { number: 7 }]),
+      "gh issue list": "[]",
+    });
+    const res = pruneProposals(config, m.id, { sh, now: at("2026-12-09T08:00:00Z") })!;
+    expect(res).toMatchObject({ dropped: 3, github: true, reasons: { old: 1, closed: 1, duplicate: 1 } });
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting.map(w => w.t)).toEqual([again.t]);
+    expect([old.t, closed.t, first.t].every(t => !mochiStatuses(config).find(x => x.id === m.id)!.waiting.some(w => w.t === t))).toBe(true);
+  });
+
+  it("asks GitHub once an hour; without GitHub only age and duplicates count", () => {
+    const m = addPreset(config, "pr-reviewer", { repo });
+    runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(9)), now: new Date("2026-12-08T10:00:00Z"), item: { type: "pr", key: "pr#9", number: 9, title: "nine" } });
+    const down = fakeSh({ "gh pr list": { status: 1, stdout: "", stderr: "offline" } });
+    expect(pruneProposals(config, m.id, { sh: down.sh, now: new Date("2026-12-09T08:00:00Z") })).toMatchObject({ dropped: 0, github: false });
+    const later = fakeSh({ "gh pr list": "[]", "gh issue list": "[]" });
+    expect(pruneProposals(config, m.id, { sh: later.sh, now: new Date("2026-12-09T08:30:00Z") })!.dropped).toBe(0);
+    expect(later.calls.filter(c => c.cmd === "gh")).toHaveLength(0);
+    // forced (`brain mochi prune`): asks now, and PR #9 is closed
+    expect(pruneProposals(config, m.id, { sh: later.sh, now: new Date("2026-12-09T08:30:00Z"), force: true })!.reasons).toEqual({ closed: 1 });
   });
 });
