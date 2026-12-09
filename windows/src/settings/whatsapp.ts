@@ -5,11 +5,13 @@
 
 import { Bridge, onEvent } from "../core/bridge";
 import {
-  DEFAULT_PORT, DEFAULT_URLS, WHATSAPP_GREEN, installError, installStepLabel, isInstalling, linkColor, linkLabel,
-  showsLinkState, testResultLabel, webhookLine, type WaSettingsView,
+  DEFAULT_PORT, DEFAULT_URLS, WHATSAPP_GREEN, WHATSAPP_ID, installError, installStepLabel, isInstalling, linkColor,
+  linkLabel, showsLinkState, testResultLabel, webhookLine, type WaSettingsView,
 } from "../core/whatsapp";
-import { h } from "../views/dom";
+import { h, svg } from "../views/dom";
 import { t } from "../i18n/i18n";
+import { dropdownSelect } from "../views/dropdown";
+import { brandLogoBadge } from "./integration-logos";
 
 type Toggle = (on: boolean, onChange: (v: boolean) => void) => HTMLElement;
 
@@ -21,10 +23,16 @@ export interface WhatsAppSettingsHost {
   setPill(on: boolean): void;
   /** How many pills may be active. */
   maxPills: number;
+  /** Optional callback to sync UI when declared pill slots change externally. */
+  registerSync?: (sync: () => void) => void;
 }
 
-const hintStyle = (color: string) => `color:${color}`;
+const CHEVRON_DOWN_ICON = "M6 9l6 6 6-6";
+const SHIELD_ICON =
+  "M12 3l7 3v5c0 4.8-3 9.1-7 10.5C8 20.1 5 15.8 5 11V6l7-3Z";
+const CHECK_ICON = "M5 13l4 4L19 7";
 
+/** Renders the redesigned WhatsApp (experimental) section within the Integrations page. */
 export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
   let view: WaSettingsView | null = null;
   let showAdvanced = false;
@@ -35,44 +43,81 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
   let lastInstall = "";
 
   // ── Built once ──
+  const headerBadgeDot = h("i", { class: "dot" });
+  const headerBadgeText = h("span", {});
+  const headerBadge = h("span", { class: "wa-header-status" }, headerBadgeDot, headerBadgeText);
+  headerBadge.hidden = true;
+
   const enableSwitch = host.toggle(false, (on) => void setEnabled(on));
   const muteSwitch = host.toggle(true, (on) => void setOptions({ muteGroups: on }));
   const readSwitch = host.toggle(true, (on) => void setOptions({ markReadOnOpen: on }));
-  const body = h("div", { style: "display:flex;flex-direction:column;gap:10px" });
-  const dynamic = h("div", { style: "display:flex;flex-direction:column;gap:10px" });
-  const ignoredList = h("div", { style: "display:flex;flex-direction:column;gap:4px" });
-  const ignoreInput = h("input", {
-    type: "text", placeholder: t("Phone number or chat id to ignore"), autocomplete: "off", spellcheck: "false",
-    style: "flex:1 1 auto;min-width:0",
-  }) as HTMLInputElement;
-  const addBtn = h("button", { text: t("Add") });
 
-  // Advanced
-  const advancedBtn = h("button", { text: t("Advanced: your own gateway") });
-  const advanced = h("div", { style: "display:flex;flex-direction:column;gap:10px" });
-  const gatewaySelect = h("select", {},
-    h("option", { value: "gowa", text: "GOWA" }),
-    h("option", { value: "openwa", text: "OpenWA" }),
-  ) as HTMLSelectElement;
-  const urlInput = h("input", { type: "text", autocomplete: "off", spellcheck: "false", style: "flex:1 1 auto;min-width:0" }) as HTMLInputElement;
-  const credentialInput = h("input", { type: "password", autocomplete: "off", spellcheck: "false", style: "flex:1 1 auto;min-width:0" }) as HTMLInputElement;
-  const credentialRemove = h("button", { class: "danger", text: t("Remove") });
+  const body = h("div", { class: "wa-body" });
+  const dynamic = h("div", { class: "wa-dynamic" });
+  const ignoredList = h("div", { class: "wa-ignored-list" });
+  const ignoreInput = h("input", {
+    type: "text",
+    class: "wa-input",
+    placeholder: t("Phone number or chat id to ignore"),
+    autocomplete: "off",
+    spellcheck: "false",
+  }) as HTMLInputElement;
+  const addBtn = h("button", { type: "button", class: "wa-btn", text: t("Add") });
+
+  // Advanced collapsible panel
+  const advancedChevron = h("span", { class: "integration-chevron", "aria-hidden": "true" }, svg(CHEVRON_DOWN_ICON, 12, { stroke: 2 }));
+  const advancedBtn = h(
+    "button",
+    {
+      type: "button",
+      class: "wa-advanced-toggle",
+      "aria-expanded": "false",
+    },
+    h("span", { text: t("Advanced: your own gateway") }),
+    advancedChevron,
+  ) as HTMLButtonElement;
+  const advanced = h("div", { class: "wa-advanced-drawer" });
+  const gatewaySelect = dropdownSelect([
+    ["gowa", "GOWA"],
+    ["openwa", "OpenWA"],
+  ], "gowa");
+  const urlInput = h("input", {
+    type: "text",
+    class: "wa-input",
+    autocomplete: "off",
+    spellcheck: "false",
+  }) as HTMLInputElement;
+  const credentialInput = h("input", {
+    type: "password",
+    class: "wa-input",
+    autocomplete: "off",
+    spellcheck: "false",
+  }) as HTMLInputElement;
+  const credentialRemove = h("button", { type: "button", class: "wa-btn danger", text: t("Remove") });
   let autoStart = false;
   const autoStartSwitch = host.toggle(false, (on) => {
     autoStart = on;
     drawAdvanced();
   });
   const pathInput = h("input", {
-    type: "text", placeholder: t("Path to the GOWA binary (whatsapp)"), autocomplete: "off", spellcheck: "false",
-    style: "flex:1 1 auto;min-width:0",
+    type: "text",
+    class: "wa-input",
+    placeholder: t("Path to the GOWA binary (whatsapp)"),
+    autocomplete: "off",
+    spellcheck: "false",
   }) as HTMLInputElement;
-  const autoStartHint = h("div", { class: "hint" });
-  const autoStartBlock = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
-  const portInput = h("input", { type: "number", min: "1024", max: "65535", style: "width:90px" }) as HTMLInputElement;
-  const saveBtn = h("button", { class: "primary", text: t("Save WhatsApp") });
-  const testBtn = h("button", { text: t("Test connection") });
-  const testNote = h("div", { class: "hint" });
-  const saveNote = h("div", {});
+  const autoStartHint = h("div", { class: "wa-field-hint" });
+  const autoStartBlock = h("div", { class: "wa-autostart-block" });
+  const portInput = h("input", {
+    type: "number",
+    class: "wa-input wa-port-input",
+    min: "1024",
+    max: "65535",
+  }) as HTMLInputElement;
+  const saveBtn = h("button", { type: "button", class: "wa-btn primary", text: t("Save WhatsApp") });
+  const testBtn = h("button", { type: "button", class: "wa-btn", text: t("Test connection") }) as HTMLButtonElement;
+  const testNote = h("div", { class: "wa-test-note" });
+  const saveNote = h("div", { class: "wa-save-note" });
 
   const switchState = (el: HTMLElement, on: boolean) => {
     el.classList.toggle("on", on);
@@ -98,7 +143,7 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
   }
 
   function addIgnored() {
-    const raw = ignoreInput.value.trim();
+    const raw = (ignoreInput.value ?? "").trim();
     if (!raw) return;
     ignoreInput.value = "";
     void Bridge.whatsappIgnore(raw);
@@ -117,7 +162,7 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
     const kind = gatewaySelect.value as "gowa" | "openwa";
     const other = kind === "gowa" ? DEFAULT_URLS.openwa : DEFAULT_URLS.gowa;
     // Still on the other gateway's default address: follow the switch.
-    if (urlInput.value.trim() === other) urlInput.value = "";
+    if ((urlInput.value ?? "").trim() === other) urlInput.value = "";
     drawAdvanced();
   });
 
@@ -127,27 +172,27 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
     try {
       await Bridge.whatsappSaveGateway({
         gateway: gatewaySelect.value === "openwa" ? "openwa" : "gowa",
-        url: urlInput.value.trim(),
+        url: (urlInput.value ?? "").trim(),
         credential,
         port: Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : (view?.prefs.port ?? DEFAULT_PORT),
         autoStart,
-        gowaPath: pathInput.value.trim(),
+        gowaPath: (pathInput.value ?? "").trim(),
       });
       credentialInput.value = "";
       return true;
     } catch (err) {
-      saveNote.append(h("div", { class: "notice err", text: t("Could not save: {error}", { error: String(err) }) }));
+      saveNote.append(h("div", { class: "wa-banner err", text: t("Could not save: {error}", { error: String(err) }) }));
       return false;
     }
   }
 
   saveBtn.addEventListener("click", () => {
-    const typed = credentialInput.value.trim();
+    const typed = (credentialInput.value ?? "").trim();
     void saveGateway(typed ? typed : null);
   });
   credentialRemove.addEventListener("click", () => void saveGateway(""));
   testBtn.addEventListener("click", async () => {
-    const typed = credentialInput.value.trim();
+    const typed = (credentialInput.value ?? "").trim();
     if (!(await saveGateway(typed ? typed : null))) return;
     testing = true;
     testResult = "";
@@ -163,6 +208,8 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
   function drawAdvanced() {
     const v = view;
     advanced.style.display = showAdvanced ? "" : "none";
+    advancedBtn.classList.toggle("is-open", showAdvanced);
+    advancedBtn.setAttribute("aria-expanded", String(showAdvanced));
     if (!v) return;
     const kind = gatewaySelect.value === "openwa" ? "openwa" : "gowa";
     urlInput.placeholder = DEFAULT_URLS[kind];
@@ -173,14 +220,28 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
     switchState(autoStartSwitch, autoStart);
     autoStartBlock.replaceChildren();
     if (kind === "gowa") {
-      autoStartBlock.append(h("div", { class: "row" }, h("label", { text: t("Start GOWA automatically") }), autoStartSwitch));
+      autoStartBlock.append(
+        h(
+          "div",
+          { class: "wa-adv-row wa-adv-toggle" },
+          h("span", { class: "wa-adv-label", text: t("Start GOWA automatically") }),
+          autoStartSwitch,
+        ),
+      );
       if (autoStart) {
-        autoStartHint.textContent = t("Coucou runs it on this computer only (127.0.0.1, the URL’s port), without downloading media, and stops it when Coucou quits. Its WhatsApp session stays in {path}.", { path: v.gowaDir });
-        autoStartBlock.append(h("div", { class: "row" }, h("label", { text: "" }), pathInput), autoStartHint);
+        autoStartHint.textContent = t(
+          "Coucou runs it on this computer only (127.0.0.1, the URL’s port), without downloading media, and stops it when Coucou quits. Its WhatsApp session stays in {path}.",
+          { path: v.gowaDir },
+        );
+        autoStartBlock.append(
+          h("div", { class: "wa-adv-row" }, h("span", { class: "wa-adv-label" }), pathInput),
+          h("div", { class: "wa-adv-row" }, h("span", { class: "wa-adv-label" }), autoStartHint),
+        );
       }
     }
     testBtn.disabled = testing;
     testNote.textContent = testing ? "…" : testResult;
+    testNote.hidden = !testing && !testResult;
   }
 
   function fillFields(v: WaSettingsView) {
@@ -195,51 +256,100 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
   function installBlock(v: WaSettingsView): HTMLElement[] {
     const out: HTMLElement[] = [];
     if (isInstalling(v.install)) {
-      out.push(h("div", { class: "hint", text: installStepLabel(v.install) }));
+      out.push(
+        h(
+          "div",
+          { class: "wa-card-panel wa-install-progress" },
+          h("span", { class: "wa-spinner", "aria-hidden": "true" }),
+          h("span", { class: "wa-install-msg", text: installStepLabel(v.install) }),
+        ),
+      );
       return out;
     }
     if (v.installed) {
-      const update = h("button", { text: t("Update"), onclick: () => void Bridge.whatsappInstall() });
+      const update = h("button", { type: "button", class: "wa-btn", text: t("Update"), onclick: () => void Bridge.whatsappInstall() });
       const text = v.prefs.gowaVersion
         ? t("Gateway GOWA {version} installed, started by Coucou", { version: v.prefs.gowaVersion })
         : t("Your GOWA gateway is set up");
-      out.push(h("div", { class: "row" },
-        h("span", { style: `color:${WHATSAPP_GREEN}`, text: "✓" }),
-        h("span", { style: "font-size:12.5px", text }),
-        h("span", { class: "spacer" }),
-        update,
-      ));
+      out.push(
+        h(
+          "div",
+          { class: "wa-card-panel wa-gateway-ready" },
+          h("span", { class: "wa-check-badge", "aria-hidden": "true" }, svg(CHECK_ICON, 12, { stroke: 2.3 })),
+          h("span", { class: "wa-gateway-text", text }),
+          update,
+        ),
+      );
     } else {
       out.push(
-        h("div", { class: "row" }, h("button", {
-          class: "primary", text: t("Install WhatsApp"), onclick: () => void Bridge.whatsappInstall(),
-        })),
-        h("div", { class: "hint", text: t("Coucou downloads GOWA, the open-source gateway, from its GitHub page (about 15 MB, once), checks it and starts it. Then scan the QR code with your phone. No command line needed.") }),
+        h(
+          "div",
+          { class: "wa-card-panel wa-gateway-setup" },
+          h(
+            "div",
+            { class: "wa-gateway-copy" },
+            h("div", {
+              class: "wa-field-hint",
+              text: t("Coucou downloads GOWA, the open-source gateway, from its GitHub page (about 15 MB, once), checks it and starts it. Then scan the QR code with your phone. No command line needed."),
+            }),
+          ),
+          h("button", {
+            type: "button",
+            class: "wa-btn primary",
+            text: t("Install WhatsApp"),
+            onclick: () => void Bridge.whatsappInstall(),
+          }),
+        ),
       );
     }
     const failed = installError(v.install);
-    if (failed) out.push(h("div", { class: "notice err", text: failed }));
+    if (failed) out.push(h("div", { class: "wa-banner err", text: failed }));
     return out;
   }
 
   function linkState(v: WaSettingsView): HTMLElement[] {
     const out: HTMLElement[] = [];
     const text = v.link.state === "connected" && v.me ? t("Connected as {number}", { number: v.me }) : linkLabel(v.link);
-    out.push(h("div", { class: "row", style: "gap:8px" },
-      h("i", { class: "dot", style: `background:${linkColor(v.link)}` }),
-      h("span", { style: "font-size:12.5px", text }),
-    ));
-    if (v.link.state === "connected") out.push(h("div", { class: "hint", text: webhookLine(v.webhook) }));
+    const panelChildren: HTMLElement[] = [
+      h(
+        "div",
+        { class: "wa-link-head" },
+        h("i", { class: "dot", style: `background:${linkColor(v.link)}` }),
+        h("span", { class: "wa-link-title", text }),
+      ),
+    ];
+    if (v.link.state === "connected") {
+      panelChildren.push(h("div", { class: "wa-link-sub", text: webhookLine(v.webhook) }));
+    }
     if (v.link.state === "needsQr") {
       if (v.qr) {
-        out.push(h("div", { class: "row", style: "align-items:flex-start" },
-          h("img", { class: "qr", src: v.qr, width: "168", height: "168", alt: "", style: "width:168px;height:168px;image-rendering:pixelated" }),
-          h("div", { class: "hint", style: "flex:1 1 160px", text: t("On your phone: WhatsApp › Settings › Linked devices › Link a device, then scan this code.") }),
-        ));
+        panelChildren.push(
+          h(
+            "div",
+            { class: "wa-qr-panel" },
+            h(
+              "div",
+              { class: "wa-qr-frame" },
+              h("img", {
+                class: "qr",
+                src: v.qr,
+                width: "168",
+                height: "168",
+                alt: "",
+                style: "width:168px;height:168px;image-rendering:pixelated",
+              }),
+            ),
+            h("div", {
+              class: "wa-qr-instructions",
+              text: t("On your phone: WhatsApp › Settings › Linked devices › Link a device, then scan this code."),
+            }),
+          ),
+        );
       } else {
-        out.push(h("div", { class: "hint", text: "…" }));
+        panelChildren.push(h("div", { class: "wa-link-sub", text: "…" }));
       }
     }
+    out.push(h("div", { class: "wa-card-panel wa-link-card" }, ...panelChildren));
     return out;
   }
 
@@ -255,57 +365,152 @@ export function whatsappSection(host: WhatsAppSettingsHost): HTMLElement {
     switchState(readSwitch, v.prefs.markReadOnOpen);
     body.style.display = v.prefs.enabled ? "" : "none";
 
+    if (v.prefs.enabled && showsLinkState(v)) {
+      headerBadge.hidden = false;
+      headerBadgeDot.style.background = linkColor(v.link);
+      headerBadgeText.textContent = v.link.state === "connected" && v.me
+        ? t("Connected as {number}", { number: v.me })
+        : linkLabel(v.link);
+    } else {
+      headerBadge.hidden = true;
+    }
+
     const parts: HTMLElement[] = [];
     if (v.prefs.enabled && !host.pillActive()) {
-      parts.push(h("div", { class: "hint", style: hintStyle("#F4505E"), text: t("Turn off another pill to make room for WhatsApp ({max} at most).", { max: host.maxPills }) }));
+      parts.push(
+        h("div", {
+          class: "wa-banner err",
+          text: t("Turn off another pill to make room for WhatsApp ({max} at most).", { max: host.maxPills }),
+        }),
+      );
     }
     // One click: Coucou downloads GOWA, checks it and starts it. No command line.
     if (v.prefs.gateway === "gowa") parts.push(...installBlock(v));
     if (showsLinkState(v)) parts.push(...linkState(v));
     dynamic.replaceChildren(...parts);
 
-    ignoredList.replaceChildren(...v.ignored.map((chat) => h("div", { class: "row", style: "gap:8px" },
-      h("span", { style: "font-size:12.5px", text: chat.name }),
-      h("span", { class: "spacer" }),
-      h("button", { text: t("Remove"), onclick: () => void Bridge.whatsappUnignore(chat.id) }),
-    )));
+    ignoredList.hidden = v.ignored.length === 0;
+    ignoredList.replaceChildren(
+      ...v.ignored.map((chat) =>
+        h(
+          "div",
+          { class: "wa-ignored-row" },
+          h("span", { class: "wa-ignored-name", text: chat.name }),
+          h("button", {
+            type: "button",
+            class: "wa-btn wa-remove-btn",
+            text: t("Remove"),
+            onclick: () => void Bridge.whatsappUnignore(chat.id),
+          }),
+        ),
+      ),
+    );
     drawAdvanced();
   }
 
   advanced.append(
-    h("div", { class: "row" }, h("label", { text: t("Gateway") }), gatewaySelect),
-    h("div", { class: "row" }, h("label", { text: "" }), urlInput),
-    h("div", { class: "row" }, h("label", { text: "" }), credentialInput, credentialRemove),
+    h("div", { class: "wa-adv-row" }, h("span", { class: "wa-adv-label", text: t("Gateway") }), gatewaySelect),
+    h("div", { class: "wa-adv-row" }, h("span", { class: "wa-adv-label" }), urlInput),
+    h(
+      "div",
+      { class: "wa-adv-row" },
+      h("span", { class: "wa-adv-label" }),
+      h("div", { class: "wa-adv-cred-wrap" }, credentialInput, credentialRemove),
+    ),
     autoStartBlock,
-    h("div", { class: "row" }, h("label", { text: t("Coucou’s webhook port") }), portInput),
-    h("div", { class: "row" }, saveBtn, testBtn),
+    h("div", { class: "wa-adv-row" }, h("span", { class: "wa-adv-label", text: t("Coucou’s webhook port") }), portInput),
+    h("div", { class: "wa-adv-actions" }, saveBtn, testBtn),
     testNote,
     saveNote,
   );
 
-  body.append(
-    dynamic,
-    h("div", { class: "row" }, h("label", { text: t("Mute groups (unless I’m mentioned)") }), muteSwitch),
-    h("div", { class: "row" }, h("label", { text: t("Mark as read when I open a conversation") }), readSwitch),
-    h("div", { class: "hint", text: t("Off: marked read only when you reply. Never when a message just arrives.") }),
-    h("div", { class: "subhead", text: t("Ignored chats") }),
+  const prefsGroup = h(
+    "div",
+    { class: "wa-prefs-group" },
+    h(
+      "div",
+      { class: "wa-toggle-row" },
+      h("div", { class: "wa-row-copy" }, h("span", { class: "wa-row-title", text: t("Mute groups (unless I’m mentioned)") })),
+      muteSwitch,
+    ),
+    h(
+      "div",
+      { class: "wa-toggle-row" },
+      h(
+        "div",
+        { class: "wa-row-copy" },
+        h("span", { class: "wa-row-title", text: t("Mark as read when I open a conversation") }),
+        h("span", {
+          class: "wa-row-desc",
+          text: t("Off: marked read only when you reply. Never when a message just arrives."),
+        }),
+      ),
+      readSwitch,
+    ),
+  );
+
+  const ignoredBlock = h(
+    "div",
+    { class: "wa-ignored-block" },
+    h("div", { class: "wa-subhead", text: t("Ignored chats") }),
     ignoredList,
-    h("div", { class: "row" }, ignoreInput, addBtn),
-    h("div", { class: "hint", text: t("Coucou only talks to the gateway on this computer. Messages stay in memory, are never logged or saved, and are forgotten when Coucou quits. No photo or media is ever downloaded.") }),
-    h("div", { class: "row" }, advancedBtn),
-    advanced,
+    h("div", { class: "wa-ignored-add" }, ignoreInput, addBtn),
+  );
+
+  const privacyNote = h(
+    "div",
+    { class: "wa-privacy-note" },
+    h("span", { class: "wa-privacy-icon", "aria-hidden": "true" }, svg(SHIELD_ICON, 13, { stroke: 1.8 })),
+    h("span", {
+      text: t("Coucou only talks to the gateway on this computer. Messages stay in memory, are never logged or saved, and are forgotten when Coucou quits. No photo or media is ever downloaded."),
+    }),
+  );
+
+  const advancedWrap = h("div", { class: "wa-advanced-wrap" }, advancedBtn, advanced);
+
+  body.append(dynamic, prefsGroup, ignoredBlock, privacyNote, advancedWrap);
+
+  const surface = h(
+    "div",
+    { class: "integrations-surface wa-surface" },
+    h("div", {
+      class: "wa-banner warn wa-experimental-banner",
+      text: t("Unofficial integration: it goes through a gateway you run on this computer. Use it on your own account only. WhatsApp may restrict accounts that abuse it."),
+    }),
+    h(
+      "div",
+      { class: "wa-toggle-row wa-master-row" },
+      h(
+        "div",
+        { class: "wa-master-label" },
+        brandLogoBadge(WHATSAPP_ID, WHATSAPP_GREEN),
+        h("span", { class: "wa-row-title", text: t("Show my WhatsApp messages") }),
+      ),
+      enableSwitch,
+    ),
+    body,
   );
 
   const section = h(
-    "section",
-    {},
-    h("h2", {}, h("i", { class: "dot", style: `background:${WHATSAPP_GREEN}` }), h("span", { text: t("WhatsApp (experimental)") })),
-    h("div", { class: "hint", style: hintStyle("#F5B83D"), text: t("Unofficial integration: it goes through a gateway you run on this computer. Use it on your own account only. WhatsApp may restrict accounts that abuse it.") }),
-    h("div", { class: "row" }, h("label", { text: t("Show my WhatsApp messages") }), enableSwitch),
-    body,
+    "div",
+    { class: "integrations-group wa-group" },
+    h(
+      "div",
+      { class: "integrations-group-header" },
+      h(
+        "h2",
+        { class: "integrations-group-title wa-group-title" },
+        h("span", { text: t("WhatsApp (experimental)") }),
+      ),
+      headerBadge,
+    ),
+    surface,
   );
+
   body.style.display = "none";
   advanced.style.display = "none";
+  testNote.hidden = true;
+  host.registerSync?.(draw);
 
   const apply = (v: WaSettingsView | null) => {
     if (!v) return;

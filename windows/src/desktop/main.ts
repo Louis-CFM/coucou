@@ -12,6 +12,7 @@ import type { BotEmoteName } from "../core/layout";
 import { Sound } from "../core/sound";
 import { BotEngine } from "../mochi/engine";
 import { loadUserSkins } from "../mochi/skin-loader";
+import { isSkinSelection } from "../mochi/skins";
 import {
   DESKTOP_EVENTS, DOUBLE_CLICK_MS, DRAG_THRESHOLD, PANEL_SIZE, agentActive, gaze, isOverBody,
   layerDragTopLeft, lookOrigin, pointerDistance, shouldSleep, windowDragTopLeft,
@@ -20,7 +21,7 @@ import {
 
 const ISLAND = "island";
 
-// The user's own skins (<config>/skins), for a skin chosen in the wardrobe: read
+// The user's own skins (<config>/skins), for a chosen skin in the wardrobe: read
 // now and every half minute, so one dropped there later is found too.
 void loadUserSkins();
 window.setInterval(() => void loadUserSkins(), 30_000);
@@ -109,6 +110,9 @@ class DesktopMochi {
 
   private onSnapshot(s: DesktopSnapshot) {
     this.snap = s;
+    if (s.outfit.startsWith("skin:") && !isSkinSelection(s.outfit)) {
+      void loadUserSkins();
+    }
     this.informed = true;
     Sound.setEnabled(s.soundEnabled);
     Sound.setVolume(s.soundVolume);

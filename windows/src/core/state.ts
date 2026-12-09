@@ -14,6 +14,7 @@ import { DEFAULT_OUTFIT, type Outfit } from "../mochi/wardrobe";
 import { pillColor } from "./pill-colors";
 import { Spotify, musicPlaying } from "./spotify";
 import { YandexMusic, yandexMusicPlaying } from "./yandex-music";
+import { resolveCompanionName } from "./companion-identity";
 
 export type AgentSource = "claudeCode" | "n8n" | "agent";
 export type PillBadge = "approval" | "finished" | "error";
@@ -98,6 +99,63 @@ export interface IntegrationInfo {
   configured: boolean;
 }
 
+export type NotchVisibility = "always" | "smart" | "minimal" | "hidden";
+
+export function resolveVisibility(settings: Partial<Settings>): NotchVisibility {
+  if (settings.visibility) return settings.visibility;
+  if (settings.closedIsland === "hidden") return "hidden";
+  if (settings.smartNotch) return "smart";
+  return "always";
+}
+
+export type NotchStyle = "notch" | "island";
+
+export function resolveNotchStyle(settings: Partial<Settings>): NotchStyle {
+  if (settings.notchStyle === "island" || settings.notchStyle === "notch") {
+    return settings.notchStyle;
+  }
+  return "notch";
+}
+
+export function resolveNotchScale(settings: Partial<Settings>): number {
+  if (typeof settings.notchScale === "number" && !isNaN(settings.notchScale)) {
+    return Math.min(1.3, Math.max(0.7, settings.notchScale));
+  }
+  return 1.0;
+}
+
+export function resolveShowBattery(settings: Partial<Settings>): boolean {
+  return settings.showBattery !== false;
+}
+
+export function resolveShowBatteryPercentage(settings: Partial<Settings>): boolean {
+  return settings.showBatteryPercentage !== false;
+}
+
+export function resolveShowTabChat(settings: Partial<Settings>): boolean {
+  return settings.showTabChat !== false;
+}
+
+export function resolveShowTabShelf(settings: Partial<Settings>): boolean {
+  return settings.showTabShelf !== false;
+}
+
+export function resolveShowTabDrop(settings: Partial<Settings>): boolean {
+  return settings.showTabDrop !== false;
+}
+
+export function resolveShowTabCoudrop(settings: Partial<Settings>): boolean {
+  return settings.showTabCoudrop !== false;
+}
+
+export function resolveShowTabClipboard(settings: Partial<Settings>): boolean {
+  return settings.showTabClipboard !== false;
+}
+
+export function resolveShowTabLaunch(settings: Partial<Settings>): boolean {
+  return settings.showTabLaunch !== false;
+}
+
 export interface Settings {
   soundEnabled: boolean;
   soundVolume: number;
@@ -106,12 +164,36 @@ export interface Settings {
   openOnHover: boolean;
   /** Open the island for a moment when any pill finishes or hits an error. */
   alertsFromAllPills: boolean;
+  /** Clicking a session pill brings its terminal or editor forward, as Open terminal does. */
+  clickOpensWindow: boolean;
   /** Date and time in the middle of the compact island. */
   showClock: boolean;
-  /** A click on an agent's pill brings its terminal or editor forward too. */
-  clickOpensWindow: boolean;
   /** What the closed island shows at the top of the screen (see core/closed.ts). */
   closedIsland: string;
+  /** Notch visibility mode: "always" on screen, "smart" tucking over maximized apps, "minimal" tab, or "hidden". */
+  visibility: NotchVisibility;
+  /** Notch physical style: "notch" (attached to screen edge) or "island" (floating Dynamic Island pill). */
+  notchStyle: NotchStyle;
+  /** Scale factor for the resting notch / island (0.7 to 1.3, default 1.0). */
+  notchScale: number;
+  /** Show dynamic battery indicator in the resting notch / island. */
+  showBattery?: boolean;
+  /** Show numeric percentage next to battery glyph. */
+  showBatteryPercentage?: boolean;
+  /** Show Ask (AI chat) tab in the expanded island header. */
+  showTabChat?: boolean;
+  /** Show File Shelf (folder) tab in the expanded island header. */
+  showTabShelf?: boolean;
+  /** Show Drop & Upload (plus) tab in the expanded island header. */
+  showTabDrop?: boolean;
+  /** Show Coudrop (peer-to-peer file transfer) tab in the expanded island header. */
+  showTabCoudrop?: boolean;
+  /** Show Clipboard Manager tab in the expanded island header. */
+  showTabClipboard?: boolean;
+  /** Show Terminal (Claude Code launch) tab in the expanded island header. */
+  showTabLaunch?: boolean;
+  /** Smart notch: full on the desktop, tucked away over maximized apps. */
+  smartNotch: boolean;
   absenceInterval: number;
   /** Declared pills next to the main one (at most 4), in the order they were added. */
   activeIntegrations: string[];
@@ -170,6 +252,61 @@ export interface Settings {
   phoneDetails?: boolean;
   /** Which models the phone may use, "provider/model". Rust owns it too. */
   phoneChatModels?: string[];
+  /** Automatically open files received via Coudrop in default app. */
+  coudropAutoOpen?: boolean;
+  /** Play sound effects on Coudrop send/receive complete. */
+  coudropSound?: boolean;
+  /** Show desktop notification when a file is received via Coudrop. */
+  coudropNotify?: boolean;
+  /** User-configured folder where files received via Coudrop are saved. Empty = default. */
+  coudropDownloadDir?: string;
+  /** User-chosen companion name (empty until configured; resolves to DEFAULT_COMPANION_NAME). */
+  companionName?: string;
+  /** True once first-run companion naming is completed/skipped or migrated from an existing install. */
+  companionSetupCompleted?: boolean;
+  /** AI provider for « OK Coucou »: "local", "claude", or "codex". */
+  voiceProvider?: "local" | "claude" | "codex";
+  /** Preferred local runtime for « OK Coucou »: "" (auto), "ollama", "lmstudio", or "custom". */
+  voiceLocalRuntime?: "" | "ollama" | "lmstudio" | "custom";
+  /** Selected model ID for « OK Coucou » when `voiceProvider` is "local". */
+  voiceLocalModel?: string;
+  /** Opt-in extended capabilities for « OK Coucou ». */
+  voiceCapabilities?: {
+    filesGit: boolean;
+    webFetch: boolean;
+    browser: boolean;
+    desktopUia: boolean;
+    officeCom: boolean;
+  };
+  /** User-granted workspace folder roots for scoped files/git/Codex access. */
+  voiceWorkspaceRoots?: string[];
+  /** Optional allowlisted domains for browser/fetch tools. */
+  voiceBrowserAllowedDomains?: string[];
+  /** Allow Local AI models to use web_fetch / browser tools. */
+  voiceLocalAllowWeb?: boolean;
+  /** Optional explicit Python binary path for MCP sidecars. */
+  voiceSidecarPython?: string;
+  /** Execution mode for « OK Coucou »: "ask", "action", or "autonomous". */
+  voiceExecutionMode?: "ask" | "action" | "autonomous";
+  /** Opt-in Full PC Access consent & category policy for OK Coucou. */
+  fullPcAccess?: {
+    enabled: boolean;
+    durationMode: "session" | "timed_15m" | "timed_1h" | "permanent";
+    expiresAtMs: number | null;
+    categories: {
+      drives: boolean;
+      userFolders: boolean;
+      projects: boolean;
+      customDirs: boolean;
+      removableMedia: boolean;
+      apps: boolean;
+      documents: boolean;
+    };
+    customRoots: string[];
+    confirmExternalWrites: boolean;
+    confirmDestructive: boolean;
+    allowCodeOutsideWorkspace: boolean;
+  };
   /** Mochi on the desktop. Rust owns it: whatever the page sends back is ignored. */
   desktopMochi?: {
     onDesktop: boolean;
@@ -183,9 +320,15 @@ export const DEFAULT_SETTINGS: Settings = {
   autoCloseInterval: 15,
   openOnHover: false,
   alertsFromAllPills: false,
-  showClock: false,
   clickOpensWindow: false,
+  showClock: false,
   closedIsland: "mochi",
+  visibility: "smart",
+  notchStyle: "notch",
+  notchScale: 1.0,
+  showBattery: true,
+  showBatteryPercentage: true,
+  smartNotch: true,
   absenceInterval: 180,
   activeIntegrations: [
     "integration_resend", "integration_n8n", "integration_vercel", "integration_github",
@@ -209,6 +352,46 @@ export const DEFAULT_SETTINGS: Settings = {
   mochiOutfit: DEFAULT_OUTFIT,
   pillColors: {},
   language: "",
+  coudropAutoOpen: false,
+  coudropSound: true,
+  coudropNotify: true,
+  coudropDownloadDir: "",
+  companionName: "",
+  companionSetupCompleted: false,
+  voiceProvider: "local",
+  voiceLocalRuntime: "",
+  voiceLocalModel: "",
+  voiceCapabilities: {
+    filesGit: false,
+    webFetch: false,
+    browser: false,
+    desktopUia: false,
+    officeCom: false,
+  },
+  voiceWorkspaceRoots: [],
+  voiceBrowserAllowedDomains: [],
+  voiceLocalAllowWeb: false,
+  voiceSidecarPython: "",
+  voiceExecutionMode: "action",
+  fullPcAccess: {
+    enabled: false,
+    durationMode: "session",
+    expiresAtMs: null,
+    categories: {
+      drives: true,
+      userFolders: true,
+      projects: true,
+      customDirs: true,
+      removableMedia: true,
+      apps: true,
+      documents: true,
+    },
+    customRoots: [],
+    confirmExternalWrites: true,
+    confirmDestructive: true,
+    allowCodeOutsideWorkspace: true,
+  },
+  showTabCoudrop: true,
 };
 
 type Listener = () => void;
@@ -243,6 +426,7 @@ class AppState {
 
   promptContext: PromptContext | null = null;
   droppedFile: { name: string; path: string } | null = null;
+  chatPicking = false;
   noteMessage: string | null = null;
   searchResult: SearchResult | null = null;
   chatHistory: ChatMessage[] = [];
@@ -280,7 +464,35 @@ class AppState {
   /** Outfit shown on Mochi while the pointer rests on a wardrobe button. */
   wardrobePreview: Outfit | null = null;
 
+  // ── Coudrop / Vayli Drop State ───────────────────────────────────────────
+  coudropPhase:
+    | "idle"
+    | "initializing"
+    | "firewall_notice"
+    | "waiting_qr"
+    | "qr_ready"
+    | "connected"
+    | "receiving"
+    | "completed"
+    | "expired"
+    | "cancelled"
+    | "error" = "idle";
+  coudropRemainingSeconds = 600;
+  coudropQrSvg: string | null = null;
+  coudropConnected: boolean = false;
+  coudropConnectedDevice: string | null = null;
+  coudropReceivedFiles: Array<{ name: string; path: string; size: number }> = [];
+  coudropHistoryCleared: boolean = false;
+  coudropLastReceivedFile: { name: string; path: string; size: number } | null = null;
+  coudropProgress: { name: string; progress: number; bytesRead: number; totalBytes: number } | null = null;
+
   lastActivity = performance.now();
+
+  /** True when the active foreground application window is maximized / fullscreen. */
+  foregroundMaximized = false;
+  foregroundApp: string | null = null;
+  /** Target monitor logical width from Rust BootInfo (used for banner wrapping bounds). */
+  screenWidth = 1920;
 
   settings: Settings = { ...DEFAULT_SETTINGS };
 
@@ -539,6 +751,10 @@ class AppState {
     this.loadIntegrationTasks();
   }
 
+  get companionName(): string {
+    return resolveCompanionName(this.settings);
+  }
+
   /**
    * What the island opens on. A card waiting for an answer comes first, so
    * reopening a folded island shows it again (Mac #117, #290).
@@ -550,3 +766,7 @@ class AppState {
 }
 
 export const State = new AppState();
+
+export function companionName(): string {
+  return State.companionName;
+}

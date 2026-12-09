@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** Pill IDs are contract values: this fails if the catalog drifts from windows/src/core/pills.ts. */
 class PillsTest {
-    private val desktopOnlyPillIds = setOf("integration_music", "integration_yandex_music")
+    private val desktopOnlyPillIds = setOf("integration_music", "integration_yandex_music", "integration_coucoudoro")
 
     private data class Ref(val id: String, val name: String, val color: String, val category: String)
 

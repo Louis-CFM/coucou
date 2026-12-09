@@ -28,7 +28,13 @@ fn block_on<F: Future>(f: F) -> F::Output {
 }
 
 #[derive(Default)]
-struct Recorder(Mutex<Vec<(String, bool)>>, Mutex<Vec<(String, Value)>>, Mutex<Vec<(u64, String, u64)>>, Mutex<Vec<(String, String)>>);
+struct Recorder(
+    Mutex<Vec<(String, bool)>>,
+    Mutex<Vec<(String, Value)>>,
+    Mutex<Vec<(u64, String, u64)>>,
+    Mutex<Vec<(String, String)>>,
+    Mutex<Vec<(String, Value)>>,
+);
 impl Host for Recorder {
     /// Stands in for the island's launcher: records the folder and the prompt it was handed. A folder named
     /// "…/broken" does not open, as when no terminal starts.
@@ -44,6 +50,9 @@ impl Host for Recorder {
     }
     fn answer(&self, request_id: &str, answers: &serde_json::Map<String, Value>) {
         self.1.lock().unwrap().push((request_id.to_string(), Value::Object(answers.clone())));
+    }
+    fn drop_event(&self, event_type: &str, payload: &Value) {
+        self.4.lock().unwrap().push((event_type.to_string(), payload.clone()));
     }
 }
 
@@ -485,6 +494,85 @@ fn turning_it_off_closes_the_phones_and_stops_listening() {
         // Nobody answers any more (the listener was dropped with the task).
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert!(Client::connect(port, &rig.fingerprint).await.is_err());
+    });
+}
+
+#[test]
+fn overlapping_reconnect_does_not_emit_offline_when_phone_remains_connected() {
+    block_on(async {
+        let rig = Rig::start().await;
+
+        let mut primary = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+        primary.send(json!({ "type": "hello", "v": 1, "token": TOKEN, "device": "Pixel 9", "caps": ["drop"] })).await;
+        assert_eq!(primary.expect("welcome").await["type"], "welcome");
+
+        let mut reconnect = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+        reconnect.send(json!({ "type": "hello", "v": 1, "token": TOKEN, "device": "Pixel 9", "caps": ["drop"] })).await;
+        assert_eq!(reconnect.expect("welcome").await["type"], "welcome");
+        assert_eq!(rig.hub.clients(), 2);
+
+        // Stale primary socket closes cleanly while the reconnected socket is live.
+        primary.send(json!({ "type": "bye" })).await;
+        drop(primary);
+        for _ in 0..40 {
+            if rig.hub.clients() == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+        assert_eq!(rig.hub.clients(), 1);
+        assert!(rig.hub.connected_device().is_some(), "active reconnected device must remain present");
+
+        let events_while_alive = rig.host.4.lock().unwrap().clone();
+        assert!(
+            !events_while_alive.iter().any(|(kind, _)| kind == "phone-disconnected"),
+            "closing a stale socket while another is live must not emit phone-disconnected: {events_while_alive:?}"
+        );
+
+        // Closing the final socket must emit phone-disconnected.
+        reconnect.send(json!({ "type": "bye" })).await;
+        drop(reconnect);
+        for _ in 0..40 {
+            if rig.hub.clients() == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+        assert!(rig.hub.connected_device().is_none());
+        let final_events = rig.host.4.lock().unwrap().clone();
+        assert_eq!(final_events.last().map(|(k, _)| k.as_str()), Some("phone-disconnected"));
+    });
+}
+
+#[test]
+fn non_drop_probe_does_not_clobber_active_coudrop_device_or_status() {
+    block_on(async {
+        let rig = Rig::start().await;
+
+        let mut drop_client = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+        drop_client.send(json!({ "type": "hello", "v": 1, "token": TOKEN, "device": "Pixel 9", "caps": ["drop"] })).await;
+        assert_eq!(drop_client.expect("welcome").await["type"], "welcome");
+
+        let mut probe = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+        probe.send(json!({ "type": "hello", "v": 1, "token": TOKEN, "device": "Diag" })).await;
+        assert_eq!(probe.expect("welcome").await["type"], "welcome");
+
+        let dev = rig.hub.connected_device().expect("drop client should stay selected");
+        assert_eq!(dev.name, "Pixel 9");
+        assert!(dev.can_drop);
+
+        probe.send(json!({ "type": "bye" })).await;
+        drop(probe);
+        for _ in 0..40 {
+            if rig.hub.clients() == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+        let dev_after = rig.hub.connected_device().expect("drop client must remain online after probe exits");
+        assert_eq!(dev_after.name, "Pixel 9");
+        let events = rig.host.4.lock().unwrap().clone();
+        assert!(!events.iter().any(|(kind, _)| kind == "phone-disconnected"));
     });
 }
 
@@ -1379,8 +1467,38 @@ mod prefs_tests {
             assert_eq!(c.expect("sessions").await["type"], "sessions");
             let prefs = c.expect("prefs").await;
             assert_eq!(prefs["outfit"], "witchHat");
+            rig.hub.publish_outfit("skin:alien");
+            assert_eq!(c.expect("prefs").await["outfit"], "skin:alien");
+            c.send(json!({ "type": "setPrefs", "outfit": "skin:robot" })).await;
+            assert_eq!(c.expect("prefs").await["outfit"], "skin:robot");
             rig.hub.publish_outfit("auto");
             assert_eq!(c.expect("prefs").await["outfit"], "auto");
+        });
+    }
+
+    #[test]
+    fn room_is_offered_to_a_phone_that_asks_and_telemetry_follows() {
+        use crate::phone_link::hub::{RoomFrameIn, RoomSnapshotIn};
+        block_on(async {
+            let rig = Rig::start().await;
+            rig.hub.publish_room(RoomSnapshotIn {
+                minutes: 42,
+                allowed: 7,
+                denied: 1,
+                streak: 5,
+                weather: "sun".into(),
+                deploys_today: "2 / 2".into(),
+                connected_tools: vec!["github".into(), "vercel".into()],
+                frames: vec![RoomFrameIn { id: "vercel".into(), value: "Ready".into(), label: "coucou".into(), dot: Some("green".into()) }],
+            });
+            let (mut c, welcome) = phone(&rig, Some(json!(["room"]))).await;
+            assert_eq!(welcome["caps"], json!(["room"]));
+            assert_eq!(c.expect("sessions").await["type"], "sessions");
+            let msg = c.expect("room").await;
+            assert_eq!(msg["minutes"], 42);
+            assert_eq!(msg["streak"], 5);
+            assert_eq!(msg["weather"], "sun");
+            assert_eq!(msg["frames"][0]["dot"], "green");
         });
     }
 
@@ -2252,4 +2370,83 @@ fn every_command_that_changes_something_checks_the_calling_window() {
         );
     }
     assert!(seen >= 28, "the test must see the commands (saw {seen})");
+}
+
+#[test]
+fn writer_failure_still_unsubscribes_and_emits_phone_disconnected() {
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+    use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+
+    struct StallReadFailAfterWrite {
+        hello_bytes: Vec<u8>,
+        read_offset: usize,
+        fail_writes: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl AsyncRead for StallReadFailAfterWrite {
+        fn poll_read(mut self: Pin<&mut Self>, _cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+            if self.read_offset < self.hello_bytes.len() {
+                let n = (self.hello_bytes.len() - self.read_offset).min(buf.remaining());
+                buf.put_slice(&self.hello_bytes[self.read_offset..self.read_offset + n]);
+                self.read_offset += n;
+                return Poll::Ready(Ok(()));
+            }
+            Poll::Pending // simulates silent half-open peer where TCP/app read is still waiting
+        }
+    }
+
+    impl AsyncWrite for StallReadFailAfterWrite {
+        fn poll_write(self: Pin<&mut Self>, _cx: &mut Context<'_>, data: &[u8]) -> Poll<std::io::Result<usize>> {
+            if self.fail_writes.load(std::sync::atomic::Ordering::SeqCst) {
+                return Poll::Ready(Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "simulated dead socket write")));
+            }
+            Poll::Ready(Ok(data.len()))
+        }
+        fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            if self.fail_writes.load(std::sync::atomic::Ordering::SeqCst) {
+                return Poll::Ready(Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "simulated dead socket flush")));
+            }
+            Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    block_on(async {
+        let host = Arc::new(Recorder::default());
+        let hub = Hub::new(host.clone());
+        let shared = server::Shared::with_features(hub.clone(), TOKEN.to_string(), "Test PC".to_string(), None, Arc::new(server::NoFeatures));
+        let fail_writes = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let hello = format!("{{\"type\":\"hello\",\"v\":1,\"token\":\"{TOKEN}\",\"device\":\"Pixel 9\",\"caps\":[\"drop\"]}}\n");
+        let stream = StallReadFailAfterWrite {
+            hello_bytes: hello.into_bytes(),
+            read_offset: 0,
+            fail_writes: fail_writes.clone(),
+        };
+
+        let shared_spawn = shared.clone();
+        let task = tokio::spawn(async move {
+            server::run_with(stream, &shared_spawn, None).await;
+        });
+        for _ in 0..40 {
+            if hub.clients() == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(hub.clients(), 1);
+        assert!(hub.connected_device().is_some());
+
+        // Arm write failure while reader remains blocked in Poll::Pending, then push a message.
+        fail_writes.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = hub.send_drop_async("{\"type\":\"pong\"}").await;
+
+        tokio::time::timeout(Duration::from_secs(2), task).await.expect("run_with must exit cleanly").unwrap();
+        assert_eq!(hub.clients(), 0, "aborted reader must still unsubscribe from hub");
+        assert!(hub.connected_device().is_none());
+        let events = host.4.lock().unwrap().clone();
+        assert_eq!(events.last().map(|(k, _)| k.as_str()), Some("phone-disconnected"));
+    });
 }
