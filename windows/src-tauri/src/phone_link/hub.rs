@@ -83,9 +83,10 @@ pub trait Host: Send + Sync {
 
     fn answer(&self, _request_id: &str, _answers: &serde_json::Map<String, serde_json::Value>) {}
 
-    /// A phone asked for a new Claude Code session in `folder` (one of the island's projects, never a path the phone
-    /// typed) with `prompt`. The app opens the terminal with the island's own launcher (launch.rs); true if it started.
-    fn launch(&self, _folder: &str, _prompt: &str) -> bool {
+    /// A phone asked for a new session in `folder` (one of the island's projects, never a path the phone typed) with
+    /// `prompt`, for `agent`: one of [`LAUNCH_AGENTS`], already checked. The app opens the terminal with the island's
+    /// own launcher (launch.rs); true if it started.
+    fn launch(&self, _folder: &str, _prompt: &str, _agent: &str) -> bool {
         false
     }
 }
@@ -843,6 +844,9 @@ fn clean_prompt(prompt: &str) -> String {
     spaced.trim().to_string()
 }
 
+/// The agents a phone may ask for: the iPhone's ids (PhoneAgents.swift); `claude` when the phone says nothing.
+pub const LAUNCH_AGENTS: [&str; 4] = ["claude", "codex", "cursor", "antigravity"];
+
 /// 1 to 64 characters of `[A-Za-z0-9_-]`, like a chat id.
 fn valid_launch_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
@@ -890,8 +894,10 @@ impl Hub {
     /// A phone asks for a new Claude Code session. Only a phone that has `launch` is heard at all; it is always
     /// answered with a `launchResult`. `enabled` is the user's switch as it is right now. Refused with a reason:
     /// `off` (the switch went off), `empty` / `too_long` (the prompt), `unknown_project` (not an id of the list this
-    /// computer offers: the phone can never name a folder itself), `rate`, `failed` (the terminal did not open).
-    pub fn launch(&self, sub_id: u64, id: &str, project: &str, prompt: &str, enabled: bool, now: u64) {
+    /// computer offers: the phone can never name a folder itself), `unknown_agent` (not one of [`LAUNCH_AGENTS`]), `rate`,
+    /// `failed` (the terminal did not open). `agent` is what the phone sent: None when it sent none (an older phone:
+    /// Claude Code), Some for anything else, so a value that is not a known id is refused and never defaulted.
+    pub fn launch(&self, sub_id: u64, id: &str, project: &str, prompt: &str, agent: Option<&str>, enabled: bool, now: u64) {
         if !valid_launch_id(id) {
             return; // nothing to answer to
         }
@@ -915,6 +921,8 @@ impl Hub {
                 Err("empty")
             } else if prompt.chars().count() > MAX_PROMPT_CHARS {
                 Err("too_long")
+            } else if !LAUNCH_AGENTS.contains(&agent.unwrap_or("claude")) {
+                Err("unknown_agent")
             } else if let Some(path) = inner.projects.iter().find(|p| constant_eq(p.id.as_bytes(), project.as_bytes())).map(|p| p.path.clone()) {
                 if inner.launches.len() >= LAUNCHES_PER_10_MIN {
                     Err("rate")
@@ -928,7 +936,7 @@ impl Hub {
         };
         // Outside the lock: the host opens the terminal.
         let refused = match verdict {
-            Ok(path) => (!self.host.launch(&path, &prompt)).then_some("failed"),
+            Ok(path) => (!self.host.launch(&path, &prompt, agent.unwrap_or("claude"))).then_some("failed"),
             Err(reason) => Some(reason),
         };
         let line = launch_result(id, refused);

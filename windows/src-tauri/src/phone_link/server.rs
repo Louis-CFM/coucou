@@ -377,7 +377,13 @@ where
                 // A new Claude Code session in one of the projects this computer listed. The switch is read again for
                 // every message; the hub checks the rest and always answers (hub.rs).
                 let field = |k: &str| msg[k].as_str().unwrap_or("").to_string();
-                shared.hub.launch(id, &field("id"), &field("project"), &field("prompt"), shared.features.launch(), (shared.clock)());
+                // `agent` is optional (an older phone sends none: Claude Code). Present but not a string, it is not an
+                // agent: the empty string stands for it and the hub refuses it.
+                let agent: Option<&str> = match &msg["agent"] {
+                    serde_json::Value::Null => None,
+                    v => Some(v.as_str().unwrap_or("")),
+                };
+                shared.hub.launch(id, &field("id"), &field("project"), &field("prompt"), agent, shared.features.launch(), (shared.clock)());
             }
             Some("bye") => break,
             Some(t) if t.starts_with("chat") => {

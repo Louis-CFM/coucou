@@ -54,16 +54,72 @@ impl Origin {
         }
     }
 
+    /// The flags for `agent`: `--permission-mode` is Claude Code's. The others follow their own settings on the
+    /// computer (as on the Mac, where only Claude Code asks on the phone).
+    pub fn agent_flags(self, agent: PhoneAgent) -> &'static str {
+        if agent == PhoneAgent::Claude { self.claude_flags() } else { "" }
+    }
+
     /// How the Linux shell names Claude Code. From a phone, `command claude`:
     /// the program on $PATH, never an alias or a shell function from the
     /// user's .bashrc or .zshrc, which could add a flag of its own (an alias
     /// with --dangerously-skip-permissions, say). The island keeps `claude`,
     /// as it ships today. Windows already skips them for both, with
     /// Get-Command -CommandType Application.
-    pub fn shell_claude(self) -> &'static str {
+    pub fn shell_claude(self) -> String {
+        self.shell_agent(PhoneAgent::Claude)
+    }
+
+    /// The same for any agent: `command codex`, `command cursor-agent`, `command agy` from a phone.
+    pub fn shell_agent(self, agent: PhoneAgent) -> String {
         match self {
-            Origin::Island => "claude",
-            Origin::Phone => "command claude",
+            Origin::Island => agent.program().to_string(),
+            Origin::Phone => format!("command {}", agent.program()),
+        }
+    }
+}
+
+/// The agents a phone can start a task with: the iPhone's ids (PhoneAgents.swift), `claude` when the phone says
+/// nothing (phones from before the choice). Only these four programs are ever started, never a name the phone sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PhoneAgent {
+    #[default]
+    Claude,
+    Codex,
+    Cursor,
+    Antigravity,
+}
+
+impl PhoneAgent {
+    pub const IDS: [&'static str; 4] = ["claude", "codex", "cursor", "antigravity"];
+
+    /// The wire id: exactly one of [`PhoneAgent::IDS`]; anything else is not an agent.
+    pub fn parse(id: &str) -> Option<PhoneAgent> {
+        match id {
+            "claude" => Some(PhoneAgent::Claude),
+            "codex" => Some(PhoneAgent::Codex),
+            "cursor" => Some(PhoneAgent::Cursor),
+            "antigravity" => Some(PhoneAgent::Antigravity),
+            _ => None,
+        }
+    }
+
+    /// The program the terminal starts (the same names as cli_relay.rs).
+    pub fn program(self) -> &'static str {
+        match self {
+            PhoneAgent::Claude => "claude",
+            PhoneAgent::Codex => "codex",
+            PhoneAgent::Cursor => "cursor-agent",
+            PhoneAgent::Antigravity => "agy",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            PhoneAgent::Claude => "Claude Code",
+            PhoneAgent::Codex => "Codex",
+            PhoneAgent::Cursor => "Cursor Agent",
+            PhoneAgent::Antigravity => "Antigravity",
         }
     }
 }
@@ -96,8 +152,8 @@ pub fn sh_quote(s: &str) -> String {
 /// any terminal), Claude Code with the prompt from COUCOU_PROMPT, then the
 /// shell again in the project once Claude Code quits.
 #[cfg_attr(windows, allow(dead_code))]
-pub fn shell_command(shell: &str, has_prompt: bool, origin: Origin) -> Vec<String> {
-    let (claude, flags) = (origin.shell_claude(), origin.claude_flags());
+pub fn shell_command(shell: &str, has_prompt: bool, origin: Origin, agent: PhoneAgent) -> Vec<String> {
+    let (claude, flags) = (origin.shell_agent(agent), origin.agent_flags(agent));
     let run = if has_prompt { format!(r#"{claude}{flags} "$COUCOU_PROMPT""#) } else { format!("{claude}{flags}") };
     vec![shell.to_string(), "-lic".to_string(), format!("{run}; exec {} -l", sh_quote(shell))]
 }
@@ -148,9 +204,9 @@ pub fn linux_terminal_args(terminal: &str, dir: &str, command: &[String]) -> Vec
 
 /// The whole launch on Linux, `terminal` being the one found.
 #[cfg_attr(windows, allow(dead_code))]
-pub fn linux_spawn(terminal: &str, shell: &str, folder: &str, prompt: &str, origin: Origin) -> Spawn {
+pub fn linux_spawn(terminal: &str, shell: &str, folder: &str, prompt: &str, origin: Origin, agent: PhoneAgent) -> Spawn {
     let prompt = clean_prompt(prompt);
-    let command = shell_command(shell, !prompt.is_empty(), origin);
+    let command = shell_command(shell, !prompt.is_empty(), origin, agent);
     let env = if prompt.is_empty() { Vec::new() } else { vec![("COUCOU_PROMPT".to_string(), prompt)] };
     Spawn { program: terminal.to_string(), args: linux_terminal_args(terminal, folder, &command), env, dir: folder.to_string() }
 }
@@ -178,8 +234,8 @@ pub fn windows_prompt(prompt: &str) -> String {
 /// the default execution policy refuses to run. No double quote and nothing
 /// but the file's path, which is ours, is spelled out.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub fn powershell_script(prompt_file: Option<&str>, origin: Origin) -> String {
-    let claude = format!("& (Get-Command claude -CommandType Application -TotalCount 1){}", origin.claude_flags());
+pub fn powershell_script(prompt_file: Option<&str>, origin: Origin, agent: PhoneAgent) -> String {
+    let claude = format!("& (Get-Command {} -CommandType Application -TotalCount 1){}", agent.program(), origin.agent_flags(agent));
     match prompt_file {
         None => claude,
         Some(file) => {
@@ -203,8 +259,8 @@ pub fn wt_escape(s: &str) -> String {
 /// is installed, else PowerShell in a console of its own (the caller gives it
 /// one). `shell` is pwsh.exe or powershell.exe.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub fn windows_spawn(wt: Option<&str>, shell: &str, folder: &str, prompt_file: Option<&str>, origin: Origin) -> Spawn {
-    let script = powershell_script(prompt_file, origin);
+pub fn windows_spawn(wt: Option<&str>, shell: &str, folder: &str, prompt_file: Option<&str>, origin: Origin, agent: PhoneAgent) -> Spawn {
+    let script = powershell_script(prompt_file, origin, agent);
     match wt {
         Some(wt) => Spawn {
             program: wt.to_string(),
@@ -281,7 +337,7 @@ fn start(spawn: &Spawn, new_console: bool) -> std::io::Result<()> {
 }
 
 #[cfg(target_os = "linux")]
-fn launch_here(folder: &str, prompt: &str, origin: Origin) -> Result<String, String> {
+fn launch_here(folder: &str, prompt: &str, origin: Origin, agent: PhoneAgent) -> Result<String, String> {
     let shell = std::env::var("SHELL").ok().filter(|s| Path::new(s).is_absolute()).unwrap_or_else(|| "/bin/bash".into());
     let env_terminal = std::env::var("TERMINAL").ok();
     for candidate in linux_candidates(env_terminal.as_deref()) {
@@ -292,7 +348,7 @@ fn launch_here(folder: &str, prompt: &str, origin: Origin) -> Result<String, Str
         }) else {
             continue;
         };
-        let spawn = linux_spawn(&path.to_string_lossy(), &shell, folder, prompt, origin);
+        let spawn = linux_spawn(&path.to_string_lossy(), &shell, folder, prompt, origin, agent);
         match start(&spawn, false) {
             Ok(()) => return Ok(candidate),
             Err(err) => crate::log::line(format!("launch: {candidate} didn't start: {err}")),
@@ -302,7 +358,7 @@ fn launch_here(folder: &str, prompt: &str, origin: Origin) -> Result<String, Str
 }
 
 #[cfg(windows)]
-fn launch_here(folder: &str, prompt: &str, origin: Origin) -> Result<String, String> {
+fn launch_here(folder: &str, prompt: &str, origin: Origin, agent: PhoneAgent) -> Result<String, String> {
     let prompt = windows_prompt(prompt);
     let file = if prompt.is_empty() {
         None
@@ -324,13 +380,13 @@ fn launch_here(folder: &str, prompt: &str, origin: Origin) -> Result<String, Str
     // spaces of "Program Files" through wt.exe's re-joined command line.
     let shell = if platform::find_on_path("pwsh").is_some() { "pwsh.exe" } else { "powershell.exe" };
     if let Some(wt) = platform::windows_terminal() {
-        let spawn = windows_spawn(Some(&wt.to_string_lossy()), shell, folder, file.as_deref(), origin);
+        let spawn = windows_spawn(Some(&wt.to_string_lossy()), shell, folder, file.as_deref(), origin, agent);
         match start(&spawn, false) {
             Ok(()) => return Ok("Windows Terminal".into()),
             Err(err) => crate::log::line(format!("launch: Windows Terminal didn't start: {err}")),
         }
     }
-    let spawn = windows_spawn(None, shell, folder, file.as_deref(), origin);
+    let spawn = windows_spawn(None, shell, folder, file.as_deref(), origin, agent);
     start(&spawn, true).map(|()| "PowerShell".into()).map_err(|e| e.to_string())
 }
 
@@ -338,23 +394,23 @@ fn launch_here(folder: &str, prompt: &str, origin: Origin) -> Result<String, Str
 /// False when the folder isn't one or no terminal could be started.
 #[tauri::command]
 pub fn launch_session(folder: String, prompt: String) -> bool {
-    launch_in(&folder, &prompt, Origin::Island)
+    launch_in(&folder, &prompt, Origin::Island, PhoneAgent::Claude)
 }
 
-/// The same launch, asked for by a paired phone (phone_link): Claude Code
+/// The same launch, asked for by a paired phone (phone_link), with the agent it chose: Claude Code
 /// always starts in the standard permission mode, so it asks for approval.
-pub fn launch_from_phone(folder: &str, prompt: &str) -> bool {
-    launch_in(folder, prompt, Origin::Phone)
+pub fn launch_from_phone(folder: &str, prompt: &str, agent: PhoneAgent) -> bool {
+    launch_in(folder, prompt, Origin::Phone, agent)
 }
 
-fn launch_in(folder: &str, prompt: &str, origin: Origin) -> bool {
+fn launch_in(folder: &str, prompt: &str, origin: Origin, agent: PhoneAgent) -> bool {
     if !valid_folder(folder) {
         return false;
     }
     let name = session_window::folder_name(folder).to_string();
-    match launch_here(folder, prompt, origin) {
+    match launch_here(folder, prompt, origin, agent) {
         Ok(terminal) => {
-            crate::log::line(format!("launch: Claude Code in {name} with {terminal}"));
+            crate::log::line(format!("launch: {} in {name} with {terminal}", agent.name()));
             true
         }
         Err(err) => {
@@ -449,10 +505,10 @@ mod tests {
     #[test]
     fn the_shell_runs_claude_with_the_variable_never_the_prompt() {
         assert_eq!(
-            shell_command("/bin/zsh", true, Origin::Island),
+            shell_command("/bin/zsh", true, Origin::Island, PhoneAgent::Claude),
             s(&["/bin/zsh", "-lic", r#"claude "$COUCOU_PROMPT"; exec /bin/zsh -l"#])
         );
-        assert_eq!(shell_command("/usr/bin/fish", false, Origin::Island), s(&["/usr/bin/fish", "-lic", "claude; exec /usr/bin/fish -l"]));
+        assert_eq!(shell_command("/usr/bin/fish", false, Origin::Island, PhoneAgent::Claude), s(&["/usr/bin/fish", "-lic", "claude; exec /usr/bin/fish -l"]));
     }
 
     #[test]
@@ -468,46 +524,82 @@ mod tests {
 
         // Linux, with and without a prompt; the prompt stays in the environment.
         assert_eq!(
-            shell_command("/bin/zsh", true, Origin::Phone),
+            shell_command("/bin/zsh", true, Origin::Phone, PhoneAgent::Claude),
             s(&["/bin/zsh", "-lic", r#"command claude --permission-mode default "$COUCOU_PROMPT"; exec /bin/zsh -l"#])
         );
         assert_eq!(
-            shell_command("/bin/bash", false, Origin::Phone),
+            shell_command("/bin/bash", false, Origin::Phone, PhoneAgent::Claude),
             s(&["/bin/bash", "-lic", "command claude --permission-mode default; exec /bin/bash -l"])
         );
         assert_eq!(
-            shell_command("/usr/bin/fish", true, Origin::Phone),
+            shell_command("/usr/bin/fish", true, Origin::Phone, PhoneAgent::Claude),
             s(&["/usr/bin/fish", "-lic", r#"command claude --permission-mode default "$COUCOU_PROMPT"; exec /usr/bin/fish -l"#])
         );
         let nasty = r#"--dangerously-skip-permissions "x"; claude --permission-mode bypassPermissions"#;
-        let spawn = linux_spawn("/usr/bin/kitty", "/bin/zsh", "/home/me/p", nasty, Origin::Phone);
+        let spawn = linux_spawn("/usr/bin/kitty", "/bin/zsh", "/home/me/p", nasty, Origin::Phone, PhoneAgent::Claude);
         assert_eq!(spawn.args.last().unwrap(), r#"command claude --permission-mode default "$COUCOU_PROMPT"; exec /bin/zsh -l"#);
         assert!(spawn.args.iter().all(|a| !a.contains("dangerously") && !a.contains("bypass")), "{:?}", spawn.args);
         assert_eq!(spawn.env, vec![("COUCOU_PROMPT".to_string(), nasty.to_string())]);
 
         // Windows, with and without a prompt, in Windows Terminal and in a console.
         assert_eq!(
-            powershell_script(None, Origin::Phone),
+            powershell_script(None, Origin::Phone, PhoneAgent::Claude),
             "& (Get-Command claude -CommandType Application -TotalCount 1) --permission-mode default"
         );
-        let script = powershell_script(Some(r"C:\Temp\p.txt"), Origin::Phone);
+        let script = powershell_script(Some(r"C:\Temp\p.txt"), Origin::Phone, PhoneAgent::Claude);
         assert!(
             script.ends_with("& (Get-Command claude -CommandType Application -TotalCount 1) --permission-mode default $env:COUCOU_PROMPT"),
             "{script}"
         );
         assert!(!script.contains('"'));
-        let wt = windows_spawn(Some("wt.exe"), "pwsh.exe", r"C:\code", Some(r"C:\Temp\p.txt"), Origin::Phone);
+        let wt = windows_spawn(Some("wt.exe"), "pwsh.exe", r"C:\code", Some(r"C:\Temp\p.txt"), Origin::Phone, PhoneAgent::Claude);
         assert_eq!(wt.args[6].replace(r"\;", ";"), script);
-        let console = windows_spawn(None, "powershell.exe", r"C:\code", None, Origin::Phone);
+        let console = windows_spawn(None, "powershell.exe", r"C:\code", None, Origin::Phone, PhoneAgent::Claude);
         assert!(console.args.last().unwrap().ends_with("--permission-mode default"));
+    }
+
+    #[test]
+    fn a_phone_names_one_of_four_agents_and_nothing_else() {
+        assert_eq!(PhoneAgent::default(), PhoneAgent::Claude);
+        for id in PhoneAgent::IDS {
+            assert!(PhoneAgent::parse(id).is_some(), "{id}");
+        }
+        assert_eq!(PhoneAgent::parse("claude"), Some(PhoneAgent::Claude));
+        assert_eq!(PhoneAgent::parse("cursor"), Some(PhoneAgent::Cursor));
+        for bad in ["", "Claude", "cursor-agent", "agy", "gemini", "claude ", "claude;rm", "../claude", "codex\n"] {
+            assert_eq!(PhoneAgent::parse(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn each_agent_starts_its_own_program_and_only_claude_gets_the_permission_flag() {
+        let cases = [
+            (PhoneAgent::Claude, "claude", " --permission-mode default"),
+            (PhoneAgent::Codex, "codex", ""),
+            (PhoneAgent::Cursor, "cursor-agent", ""),
+            (PhoneAgent::Antigravity, "agy", ""),
+        ];
+        for (agent, program, flags) in cases {
+            // Linux: the program on $PATH, never an alias, the prompt still in the environment.
+            let cmd = shell_command("/bin/zsh", true, Origin::Phone, agent);
+            assert_eq!(cmd[2], format!(r#"command {program}{flags} "$COUCOU_PROMPT"; exec /bin/zsh -l"#));
+            // Windows: the program found as an application, the prompt still from our file.
+            let script = powershell_script(Some(r"C:\Temp\p.txt"), Origin::Phone, agent);
+            assert!(script.ends_with(&format!("& (Get-Command {program} -CommandType Application -TotalCount 1){flags} $env:COUCOU_PROMPT")), "{script}");
+            assert!(!script.contains('"'));
+            // The island's own launch is Claude Code, as it ships.
+            assert_eq!(shell_command("/bin/zsh", false, Origin::Island, agent)[2], format!("{program}; exec /bin/zsh -l"));
+        }
+        let spawn = linux_spawn("kitty", "/bin/zsh", "/home/me/p", "go", Origin::Phone, PhoneAgent::Codex);
+        assert_eq!(spawn.args.last().unwrap(), r#"command codex "$COUCOU_PROMPT"; exec /bin/zsh -l"#);
     }
 
     #[test]
     fn only_the_phone_entry_point_uses_the_phone_origin() {
         let source = include_str!("launch.rs").replace("\r\n", "\n");
         let body = |head: &str| source.split(head).nth(1).unwrap().split("\n}\n").next().unwrap().trim().to_string();
-        assert_eq!(body("pub fn launch_from_phone(folder: &str, prompt: &str) -> bool {"), "launch_in(folder, prompt, Origin::Phone)");
-        assert_eq!(body("pub fn launch_session(folder: String, prompt: String) -> bool {"), "launch_in(&folder, &prompt, Origin::Island)");
+        assert_eq!(body("pub fn launch_from_phone(folder: &str, prompt: &str, agent: PhoneAgent) -> bool {"), "launch_in(folder, prompt, Origin::Phone, agent)");
+        assert_eq!(body("pub fn launch_session(folder: String, prompt: String) -> bool {"), "launch_in(&folder, &prompt, Origin::Island, PhoneAgent::Claude)");
     }
 
     #[test]
@@ -544,14 +636,14 @@ mod tests {
     #[test]
     fn linux_hands_the_prompt_in_the_environment_only() {
         let nasty = r#"fix the "login" bug; rm -rf / && echo $HOME `id` $(id)"#;
-        let spawn = linux_spawn("/usr/bin/kitty", "/bin/zsh", "/home/me/p", nasty, Origin::Island);
+        let spawn = linux_spawn("/usr/bin/kitty", "/bin/zsh", "/home/me/p", nasty, Origin::Island, PhoneAgent::Claude);
         assert_eq!(spawn.program, "/usr/bin/kitty");
         assert_eq!(spawn.dir, "/home/me/p");
         assert_eq!(spawn.env, vec![("COUCOU_PROMPT".to_string(), nasty.to_string())]);
         assert!(spawn.args.iter().all(|a| !a.contains("login") && !a.contains("rm -rf")), "{:?}", spawn.args);
         assert_eq!(spawn.args.last().unwrap(), r#"claude "$COUCOU_PROMPT"; exec /bin/zsh -l"#);
 
-        let empty = linux_spawn("kitty", "/bin/zsh", "/home/me/p", "  \n ", Origin::Island);
+        let empty = linux_spawn("kitty", "/bin/zsh", "/home/me/p", "  \n ", Origin::Island, PhoneAgent::Claude);
         assert!(empty.env.is_empty());
         assert_eq!(empty.args.last().unwrap(), "claude; exec /bin/zsh -l");
     }
@@ -565,8 +657,8 @@ mod tests {
 
     #[test]
     fn powershell_reads_the_prompt_from_our_file() {
-        assert_eq!(powershell_script(None, Origin::Island), "& (Get-Command claude -CommandType Application -TotalCount 1)");
-        let script = powershell_script(Some(r"C:\Temp\coucou-prompt-ab.txt"), Origin::Island);
+        assert_eq!(powershell_script(None, Origin::Island, PhoneAgent::Claude), "& (Get-Command claude -CommandType Application -TotalCount 1)");
+        let script = powershell_script(Some(r"C:\Temp\coucou-prompt-ab.txt"), Origin::Island, PhoneAgent::Claude);
         assert_eq!(
             script,
             "$env:COUCOU_PROMPT = Get-Content -LiteralPath 'C:\\Temp\\coucou-prompt-ab.txt' -Raw -Encoding UTF8; \
@@ -580,18 +672,18 @@ mod tests {
     #[test]
     fn windows_terminal_or_a_powershell_console() {
         let file = Some(r"C:\Temp\p.txt");
-        let wt = windows_spawn(Some(r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\wt.exe"), "pwsh.exe", r"C:\code\my app", file, Origin::Island);
+        let wt = windows_spawn(Some(r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\wt.exe"), "pwsh.exe", r"C:\code\my app", file, Origin::Island, PhoneAgent::Claude);
         assert_eq!(wt.args[..3], s(&["-d", r"C:\code\my app", "pwsh.exe"]));
         assert_eq!(wt.args[3..6], s(&["-NoExit", "-NoLogo", "-Command"]));
         let script = &wt.args[6];
         assert!(script.contains(r"\;") && !script.replace(r"\;", "").contains(';'), "every semicolon escaped for wt: {script}");
-        assert_eq!(script.replace(r"\;", ";"), powershell_script(file, Origin::Island));
+        assert_eq!(script.replace(r"\;", ";"), powershell_script(file, Origin::Island, PhoneAgent::Claude));
         assert_eq!(wt.dir, r"C:\code\my app");
         assert!(wt.env.is_empty());
 
-        let console = windows_spawn(None, "powershell.exe", r"C:\code", None, Origin::Island);
+        let console = windows_spawn(None, "powershell.exe", r"C:\code", None, Origin::Island, PhoneAgent::Claude);
         assert_eq!(console.program, "powershell.exe");
-        assert_eq!(console.args, s(&["-NoExit", "-NoLogo", "-Command", &powershell_script(None, Origin::Island)]));
+        assert_eq!(console.args, s(&["-NoExit", "-NoLogo", "-Command", &powershell_script(None, Origin::Island, PhoneAgent::Claude)]));
         assert_eq!(console.dir, r"C:\code");
     }
 

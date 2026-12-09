@@ -72,12 +72,13 @@ impl Host for TauriHost {
         let _ = self.app.emit_to(island::WINDOW_LABEL, "phone-link-decided", request_id.to_string());
     }
 
-    fn launch(&self, folder: &str, prompt: &str) -> bool {
+    fn launch(&self, folder: &str, prompt: &str, agent: &str) -> bool {
         // The island's own launcher (launch.rs): the same terminal, the same way of handing the prompt over (never in a
         // command line), the same check that the folder exists. Claude Code always starts in the standard permission
         // mode, whatever the computer's settings say, so it asks for approval. The prompt is not logged.
-        log::line("phone link: a phone asked for a new Claude Code session");
-        crate::launch::launch_from_phone(folder, prompt)
+        let Some(agent) = crate::launch::PhoneAgent::parse(agent) else { return false };
+        log::line(format!("phone link: a phone asked for a new {agent} session", agent = agent.program()));
+        crate::launch::launch_from_phone(folder, prompt, agent)
     }
 
     fn decide(&self, request_id: &str, allow: bool) {

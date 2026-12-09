@@ -28,12 +28,13 @@ fn block_on<F: Future>(f: F) -> F::Output {
 }
 
 #[derive(Default)]
-struct Recorder(Mutex<Vec<(String, bool)>>, Mutex<Vec<(String, Value)>>, Mutex<Vec<(u64, String, u64)>>, Mutex<Vec<(String, String)>>);
+struct Recorder(Mutex<Vec<(String, bool)>>, Mutex<Vec<(String, Value)>>, Mutex<Vec<(u64, String, u64)>>, Mutex<Vec<(String, String)>>, Mutex<Vec<String>>);
 impl Host for Recorder {
     /// Stands in for the island's launcher: records the folder and the prompt it was handed. A folder named
     /// "…/broken" does not open, as when no terminal starts.
-    fn launch(&self, folder: &str, prompt: &str) -> bool {
+    fn launch(&self, folder: &str, prompt: &str, agent: &str) -> bool {
         self.3.lock().unwrap().push((folder.to_string(), prompt.to_string()));
+        self.4.lock().unwrap().push(agent.to_string());
         !folder.ends_with("broken")
     }
     fn get_diff(&self, sub_id: u64, pill_id: &str, file_id: u64) {
@@ -2034,6 +2035,62 @@ mod launch {
         });
     }
 
+    fn agents_launched(rig: &Rig) -> Vec<String> {
+        rig.host.4.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_phone_that_names_no_agent_gets_claude_code() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, list) = ready(&rig).await;
+            c.send(ask("g1", &list[0]["id"], "do it")).await;
+            assert_eq!(c.expect("launchResult").await["ok"], true);
+            let mut explicit_null = ask("g2", &list[0]["id"], "do it");
+            explicit_null["agent"] = Value::Null;
+            c.send(explicit_null).await;
+            assert_eq!(c.expect("launchResult").await["ok"], true);
+            assert_eq!(agents_launched(&rig), vec!["claude", "claude"]);
+        });
+    }
+
+    #[test]
+    fn a_phone_can_start_a_task_with_any_of_the_four_agents() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, list) = ready(&rig).await;
+            for (i, agent) in ["claude", "codex", "cursor", "antigravity"].iter().enumerate() {
+                let mut m = ask(&format!("h{i}"), &list[0]["id"], "do it");
+                m["agent"] = json!(agent);
+                c.send(m).await;
+                assert_eq!(c.expect("launchResult").await["ok"], true, "{agent}");
+            }
+            assert_eq!(agents_launched(&rig), vec!["claude", "codex", "cursor", "antigravity"]);
+        });
+    }
+
+    #[test]
+    fn an_unknown_agent_is_refused_and_nothing_starts() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, list) = ready(&rig).await;
+            let tries = [json!("gemini"), json!("Codex"), json!(""), json!("cursor-agent"), json!("agy"), json!("claude; rm -rf /"), json!("../codex"), json!(7), json!(true), json!(["codex"]), json!({"a": 1})];
+            for (i, agent) in tries.iter().enumerate() {
+                let mut m = ask(&format!("u{i}"), &list[0]["id"], "do it");
+                m["agent"] = agent.clone();
+                c.send(m).await;
+                let r = c.expect("launchResult").await;
+                assert_eq!((r["ok"].clone(), r["reason"].clone()), (json!(false), json!("unknown_agent")), "{agent}");
+            }
+            assert!(launched(&rig).is_empty(), "no terminal opened for an agent we do not know");
+            // A refused agent does not use up the phone's launches.
+            let mut ok = ask("u-ok", &list[0]["id"], "do it");
+            ok["agent"] = json!("codex");
+            c.send(ok).await;
+            assert_eq!(c.expect("launchResult").await["ok"], true);
+        });
+    }
+
     #[test]
     fn the_phone_can_never_name_a_folder_itself() {
         block_on(async {
@@ -2204,8 +2261,8 @@ mod launch {
         // mod.rs: the phone's request ends in launch::launch_from_phone, the island's own launcher in the standard
         // permission mode (launch.rs tests the mode). No second launcher, no Command, no shell here.
         let source = include_str!("mod.rs").replace("\r\n", "\n");
-        let body = source.split("fn launch(&self, folder: &str, prompt: &str) -> bool {").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(body.contains("crate::launch::launch_from_phone(folder, prompt)"), "{body}");
+        let body = source.split("fn launch(&self, folder: &str, prompt: &str, agent: &str) -> bool {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(body.contains("crate::launch::launch_from_phone(folder, prompt, agent)"), "{body}");
         assert!(!body.contains("launch_session"), "never the island's own mode: {body}");
         assert!(!body.contains("{prompt") && !body.contains("prompt)\")"), "the prompt is not logged: {body}");
         for file in [source.as_str(), include_str!("hub.rs"), include_str!("server.rs")] {
