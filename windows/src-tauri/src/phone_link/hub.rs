@@ -174,6 +174,21 @@ pub const OUTFIT_CHOICES: [&str; 22] = [
     "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
 ];
 
+/// `skin:<id>`: a skin picked on the computer, worn by the phone too. The id is 1 to 40 characters of
+/// `[A-Za-z0-9_-]`, nothing else (it is shown nowhere but handed to the phone's own skin list).
+pub const SKIN_PREFIX: &str = "skin:";
+pub const MAX_SKIN_ID_CHARS: usize = 40;
+
+pub fn is_skin_outfit(outfit: &str) -> bool {
+    let Some(id) = outfit.strip_prefix(SKIN_PREFIX) else { return false };
+    (1..=MAX_SKIN_ID_CHARS).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// A wardrobe value the phone may hear: one of [`OUTFIT_CHOICES`] or a well-formed `skin:<id>`.
+fn is_sendable_outfit(outfit: &str) -> bool {
+    OUTFIT_CHOICES.contains(&outfit) || is_skin_outfit(outfit)
+}
+
 fn clean_services(cards: Vec<ServiceIn>) -> Vec<ServiceIn> {
     let mut out: Vec<ServiceIn> = Vec::new();
     for c in cards {
@@ -548,7 +563,7 @@ struct Inner {
     approval: Option<Approval>,
     question: Option<Question>,
     /// What Mochi wears on the computer: one of [`OUTFIT_CHOICES`]; None until the island has said.
-    outfit: Option<&'static str>,
+    outfit: Option<String>,
     /// The last `usage` line (None: the island has nothing to say).
     usage: Option<Arc<str>>,
     /// The last `recap` (None: the island has no week to show).
@@ -689,7 +704,7 @@ impl Hub {
             }
         }
         if prefs {
-            if let Some(o) = inner.outfit {
+            if let Some(o) = &inner.outfit {
                 let _ = tx.try_send(Out::Line(prefs_line(o).into()));
             }
         }
@@ -1056,16 +1071,18 @@ impl Hub {
         }
     }
 
-    /// What Mochi wears on the computer ("auto" or an outfit, see [`OUTFIT_CHOICES`]); anything else is ignored.
-    /// Only phones that have `prefs` hear of it, and a new one at once.
+    /// What Mochi wears on the computer ("auto", an outfit of [`OUTFIT_CHOICES`] or a `skin:<id>`); anything else
+    /// is ignored. Only phones that have `prefs` hear of it, and a new one at once.
     pub fn publish_outfit(&self, outfit: &str) {
-        let Some(choice) = OUTFIT_CHOICES.iter().find(|c| **c == outfit) else { return };
-        let mut inner = self.inner.lock().unwrap();
-        if inner.outfit == Some(*choice) {
+        if !is_sendable_outfit(outfit) {
             return;
         }
-        inner.outfit = Some(*choice);
-        let shared: Arc<str> = prefs_line(choice).into();
+        let mut inner = self.inner.lock().unwrap();
+        if inner.outfit.as_deref() == Some(outfit) {
+            return;
+        }
+        inner.outfit = Some(outfit.to_string());
+        let shared: Arc<str> = prefs_line(outfit).into();
         inner.subs.retain(|s| {
             if !s.prefs {
                 return true;
@@ -1968,6 +1985,47 @@ mod tests {
             hub.publish_outfit(ok);
         }
         assert_eq!(drain(&mut rx).len(), OUTFIT_CHOICES.len());
+    }
+
+    #[test]
+    fn a_skin_the_user_picked_on_the_computer_is_sent_to_the_phone() {
+        let (hub, _) = hub();
+        let (tx, mut rx) = mpsc::channel(16);
+        hub.subscribe_with(tx, 1_000, Caps { prefs: true, ..Caps::default() });
+        drain(&mut rx);
+        hub.publish_outfit("skin:winter-2026_a");
+        let got = drain(&mut rx);
+        assert_eq!(got, vec![serde_json::json!({ "type": "prefs", "outfit": "skin:winter-2026_a" })]);
+        hub.publish_outfit("skin:winter-2026_a"); // the same again: nothing new
+        assert!(drain(&mut rx).is_empty());
+        // a phone that connects later hears it at once
+        let (tx2, mut rx2) = mpsc::channel(16);
+        hub.subscribe_with(tx2, 1_000, Caps { prefs: true, ..Caps::default() });
+        assert!(drain(&mut rx2).iter().any(|l| l["outfit"] == "skin:winter-2026_a"));
+        // and going back to a plain outfit works
+        hub.publish_outfit("crown");
+        assert_eq!(drain(&mut rx)[0]["outfit"], "crown");
+    }
+
+    #[test]
+    fn only_well_formed_skin_ids_are_sent() {
+        let long_ok = format!("skin:{}", "a".repeat(40));
+        let too_long = format!("skin:{}", "a".repeat(41));
+        for ok in ["skin:a", "skin:A-b_9", long_ok.as_str()] {
+            assert!(is_skin_outfit(ok), "{ok}");
+        }
+        for bad in ["skin:", "skin", "Skin:a", "skin:a b", "skin:a.b", "skin:../x", "skin:a
+b", "skin:é", "skin:a/b", " skin:a", "skin:a ", too_long.as_str(), "skin:skin:a"] {
+            assert!(!is_skin_outfit(bad), "{bad:?}");
+        }
+        let (hub, _) = hub();
+        let (tx, mut rx) = mpsc::channel(16);
+        hub.subscribe_with(tx, 1_000, Caps { prefs: true, ..Caps::default() });
+        drain(&mut rx);
+        for bad in ["skin:", too_long.as_str(), "skin:a b", "skin:\"quoted\""] {
+            hub.publish_outfit(bad);
+        }
+        assert!(drain(&mut rx).is_empty());
     }
 
     #[test]
