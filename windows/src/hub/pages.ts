@@ -1,5 +1,5 @@
-// The Flow pages of the Coucou window, by id (shell.ts draws the Notch ones
-// from the island's settings).
+// The pages of the Coucou window drawn here, by id: Flow, Mail, Mochis, Memory and the
+// plans (shell.ts draws the island's settings pages from settings/main.ts).
 
 import type { FlowPageRenderer, PageId } from "./shell";
 import { dictationPage } from "./pages/dictation";
@@ -11,6 +11,9 @@ import { flowSettingsPage } from "./pages/flowsettings";
 import { voicePage } from "./pages/voice";
 import { roomPage } from "./pages/room";
 import { mailBannedPage, mailOverviewPage, mailRulesPage, mailVIPPage } from "./pages/mail";
+import { memoryRecurrencesPage, memorySearchPage, memorySettingsPage, memoryUsagePage } from "./pages/memory";
+import { mochisCloudPage, mochisResultsPage, mochisTeamPage } from "./pages/mochis";
+import { plansPage } from "./pages/plans";
 
 export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
   dictation: dictationPage,
@@ -26,4 +29,12 @@ export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
   mailRules: mailRulesPage,
   mailBanned: mailBannedPage,
   mailVIP: mailVIPPage,
+  mochisTeam: mochisTeamPage,
+  mochisResults: mochisResultsPage,
+  mochisCloud: mochisCloudPage,
+  memorySearch: memorySearchPage,
+  memoryRecurrences: memoryRecurrencesPage,
+  memoryUsage: memoryUsagePage,
+  memorySettings: memorySettingsPage,
+  plans: plansPage,
 };

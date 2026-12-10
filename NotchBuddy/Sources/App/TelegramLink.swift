@@ -403,6 +403,8 @@ final class TelegramLink {
         case runWith(String, String), answer(String, String)
         case apply(String, String), discard(String, String)
         case plan(String), team(String, [String]), cancel
+        /// The recap's one button: what waits, each with its text and its own buttons
+        case waiting
     }
 
     @ObservationIgnored private var pending: [String: Pending] = [:]
@@ -443,6 +445,7 @@ final class TelegramLink {
         case .discard(let id, let t):    if let m = mochi(id) { await decide(m, t, apply: false) }
         case .plan(let goal):            await plan(goal)
         case .team(let goal, let ids):   await runTeam(goal, ids)
+        case .waiting:                   await sendWaiting()
         case .cancel:                    break
         }
     }
@@ -699,18 +702,25 @@ final class TelegramLink {
         await send(lines.joined(separator: "\n"))
     }
 
+    /// What waits for your tap, newest first: each with what it answers and the text it would
+    /// post, so a tap is never blind. The 10 newest; the rest are counted, and wait in Coucou.
     private func sendWaiting() async {
         guard await load() else { return }
-        var any = false
-        for m in mochis {
-            for w in m.waiting ?? [] {
-                any = true
-                await send("<b>\(esc(m.name))</b>\n" + esc(HubMochisTeamPage.proposalText(w)),
-                           buttons: [proposalButtons(w, of: m)], mochi: m.id)
-            }
+        let all = mochis.flatMap { m in (m.waiting ?? []).map { (m: m, w: $0) } }.sorted { $0.w.t > $1.w.t }
+        guard !all.isEmpty else { await send(esc(String(localized: "tg.nothing-waiting"))); return }
+        for (m, w) in all.prefix(Self.waitingShown) {
+            var lines = ["<b>\(esc(MochiVoice.name(m)))</b>", esc(HubMochisTeamPage.proposalText(w))]
+            if let title = w.item?.title, !title.isEmpty { lines.append(esc(title)) }
+            let body = Self.clean(w.proposal.body ?? "", 900)
+            if !body.isEmpty { lines.append("\n" + esc(body)) }
+            await send(lines.joined(separator: "\n"), buttons: [proposalButtons(w, of: m)], mochi: m.id)
         }
-        if !any { await send(esc(String(localized: "tg.nothing-waiting"))) }
+        if all.count > Self.waitingShown {
+            await send(esc(String(format: String(localized: "tg.waiting-more %lld"), all.count - Self.waitingShown)))
+        }
     }
+
+    private static let waitingShown = 10
 
     private func recapIfDue() async {
         guard reports != .each else { return }
@@ -732,6 +742,7 @@ final class TelegramLink {
         var lines = ["<b>\(esc(String(localized: "tg.recap-title")))</b>", ""]
         var quiet: [String] = []
         var rows: [[TGButton]] = []
+        var total = 0
         let here = MochiChatRoute.channel.rawValue
         for m in mochis where m.quiet?.contains(here) != true {
             let runs = (try? await BrainRunner.shared.run(["mochi", "runs", m.id, "--json"], as: [BrainMochiRun].self)) ?? []
@@ -748,8 +759,10 @@ final class TelegramLink {
                 if !t.isEmpty { line += "\n   " + esc(t) }
             }
             lines.append(line)
-            for w in waiting where rows.count < 8 { rows.append(proposalButtons(w, of: m)) }
+            total += waiting.count
         }
+        // no Open/Post buttons here: they wouldn't say which PR or what text; one tap shows each
+        if total > 0 { rows = [[button(String(format: String(localized: "tg.recap-see-waiting %lld"), total), .waiting)]] }
         if lines.count == 2 { lines.append(esc(String(localized: "tg.recap-empty"))) }
         if !quiet.isEmpty { lines.append("\n" + esc(String(format: String(localized: "tg.recap-quiet %@"), quiet.joined(separator: ", ")))) }
         await send(lines.joined(separator: "\n"), buttons: rows)

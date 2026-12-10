@@ -11,6 +11,7 @@
  * issues, PRs or failed CI runs remembers what it has seen in .state/mochis/<id>/seen.json; the
  * first look only records what is already there, so turning a Mochi on doesn't triage the backlog.
  */
+import { claudeCommand, claudeError, envelopeFailed } from "./claude-cli.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -336,7 +337,8 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
   let usage: RunUsage | undefined;
   try {
     const ask = (prompt: string, resume?: string, maxTurns = turnLimit(input.tools)) => {
-      const r = sh("claude", [
+      const claude = claudeCommand(input.env ?? process.env);
+      const r = sh(claude.cmd, [...claude.args,
         "--print", "--output-format", "json", "--model", input.model,
         ...(resume ? ["--resume", resume] : []),
         "--max-turns", String(maxTurns),
@@ -347,7 +349,7 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
       try { j = JSON.parse(r.stdout); } catch { /* below */ }
       // Out of turns is not a failure: the session is kept, and the report is asked for once more.
       const outOfTurns = j?.subtype === "error_max_turns";
-      if (r.status !== 0 && !outOfTurns) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr || r.stdout).slice(0, 300)}`);
+      if ((r.status !== 0 || envelopeFailed(j)) && !outOfTurns) throw claudeError(r.status, r.stdout, r.stderr, (input.config.language ?? "fr").toLowerCase().startsWith("fr"));
       if (!j) return { text: r.stdout.trim(), session: undefined };
       usage = addUsage(usage, usageOf(j));
       return { text: outOfTurns ? "" : String(j.result ?? "").trim(), session: typeof j.session_id === "string" ? j.session_id : undefined };
@@ -497,6 +499,11 @@ export function watchReport(config: BrainConfig, id: string, checks: WatchCheck[
 // ── Ship Log: the week's commits ──────────────────────────────────────────────
 
 export function commitsSince(repo: string, since: Date, sh: Sh = realSh): string {
-  const r = sh("git", ["log", `--since=${since.toISOString()}`, "--no-merges", "--pretty=format:- %s (%h, %ad)", "--date=short", "-n", "150"], { cwd: repo });
+  // The local clone is often behind GitHub: what was merged there this week counts too, so read
+  // the remote's default branch when there is one (a failed fetch keeps what is already known).
+  sh("git", ["fetch", "--quiet", "origin"], { cwd: repo, timeout: 30_000 });
+  const up = sh("git", ["rev-parse", "--verify", "--quiet", "origin/HEAD"], { cwd: repo });
+  const ref = ok(up) && up.stdout.trim() ? "origin/HEAD" : "HEAD";
+  const r = sh("git", ["log", ref, `--since=${since.toISOString()}`, "--no-merges", "--pretty=format:- %s (%h, %ad)", "--date=short", "-n", "150"], { cwd: repo });
   return ok(r) && r.stdout.trim() ? r.stdout.trim() : "- aucun";
 }

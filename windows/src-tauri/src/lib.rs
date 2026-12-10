@@ -4,6 +4,7 @@ mod agent_hooks;
 mod agents;
 mod agy_approvals;
 mod agy_rules;
+mod brain;
 mod chat;
 mod claude;
 mod claude_code;
@@ -115,6 +116,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         settings.desktop_mochi = current.desktop_mochi.clone();
         // Same for the phone link: only its own commands turn it on or off.
         settings.phone_link = current.phone_link;
+        settings.brain_wake = current.brain_wake;
         settings.phone_chat = current.phone_chat;
         settings.phone_details = current.phone_details;
         settings.phone_answers = current.phone_answers;
@@ -677,6 +679,70 @@ fn secret_present(key: String) -> bool {
     secrets::present(&key)
 }
 
+/// coucou-brain (brain.rs): installed or not, and what it needs.
+#[tauri::command]
+async fn brain_status() -> brain::Status {
+    tauri::async_runtime::spawn_blocking(brain::status).await.unwrap_or_default()
+}
+
+/// Installs or updates coucou-brain with npm, on the user's click.
+#[tauri::command]
+async fn brain_install(app: AppHandle) -> Result<brain::Status, String> {
+    let st = brain::install().await?;
+    brain::start(app);
+    Ok(st)
+}
+
+/// Runs `brain <args>` and returns its stdout (JSON for `--json` commands).
+#[tauri::command]
+async fn brain_run(args: Vec<String>, stdin: Option<String>) -> Result<String, String> {
+    brain::run(args, stdin).await
+}
+
+/// A Mochi's result (Markdown in the memory folder).
+#[tauri::command]
+fn brain_read(path: String) -> Result<String, String> {
+    brain::read(&path)
+}
+
+/// Keeps (or forgets, when empty) the Mochis' API key or the Cloud token in the keystore.
+#[tauri::command]
+fn brain_set_secret(which: String, value: String) -> Result<(), String> {
+    brain::set_secret(&which, &value)
+}
+
+/// Coucou wakes brain or not (Memory's settings).
+#[tauri::command]
+fn brain_set_wake(app: AppHandle, shared: State<Shared>, on: bool) -> Result<(), String> {
+    let settings = {
+        let mut current = shared.settings.lock().unwrap();
+        current.brain_wake = on;
+        current.clone()
+    };
+    settings::save(&settings).map_err(|e| e.to_string())?;
+    if on {
+        brain::start(app);
+    }
+    Ok(())
+}
+
+/// Node.js is missing: winget installs it (its own window asks the user), else its download page.
+#[tauri::command]
+fn brain_get_node() {
+    #[cfg(windows)]
+    {
+        if platform::find_on_path("winget").is_some() {
+            let spawned = std::process::Command::new("cmd")
+                .args(["/C", "start", "Node.js", "winget", "install", "--id", "OpenJS.NodeJS.LTS", "-e", "--source", "winget"])
+                .spawn();
+            if spawned.is_ok() {
+                return;
+            }
+        }
+    }
+    platform::open_url("https://nodejs.org/en/download");
+}
+
 /// Whether Claude can answer: an API key, or else the user's own Claude Code.
 #[tauri::command]
 fn claude_ready() -> bool {
@@ -967,6 +1033,13 @@ pub fn run() {
         .manage(recap::load())
         .invoke_handler(tauri::generate_handler![
             boot,
+            brain_status,
+            brain_install,
+            brain_run,
+            brain_set_secret,
+            brain_set_wake,
+            brain_get_node,
+            brain_read,
             mail::mail_refresh,
             mail::mail_more,
             mail::mail_search,
@@ -1200,6 +1273,7 @@ pub fn run() {
             hooks::ensure_hook_exe(&handle);
             pipe::start(handle.clone());
             phone_link::start_if_enabled(&handle);
+            brain::start(handle.clone());
             integrations::start(handle.clone());
             mail::start(handle.clone());
             spotify::sync(&handle, &loaded.active_integrations);

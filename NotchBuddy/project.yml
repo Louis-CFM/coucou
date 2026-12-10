@@ -352,6 +352,10 @@ targets:
           - B07A0001-6D6F-6368-6900-626F74616E00
         NSBluetoothAlwaysUsageDescription: "Botan uses Bluetooth to show your agents on your Botan, the little screen on the back of your iPhone, and to take its button's answer."
         NSFaceIDUsageDescription: "Botan asks for Face ID before allowing a command, starting a task or running an action from your iPhone."
+        # A Windows or Linux PC (PCLink): its phone link is on the local network, and it announces itself there.
+        NSLocalNetworkUsageDescription: "Botan connects to Coucou on your Windows or Linux PC over your Wi-Fi, to show its agents and answer their requests."
+        NSBonjourServices:
+          - _coucou._tcp
         NSMicrophoneUsageDescription: "Botan uses the microphone when you dictate an instruction, a task or a message to Botan."
         NSSpeechRecognitionUsageDescription: "Botan turns your voice into text when you dictate an instruction, a task or a message."
         NSSupportsLiveActivities: YES

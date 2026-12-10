@@ -15,6 +15,10 @@ struct HomeView: View {
     @AppStorage("onboardingDone") private var onboardingDone = false
     @Environment(\.requestReview) private var requestReview
 
+    private var pairingTitle: String {
+        "Pair with \(PCLink.shared.pendingPairing?.pairing.name ?? "this PC")?"
+    }
+
     var body: some View {
         TabView(selection: $tab) {
             Tab("Agents", systemImage: "sparkles", value: CoucouTab.agents) {
@@ -48,7 +52,16 @@ struct HomeView: View {
         }
         // A widget tile was tapped: open that Mochi.
         .onOpenURL { url in
+            // coucou://pair?… : the QR code of a Windows or Linux PC, scanned with the camera.
+            if PCLink.shared.offer(url) { return }
             if let id = SharedSession.sessionId(from: url) { open(id) }
+        }
+        .alert(pairingTitle, isPresented: Binding(get: { PCLink.shared.pendingPairing != nil },
+                                                  set: { if !$0 { PCLink.shared.pendingPairing = nil } })) {
+            Button("Pair") { PCLink.shared.confirmPairing() }
+            Button("Cancel", role: .cancel) { PCLink.shared.pendingPairing = nil }
+        } message: {
+            Text("Botan will show this PC's agents and let you answer their requests, over your Wi-Fi.")
         }
         // A notification, Siri, Spotlight or the Control Center asked for a session.
         .onChange(of: link.openPillId) { _, id in

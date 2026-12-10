@@ -39,6 +39,8 @@ struct BrainMochiProposal: Decodable, Equatable {
     let title: String?
     let pr: Int?
     let issue: Int?
+    /// What would be posted or opened: shown before the click (Telegram, WhatsApp)
+    var body: String? = nil
     var prs: [ClosePR]? = nil
 
     struct ClosePR: Decodable, Equatable {

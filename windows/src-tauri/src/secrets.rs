@@ -118,6 +118,10 @@ pub const INTERNAL_KEYS: &[&str] = &[
     "phone-relay-room",
     "phone-relay-key",
     "phone-relay-access",
+    // coucou-brain's secrets (brain.rs): the Mochis' API key and the Coucou Cloud token, passed in its
+    // environment when Coucou runs it, never written anywhere else.
+    "brain-mochi-api-key",
+    "brain-cloud-token",
     // WhatsApp's gateway address, its credential (GOWA's user:password or OpenWA's API key) and
     // the webhook's signing secret: set from Settings through whatsapp_save_gateway, read by Rust only.
     "whatsapp-url",
