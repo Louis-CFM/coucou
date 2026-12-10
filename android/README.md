@@ -1,5 +1,7 @@
 # Coucou for Android
 
+> **Something new is coming to Coucou for Android.** Stay tuned.
+
 The Android app of [Coucou](https://github.com/Louis-CFM/coucou) by Louis Raillé, by Rhytam Biswas. It shows your coding
 agents as Mochi on your phone and lets you approve or deny their permission requests, answer their questions and chat
 through your computer's AI providers.
