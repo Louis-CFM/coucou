@@ -164,6 +164,8 @@ export interface Settings {
    * Settings → Android phone turns it on): whatever the page sends back is ignored.
    */
   phoneLink?: boolean;
+  /** Coucou wakes coucou-brain every 15 minutes (Memory › Sources); Rust owns it. */
+  brainWake?: boolean;
   /** The phone may chat through this computer's API keys. Rust owns it too. */
   phoneChat?: boolean;
   /** The phone may see session details (steps, last line, folder name, colour). Rust owns it too. */

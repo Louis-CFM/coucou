@@ -348,6 +348,29 @@ goes only to the chat's AI you picked (your key or your subscription), and only 
 chat's Mail switch is on. On some company PCs, Outlook may ask whether to let a program use
 it: that is Outlook's own security prompt, set by your IT department.
 
+## Memory and the Mochis
+
+Memory and the Mochis are the Mac's, run by the same engine,
+[coucou-brain](../brain). The first time you open Memory or the Mochis, Coucou installs it
+with npm on your click (it needs Node.js 20 or later: Coucou installs it with winget, or
+opens its download page), then reads your conversations once. While Coucou runs, it wakes
+brain every 15 minutes: new conversations go in, and the Mochis whose time has come run
+(Memory › Sources › *Keep the memory and the Mochis up to date*; there is no scheduled task
+in Windows).
+
+| Where | What |
+|---|---|
+| Memory → Search | Everything you did with Claude Code, claude.ai, Codex, Gemini CLI, Qwen Code, and ChatGPT or DeepSeek exports, with a filter per source and the conversation beside the results |
+| Memory → Patterns, Usage | The topics and errors that come back, what Claude created, and which memories your agents actually use |
+| Settings → Memory → Sources | Plug the memory into Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Windsurf, OpenCode and VS Code. Coucou shows the change to the AI's settings file and writes it only after your click, with a dated backup. Import a claude.ai, ChatGPT or DeepSeek export (the zip, or its unzipped folder) |
+| Mochis → Team, Results, Cloud | Hire ready-made Mochis, turn them on and run them; approve or discard what they propose (nothing is posted without your click); move them to Coucou Cloud so they work while the PC sleeps |
+| Plans | The offers, compared; payment goes through Stripe in your browser |
+
+The Mochis use your Claude plan through Claude Code, or an Anthropic key you give them in
+Mochis → Team. That key and the Cloud's sign-in stay in the system's keystore (Windows
+Credential Manager, the Secret Service on Linux) and reach brain only through its
+environment, never a file. Everything else stays in `~/CoucouBrain`.
+
 ## WhatsApp (experimental)
 
 The same as on the Mac. Your WhatsApp messages in the island, through a
