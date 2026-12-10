@@ -309,7 +309,7 @@ Nothing else changes for the phones that do not ask.
 | computer to phone `projects` | optional `agents`: the ids it can start, from `claude`, `codex`, `cursor`, `antigravity`. Absent means all four; unknown ids are ignored. |
 
 - The phone never sends an `agent` the computer did not list or when `launchAgents` was not offered (it does not fall back to Claude Code
-  silently: it sends nothing and says so). A computer that receives an unknown `agent` answers `launchResult` with `ok: false` and `reason: "failed"`.
+  silently: it sends nothing and says so). A computer that receives an unknown `agent` answers `launchResult` with `ok: false` and `reason: "unknown_agent"`.
 - Everything else (the project id from its list, the 4000-character prompt, the screen lock, the answer) is as for `launch`.
 
 ## Searching the computer's memory (optional capability `memory`)

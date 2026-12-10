@@ -2007,6 +2007,11 @@ mod launch {
             let (on, _) = rig(true).await;
             let (_c, welcome) = phone(&on, Some(json!(["launch"]))).await;
             assert_eq!(welcome["caps"], json!(["launch"]));
+            // The picker is announced only to a phone that asks for it along with `launch`.
+            let (_c, welcome) = phone(&on, Some(json!(["launch", "launchAgents"]))).await;
+            assert_eq!(welcome["caps"], json!(["launch", "launchAgents"]));
+            let (_c, welcome) = phone(&on, Some(json!(["launchAgents"]))).await;
+            assert!(welcome.get("caps").is_none());
             let (_c, welcome) = phone(&on, None).await;
             assert!(welcome.get("caps").is_none(), "a phone that did not ask is offered nothing");
             let (off, _) = rig(false).await;
