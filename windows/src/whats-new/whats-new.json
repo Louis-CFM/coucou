@@ -2,6 +2,81 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.1",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory as a galaxy",
+            "zh-Hans": "记忆化作星系",
+            "hi": "आकाशगंगा के रूप में मेमोरी",
+            "es": "Tu memoria, una galaxia",
+            "ar": "ذاكرتك على شكل مجرّة",
+            "fr": "Ta mémoire en galaxie",
+            "bn": "গ্যালাক্সি রূপে মেমোরি",
+            "pt-BR": "Sua memória como galáxia",
+            "ru": "Память в виде галактики",
+            "id": "Memori sebagai galaksi",
+            "de": "Dein Gedächtnis als Galaxie",
+            "tr": "Galaksi olarak hafıza",
+            "ko": "은하로 보는 메모리",
+            "ja": "銀河になったメモリ"
+          },
+          "detail": {
+            "en": "Memory › Graph: your projects, conversations and memories around a black hole. Click a star to open it.",
+            "zh-Hans": "记忆 › 图谱：你的项目、对话和记忆围绕着黑洞。点击一颗星即可打开。",
+            "hi": "मेमोरी › ग्राफ़: ब्लैक होल के चारों ओर तुम्हारे प्रोजेक्ट, बातचीत और यादें। तारे पर क्लिक करो।",
+            "es": "Memoria › Grafo: proyectos, conversaciones y recuerdos alrededor de un agujero negro.",
+            "ar": "الذاكرة › الرسم: مشاريعك ومحادثاتك وذكرياتك حول ثقب أسود. انقر نجمة لفتحها.",
+            "fr": "Mémoire › Graphe : tes projets, conversations et souvenirs autour d'un trou noir.",
+            "bn": "মেমোরি › গ্রাফ: ব্ল্যাক হোলের চারপাশে তোমার প্রজেক্ট, কথোপকথন আর স্মৃতি।",
+            "pt-BR": "Memória › Grafo: projetos, conversas e lembranças ao redor de um buraco negro.",
+            "ru": "Память › Граф: проекты, разговоры и воспоминания вокруг чёрной дыры.",
+            "id": "Memori › Grafik: proyek, percakapan, dan ingatanmu di sekitar lubang hitam.",
+            "de": "Gedächtnis › Graph: Projekte, Gespräche und Erinnerungen um ein Schwarzes Loch.",
+            "tr": "Hafıza › Grafik: projelerin, konuşmaların ve anıların bir kara deliğin çevresinde.",
+            "ko": "메모리 › 그래프: 블랙홀 주위의 프로젝트, 대화, 기억. 별을 클릭해 열어요.",
+            "ja": "メモリ › グラフ：ブラックホールを囲むプロジェクト、会話、記憶。星をクリック。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Copies",
+            "zh-Hans": "复制",
+            "hi": "कॉपी",
+            "es": "Copias",
+            "ar": "النسخ",
+            "fr": "Copies",
+            "bn": "কপি",
+            "pt-BR": "Cópias",
+            "ru": "Копии",
+            "id": "Salinan",
+            "de": "Kopien",
+            "tr": "Kopyalar",
+            "ko": "복사본",
+            "ja": "コピー"
+          },
+          "detail": {
+            "en": "What you copy, kept at hand: keep the good ones, sum them up or correct them with Claude.",
+            "zh-Hans": "你复制的内容随手可用：留下好的，用 Claude 总结或修正。",
+            "hi": "जो कॉपी करो, हाथ के पास: अच्छी रखो, Claude से सारांश या सुधार करवाओ।",
+            "es": "Lo que copias, a mano: guarda lo bueno, resúmelo o corrígelo con Claude.",
+            "ar": "ما تنسخه في متناول يدك: احتفظ بالجيد، ولخّصه أو صحّحه مع Claude.",
+            "fr": "Ce que tu copies, sous la main : garde le bon, résume-le ou corrige-le avec Claude.",
+            "bn": "যা কপি করো, হাতের কাছে: ভালোগুলো রাখো, Claude দিয়ে সারাংশ বা সংশোধন করো।",
+            "pt-BR": "O que você copia, à mão: guarde o que vale, resuma ou corrija com o Claude.",
+            "ru": "Всё скопированное под рукой: сохраняй нужное, сокращай или исправляй с Claude.",
+            "id": "Yang kamu salin, selalu siap: simpan yang bagus, ringkas atau perbaiki dengan Claude.",
+            "de": "Was du kopierst, griffbereit: Gutes behalten, mit Claude kürzen oder korrigieren.",
+            "tr": "Kopyaladıkların el altında: iyileri sakla, Claude ile özetle ya da düzelt.",
+            "ko": "복사한 글을 가까이에: 좋은 건 보관하고 Claude로 요약하거나 고쳐요.",
+            "ja": "コピーを手元に：良いものを残し、Claude で要約や校正を。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.8.0",
       "items": [
         {
