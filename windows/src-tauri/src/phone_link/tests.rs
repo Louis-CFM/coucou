@@ -1847,10 +1847,10 @@ fn every_secret_the_phone_link_stores_is_in_the_keystores_key_list() {
     ] {
         assert!(crate::secrets::INTERNAL_KEYS.contains(&key), "{key} is not in secrets::INTERNAL_KEYS");
     }
-    // And nothing in the list is a stray: each one is used by the phone link, or by WhatsApp
-    // (checked in whatsapp/mod.rs).
-    let whatsapp = crate::secrets::INTERNAL_KEYS.iter().filter(|k| k.starts_with("whatsapp-")).count();
-    assert_eq!(crate::secrets::INTERNAL_KEYS.len() - whatsapp, 6);
+    // And nothing in the list is a stray: each one is used by the phone link, by WhatsApp
+    // (checked in whatsapp/mod.rs) or by brain (checked in brain.rs).
+    let others = crate::secrets::INTERNAL_KEYS.iter().filter(|k| k.starts_with("whatsapp-") || k.starts_with("brain-")).count();
+    assert_eq!(crate::secrets::INTERNAL_KEYS.len() - others, 6);
 }
 
 #[test]

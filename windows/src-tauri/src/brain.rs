@@ -166,7 +166,7 @@ pub fn status() -> Status {
         memory: home().join("CoucouBrain").is_dir(),
         mochi_key: secrets::get_internal(MOCHI_KEY).is_some(),
         cloud_token: secrets::get_internal(CLOUD_TOKEN).is_some(),
-        wake: settings::load().brain_wake.unwrap_or(true),
+        wake: settings::load().brain_wake,
     }
 }
 
@@ -283,7 +283,7 @@ pub fn start(app: AppHandle) {
         let mut tick: u64 = 0;
         loop {
             let st = status();
-            if st.brain.is_some() && st.memory && settings::load().brain_wake.unwrap_or(true) {
+            if st.brain.is_some() && st.memory && settings::load().brain_wake {
                 if let Err(err) = run(vec!["mochi".into(), "due".into()], None).await {
                     log::line(format!("brain: mochi due: {err}"));
                 }
@@ -306,6 +306,16 @@ pub fn start(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The keystore refuses keys it doesn't list ("unknown key").
+    #[test]
+    fn its_keys_are_in_the_keystores_list() {
+        for key in [MOCHI_KEY, CLOUD_TOKEN] {
+            assert!(secrets::INTERNAL_KEYS.contains(&key), "{key} is not in secrets::INTERNAL_KEYS");
+        }
+        let brain = secrets::INTERNAL_KEYS.iter().filter(|k| k.starts_with("brain-")).count();
+        assert_eq!(brain, 2);
+    }
 
     #[test]
     fn node_versions() {

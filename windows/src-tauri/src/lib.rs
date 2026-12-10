@@ -716,7 +716,7 @@ fn brain_set_secret(which: String, value: String) -> Result<(), String> {
 fn brain_set_wake(app: AppHandle, shared: State<Shared>, on: bool) -> Result<(), String> {
     let settings = {
         let mut current = shared.settings.lock().unwrap();
-        current.brain_wake = Some(on);
+        current.brain_wake = on;
         current.clone()
     };
     settings::save(&settings).map_err(|e| e.to_string())?;
