@@ -51,6 +51,12 @@ Fixes:
 - **An island opened by an alert folds again** after the auto-close delay (#1253 by @tatsuki26)
 - **Coucou finds brain when Node comes from nvm** with a short default alias such as `22` (#1254 by @nicolas-de-letter)
 
+## Windows and Linux 0.8.3 — December 10, 2026
+
+- **Memory › Graph no longer stays black** — the black hole is traced at 320 pixels at most and every third frame, a slow graphics card halves it, a software renderer or a lost GPU context gets the plain shadow, and anything that breaks the drawing is said over the galaxy instead of leaving it black
+- **Memory › Sources › Reading depth** — search only, live digest (Claude sums up each new conversation into memories), or full backfill (your past conversations too, a few a day): the memories and the Graph fill up from there, as on the Mac
+- **Connecting Claude Code when its settings are already right** — when the hooks are already in settings.json but the coucou-brain server isn't in Claude Code's own list, Connect says so and adds it with `claude mcp add`, instead of showing nothing to change and staying unconnected
+
 ## Windows and Linux 0.8.2 — December 10, 2026
 
 - **Settings › Phone, laid out like the Mac's** — cards of settings, each with its title and what it does on the left and its switch on the right; the pairing code and its notes in their own card; the services and the chat models as orange ticks instead of the system's blue boxes. Nothing changes in what the page does

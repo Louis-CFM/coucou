@@ -142,6 +142,13 @@ function hash(s: string): number {
 
 // ── The black hole (a shader, as on the Mac: GalaxyBlackHole.metal) ─────────────
 
+/** The black hole is traced at 320 pixels a side at most, and every 3rd frame: the Mac's Metal
+ * shader at full size is more than a laptop's integrated GPU can do 60 times a second. */
+const BH_SIDE = 320;
+const BH_EVERY = 3;
+/** A trace slower than this halves the side; under 96 pixels, the plain shadow. */
+const BH_SLOW_MS = 20;
+
 const BH_GLSL = `
 precision highp float;
 uniform vec2 uRes; uniform float uTime, uElev, uQ; uniform vec3 uLook, uTrail;
@@ -267,12 +274,17 @@ void main() {
 interface BlackHoleGL {
   c: HTMLCanvasElement;
   gl: WebGLRenderingContext;
+  /** The side it is traced at: halved while a trace takes too long, so a small GPU keeps up. */
+  side: number;
+  /** Traced on this frame number; the frames in between reuse the last picture. */
+  frame: number;
+  lost: boolean;
   u: Record<"res" | "time" | "elev" | "q" | "look" | "trail", WebGLUniformLocation | null>;
 }
 
 function initBlackHole(): BlackHoleGL | null {
   const c = document.createElement("canvas");
-  const gl = c.getContext("webgl", { premultipliedAlpha: true, alpha: true });
+  const gl = c.getContext("webgl", { premultipliedAlpha: true, alpha: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
   const shader = (type: number, src: string) => {
     const s = gl.createShader(type)!;
@@ -296,7 +308,10 @@ function initBlackHole(): BlackHoleGL | null {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const at = (n: string) => gl.getUniformLocation(pr, n);
-  return { c, gl, u: { res: at("uRes"), time: at("uTime"), elev: at("uElev"), q: at("uQ"), look: at("uLook"), trail: at("uTrail") } };
+  const bh: BlackHoleGL = { c, gl, side: BH_SIDE, frame: -1, lost: false, u: { res: at("uRes"), time: at("uTime"), elev: at("uElev"), q: at("uQ"), look: at("uLook"), trail: at("uTrail") } };
+  // The GPU gave up (a driver reset): the plain shadow from then on, the rest of the galaxy goes on.
+  c.addEventListener("webglcontextlost", (e) => { e.preventDefault(); bh.lost = true; });
+  return bh;
 }
 
 // ── The page ─────────────────────────────────────────────────────────────────
@@ -353,6 +368,10 @@ class Galaxy {
   private HW = 1;
   private readonly WARP = [0, 0, 1];
   private bh: BlackHoleGL | null | undefined;
+  private frames = 0;
+  private timed = 0;
+  /** What broke the drawing, shown over the galaxy instead of a black screen. */
+  private readonly broken = h("div", { class: "galaxy-broken" });
   private readonly bhLook = { l: [0, 0], t: 0, tr: [0, 0] };
   private readonly stars = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 0.7 + 0.3, a: Math.random() * 0.3 + 0.1 }));
   private readonly field: { r: number; a: number; s: number; al: number }[];
@@ -437,7 +456,17 @@ class Galaxy {
     this.wire();
     this.resize();
     new ResizeObserver(() => this.resize()).observe(this.box);
-    animate(this.cv, () => this.frame(performance.now()));
+    animate(this.cv, () => {
+      try {
+        this.frame(performance.now());
+      } catch (err) {
+        // Say it rather than leave a black screen; and without the shader, in case it was the cause.
+        console.error("[coucou] galaxy", err);
+        this.bh = null;
+        if (!this.broken.isConnected) this.box.append(this.broken);
+        this.broken.textContent = t("That didn't work: {0}", { 0: (err as Error)?.message ?? String(err) });
+      }
+    });
   }
 
   // ── Camera ──
@@ -785,7 +814,14 @@ class Galaxy {
     const bx = tmp[0], by = tmp[1], R = BH_R * this.scale() * tmp[2];
     const half = R * BH_Q;
     if (bx < -half || by < -half || bx > this.W + half || by > this.H + half) return { bx, by, R };
-    if (this.bh === undefined) this.bh = initBlackHole();
+    if (this.bh === undefined) {
+      try {
+        this.bh = initBlackHole();
+      } catch {
+        this.bh = null;
+      }
+    }
+    if (this.bh?.lost || (this.bh && this.bh.side < 96)) this.bh = null;
     const ctx = this.c2;
     if (!this.bh) {
       // no WebGL: a plain shadow and its ring of light
@@ -799,10 +835,17 @@ class Galaxy {
       ctx.beginPath(); ctx.arc(bx, by, R, 0, 6.283); ctx.fill();
       return { bx, by, R };
     }
-    // at most 640 pixels a side: the shader traces every pixel
-    const px = Math.max(2, Math.min(640, Math.ceil(half * 2)));
-    const { c, gl, u } = this.bh;
+    const bhs = this.bh;
+    const { c, gl, u } = bhs;
+    this.frames++;
+    if (bhs.frame >= 0 && this.frames - bhs.frame < BH_EVERY && !this.dragging) {
+      ctx.drawImage(c, bx - half, by - half, half * 2, half * 2);
+      return { bx, by, R };
+    }
+    bhs.frame = this.frames;
+    const px = Math.max(2, Math.min(bhs.side, Math.ceil(half * 2)));
     if (c.width !== px) { c.width = px; c.height = px; }
+    const t0 = performance.now();
     gl.viewport(0, 0, px, px);
     gl.uniform2f(u.res, px, px);
     gl.uniform1f(u.time, (now / 1000) % 3600);
@@ -820,6 +863,12 @@ class Galaxy {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // The first traces are timed (finish waits for the GPU): too slow, half the side.
+    if (this.timed < 8) {
+      gl.finish();
+      this.timed++;
+      if (performance.now() - t0 > BH_SLOW_MS) { bhs.side = Math.floor(bhs.side / 2); this.timed = 0; }
+    }
     ctx.drawImage(c, bx - half, by - half, half * 2, half * 2);
     return { bx, by, R };
   }

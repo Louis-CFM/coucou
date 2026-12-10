@@ -804,7 +804,7 @@ dependencies = [
 
 [[package]]
 name = "coucou"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "arboard",
  "clipboard-win",
@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "coucou-hook"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "libc",
  "serde_json",

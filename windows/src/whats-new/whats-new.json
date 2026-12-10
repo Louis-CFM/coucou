@@ -2,6 +2,81 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.3",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "The Graph on every PC",
+            "zh-Hans": "每台电脑都能看图谱",
+            "hi": "हर PC पर ग्राफ़",
+            "es": "El Grafo en todos los PC",
+            "ar": "الرسم على كل كمبيوتر",
+            "fr": "Le Graphe sur tous les PC",
+            "bn": "প্রতিটি PC-তে গ্রাফ",
+            "pt-BR": "O Grafo em todo PC",
+            "ru": "Граф на любом ПК",
+            "id": "Grafik di setiap PC",
+            "de": "Der Graph auf jedem PC",
+            "tr": "Her PC'de Grafik",
+            "ko": "모든 PC에서 그래프",
+            "ja": "どの PC でもグラフ"
+          },
+          "detail": {
+            "en": "The black hole adapts to the graphics card, so the galaxy shows instead of a black screen.",
+            "zh-Hans": "黑洞会适应显卡，星系正常显示，不再黑屏。",
+            "hi": "ब्लैक होल ग्राफ़िक्स कार्ड के हिसाब से ढलता है, काली स्क्रीन की जगह आकाशगंगा दिखती है।",
+            "es": "El agujero negro se adapta a la tarjeta gráfica: se ve la galaxia, no una pantalla negra.",
+            "ar": "يتكيّف الثقب الأسود مع بطاقة الرسوميات، فتظهر المجرّة بدل شاشة سوداء.",
+            "fr": "Le trou noir s'adapte à la carte graphique : la galaxie s'affiche au lieu d'un écran noir.",
+            "bn": "ব্ল্যাক হোল গ্রাফিক্স কার্ডের সাথে মানিয়ে নেয়, কালো স্ক্রিনের বদলে গ্যালাক্সি দেখা যায়।",
+            "pt-BR": "O buraco negro se adapta à placa de vídeo: aparece a galáxia, não uma tela preta.",
+            "ru": "Чёрная дыра подстраивается под видеокарту: вместо чёрного экрана видна галактика.",
+            "id": "Lubang hitam menyesuaikan kartu grafis, jadi galaksi tampil, bukan layar hitam.",
+            "de": "Das Schwarze Loch passt sich der Grafikkarte an: Statt Schwarz erscheint die Galaxie.",
+            "tr": "Kara delik ekran kartına uyum sağlar; siyah ekran yerine galaksi görünür.",
+            "ko": "블랙홀이 그래픽 카드에 맞춰져서 검은 화면 대신 은하가 보여요.",
+            "ja": "ブラックホールがグラフィックに合わせて調整され、黒い画面でなく銀河が表示されます。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Memories, not just search",
+            "zh-Hans": "不只是搜索，还有记忆",
+            "hi": "सिर्फ़ खोज नहीं, यादें भी",
+            "es": "Recuerdos, no solo búsqueda",
+            "ar": "ذكريات، لا بحث فقط",
+            "fr": "Des souvenirs, pas que de la recherche",
+            "bn": "শুধু খোঁজা নয়, স্মৃতিও",
+            "pt-BR": "Lembranças, não só busca",
+            "ru": "Воспоминания, а не только поиск",
+            "id": "Ingatan, bukan hanya pencarian",
+            "de": "Erinnerungen, nicht nur Suche",
+            "tr": "Sadece arama değil, anılar",
+            "ko": "검색만이 아닌 기억",
+            "ja": "検索だけでなく記憶も"
+          },
+          "detail": {
+            "en": "Memory › Sources › Reading depth: let Claude sum up your conversations into memories.",
+            "zh-Hans": "记忆 › 来源 › 阅读深度：让 Claude 把对话整理成记忆。",
+            "hi": "मेमोरी › स्रोत › पढ़ने की गहराई: Claude को बातचीत यादों में समेटने दो।",
+            "es": "Memoria › Fuentes › Profundidad: deja que Claude resuma tus conversaciones en recuerdos.",
+            "ar": "الذاكرة › المصادر › عمق القراءة: دع Claude يلخّص محادثاتك إلى ذكريات.",
+            "fr": "Mémoire › Sources › Profondeur : laisse Claude résumer tes conversations en souvenirs.",
+            "bn": "মেমোরি › উৎস › পড়ার গভীরতা: Claude-কে কথোপকথন স্মৃতিতে সাজাতে দাও।",
+            "pt-BR": "Memória › Fontes › Profundidade: deixe o Claude resumir suas conversas em lembranças.",
+            "ru": "Память › Источники › Глубина: Claude превратит разговоры в воспоминания.",
+            "id": "Memori › Sumber › Kedalaman: biarkan Claude merangkum percakapan jadi ingatan.",
+            "de": "Gedächtnis › Quellen › Lesetiefe: Claude fasst Gespräche zu Erinnerungen zusammen.",
+            "tr": "Hafıza › Kaynaklar › Okuma derinliği: Claude konuşmalarını anılara dönüştürsün.",
+            "ko": "메모리 › 소스 › 읽기 깊이: Claude가 대화를 기억으로 정리해요.",
+            "ja": "メモリ › ソース › 読み込みの深さ：Claude が会話を記憶にまとめます。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.8.2",
       "items": [
         {
