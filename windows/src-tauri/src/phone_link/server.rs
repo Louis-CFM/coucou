@@ -329,6 +329,10 @@ where
     if launch {
         offered.push("launch");
     }
+    // The phone shows its agent picker only when told so; which agents is in the `projects` line.
+    if launch && asked("launchAgents") {
+        offered.push("launchAgents");
+    }
     if memory {
         offered.push("memory");
     }
