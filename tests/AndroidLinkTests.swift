@@ -30,6 +30,31 @@ final class Recorder: AndroidLinkHost, @unchecked Sendable {
     func answer(requestId: String, picks: [[String]]) { answers.append((requestId, picks)) }
 }
 
+/// A host that records what was started and finds two things in its memory. Answers at once.
+final class TaskHost: AndroidLinkHost, @unchecked Sendable {
+    var launched: [(String, String, String)] = []
+    func decide(requestId: String, allow: Bool) {}
+    func answer(requestId: String, picks: [[String]]) {}
+    func agents() -> [String] { ["codex", "codex", "gemini"] }
+    func launch(folder: String, prompt: String, agent: String, done: @escaping @Sendable (Bool) -> Void) {
+        launched.append((folder, prompt, agent))
+        done(true)
+    }
+    func memorySearch(query: String, done: @escaping @Sendable (AndroidMemoryAnswer) -> Void) {
+        done(.found([
+            AndroidMemoryItem(title: "Fix the login bug", snippet: String(repeating: "x", count: 500), date: "2026-12-01", source: "code"),
+            AndroidMemoryItem(title: "Other", snippet: "y", date: "", source: "mail"),
+        ]))
+    }
+}
+
+final class SilentChat: AndroidChatBackend, @unchecked Sendable {
+    func send(model: String, text: String, soFar: @escaping @Sendable (String) -> Void) async -> Result<String, AndroidChatFail> {
+        .success("ok")
+    }
+    func reset() {}
+}
+
 /// A fake phone: collects the lines the hub sends it.
 final class Phone: @unchecked Sendable {
     var lines: [String] = []
@@ -61,7 +86,7 @@ enum AndroidLinkTests {
     static func main() {
         let P = AndroidLinkProtocol.self
         fingerprints(P); pairing(P); discovery(P); local(P); text(P)
-        framing(); incoming(); admission(); identity(); hub(); questions(); caps(); usage()
+        framing(); incoming(); admission(); identity(); hub(); questions(); caps(); usage(); startingTasks(); memorySearch(); extras(); chat()
         if failures > 0 { print("\(failures) FAILED"); exit(1) }
         print("AndroidLink tests: all passed")
     }
@@ -516,6 +541,108 @@ enum AndroidLinkTests {
         big.publish(sessions: many, approval: nil, now: 1)
         check((bp.lines.last?.utf8.count ?? Int.max) <= AndroidLinkProtocol.detailsLineBudget, "under the 56 KiB budget")
         check(bp.lines.last?.utf8.count ?? Int.max < AndroidLinkProtocol.maxLine, "and under the 64 KiB limit")
+    }
+
+    static func startingTasks() {
+        let host = TaskHost()
+        let hub = AndroidLinkHub(host: host)
+        hub.publishProjects(["/Users/someone/code/coucou"])
+        let phone = Phone(), plain = Phone()
+        let id = hub.subscribe(caps: AndroidLinkCaps(launch: true, launchAgents: true), now: 0, send: phone.send)
+        let other = hub.subscribe(caps: AndroidLinkCaps(), now: 0, send: plain.send)
+        let line = phone.last("projects")
+        let project = (line?["projects"] as? [[String: Any]])?.first
+        let projectId = project?["id"] as? String ?? ""
+        check(project?["name"] as? String == "coucou" && projectId.count == 16, "a name and an id")
+        check(line?["agents"] as? [String] == ["claude", "codex"], "claude first, installed ones, no unknown")
+        check(!phone.lines.contains { $0.contains("someone") }, "the path never leaves the Mac")
+        check(!plain.types().contains("projects"), "a phone without the capability hears nothing")
+        func reason() -> String? { phone.last("launchResult")?["reason"] as? String }
+        hub.launch(sub: id, id: "a", project: projectId, prompt: "fix it", agent: nil, enabled: true, now: 0)
+        check(host.launched.count == 1 && host.launched.first?.2 == "claude", "no agent means Claude Code")
+        check(phone.last("launchResult")?["ok"] as? Bool == true, "answered ok")
+        hub.launch(sub: id, id: "a", project: projectId, prompt: "fix it", agent: nil, enabled: true, now: 0)
+        check(host.launched.count == 1, "the same id twice starts one task")
+        hub.launch(sub: other, id: "b", project: projectId, prompt: "x", agent: nil, enabled: true, now: 0)
+        check(host.launched.count == 1, "not without the capability")
+        hub.launch(sub: id, id: "c", project: projectId, prompt: "x", agent: nil, enabled: false, now: 0)
+        check(reason() == "off", "switched off")
+        hub.launch(sub: id, id: "d", project: "/Users/someone/code/coucou", prompt: "x", agent: nil, enabled: true, now: 0)
+        check(reason() == "unknown_project", "a path is not a project")
+        hub.launch(sub: id, id: "e", project: projectId, prompt: "x", agent: "gemini", enabled: true, now: 0)
+        check(reason() == "unknown_agent", "never defaulted")
+        hub.launch(sub: id, id: "f", project: projectId, prompt: " \n ", agent: nil, enabled: true, now: 0)
+        check(reason() == "empty", "empty prompt")
+        for n in 0..<6 {
+            hub.launch(sub: id, id: "r\(n)", project: projectId, prompt: "x", agent: "codex", enabled: true, now: 1)
+        }
+        check(host.launched.count == 6 && reason() == "rate", "six in ten minutes")
+        check(AndroidLinkCaps(launch: true, launchAgents: true, memory: true).offered == ["launch", "launchAgents", "memory"], "caps names")
+        check(AndroidLinkCaps(launchAgents: true).offered.isEmpty, "no picker without launch")
+        let sent = AndroidLinkIncoming.parse(Data(#"{"type":"launch","id":"a","project":"p","prompt":"x","agent":5}"#.utf8))
+        check(sent == .launch(id: "a", project: "p", prompt: "x", agent: ""), "an agent that is not text is not defaulted")
+    }
+
+    static func memorySearch() {
+        let host = TaskHost()
+        let hub = AndroidLinkHub(host: host)
+        let phone = Phone()
+        let id = hub.subscribe(caps: AndroidLinkCaps(memory: true), now: 0, send: phone.send)
+        hub.memorySearch(sub: id, id: "q1", query: "login", enabled: true, now: 0)
+        let items = phone.last("memoryResults")?["items"] as? [[String: Any]]
+        check(items?.count == 1, "an unknown source is dropped")
+        check(((items?.first?["snippet"] as? String)?.count ?? 999) <= 240, "a snippet is cut")
+        hub.memorySearch(sub: id, id: "q2", query: "login", enabled: false, now: 0)
+        check(phone.last("memoryResults")?["error"] as? String == "off", "switched off")
+        hub.memorySearch(sub: id, id: "q3", query: String(repeating: "a", count: 201), enabled: true, now: 0)
+        check(phone.last("memoryResults")?["error"] as? String == "bad_query", "too long")
+    }
+
+    static func extras() {
+        let hub = AndroidLinkHub(host: Recorder())
+        let phone = Phone(), plain = Phone()
+        _ = hub.subscribe(caps: AndroidLinkCaps(prefs: true, diffs: true, recap: true, services: ["integration_stripe"]), now: 0, send: phone.send)
+        _ = hub.subscribe(caps: AndroidLinkCaps(), now: 0, send: plain.send)
+        hub.publishOutfit("beanie")
+        check(phone.last("prefs")?["outfit"] as? String == "beanie", "the outfit")
+        hub.publishOutfit("skin:../x")
+        check(phone.last("prefs")?["outfit"] as? String == "beanie", "only listed outfits")
+        hub.publishRecap(AndroidRecapIn(week: "2026-12-07", minutes: 99_999, project: "/Users/someone/secret"))
+        check(phone.last("recap")?["minutes"] as? Int == 10_080, "clamped")
+        check(phone.last("recap")?["project"] == nil, "no project without session details")
+        hub.publishServices([AndroidServiceCard(id: "integration_stripe", title: "Stripe", headline: "1.00 EUR"),
+                             AndroidServiceCard(id: "integration_notion", title: "Notion", headline: "secret")])
+        let services = phone.last("services")?["services"] as? [[String: Any]]
+        check(services?.count == 1 && services?.first?["id"] as? String == "integration_stripe", "only the ticked service")
+        hub.publish(sessions: [AndroidSessionIn(pillId: "p", agent: "Claude Code",
+                                                files: [AndroidFileIn(id: 1, name: "/Users/someone/code/a.swift", added: 1, removed: 0)])],
+                    approval: nil, now: 1)
+        check(phone.lines.last?.contains("a.swift") == true && !phone.lines.contains { $0.contains("someone") }, "names, never paths")
+        check(!plain.lines.contains { $0.contains("a.swift") || $0.contains("beanie") || $0.contains("recap") }, "nothing without the capability")
+        let long = (0..<250).map { _ in AndroidDiffLine(kind: "+", text: String(repeating: "x", count: 900)) }
+        let parts = AndroidLinkHub.diffMessages(pillId: "p", file: AndroidFileIn(id: 1, name: "a", added: 250, removed: 0), lines: long)
+        check(parts.count == 2 && parts.allSatisfy { $0.utf8.count < AndroidLinkProtocol.maxLine }, "two parts that fit")
+    }
+
+    static func chat() {
+        let chat = AndroidLinkChat(backend: SilentChat())
+        chat.publishModel(AndroidChatModel(id: "openai/x", provider: "OpenAI", label: "x"))
+        let box = Phone()
+        let send: AndroidLinkChat.Send = { _ = box.send(.line($0)) }
+        func reason() -> String? { box.last("chatError")?["reason"] as? String }
+        chat.models(conn: 1, enabled: true, send: send)
+        check((box.last("chatModels")?["models"] as? [Any])?.count == 1, "one model")
+        chat.models(conn: 1, enabled: false, send: send)
+        check((box.last("chatModels")?["models"] as? [Any])?.isEmpty == true, "none when off")
+        chat.ask(conn: 1, id: "a", model: "openai/x", text: "hi", enabled: false, now: 0, send: send)
+        check(reason() == "off", "switched off")
+        chat.ask(conn: 1, id: "b", model: "other/y", text: "hi", enabled: true, now: 0, send: send)
+        check(reason() == "not_allowed", "only the offered model")
+        chat.ask(conn: 1, id: "c", model: "openai/x", text: String(repeating: "a", count: 4001), enabled: true, now: 0, send: send)
+        check(reason() == "too_long", "too long")
+        var splitter = AndroidChatSplitter()
+        check(splitter.feed("Hel") == ["Hel"] && splitter.feed("Hello") == ["lo"], "appended pieces")
+        check(splitter.finish("Other").correction == "Other", "a rewritten answer is corrected")
     }
 
     static func usage() {

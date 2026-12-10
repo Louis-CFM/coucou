@@ -125,8 +125,7 @@ For testing without a cable once the phone has been connected by USB once: `adb 
 2. Settings > **Android phone** > turn **Link with Coucou for Android** on. It is off by default and listens on your local network only.
    If macOS asks to find devices on your local network, allow it.
 3. **Show pairing code**, then scan the QR code with the app (or paste the link). The phone and the Mac must be on the same Wi-Fi.
-4. Optional, each with its own switch on the same page: session details, answers to Claude Code's questions, plan usage. Chat, file
-   changes, services, the weekly recap, the relay and starting a session from the phone are not available from a Mac yet.
+4. Optional, each with its own switch on the same page: session details, answers to Claude Code's questions, plan usage, file changes, the weekly recap, service cards, starting a task and searching the memory. Chat too, with the model the Mac uses. The relay is not available from a Mac yet.
 
 Allow still asks for your fingerprint or screen lock on the phone, and only the request still waiting on the Mac can be answered.
 Turning the switch off stops the listener and the announcement at once. As on Windows, Claude Code must be in a mode that asks for
