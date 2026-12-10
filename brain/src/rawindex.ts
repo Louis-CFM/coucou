@@ -394,7 +394,8 @@ export function searchRaw(
   query: string,
   limit = 10,
   offset = 0,
-  sourceFilter?: "desktop" | "session"
+  /** desktop (claude.ai), session (Claude Code), codex, gemini, qwen, chatgpt, deepseek */
+  sourceFilter?: string
 ): RawSearchResponse {
   const dbPath = rawDbPath(config);
   if (!fs.existsSync(dbPath)) return { results: [], total: 0 };

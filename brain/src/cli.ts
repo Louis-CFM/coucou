@@ -1035,7 +1035,7 @@ program
   .description("Search indexed conversations and sessions (raw text, no LLM)")
   .option("--limit <n>", "Max results per page (default 10)", parseInt)
   .option("--offset <n>", "Skip first N conversations", parseInt)
-  .option("--source <src>", "Filter by source: claude (claude.ai) or code (Claude Code sessions)")
+  .option("--source <src>", "Filter by source: claude (claude.ai), code (Claude Code sessions), codex, gemini, qwen, chatgpt, deepseek")
   .option("--json", "Output raw JSON for programmatic use (Coucou app)")
   .action(async (query: string, opts: { limit?: number; offset?: number; source?: string; json?: boolean }) => {
     const config = loadConfig();
@@ -1063,9 +1063,8 @@ program
     }
 
     // Map --source flag to internal source filter
-    let sourceFilter: "desktop" | "session" | undefined;
-    if (opts.source === "claude") sourceFilter = "desktop";
-    else if (opts.source === "code") sourceFilter = "session";
+    // claude and code are the Mac's names; the other AIs keep theirs (codex, gemini, chatgpt…)
+    const sourceFilter = opts.source === "claude" ? "desktop" : opts.source === "code" ? "session" : opts.source || undefined;
 
     const limit = opts.limit ?? 10;
     const offset = opts.offset ?? 0;
