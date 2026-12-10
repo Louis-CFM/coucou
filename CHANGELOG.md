@@ -51,6 +51,10 @@ Fixes:
 - **An island opened by an alert folds again** after the auto-close delay (#1253 by @tatsuki26)
 - **Coucou finds brain when Node comes from nvm** with a short default alias such as `22` (#1254 by @nicolas-de-letter)
 
+## Windows and Linux 0.8.2 — December 10, 2026
+
+- **Settings › Phone, laid out like the Mac's** — cards of settings, each with its title and what it does on the left and its switch on the right; the pairing code and its notes in their own card; the services and the chat models as orange ticks instead of the system's blue boxes. Nothing changes in what the page does
+
 ## Windows and Linux 0.8.1 — December 10, 2026
 
 - **Memory › Graph** — your memory as a galaxy around a black hole (you), as on the Mac: your projects, your conversations and what was retained from them, linked. Drag to turn around it, scroll or pinch to zoom, click a project to fly into it, click a star to open its page; **Home** sums it all up, **Memories** lists and filters them

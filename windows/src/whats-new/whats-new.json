@@ -2,6 +2,46 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.2",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "A tidier Phone page",
+            "zh-Hans": "更整洁的手机页面",
+            "hi": "साफ़-सुथरा फ़ोन पेज",
+            "es": "Una página Teléfono más ordenada",
+            "ar": "صفحة الهاتف أكثر ترتيبًا",
+            "fr": "Une page Téléphone plus nette",
+            "bn": "আরও গোছানো ফোন পেজ",
+            "pt-BR": "Uma página Telefone mais organizada",
+            "ru": "Страница «Телефон» стала аккуратнее",
+            "id": "Halaman Ponsel lebih rapi",
+            "de": "Eine aufgeräumte Telefon-Seite",
+            "tr": "Daha düzenli Telefon sayfası",
+            "ko": "더 깔끔해진 휴대폰 페이지",
+            "ja": "すっきりした電話ページ"
+          },
+          "detail": {
+            "en": "Settings › Phone is laid out like the Mac's: cards, switches on the right, orange ticks.",
+            "zh-Hans": "设置 › 手机 与 Mac 一样排版：卡片、右侧开关、橙色勾选。",
+            "hi": "सेटिंग्स › फ़ोन अब Mac जैसा: कार्ड, दाईं ओर स्विच, नारंगी टिक।",
+            "es": "Ajustes › Teléfono como en el Mac: tarjetas, interruptores a la derecha, casillas naranjas.",
+            "ar": "الإعدادات › الهاتف كما على Mac: بطاقات، ومفاتيح على اليمين، وعلامات برتقالية.",
+            "fr": "Réglages › Téléphone comme sur Mac : des cartes, les interrupteurs à droite, des coches orange.",
+            "bn": "সেটিংস › ফোন এখন Mac-এর মতো: কার্ড, ডানে সুইচ, কমলা টিক।",
+            "pt-BR": "Ajustes › Telefone como no Mac: cartões, botões à direita, marcações laranja.",
+            "ru": "Настройки › Телефон как на Mac: карточки, переключатели справа, оранжевые галочки.",
+            "id": "Pengaturan › Ponsel seperti di Mac: kartu, sakelar di kanan, centang oranye.",
+            "de": "Einstellungen › Telefon wie auf dem Mac: Karten, Schalter rechts, orange Haken.",
+            "tr": "Ayarlar › Telefon Mac'teki gibi: kartlar, sağda anahtarlar, turuncu işaretler.",
+            "ko": "설정 › 휴대폰이 Mac처럼: 카드, 오른쪽 스위치, 주황색 체크.",
+            "ja": "設定 › 電話が Mac と同じに：カード、右のスイッチ、オレンジのチェック。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.8.1",
       "items": [
         {
