@@ -1,8 +1,8 @@
 # Android link (protocol v1)
 
-How *Coucou for Android* talks to a desktop Coucou. The iPhone uses iCloud (CloudKit) and Apple
-push, neither of which exists on Android, so the Android app connects to the desktop directly over
-the local network.
+How *Coucou for Android*, and the iPhone app with a Windows or Linux PC, talk to a desktop Coucou. With a Mac the
+iPhone uses iCloud (CloudKit) and Apple push; neither exists on Android or on a PC, so the phone connects to the
+desktop directly over the local network (see "iPhone notes").
 
 Status: the Android client, `android/tools/dev-desktop.mjs` (a stand-in desktop for testing), the
 real desktop server of the Windows/Linux app (`windows/src-tauri/src/phone_link/`) and the Mac app
@@ -429,6 +429,28 @@ The Mac app speaks the same protocol v1 as the Windows/Linux one, in Swift with 
   like `integration_claude#2`). No demo data ever leaves the Mac.
 - **Tests**: `scripts/test-android-link.sh` (CI) checks the fingerprint, pairing link, TXT record, local-network, admission, framing,
   hub and certificate rules against the vectors of the Rust and Kotlin tests.
+
+## iPhone notes
+
+The iPhone app (Botan) speaks this protocol too, to a **Windows or Linux** PC (`NotchBuddy/Sources/Phone/PCLink.swift`). A Mac
+keeps reaching the iPhone through iCloud; a PC has no iCloud, so its sessions come over the Wi-Fi.
+
+- **Pairing**: the PC's QR code is scanned with the iPhone's Camera app, which opens the `coucou://pair` link in Botan (the
+  app already owns the `coucou` scheme); Botan names the PC and asks before it pairs. The link can also be pasted
+  (Settings > Windows or Linux PC). The token goes to the Keychain (this device only, after first unlock), the host, port,
+  fingerprint and name to UserDefaults. "Forget this PC" deletes both.
+- **Transport**: `NWConnection`, TLS 1.2+, the leaf certificate's SHA-256 checked against the pinned one in the verify block
+  (no authority, no host name). `hello` asks for `details` and `answers`; nothing else yet.
+- **While the app is open only**: iOS does not keep a socket alive in the background. The link opens when Botan comes to the
+  front and closes when the few seconds iOS grants in the background run out (`bye`). A request that comes during those seconds
+  posts a local notification. Away from the app, nothing arrives from the PC (no push): the user approves on the PC.
+- **Finding the PC again**: the saved address first; on failure, a 10 s `NWBrowser` search for `_coucou._tcp` whose `fp`
+  matches the first 16 characters of the pinned fingerprint, then the full certificate check; the new address is saved.
+  `NSLocalNetworkUsageDescription` and `NSBonjourServices` are in the Info.plist (iOS asks for local network access once).
+- **Approvals**: Allow needs Face ID or the passcode (the app's own card) or an unlocked iPhone (a notification's Allow);
+  Deny does not. A `truncated` approval can only be denied. Answers to questions need Face ID too.
+- The PC's sessions join the Mac's in `PhoneLink.sessions`, so the same screens, Botan and the Live Activity show them;
+  a decision or an answer for a fingerprint the PC is waiting on goes back over the link, everything else through iCloud.
 
 ## Android notes
 

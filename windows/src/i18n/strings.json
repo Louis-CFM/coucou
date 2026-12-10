@@ -18212,6 +18212,21 @@
    "ko": "팀 보기",
    "ja": "チームを見る"
   },
+  "See what's waiting ({0})": {
+   "zh-Hans": "查看等你处理的内容（{0}）",
+   "hi": "देखें क्या इंतज़ार कर रहा है ({0})",
+   "es": "Ver lo que te espera ({0})",
+   "ar": "اعرض ما ينتظرك ({0})",
+   "fr": "Voir ce qui t'attend ({0})",
+   "bn": "আপনার অপেক্ষায় যা আছে দেখুন ({0})",
+   "pt-BR": "Ver o que espera por você ({0})",
+   "ru": "Посмотреть, что ждёт ({0})",
+   "id": "Lihat yang menunggumu ({0})",
+   "de": "Ansehen, was auf dich wartet ({0})",
+   "tr": "Seni bekleyenleri gör ({0})",
+   "ko": "기다리는 항목 보기 ({0})",
+   "ja": "待っているものを見る（{0}）"
+  },
   "Seen in {0}": {
    "zh-Hans": "见于 {0}",
    "hi": "{0} में दिखा",
@@ -25981,6 +25996,21 @@
    "tr": "{0} dk",
    "ko": "{0}분",
    "ja": "{0} 分"
+  },
+  "{0} more wait for you in Coucou.": {
+   "zh-Hans": "还有 {0} 项在 Coucou 里等你处理。",
+   "hi": "{0} और Coucou में आपका इंतज़ार कर रहे हैं।",
+   "es": "{0} más te esperan en Coucou.",
+   "ar": "و{0} أخرى بانتظارك في Coucou.",
+   "fr": "{0} de plus t'attendent dans Coucou.",
+   "bn": "আরও {0} টি Coucou-তে আপনার অপেক্ষায়।",
+   "pt-BR": "Mais {0} esperam por você no Coucou.",
+   "ru": "Ещё {0} ждут тебя в Coucou.",
+   "id": "{0} lagi menunggumu di Coucou.",
+   "de": "{0} weitere warten in Coucou auf dich.",
+   "tr": "Coucou'da seni bekleyen {0} tane daha var.",
+   "ko": "Coucou에서 {0}개가 더 기다리고 있어요.",
+   "ja": "ほかに {0} 件が Coucou で待っています。"
   },
   "{0} needs permission": {
    "zh-Hans": "{0} 需要权限",
