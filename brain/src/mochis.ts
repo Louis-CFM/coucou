@@ -14,7 +14,7 @@
  * today and that hasn't run since runs then (so a Mac asleep at 8:30 still gets its brief when it
  * wakes). Each Mochi has a budget of runs per day: every run uses the user's AI quota.
  */
-import { claudeBin, claudeError, envelopeFailed } from "./claude-cli.js";
+import { claudeCommand, claudeError, envelopeFailed } from "./claude-cli.js";
 import { repoSystem } from "./prompt-core.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -984,7 +984,8 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
     const env = modelEnv(m);
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "brain-mochi-"));
     try {
-      const r = spawnSync(claudeBin(env), [
+      const claude = claudeCommand(env);
+      const r = spawnSync(claude.cmd, [...claude.args,
         "--print", "--output-format", "json", "--model", m.model,
         "--system-prompt", systemPrompt(config),
         "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
@@ -1476,7 +1477,9 @@ export function plistContent(config: BrainConfig, node: string, cli: string): st
 
 /** Install (or refresh) the launchd agent that wakes the Mochis. macOS only. */
 export function installScheduler(config: BrainConfig, cli: string): void {
-  if (process.platform !== "darwin") throw new Error("la planification des Mochis n'existe que sur macOS pour l'instant");
+  // On Windows and Linux, the Coucou app wakes the Mochis itself (`brain mochi due`, every 15 min):
+  // nothing to install here.
+  if (process.platform !== "darwin") return;
   const file = plistPath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.mkdirSync(path.join(expandHome(config.brainPath), ".state", "logs"), { recursive: true });

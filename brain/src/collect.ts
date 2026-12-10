@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { expandHome, sha256File, estimateTokens, projectNameFromClaudePath, decodeClaudeProjectPath } from "./utils.js";
 import { maskSecrets, type MaskedItem } from "./mask.js";
 import type { BrainConfig } from "./config.js";
+import { exportKind, fromChatGPT, fromDeepSeek } from "./others.js";
 
 // ── JSONL types ──────────────────────────────────────────────────────────────
 
@@ -654,9 +655,13 @@ export function collectClaudeExport(exportPath: string): DesktopConversation[] {
     // Extract to a temp dir (avoids ENOBUFS for large exports piped via stdout)
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "brain-export-"));
     try {
-      const result = spawnSync("unzip", ["-o", resolvedPath, "conversations.json", "-d", tmpDir], {
-        encoding: "utf8",
-      });
+      // Windows has no unzip, but its tar (bsdtar) opens a zip; a Mac or Linux without unzip too.
+      let result = process.platform === "win32"
+        ? spawnSync("tar", ["-xf", resolvedPath, "-C", tmpDir, "conversations.json"], { encoding: "utf8" })
+        : spawnSync("unzip", ["-o", resolvedPath, "conversations.json", "-d", tmpDir], { encoding: "utf8" });
+      if (result.error && process.platform !== "win32") {
+        result = spawnSync("tar", ["-xf", resolvedPath, "-C", tmpDir, "conversations.json"], { encoding: "utf8" });
+      }
       if (result.status !== 0) {
         throw new Error(
           `Could not extract conversations.json from zip: ${(result.stderr ?? "").slice(0, 300)}`
@@ -684,6 +689,10 @@ export function collectClaudeExport(exportPath: string): DesktopConversation[] {
   }
 
   const data = JSON.parse(jsonText);
+  // ChatGPT and DeepSeek exports have their own shape: read into Claude's (others.ts).
+  const kind = exportKind(data);
+  if (kind === "chatgpt") return fromChatGPT(Array.isArray(data) ? data : [data]);
+  if (kind === "deepseek") return fromDeepSeek(Array.isArray(data) ? data : [data]);
   const conversations: DesktopConversation[] = Array.isArray(data) ? data : [data];
 
   // Keep only conversations with at least one message

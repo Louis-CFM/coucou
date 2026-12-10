@@ -11,7 +11,7 @@
  * --tools "" alone is INSECURE: LSP still present (init event shows ["LSP"]).
  * All three flags together → init event shows [], verified by stream-json.
  */
-import { claudeBin, claudeSaid } from "./claude-cli.js";
+import { claudeCommand, claudeSaid } from "./claude-cli.js";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -112,9 +112,11 @@ export function runClaude(
   // Use a fresh empty tmpdir — no CLAUDE.md, no git repo, no project context
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "brain-digest-"));
   try {
+    const claude = claudeCommand();
     const result = spawnSync(
-      claudeBin(),
+      claude.cmd,
       [
+        ...claude.args,
         "--print",
         "--output-format", "json",
         "--model", model,

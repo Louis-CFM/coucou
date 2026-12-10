@@ -24,6 +24,7 @@ import {
   discoverSessions,
 } from "./collect.js";
 import { buildFtsQuery } from "./fts.js";
+import { discoverOtherSessions, type ExportedConversation, type OtherSession } from "./others.js";
 
 // ── Query builder (relaxed — single word OK) ──────────────────────────────────
 
@@ -58,7 +59,7 @@ export interface RawSearchResult {
   convLink: string;
   msgIndex: number;
   role: "human" | "claude";
-  source: "desktop" | "session";
+  source: string;
   /** project slug for sessions, empty for desktop */
   project: string;
   /** First 220 chars of matching message */
@@ -122,6 +123,10 @@ export function rebuildRawIndex(
   opts: {
     claudeExportPath?: string;
     onProgress?: (msg: string) => void;
+    /** Codex, Gemini CLI and Qwen Code sessions (default: yes). */
+    includeOthers?: boolean;
+    /** Where to look for them (tests). */
+    home?: string;
   } = {}
 ): RebuildRawStats {
   const dbPath = rawDbPath(config);
@@ -161,7 +166,10 @@ export function rebuildRawIndex(
         db.transaction(() => {
           for (const conv of conversations) {
             const condensed = formatConversationAsSessionCondensed(conv);
-            const link = `https://claude.ai/chat/${conv.uuid}`;
+            // ChatGPT and DeepSeek exports carry their own link and source (others.ts).
+            const other = conv as ExportedConversation;
+            const link = other.link ?? `https://claude.ai/chat/${conv.uuid}`;
+            const source = other.source ?? "desktop";
 
             for (let i = 0; i < condensed.messages.length; i++) {
               const msg = condensed.messages[i]!;
@@ -174,13 +182,13 @@ export function rebuildRawIndex(
                 link,
                 i,
                 msg.role,
-                "desktop",
+                source,
                 "",
                 text
               );
               msgCount++;
             }
-            insertManifest.run(conv.uuid, condensed.hash, "desktop", now);
+            insertManifest.run(conv.uuid, condensed.hash, source, now);
             convCount++;
           }
         })();
@@ -232,6 +240,19 @@ export function rebuildRawIndex(
     }
   })();
 
+  // ── Codex, Gemini CLI, Qwen Code (others.ts) ─────────────────────────────────
+  if (opts.includeOthers !== false) {
+    const others = discoverOtherSessions(opts.home);
+    if (others.length) opts.onProgress?.(`  ${others.length} sessions d'autres agents (Codex, Gemini, Qwen)`);
+    db.transaction(() => {
+      for (const s of others) {
+        msgCount += insertOther(insertMsg, s);
+        insertManifest.run(s.id, s.hash, s.source, now);
+        sessionCount++;
+      }
+    })();
+  }
+
   // Optimize FTS
   db.exec("INSERT INTO raw_messages(raw_messages) VALUES('optimize')");
   db.close();
@@ -244,6 +265,18 @@ export function rebuildRawIndex(
   };
 }
 
+/** One session of another agent, message by message. Returns how many went in. */
+function insertOther(insertMsg: { run: (...args: unknown[]) => unknown }, s: OtherSession): number {
+  let n = 0;
+  s.messages.forEach((m, i) => {
+    const text = m.text.trim();
+    if (!text) return;
+    insertMsg.run(s.id, s.title || s.project, s.date, "", i, m.role === "user" ? "human" : "claude", s.source, s.project, text);
+    n++;
+  });
+  return n;
+}
+
 // ── Incremental update ────────────────────────────────────────────────────────
 
 /**
@@ -252,7 +285,7 @@ export function rebuildRawIndex(
  */
 export function incrementalUpdateRaw(
   config: BrainConfig,
-  opts: { onProgress?: (msg: string) => void } = {}
+  opts: { onProgress?: (msg: string) => void; includeOthers?: boolean; home?: string } = {}
 ): { added: number; messages: number; durationMs: number } {
   const dbPath = rawDbPath(config);
   if (!fs.existsSync(dbPath)) {
@@ -315,6 +348,20 @@ export function incrementalUpdateRaw(
       }
     }
   })();
+
+  if (opts.includeOthers !== false) {
+    const others = discoverOtherSessions(opts.home);
+    db.transaction(() => {
+      for (const s of others) {
+        const existing = getManifest.get(s.id) as { conv_hash: string } | undefined;
+        if (existing?.conv_hash === s.hash) continue;
+        if (existing) deleteOld.run(s.id);
+        msgCount += insertOther(insertMsg, s);
+        upsertManifest.run(s.id, s.hash, s.source, now);
+        added++;
+      }
+    })();
+  }
 
   if (added > 0) {
     db.exec("INSERT INTO raw_messages(raw_messages) VALUES('optimize')");
@@ -415,7 +462,7 @@ export function searchRaw(
       convLink: row.conv_link,
       msgIndex: row.msg_index,
       role: row.role as "human" | "claude",
-      source: row.source as "desktop" | "session",
+      source: row.source,
       project: row.project,
       excerpt: row.text.slice(0, 220).replace(/\n+/g, " "),
       score: row.score,
@@ -482,7 +529,7 @@ export interface RawIndexStats {
 export interface ConversationDetail {
   id: string;
   titre: string;
-  source: "desktop" | "session";
+  source: string;
   date: string;
   lien: string;
   projet: string;
@@ -530,7 +577,7 @@ export function getConversationMessages(
     return {
       id: convId,
       titre: first.conv_title,
-      source: first.source as "desktop" | "session",
+      source: first.source,
       date: first.conv_date,
       lien: first.conv_link,
       projet: first.project,
@@ -553,7 +600,7 @@ export interface ConversationSummary {
   convTitle: string;
   convDate: string;
   convLink: string;
-  source: "desktop" | "session";
+  source: string;
   project: string;
 }
 
@@ -606,7 +653,7 @@ export function readAllConversations(config: BrainConfig): ConversationSummary[]
       convTitle: r.conv_title,
       convDate: r.conv_date,
       convLink: r.conv_link,
-      source: r.source as "desktop" | "session",
+      source: r.source,
       project: r.project,
     }));
   } catch (e) {
