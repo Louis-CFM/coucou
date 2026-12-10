@@ -288,20 +288,8 @@ final class PCLink {
         let mine = generation
         state = .connecting
 
-        let tls = NWProtocolTLS.Options()
-        let security = tls.securityProtocolOptions
-        sec_protocol_options_set_min_tls_protocol_version(security, .TLSv12)
         // No certificate authority, no host name: exactly the certificate seen at pairing.
-        let pinned = pairing.fingerprint
-        sec_protocol_options_set_verify_block(security, { _, trust, complete in
-            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
-            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate], let leaf = chain.first else {
-                complete(false)
-                return
-            }
-            let der = SecCertificateCopyData(leaf) as Data
-            complete(PCLink.hex(SHA256.hash(data: der)) == pinned)
-        }, DispatchQueue.global(qos: .userInitiated))
+        let tls = Self.pinnedTLS(pairing.fingerprint)
         let tcp = NWProtocolTCP.Options()
         tcp.connectionTimeout = 5
         tcp.enableKeepalive = true
@@ -722,6 +710,24 @@ final class PCLink {
         }
         return Question(pillId: pillId, fingerprint: fingerprint, payload: QuestionPayload(items: items),
                         createdAt: min(date(raw["createdAt"]), .now))
+    }
+
+    /// TLS that accepts exactly one certificate. Made outside the main actor on purpose: iOS runs the
+    /// check on its own queue, and a closure made on the main actor would trap there (Swift 6 checks it).
+    nonisolated static func pinnedTLS(_ pinned: String) -> NWProtocolTLS.Options {
+        let tls = NWProtocolTLS.Options()
+        let security = tls.securityProtocolOptions
+        sec_protocol_options_set_min_tls_protocol_version(security, .TLSv12)
+        sec_protocol_options_set_verify_block(security, { @Sendable _, trust, complete in
+            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate], let leaf = chain.first else {
+                complete(false)
+                return
+            }
+            let der = SecCertificateCopyData(leaf) as Data
+            complete(PCLink.hex(SHA256.hash(data: der)) == pinned)
+        }, DispatchQueue.global(qos: .userInitiated))
+        return tls
     }
 
     nonisolated static func hex(_ digest: SHA256.Digest) -> String {

@@ -1,0 +1,17 @@
+# Temporary: builds only the iPhone app, to check the PC link compiles fast. Removed before merge.
+name: Phone quick build
+on:
+  push:
+    branches: [phone/pc-link-crash]
+jobs:
+  phone:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: cd NotchBuddy && xcodegen
+      - name: Build iPhone app (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project NotchBuddy/NotchBuddy.xcodeproj -scheme CoucouPhone -destination 'generic/platform=iOS' \
+            build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*PCLink|BUILD (SUCCEEDED|FAILED)" | head -80
