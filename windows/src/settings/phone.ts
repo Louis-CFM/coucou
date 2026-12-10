@@ -77,6 +77,7 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
       usageBlock(makeToggle),
       recapBlock(makeToggle),
       launchBlock(makeToggle),
+      memoryBlock(makeToggle),
       servicesBlock(),
       chatBlock(makeToggle, settings),
     );
@@ -415,6 +416,39 @@ function launchBlock(makeToggle: Toggle): HTMLElement {
     {},
     h("div", { class: "row" }, h("label", { text: t("Let the phone start Claude Code sessions") }), switchEl),
     h("div", { class: "hint", text: t("From the phone you pick one of your recent projects and say what Claude should do; your terminal opens here with Claude Code, as from the island. The phone sees the projects' folder names only and asks for your fingerprint or screen lock each time.") }),
+    note,
+  );
+}
+
+/**
+ * Searching the Memory of this computer from the phone, read only: off until the user turns it on (and it needs Memory set up
+ * in the Coucou window). The phone sends a search and gets back titles and short excerpts, never a whole conversation. Rust
+ * re-reads this switch for every connection and for every search.
+ */
+function memoryBlock(makeToggle: Toggle): HTMLElement {
+  const note = h("div", { class: "hint" });
+  const switchEl = makeToggle(false, (next) => {
+    void (async () => {
+      note.textContent = "";
+      try {
+        await Bridge.phoneMemorySetEnabled(next);
+      } catch (err) {
+        switchEl.classList.remove("on");
+        switchEl.setAttribute("aria-pressed", "false");
+        note.textContent = String(err);
+      }
+    })();
+  });
+  void Bridge.phoneMemoryStatus().then((status) => {
+    if (!status) return;
+    switchEl.classList.toggle("on", status.enabled);
+    switchEl.setAttribute("aria-pressed", String(status.enabled));
+  });
+  return h(
+    "div",
+    {},
+    h("div", { class: "row" }, h("label", { text: t("Let my phone search my memory") }), switchEl),
+    h("div", { class: "hint", text: t("The phone sends a search and gets back titles and short excerpts, never a whole conversation.") }),
     note,
   );
 }

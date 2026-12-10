@@ -13,8 +13,8 @@ use crate::phone_link::hub::MemoryItem;
 const MIN_QUERY_CHARS: usize = 3;
 const MAX_QUERY_CHARS: usize = 200;
 const PAGE: usize = 20;
-/// A phone does not wait for brain's own 15 minutes.
-const SEARCH_TIMEOUT: Duration = Duration::from_secs(20);
+/// A phone gives up after 15 seconds, so the answer has to be in before that.
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(12);
 
 /// A query as brain gets it: control characters are spaces, trimmed, at most MAX_QUERY_CHARS characters; None when it
 /// is shorter than brain's own minimum.

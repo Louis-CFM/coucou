@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Your Android phone can do more** *(Windows and Linux)* — send a skin to the phone, start a task with Codex, Cursor Agent or Antigravity as well as Claude Code, and search your Memory from the phone (off by default; the phone gets titles and short excerpts, never a whole conversation)
 - **"Away from home Wi-Fi" is always shown in Settings → Android phone** *(Windows and Linux)* — the block that points the phone link at your own relay no longer waits for `COUCOU_RELAY_SETTINGS=1`. The relay itself is unchanged: it is still yours (a free Cloudflare account), still end-to-end encrypted, and the block is off by default. `android/relay` now deploys with one click from the README, which asks for the access key as a secret (by @Rhytam23)
 - **Yandex Music pill** *(macOS, GitHub build)* — title and artist, a progress bar you drag to seek, play/pause and previous/next, read from the system's Now Playing (no permission, no account; no cover or volume), and Mochi dances while it plays
 - **Mochis: memory and Ship Log work again** *(Memory, Mochis)* — the hourly memory and the Mochis now find Claude Code where its installer puts it (`~/.local/bin`) even when the background task's PATH leaves it out: every session had been failing with `spawnSync claude ENOENT`, so the memory stopped growing and Ship Log had nothing to write from

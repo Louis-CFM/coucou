@@ -626,11 +626,6 @@ pub fn phone_diffs_set_enabled(
     Ok(DiffsStatus { enabled })
 }
 
-/// Disconnects the phones once, so they reconnect and are told what they may use now.
-pub(crate) fn kick_phones(link: &PhoneLink, why: &'static str) {
-    link.hub.kick_all("closed", why);
-}
-
 // ── Memory search from the phone: the switch (Settings → Android phone) ──
 
 #[derive(Serialize)]

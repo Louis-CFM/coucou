@@ -262,9 +262,16 @@ sent nothing about it, and its `launch` messages are an unknown type: ignored an
 
 | Direction | `type` | fields |
 |---|---|---|
-| computer to phone | `projects` | `projects[]`: `{id, name}`, at most 10, most recent first |
-| phone to computer | `launch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `project` (an `id` of the list), `prompt` (at most 4000 characters) |
+| computer to phone | `projects` | `projects[]`: `{id, name}`, at most 10, most recent first; `agents[]`: the agents this computer can start, ids among `claude`, `codex`, `cursor`, `antigravity` (the phone's order, each once, `claude` always first; the others only if their program is found on the PATH). An older phone ignores the field, an older computer omits it: then the phone offers no choice |
+| phone to computer | `launch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `project` (an `id` of the list), `prompt` (at most 4000 characters), optional `agent` |
 | computer to phone | `launchResult` | `id`, `ok`; when `ok` is false, `reason` |
+
+- **`agent`** is one of `claude`, `codex`, `cursor`, `antigravity` (the iPhone's ids, `PhoneAgents.swift`). Absent or `null` means `claude`, so
+  an older phone keeps working; anything else (another word, another case, a number, a list) is refused with `reason: "unknown_agent"` and
+  nothing starts. There is no new capability: `launch` carries it. The computer starts that program in the terminal (`claude`, `codex`,
+  `cursor-agent`, `agy`), by its own fixed name, never one the phone typed. Only Claude Code starts in the standard permission mode
+  (`--permission-mode default`); the others follow their own settings on the computer, as on the Mac. If the program is not installed the
+  terminal opens and says so; the computer does not list which agents are installed.
 
 - **The list** is the one of the island's card: the folders Claude Code sessions ran in (and a folder the user chose there). `name` is
   the **folder name only**, at most 64 characters; `id` is 16 lowercase hex characters, the start of the SHA-256 of a random value made
@@ -351,8 +358,9 @@ after the first `sessions` and again whenever it changes:
 ```
 
 `outfit` is one of `auto`, `none`, `partyHat`, `beanie`, `crown`, `sunglasses`, `roundGlasses`, `bow`, `scarf`, `witchHat`,
-`pumpkin`, `santaHat`, `bunnyEars`: the PC's and the Mac's stored values, nothing else is ever sent (the computer checks the
-list; a test compares it with `windows/src/mochi/wardrobe.ts`). `auto` means "dress for the season": **the phone applies the
+`pumpkin`, `santaHat`, `bunnyEars`, or `skin:<id>`, a skin the user picked on the computer (`<id>` is 1 to 40 characters of
+`[A-Za-z0-9_-]`; the phone wears it if it has that skin, else it keeps what it wore): the PC's and the Mac's stored values, nothing else
+is ever sent (the computer checks the list and the form of a skin; a test compares the list with `windows/src/mochi/wardrobe.ts`). `auto` means "dress for the season": **the phone applies the
 seasons to its own calendar**, the computer sends no date. A phone ignores a value it does not know and keeps what it wore.
 The phone has its own choice too (Settings > Mochi's wardrobe): "Same as my computer" (default) or one outfit, which then wins.
 Nothing goes back to the computer.
