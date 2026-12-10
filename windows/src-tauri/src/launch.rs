@@ -125,6 +125,17 @@ pub fn clean_prompt(prompt: &str) -> String {
     prompt.split(['\r', '\n']).map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
+/// A phone's prompt as the agent may get it: one that starts with a dash would be read as an option
+/// (`--dangerously-skip-permissions`), so it gets words in front.
+pub fn never_an_option(prompt: &str) -> String {
+    let cleaned = clean_prompt(prompt);
+    if cleaned.starts_with('-') {
+        format!("Task: {cleaned}")
+    } else {
+        cleaned
+    }
+}
+
 /// A folder a session may start in: an existing folder given by its full path.
 pub fn valid_folder(folder: &str) -> bool {
     let p = Path::new(folder);
@@ -403,6 +414,10 @@ fn launch_in(folder: &str, prompt: &str, origin: Origin, agent: PhoneAgent) -> b
     if !valid_folder(folder) {
         return false;
     }
+    let prompt = &match origin {
+        Origin::Phone => never_an_option(prompt),
+        Origin::Island => prompt.to_string(),
+    };
     let name = session_window::folder_name(folder).to_string();
     match launch_here(folder, prompt, origin, agent) {
         Ok(terminal) => {
@@ -596,6 +611,13 @@ mod tests {
         let body = |head: &str| source.split(head).nth(1).unwrap().split("\n}\n").next().unwrap().trim().to_string();
         assert_eq!(body("pub fn launch_from_phone(folder: &str, prompt: &str, agent: PhoneAgent) -> bool {"), "launch_in(folder, prompt, Origin::Phone, agent)");
         assert_eq!(body("pub fn launch_session(folder: String, prompt: String) -> bool {"), "launch_in(&folder, &prompt, Origin::Island, PhoneAgent::Claude)");
+    }
+
+    #[test]
+    fn a_phones_prompt_is_never_read_as_an_option() {
+        assert_eq!(never_an_option("--dangerously-skip-permissions"), "Task: --dangerously-skip-permissions");
+        assert_eq!(never_an_option("  \n -p hello"), "Task: -p hello");
+        assert_eq!(never_an_option("fix the login bug"), "fix the login bug");
     }
 
     #[test]
