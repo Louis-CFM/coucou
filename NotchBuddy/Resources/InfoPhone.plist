@@ -51,6 +51,12 @@
 	<string>Botan uses Bluetooth to show your agents on your Botan, the little screen on the back of your iPhone, and to take its button's answer.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Botan asks for Face ID before allowing a command, starting a task or running an action from your iPhone.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Botan connects to Coucou on your Windows or Linux PC over your Wi-Fi, to show its agents and answer their requests.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_coucou._tcp</string>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Botan uses the microphone when you dictate an instruction, a task or a message to Botan.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
