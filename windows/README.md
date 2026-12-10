@@ -691,6 +691,9 @@ on; other agents and Claude Desktop ask in their own window.
   MultiEdit and Write, on whichever pill its session is on (VS Code, Cursor,
   Claude Desktop); other agents' edits show as plain steps.
 - There is no iPhone to keep fetching the GitHub lists while the pill is off.
+- The iPhone (Botan) reaches a PC through Settings › Phone, over the Wi-Fi, like Coucou for Android, and only while
+  Botan is open: a PC has no iCloud, so there is no push to the iPhone. The Mac's iPhone link goes through iCloud
+  and works with the app closed.
 - Keyboard shortcuts use `Ctrl+Alt` where the Mac uses `⌃⌥`, with different
   keys (see [Keyboard shortcuts](#keyboard-shortcuts)), and `Ctrl` where the
   Mac uses `⌘` inside the island. "Bring the terminal forward" is "Open

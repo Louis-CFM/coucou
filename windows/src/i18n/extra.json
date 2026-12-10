@@ -4189,20 +4189,20 @@
       "ko": "휴대폰에 질문과 선택지가 떠요. 답할 때마다 휴대폰 지문이나 화면 잠금으로 확인해요.",
       "ja": "スマートフォンに質問と選択肢が表示されます。回答はすべてスマートフォンの指紋認証または画面ロックで確認されます。"
     },
-    "Send your agents' sessions to Coucou for Android and answer permission requests from the phone. Off by default; it only listens on your local network.": {
-      "zh-Hans": "把你的智能体会话发送到 Coucou for Android，并在手机上回应权限请求。默认关闭；仅在本地网络中监听。",
-      "hi": "अपने एजेंट के सत्र Coucou for Android को भेजें और फ़ोन से अनुमति के अनुरोधों का जवाब दें। डिफ़ॉल्ट रूप से बंद; यह केवल आपके स्थानीय नेटवर्क पर सुनता है।",
-      "es": "Envía las sesiones de tus agentes a Coucou for Android y responde a las solicitudes de permiso desde el teléfono. Desactivado por defecto; solo escucha en tu red local.",
-      "ar": "أرسل جلسات وكلائك إلى Coucou for Android وردّ على طلبات الإذن من الهاتف. معطّل افتراضيًا؛ ويستمع فقط على شبكتك المحلية.",
-      "fr": "Envoie les sessions de tes agents à Coucou for Android et réponds aux demandes d'autorisation depuis le téléphone. Désactivé par défaut ; il n'écoute que sur ton réseau local.",
-      "bn": "আপনার এজেন্টদের সেশন Coucou for Android-এ পাঠান এবং ফোন থেকে অনুমতির অনুরোধের উত্তর দিন। ডিফল্টে বন্ধ; এটি শুধু আপনার লোকাল নেটওয়ার্কে শোনে।",
-      "pt-BR": "Envie as sessões dos seus agentes ao Coucou for Android e responda a pedidos de permissão pelo celular. Desativado por padrão; só escuta na sua rede local.",
-      "ru": "Отправляйте сессии ваших агентов в Coucou for Android и отвечайте на запросы разрешений с телефона. По умолчанию выключено; слушает только в вашей локальной сети.",
-      "id": "Kirim sesi agen Anda ke Coucou for Android dan jawab permintaan izin dari ponsel. Nonaktif secara default; hanya mendengarkan di jaringan lokal Anda.",
-      "de": "Sende die Sitzungen deiner Agenten an Coucou für Android und beantworte Berechtigungsanfragen auf dem Telefon. Standardmäßig aus; lauscht nur im lokalen Netzwerk.",
-      "tr": "Ajanlarının oturumlarını Android için Coucou'ya gönder ve izin isteklerini telefondan yanıtla. Varsayılan olarak kapalıdır; yalnızca yerel ağında dinler.",
-      "ko": "에이전트 세션을 Android용 Coucou로 보내고, 휴대폰에서 권한 요청에 답해요. 기본은 꺼져 있고, 로컬 네트워크에서만 들어요.",
-      "ja": "エージェントのセッションを Android 版 Coucou に送り、スマートフォンから許可のリクエストに答えます。デフォルトはオフで、ローカルネットワークでのみ待ち受けます。"
+    "Send your agents' sessions to Botan on iPhone or to Coucou for Android, and answer permission requests from the phone. Off by default; it only listens on your local network.": {
+      "zh-Hans": "将智能体会话发送到 iPhone 上的 Botan 或 Coucou for Android，并在手机上回应权限请求。默认关闭；仅在本地网络上监听。",
+      "hi": "अपने एजेंट के सेशन iPhone पर Botan या Coucou for Android को भेजें, और फ़ोन से अनुमति अनुरोधों का जवाब दें। डिफ़ॉल्ट रूप से बंद; यह केवल आपके लोकल नेटवर्क पर सुनता है।",
+      "es": "Envía las sesiones de tus agentes a Botan en iPhone o a Coucou for Android, y responde a las solicitudes de permiso desde el teléfono. Desactivado por defecto; solo escucha en tu red local.",
+      "ar": "أرسل جلسات وكلائك إلى Botan على iPhone أو إلى Coucou for Android، وردّ على طلبات الإذن من الهاتف. معطّل افتراضيًا؛ يستمع إلى شبكتك المحلية فقط.",
+      "fr": "Envoie les sessions de tes agents à Botan sur iPhone ou à Coucou for Android, et réponds aux demandes d'autorisation depuis le téléphone. Désactivé par défaut ; n'écoute que sur ton réseau local.",
+      "bn": "আপনার এজেন্টের সেশন iPhone-এ Botan বা Coucou for Android-এ পাঠান, এবং ফোন থেকে অনুমতির অনুরোধের উত্তর দিন। ডিফল্টভাবে বন্ধ; শুধু আপনার লোকাল নেটওয়ার্কে শোনে।",
+      "pt-BR": "Envie as sessões dos seus agentes para o Botan no iPhone ou para o Coucou for Android e responda a pedidos de permissão pelo celular. Desativado por padrão; só escuta na sua rede local.",
+      "ru": "Отправляйте сессии агентов в Botan на iPhone или в Coucou для Android и отвечайте на запросы разрешений с телефона. По умолчанию выключено; слушает только локальную сеть.",
+      "id": "Kirim sesi agen Anda ke Botan di iPhone atau ke Coucou for Android, dan jawab permintaan izin dari ponsel. Nonaktif secara default; hanya mendengarkan di jaringan lokal Anda.",
+      "de": "Sende die Sitzungen deiner Agenten an Botan auf dem iPhone oder an Coucou für Android und beantworte Berechtigungsanfragen vom Telefon aus. Standardmäßig aus; lauscht nur in deinem lokalen Netzwerk.",
+      "tr": "Ajan oturumlarını iPhone'daki Botan'a veya Android için Coucou'ya gönder ve izin isteklerini telefondan yanıtla. Varsayılan olarak kapalı; yalnızca yerel ağında dinler.",
+      "ko": "에이전트 세션을 iPhone의 Botan 또는 Android용 Coucou로 보내고, 휴대폰에서 권한 요청에 응답하세요. 기본값은 꺼짐이며, 로컬 네트워크에서만 대기합니다.",
+      "ja": "エージェントのセッションを iPhone の Botan や Android 版 Coucou に送り、スマートフォンから許可リクエストに応答します。初期状態ではオフで、ローカルネットワークでのみ待ち受けます。"
     },
     "Allow on the phone asks for the fingerprint or the screen lock. Deny does not.": {
       "zh-Hans": "在手机上点“允许”需要指纹或锁屏验证；“拒绝”则不需要。",
@@ -4264,20 +4264,20 @@
       "ko": "연결된 휴대폰: {count}대",
       "ja": "接続中のスマートフォン：{count}"
     },
-    "In Coucou for Android, scan this code with the camera or paste the link.": {
-      "zh-Hans": "在 Coucou for Android 中，用相机扫描此码，或粘贴链接。",
-      "hi": "Coucou for Android में कैमरे से यह कोड स्कैन करें या लिंक पेस्ट करें।",
-      "es": "En Coucou for Android, escanea este código con la cámara o pega el enlace.",
-      "ar": "في Coucou for Android، امسح هذا الرمز بالكاميرا أو الصق الرابط.",
-      "fr": "Dans Coucou for Android, scanne ce code avec l'appareil photo ou colle le lien.",
-      "bn": "Coucou for Android-এ ক্যামেরা দিয়ে এই কোড স্ক্যান করুন বা লিংক পেস্ট করুন।",
-      "pt-BR": "No Coucou for Android, escaneie este código com a câmera ou cole o link.",
-      "ru": "В Coucou for Android отсканируйте этот код камерой или вставьте ссылку.",
-      "id": "Di Coucou for Android, pindai kode ini dengan kamera atau tempel tautannya.",
-      "de": "Scanne diesen Code in Coucou für Android mit der Kamera oder füge den Link ein.",
-      "tr": "Android için Coucou'da bu kodu kamerayla tara veya bağlantıyı yapıştır.",
-      "ko": "Android용 Coucou에서 카메라로 이 코드를 스캔하거나 링크를 붙여넣어 주세요.",
-      "ja": "Android 版 Coucou で、このコードをカメラで読み取るかリンクを貼り付けてください。"
+    "On iPhone, scan this code with the Camera app. In Coucou for Android, scan it with the camera or paste the link.": {
+      "zh-Hans": "在 iPhone 上，用“相机”App 扫描此码。在 Coucou for Android 中，用相机扫描或粘贴链接。",
+      "hi": "iPhone पर, कैमरा ऐप से यह कोड स्कैन करें। Coucou for Android में, कैमरे से स्कैन करें या लिंक पेस्ट करें।",
+      "es": "En iPhone, escanea este código con la app Cámara. En Coucou for Android, escanéalo con la cámara o pega el enlace.",
+      "ar": "على iPhone، امسح هذا الرمز بتطبيق الكاميرا. في Coucou for Android، امسحه بالكاميرا أو الصق الرابط.",
+      "fr": "Sur iPhone, scanne ce code avec l'app Appareil photo. Dans Coucou for Android, scanne-le avec l'appareil photo ou colle le lien.",
+      "bn": "iPhone-এ ক্যামেরা অ্যাপ দিয়ে এই কোড স্ক্যান করুন। Coucou for Android-এ ক্যামেরা দিয়ে স্ক্যান করুন বা লিংক পেস্ট করুন।",
+      "pt-BR": "No iPhone, escaneie este código com o app Câmera. No Coucou for Android, escaneie com a câmera ou cole o link.",
+      "ru": "На iPhone отсканируйте этот код приложением «Камера». В Coucou для Android отсканируйте его камерой или вставьте ссылку.",
+      "id": "Di iPhone, pindai kode ini dengan app Kamera. Di Coucou for Android, pindai dengan kamera atau tempel tautannya.",
+      "de": "Auf dem iPhone scanne diesen Code mit der Kamera-App. In Coucou für Android scanne ihn mit der Kamera oder füge den Link ein.",
+      "tr": "iPhone'da bu kodu Kamera uygulamasıyla tara. Android için Coucou'da kamerayla tara veya bağlantıyı yapıştır.",
+      "ko": "iPhone에서는 카메라 앱으로 이 코드를 스캔하세요. Android용 Coucou에서는 카메라로 스캔하거나 링크를 붙여넣으세요.",
+      "ja": "iPhone では「カメラ」App でこのコードを読み取ってください。Android 版 Coucou では、カメラで読み取るかリンクを貼り付けてください。"
     },
     "The phone that was paired is disconnected and needs the new code.": {
       "zh-Hans": "已配对的手机会断开连接，并需要新的配对码。",
@@ -5119,20 +5119,20 @@
       "ko": "내 키로 굴러가는 아일랜드 채팅 AI예요.",
       "ja": "自分のキーで使う、アイランドのチャットの AI。"
     },
-    "Your agents and their approvals on your Android phone, over your Wi-Fi.": {
-      "zh-Hans": "通过你的 Wi-Fi，在 Android 手机上查看代理并批准请求。",
-      "hi": "आपके Wi-Fi पर, आपके Android फ़ोन पर आपके एजेंट और उनकी मंज़ूरियाँ।",
-      "es": "Tus agentes y sus aprobaciones en tu teléfono Android, por tu Wi-Fi.",
-      "ar": "وكلاؤك وموافقاتهم على هاتف Android، عبر شبكة Wi-Fi لديك.",
-      "fr": "Tes agents et leurs autorisations sur ton téléphone Android, par ton Wi-Fi.",
-      "bn": "আপনার Wi-Fi-তে, আপনার Android ফোনে আপনার এজেন্ট আর তাদের অনুমোদন।",
-      "pt-BR": "Seus agentes e as aprovações deles no seu celular Android, pelo seu Wi-Fi.",
-      "ru": "Ваши агенты и их подтверждения на телефоне Android через ваш Wi-Fi.",
-      "id": "Agenmu dan persetujuannya di ponsel Android, lewat Wi-Fi-mu.",
-      "de": "Deine Agenten und ihre Freigaben auf deinem Android-Telefon, über dein WLAN.",
-      "tr": "Ajanların ve onayları, Wi-Fi üzerinden Android telefonunda.",
-      "ko": "Wi-Fi로 연결한 Android 휴대폰에서 에이전트와 승인을 관리해요.",
-      "ja": "エージェントとその承認を、Wi-Fi 経由で Android スマートフォンに。"
+    "Your agents and their approvals on your iPhone or Android phone, over your Wi-Fi.": {
+      "zh-Hans": "在你的 iPhone 或 Android 手机上查看智能体并处理授权请求，通过你的 Wi-Fi。",
+      "hi": "आपके iPhone या Android फ़ोन पर आपके एजेंट और उनकी अनुमतियाँ, आपके Wi-Fi से।",
+      "es": "Tus agentes y sus autorizaciones en tu iPhone o teléfono Android, por tu Wi-Fi.",
+      "ar": "وكلاؤك وأذوناتهم على هاتف iPhone أو Android، عبر شبكة Wi-Fi لديك.",
+      "fr": "Tes agents et leurs autorisations sur ton iPhone ou ton téléphone Android, par ton Wi-Fi.",
+      "bn": "আপনার iPhone বা Android ফোনে আপনার এজেন্ট এবং তাদের অনুমতি, আপনার Wi-Fi দিয়ে।",
+      "pt-BR": "Seus agentes e suas autorizações no seu iPhone ou celular Android, pelo seu Wi-Fi.",
+      "ru": "Ваши агенты и их запросы разрешений на iPhone или телефоне Android, через ваш Wi-Fi.",
+      "id": "Agen Anda dan persetujuannya di iPhone atau ponsel Android Anda, lewat Wi-Fi Anda.",
+      "de": "Deine Agenten und ihre Freigaben auf deinem iPhone oder Android-Telefon, über dein WLAN.",
+      "tr": "Ajanların ve onayları iPhone'unda veya Android telefonunda, Wi-Fi üzerinden.",
+      "ko": "iPhone 또는 Android 휴대폰에서 에이전트와 승인 요청을 Wi-Fi로 확인하세요.",
+      "ja": "エージェントとその許可リクエストを、Wi-Fi 経由で iPhone や Android スマートフォンに。"
     },
     "The keys that open the island and its actions.": {
       "zh-Hans": "打开岛及其操作的按键。",
@@ -7563,6 +7563,21 @@
       "tr": "Son çalıştırma",
       "ko": "마지막 실행",
       "ja": "前回の実行"
+    },
+    "Phone": {
+      "zh-Hans": "手机",
+      "hi": "फ़ोन",
+      "es": "Teléfono",
+      "ar": "الهاتف",
+      "fr": "Téléphone",
+      "bn": "ফোন",
+      "pt-BR": "Telefone",
+      "ru": "Телефон",
+      "id": "Ponsel",
+      "de": "Telefon",
+      "tr": "Telefon",
+      "ko": "휴대폰",
+      "ja": "スマートフォン"
     }
   }
 }

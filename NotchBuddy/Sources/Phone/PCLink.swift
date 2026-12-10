@@ -212,7 +212,8 @@ final class PCLink {
 
     /// Pairs with the PC the user confirmed, and connects.
     func confirmPairing() {
-        guard let (pairing, token) = pendingPairing else { return }
+        guard let pending = pendingPairing else { return }
+        let pairing = pending.pairing, token = pending.token
         pendingPairing = nil
         disconnect()
         guard PCToken.save(token) else {
@@ -252,7 +253,7 @@ final class PCLink {
     func appWentToBackground() {
         guard connection != nil, background == .invalid else { return }
         background = UIApplication.shared.beginBackgroundTask(withName: "PC link") { [weak self] in
-            MainActor.assumeIsolated { self?.sleep() }
+            MainActor.assumeIsolated { self?.goToSleep() }
         }
     }
 
@@ -262,7 +263,7 @@ final class PCLink {
     }
 
     /// The background time is over: say goodbye, keep the pairing, show nothing stale.
-    private func sleep() {
+    private func goToSleep() {
         send(["type": "bye"])
         disconnect()
         if state != .refused { state = .off }
@@ -612,15 +613,16 @@ final class PCLink {
                                    : BotState(rawValue: session.state) ?? .idle,
                                stepIndex: session.steps.isEmpty ? 0 : min(session.stepIndex, session.steps.count - 1),
                                steps: session.steps.isEmpty ? [session.statusText].filter { !$0.isEmpty } : session.steps,
-                               approval: approval.map { ($0.fingerprint, $0.tool, $0.command) },
-                               question: question.map { ($0.fingerprint, $0.payload) },
+                               approval: approval.map { (fingerprint: $0.fingerprint, tool: $0.tool, command: $0.command) },
+                               question: question.map { (fingerprint: $0.fingerprint, payload: $0.payload) },
                                finalLine: session.finalLine, cwd: session.project,
                                updatedAt: session.updatedAt, computer: name)
         }
         // A request for a session the list doesn't have (yet): shown on its own.
         for approval in approvals.values where !rawSessions.contains(where: { $0.pillId == approval.pillId }) {
             items.append(SessionItem(pc: approval.pillId, name: "", color: nil, state: .approval, stepIndex: 0, steps: [],
-                                     approval: (approval.fingerprint, approval.tool, approval.command), question: nil,
+                                     approval: (fingerprint: approval.fingerprint, tool: approval.tool, command: approval.command),
+                                     question: nil,
                                      finalLine: "", cwd: "", updatedAt: approval.createdAt, computer: name))
         }
         let sorted = items.filter { PillCatalog.isSession($0.id) || $0.needsApproval }.sorted { $0.updatedAt > $1.updatedAt }
@@ -650,6 +652,10 @@ final class PCLink {
         notified.insert(approval.fingerprint)
         PhoneLink.shared.noteICloudAlert(approval.fingerprint)
         guard UIApplication.shared.applicationState != .active else { return }
+        Task { [weak self] in await self?.post(approval) }
+    }
+
+    private func post(_ approval: Approval) async {
         let content = UNMutableNotificationContent()
         let agent = PillCatalog.definition(for: approval.pillId)?.name ?? "An agent"
         content.title = "\(agent) · \(computerName)"
@@ -660,7 +666,7 @@ final class PCLink {
         content.userInfo = ["fingerprint": approval.fingerprint, "pillId": approval.pillId]
         let request = UNNotificationRequest(identifier: PhoneLink.approvalNotificationID(approval.fingerprint),
                                             content: content, trigger: nil)
-        Task { try? await UNUserNotificationCenter.current().add(request) }
+        try? await UNUserNotificationCenter.current().add(request)
     }
 
     // MARK: Reading the PC's lines

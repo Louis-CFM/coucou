@@ -1,4 +1,4 @@
-// Settings → Android phone: the switch for the phone link and the code that
+// Settings → Phone (iPhone or Android): the switch for the phone link and the code that
 // pairs a phone with this computer. Off until the user turns it on.
 
 import { Bridge, type PhoneChatStatus, type PhoneLinkPairing, type PhoneLinkStatus, type PhoneRelayState, type PhoneRelayStatus } from "../core/bridge";
@@ -112,8 +112,8 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
   const section = h(
     "section",
     {},
-    h("h2", {}, h("span", { text: t("Android phone") })),
-    h("div", { class: "hint", text: t("Send your agents' sessions to Coucou for Android and answer permission requests from the phone. Off by default; it only listens on your local network.") }),
+    h("h2", {}, h("span", { text: t("Phone") })),
+    h("div", { class: "hint", text: t("Send your agents' sessions to Botan on iPhone or to Coucou for Android, and answer permission requests from the phone. Off by default; it only listens on your local network.") }),
     h("div", { class: "hint", text: t("Allow on the phone asks for the fingerprint or the screen lock. Deny does not.") }),
     h("div", { class: "row" }, h("label", { text: t("Phone link") }), switchEl),
     note,
@@ -581,7 +581,7 @@ function pairingRows(pairing: PhoneLinkPairing, again: () => void): HTMLElement[
   repair.addEventListener("click", again);
 
   return [
-    h("div", { class: "hint", text: t("In Coucou for Android, scan this code with the camera or paste the link.") }),
+    h("div", { class: "hint", text: t("On iPhone, scan this code with the Camera app. In Coucou for Android, scan it with the camera or paste the link.") }),
     qr,
     h("div", { class: "row" }, link, copy),
     copied,
