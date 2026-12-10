@@ -11,7 +11,7 @@
  * issues, PRs or failed CI runs remembers what it has seen in .state/mochis/<id>/seen.json; the
  * first look only records what is already there, so turning a Mochi on doesn't triage the backlog.
  */
-import { claudeBin, claudeError, envelopeFailed } from "./claude-cli.js";
+import { claudeCommand, claudeError, envelopeFailed } from "./claude-cli.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -337,7 +337,8 @@ export function runInRepo(input: RepoRunInput): RepoRunOutput {
   let usage: RunUsage | undefined;
   try {
     const ask = (prompt: string, resume?: string, maxTurns = turnLimit(input.tools)) => {
-      const r = sh(claudeBin(input.env ?? process.env), [
+      const claude = claudeCommand(input.env ?? process.env);
+      const r = sh(claude.cmd, [...claude.args,
         "--print", "--output-format", "json", "--model", input.model,
         ...(resume ? ["--resume", resume] : []),
         "--max-turns", String(maxTurns),

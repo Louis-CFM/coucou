@@ -28,6 +28,28 @@ export function claudeBin(env: NodeJS.ProcessEnv = process.env): string {
   return "claude";
 }
 
+/**
+ * How to start Claude Code: its program and the arguments that come first. On Windows, npm installs
+ * `claude.cmd`, a shim that Node refuses to start without a shell (and a shell would mangle the
+ * prompts in the arguments): brain runs the script the shim points to with its own Node instead.
+ */
+export function claudeCommand(env: NodeJS.ProcessEnv = process.env): { cmd: string; args: string[] } {
+  const bin = claudeBin(env);
+  if (!/\.(cmd|bat)$/i.test(bin)) return { cmd: bin, args: [] };
+  const script = cmdShimTarget(bin);
+  return script ? { cmd: process.execPath, args: [script] } : { cmd: bin, args: [] };
+}
+
+/** The script an npm `.cmd` shim runs ("%dp0%\node_modules\…\cli.js"), or null. */
+export function cmdShimTarget(shim: string): string | null {
+  let text: string;
+  try { text = fs.readFileSync(shim, "utf8"); } catch { return null; }
+  const m = text.match(/"%(?:~)?dp0%?\\?([^"]+?\.(?:c|m)?js)"/i);
+  if (!m) return null;
+  const script = path.join(path.dirname(shim), m[1]!.replace(/\\/g, path.sep));
+  return fs.existsSync(script) ? script : null;
+}
+
 /** For tests: forget the path found. */
 export function resetClaudeBin(): void { found.clear(); }
 
