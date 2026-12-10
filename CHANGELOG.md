@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Obsidian pill** *(macOS, GitHub build)* — the vault Obsidian has open: today's note, the last three notes you edited (a click opens them in Obsidian), and a field that adds a timestamped line to today's note, created from your Daily notes template if needed. Local files only: no plugin, no account, no network
 - **Yandex Music pill** *(macOS, GitHub build)* — title and artist, a progress bar you drag to seek, play/pause and previous/next, read from the system's Now Playing (no permission, no account; no cover or volume), and Mochi dances while it plays
 - **Yandex Music pill** *(Windows)* — the same pill and card, cover included, read from the system media controls; the volume comes from the Windows mixer; **Open Yandex Music** goes through its `yandexmusic:` link, else **Get Yandex Music** opens its download page
 - **Mochis: memory and Ship Log work again** *(Memory, Mochis)* — the hourly memory and the Mochis now find Claude Code where its installer puts it (`~/.local/bin`) even when the background task's PATH leaves it out: every session had been failing with `spawnSync claude ENOENT`, so the memory stopped growing and Ship Log had nothing to write from

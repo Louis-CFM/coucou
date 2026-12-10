@@ -401,6 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MacUpdater.shared.start()
         ClaudeDesktopChatWatcher.shared.start()
         MochiCenter.shared.start()
+        ObsidianController.shared.start()
         #endif
         CryptoController.shared.start()
         CoucoudoroController.shared.start()

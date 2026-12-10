@@ -88,6 +88,9 @@ jobs:
       - name: Test Mochi's room (where Mochi stands, the weather, the streak plant)
         run: bash scripts/test-mochi-room.sh
 
+      - name: Test Obsidian (vault, daily note path, templates, capture)
+        run: bash scripts/test-obsidian.sh
+
       - name: Test Notetaker transcript (speakers, echo, summary, Markdown)
         run: bash scripts/test-notetaker.sh
 

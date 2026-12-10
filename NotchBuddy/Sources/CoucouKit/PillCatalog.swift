@@ -141,6 +141,10 @@ enum PillCatalog {
         // Local countdown: work, then rest, until the user stops. No account, no network.
         .init(id: "integration_coucoudoro", name: "Coucoudoro", color: "#0EA5E9",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
+        // The vault Obsidian has open: today's daily note, recent notes, a quick capture line.
+        // Local files only. GitHub build only (the App Store sandbox can't read the vault).
+        .init(id: "integration_obsidian", name: "Obsidian",   color: "#8B6CEF",
+              category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         // GitHub build only, as intended when it was added (exchange API keys: not worth an
         // App Review question for the store build).
         .init(id: "integration_portfolio", name: "Portfolio",   color: "#FFD700",

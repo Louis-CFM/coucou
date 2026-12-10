@@ -397,6 +397,14 @@ Pill `integration_yandex_music` (#FFEE00), `githubOnly` sur Mac ; le code macOS 
 - **Quand** : seulement tant que la pill est active et que l'app est ouverte, sinon aucun processus. Pas de permission à accorder, pas de compte. Sur Mac, pas de pochette ni de volume.
 - **Windows** : lu depuis les commandes média du système (SMTC), pochette et volume du mélangeur Windows ; **Ouvrir Yandex Music** passe par `yandexmusic://`, sinon **Obtenir Yandex Music** ouvre la page de téléchargement. Linux n'est pas pris en charge (pas de client officiel).
 
+## 6octies. Obsidian (macOS : build GitHub uniquement)
+
+Pill `integration_obsidian` (#8B6CEF), `githubOnly` ; le code est sous `#if !APPSTORE` là où il agit. Rien à installer dans Obsidian, aucun compte, aucun réseau.
+
+- **Coffre** : lu dans `~/Library/Application Support/obsidian/obsidian.json` (celui qui est ouvert dans Obsidian, sinon le dernier utilisé). Le plugin Notes quotidiennes donne le dossier, le format de date (jetons Moment.js) et le modèle dans `<coffre>/.obsidian/daily-notes.json` ; sans lui, la racine et `YYYY-MM-DD`. Règles dans `ObsidianVault.swift`, testées par `scripts/test-obsidian.sh`.
+- **Carte** : le nom du coffre et la note du jour, un champ qui ajoute `- HH:mm texte` à la fin de la note du jour (créée depuis le modèle si elle n'existe pas encore : `{{title}}`, `{{date}}`, `{{time}}` et leurs formats), et les trois dernières notes modifiées. Un clic ouvre la note dans Obsidian (`obsidian://open`).
+- **Quand** : seulement tant que la pill est déclarée, une lecture par minute ; les dossiers cachés (`.obsidian`, `.trash`, `.git`) sont ignorés et la lecture s'arrête à 20 000 fichiers. Pas de permission demandée.
+
 ## 7. Permissions macOS demandées (récapitulatif pour Louis)
 
 | Permission | Pourquoi | Quand |
