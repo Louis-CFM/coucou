@@ -90,6 +90,10 @@ pub trait Features: Send + Sync {
     fn launch(&self) -> bool {
         false
     }
+    /// Searching the Memory of this computer from the phone: the user allowed it and Memory is on.
+    fn memory(&self) -> bool {
+        false
+    }
 }
 
 /// Nothing extra: how the link behaved before capabilities existed.
@@ -293,6 +297,7 @@ where
     let relay = asked("relay") && shared.features.relay();
     let services: Vec<String> = if asked("services") { shared.features.services() } else { Vec::new() };
     let launch = asked("launch") && shared.features.launch();
+    let memory = asked("memory") && shared.features.memory();
     let mut offered: Vec<&str> = Vec::new();
     if chat.is_some() {
         offered.push("chat");
@@ -324,12 +329,15 @@ where
     if launch {
         offered.push("launch");
     }
+    if memory {
+        offered.push("memory");
+    }
     let mut welcome = json!({ "type": "welcome", "v": PROTOCOL, "desktop": shared.name, "os": std::env::consts::OS });
     if !offered.is_empty() {
         welcome["caps"] = json!(offered);
     }
     let _ = say(welcome).await;
-    let (id, evicted) = shared.hub.subscribe_with(tx.clone(), (shared.clock)(), crate::phone_link::hub::Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch });
+    let (id, evicted) = shared.hub.subscribe_with(tx.clone(), (shared.clock)(), crate::phone_link::hub::Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch, memory });
 
     // 2. the conversation
     loop {
@@ -384,6 +392,13 @@ where
                     v => Some(v.as_str().unwrap_or("")),
                 };
                 shared.hub.launch(id, &field("id"), &field("project"), &field("prompt"), agent, shared.features.launch(), (shared.clock)());
+            }
+            Some("memorySearch") if memory => {
+                // A search in the Memory of this computer. The switch is read again for every message; the hub checks the
+                // rest and always answers (hub.rs). The search starts a program, so it runs off this task.
+                let (hub, features, clock) = (shared.hub.clone(), shared.features.clone(), shared.clock);
+                let (rid, query) = (msg["id"].as_str().unwrap_or("").to_string(), msg["query"].as_str().unwrap_or("").to_string());
+                tokio::task::spawn_blocking(move || hub.memory_search(id, &rid, &query, features.memory(), clock()));
             }
             Some("bye") => break,
             Some(t) if t.starts_with("chat") => {

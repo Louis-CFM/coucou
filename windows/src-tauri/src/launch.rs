@@ -66,10 +66,6 @@ impl Origin {
     /// with --dangerously-skip-permissions, say). The island keeps `claude`,
     /// as it ships today. Windows already skips them for both, with
     /// Get-Command -CommandType Application.
-    pub fn shell_claude(self) -> String {
-        self.shell_agent(PhoneAgent::Claude)
-    }
-
     /// The same for any agent: `command codex`, `command cursor-agent`, `command agy` from a phone.
     pub fn shell_agent(self, agent: PhoneAgent) -> String {
         match self {
@@ -91,6 +87,7 @@ pub enum PhoneAgent {
 }
 
 impl PhoneAgent {
+    #[cfg(test)]
     pub const IDS: [&'static str; 4] = ["claude", "codex", "cursor", "antigravity"];
 
     /// The wire id: exactly one of [`PhoneAgent::IDS`]; anything else is not an agent.
@@ -519,8 +516,8 @@ mod tests {
         assert_eq!(Origin::Island.claude_flags(), "", "the island's own launch is unchanged");
         // On Linux the phone's session skips the user's aliases and shell functions: an alias such as
         // claude='claude --dangerously-skip-permissions' in .zshrc never reaches it.
-        assert_eq!(Origin::Phone.shell_claude(), "command claude");
-        assert_eq!(Origin::Island.shell_claude(), "claude", "the island's own launch is unchanged");
+        assert_eq!(Origin::Phone.shell_agent(PhoneAgent::Claude), "command claude");
+        assert_eq!(Origin::Island.shell_agent(PhoneAgent::Claude), "claude", "the island's own launch is unchanged");
 
         // Linux, with and without a prompt; the prompt stays in the environment.
         assert_eq!(

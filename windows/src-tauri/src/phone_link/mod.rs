@@ -18,7 +18,7 @@ mod admission;
 mod chat;
 mod chat_backend;
 mod discovery;
-mod hub;
+pub(crate) mod hub;
 #[cfg(test)]
 mod interop;
 mod pairing;
@@ -81,6 +81,12 @@ impl Host for TauriHost {
         crate::launch::launch_from_phone(folder, prompt, agent)
     }
 
+    fn memory_search(&self, query: &str) -> Result<Vec<hub::MemoryItem>, &'static str> {
+        // The Memory of this computer (brain.rs), read only. Neither the question nor what was found is logged.
+        log::line("phone link: a phone searched the memory");
+        crate::phone_memory::search(query)
+    }
+
     fn decide(&self, request_id: &str, allow: bool) {
         let word = if allow { "allow" } else { "deny" };
         log::line(format!("phone link: decision id={request_id} {word}"));
@@ -124,6 +130,9 @@ impl server::Features for TauriFeatures {
     }
     fn launch(&self) -> bool {
         self.app.state::<Shared>().settings.lock().unwrap().phone_launch
+    }
+    fn memory(&self) -> bool {
+        self.app.state::<Shared>().settings.lock().unwrap().phone_memory
     }
     fn services(&self) -> Vec<String> {
         // Only ids the link knows, whatever the file held.
@@ -604,6 +613,50 @@ pub fn phone_diffs_set_enabled(
     log::line(format!("phone link: file changes on the phone {}", if enabled { "on" } else { "off" }));
     let _ = app.emit("settings-changed", updated);
     Ok(DiffsStatus { enabled })
+}
+
+/// Disconnects the phones once, so they reconnect and are told what they may use now.
+pub(crate) fn kick_phones(link: &PhoneLink, why: &'static str) {
+    link.hub.kick_all("closed", why);
+}
+
+// ── Memory search from the phone: the switch (Settings → Android phone) ──
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneMemoryStatus {
+    pub enabled: bool,
+}
+
+#[tauri::command]
+pub fn phone_memory_status(shared: State<Shared>) -> PhoneMemoryStatus {
+    PhoneMemoryStatus { enabled: shared.settings.lock().unwrap().phone_memory }
+}
+
+/// "Let my phone search my memory". Off by default. The phone only ever gets titles and short snippets of single messages
+/// from the search, never a whole conversation. A change disconnects the phones once so
+/// they reconnect and are told (or not) about the capability.
+#[tauri::command]
+pub fn phone_memory_set_enabled(
+    app: AppHandle,
+    window: WebviewWindow,
+    link: State<PhoneLink>,
+    shared: State<Shared>,
+    enabled: bool,
+) -> Result<PhoneMemoryStatus, String> {
+    only_settings(&window)?;
+    let updated = {
+        let mut current = shared.settings.lock().unwrap();
+        current.phone_memory = enabled;
+        if let Err(err) = settings::save(&current) {
+            log::line(format!("could not save settings: {err}"));
+        }
+        current.clone()
+    };
+    link.hub.kick_all("closed", "memory setting changed");
+    log::line(format!("phone link: memory search from the phone {}", if enabled { "on" } else { "off" }));
+    let _ = app.emit("settings-changed", updated);
+    Ok(PhoneMemoryStatus { enabled })
 }
 
 // ── Plan usage on the phone: the switch (Settings → Android phone) ──

@@ -89,6 +89,25 @@ pub trait Host: Send + Sync {
     fn launch(&self, _folder: &str, _prompt: &str, _agent: &str) -> bool {
         false
     }
+
+    /// A phone searched the Memory of this computer (`query` is clean and 1 to 200 characters). Runs the search, which
+    /// may take seconds: the hub calls it off the connection's task. The items may be longer than the phone gets: the
+    /// hub cuts them. The error is a short reason: `bad_query`, `unavailable` (Memory is off, not installed or not
+    /// indexed), `failed`.
+    fn memory_search(&self, _query: &str) -> Result<Vec<MemoryItem>, &'static str> {
+        Err("unavailable")
+    }
+}
+
+/// One answer to a memory search, as the host found it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MemoryItem {
+    pub title: String,
+    pub snippet: String,
+    /// `YYYY-MM-DD` when the host knows it.
+    pub date: String,
+    /// `code` (a Claude Code session) or `claude` (a Claude conversation).
+    pub source: String,
 }
 
 /// One file a session changed, as the island has it. Only its name (never a path) is kept.
@@ -540,6 +559,8 @@ struct Sub {
     diff_asks: Vec<u64>,
     /// The phone asked for `launch` and the user's switch was on when it connected.
     launch: bool,
+    /// The phone asked for `memory` and both the user's switches were on when it connected.
+    memory: bool,
 }
 
 /// What a connection may have been offered.
@@ -556,6 +577,8 @@ pub struct Caps {
     pub services: Vec<String>,
     /// Starting a Claude Code session from the phone.
     pub launch: bool,
+    /// Searching the Memory of this computer from the phone (read only).
+    pub memory: bool,
 }
 
 #[derive(Default)]
@@ -577,6 +600,10 @@ struct Inner {
     launches: Vec<u64>,
     /// The ids of the last `launch` messages handled, so one that arrives twice starts one session.
     launch_ids: Vec<String>,
+    /// When a phone searched the memory lately (ms), all phones together.
+    memory_asks: Vec<u64>,
+    /// A search is running (one at a time: each one starts a program on this computer).
+    memory_busy: bool,
     subs: Vec<Sub>,
     next_sub: u64,
 }
@@ -689,7 +716,7 @@ impl Hub {
 
     /// Like [`subscribe`], for a phone that may also have been offered `answers` and `prefs`.
     pub fn subscribe_with(&self, tx: mpsc::Sender<Out>, now: u64, caps: Caps) -> (u64, Arc<AtomicBool>) {
-        let Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch } = caps;
+        let Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch, memory } = caps;
         let mut inner = self.inner.lock().unwrap();
         expire(&mut inner, now);
         let id = inner.next_sub;
@@ -729,7 +756,7 @@ impl Hub {
             let _ = tx.try_send(Out::Line(projects_line(&inner.projects)));
         }
         let evicted = Arc::new(AtomicBool::new(false));
-        inner.subs.push(Sub { id, tx, evicted: evicted.clone(), details, answers, prefs, diffs, usage, recap, relay, services, diff_asks: Vec::new(), launch });
+        inner.subs.push(Sub { id, tx, evicted: evicted.clone(), details, answers, prefs, diffs, usage, recap, relay, services, diff_asks: Vec::new(), launch, memory });
         (id, evicted)
     }
 
@@ -940,6 +967,109 @@ impl Hub {
             Err(reason) => Some(reason),
         };
         let line = launch_result(id, refused);
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(sub) = inner.subs.iter().find(|s| s.id == sub_id) {
+            if sub.tx.try_send(Out::Line(line)).is_err() {
+                sub.evicted.store(true, Ordering::SeqCst);
+                inner.subs.retain(|s| s.id != sub_id);
+            }
+        }
+    }
+}
+
+// ── Searching the memory from the phone (cap `memory`) ──
+
+/// The longest search a phone may send, in characters.
+pub const MAX_MEMORY_QUERY_CHARS: usize = 200;
+/// The most items an answer holds.
+pub const MAX_MEMORY_ITEMS: usize = 20;
+/// A snippet is one message, cut short: never a whole conversation.
+pub const MAX_MEMORY_SNIPPET_CHARS: usize = 240;
+const MAX_MEMORY_TITLE_CHARS: usize = 120;
+/// Searches per minute, all phones together.
+pub const MEMORY_SEARCHES_PER_MINUTE: usize = 10;
+const MEMORY_WINDOW_MS: u64 = 60 * 1000;
+
+fn one_line(s: &str, max: usize) -> String {
+    let spaced: String = s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    clip(&spaced.split_whitespace().collect::<Vec<_>>().join(" "), max)
+}
+
+fn memory_items(found: Vec<MemoryItem>) -> Vec<serde_json::Value> {
+    found
+        .into_iter()
+        .filter(|i| matches!(i.source.as_str(), "code" | "claude"))
+        .map(|i| {
+            let date: String = i.date.chars().take(10).collect();
+            let date = if date.len() == 10 && date.bytes().enumerate().all(|(n, b)| if n == 4 || n == 7 { b == b'-' } else { b.is_ascii_digit() }) { date } else { String::new() };
+            json!({ "title": one_line(&i.title, MAX_MEMORY_TITLE_CHARS), "snippet": one_line(&i.snippet, MAX_MEMORY_SNIPPET_CHARS), "date": date, "source": i.source })
+        })
+        .filter(|v| !v["snippet"].as_str().unwrap_or("").is_empty() || !v["title"].as_str().unwrap_or("").is_empty())
+        .take(MAX_MEMORY_ITEMS)
+        .collect()
+}
+
+fn memory_line(id: &str, outcome: Result<Vec<serde_json::Value>, &str>) -> Arc<str> {
+    match outcome {
+        Ok(items) => json!({ "type": "memoryResults", "id": id, "ok": true, "items": items }),
+        Err(reason) => json!({ "type": "memoryResults", "id": id, "ok": false, "items": [], "error": reason }),
+    }
+    .to_string()
+    .into()
+}
+
+/// A request id: 1 to 64 printable ASCII characters, echoed back as it came.
+fn valid_request_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_graphic())
+}
+
+impl Hub {
+    /// A phone searches the Memory of this computer. Read only: the answer holds at most MAX_MEMORY_ITEMS titles with a
+    /// short snippet each, never a conversation. Only a phone that negotiated `memory` is heard; it is always answered
+    /// with a `memoryResults`. `enabled` is the user's switch as it is right now. Refused with an `error`: `off`,
+    /// `bad_query` (empty, or more than MAX_MEMORY_QUERY_CHARS), `rate`, `busy` (a search is already running),
+    /// `unavailable` and `failed` (from the host). Blocks until the host has answered: call it off the async tasks.
+    pub fn memory_search(&self, sub_id: u64, id: &str, query: &str, enabled: bool, now: u64) {
+        if !valid_request_id(id) {
+            return; // nothing to answer to
+        }
+        let query = clean_prompt(query);
+        let verdict: Result<(), &'static str> = {
+            let mut inner = self.inner.lock().unwrap();
+            if !inner.subs.iter().any(|s| s.id == sub_id && s.memory) {
+                return;
+            }
+            inner.memory_asks.retain(|t| now.saturating_sub(*t) < MEMORY_WINDOW_MS);
+            if !enabled {
+                Err("off")
+            } else if query.is_empty() || query.chars().count() > MAX_MEMORY_QUERY_CHARS {
+                Err("bad_query")
+            } else if inner.memory_asks.len() >= MEMORY_SEARCHES_PER_MINUTE {
+                Err("rate")
+            } else if inner.memory_busy {
+                Err("busy")
+            } else {
+                inner.memory_asks.push(now);
+                inner.memory_busy = true;
+                Ok(())
+            }
+        };
+        let outcome: Result<Vec<serde_json::Value>, &str> = match verdict {
+            // Outside the lock: the host starts a program.
+            Ok(()) => {
+                // Cleared even if the host panics, or no phone could ever search again.
+                struct Busy<'a>(&'a Mutex<Inner>);
+                impl Drop for Busy<'_> {
+                    fn drop(&mut self) {
+                        self.0.lock().unwrap_or_else(|e| e.into_inner()).memory_busy = false;
+                    }
+                }
+                let _busy = Busy(&self.inner);
+                self.host.memory_search(&query).map(memory_items)
+            }
+            Err(reason) => Err(reason),
+        };
+        let line = memory_line(id, outcome);
         let mut inner = self.inner.lock().unwrap();
         if let Some(sub) = inner.subs.iter().find(|s| s.id == sub_id) {
             if sub.tx.try_send(Out::Line(line)).is_err() {
