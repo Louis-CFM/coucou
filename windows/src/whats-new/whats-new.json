@@ -2,6 +2,151 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.0",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The Coucou window, like on the Mac",
+            "zh-Hans": "Coucou 窗口，和 Mac 上一样",
+            "hi": "Coucou विंडो, Mac जैसी",
+            "es": "La ventana de Coucou, como en el Mac",
+            "ar": "نافذة Coucou، كما على Mac",
+            "fr": "La fenêtre Coucou, comme sur Mac",
+            "bn": "Coucou উইন্ডো, Mac-এর মতো",
+            "pt-BR": "A janela do Coucou, como no Mac",
+            "ru": "Окно Coucou, как на Mac",
+            "id": "Jendela Coucou, seperti di Mac",
+            "de": "Das Coucou-Fenster wie auf dem Mac",
+            "tr": "Mac'teki gibi Coucou penceresi",
+            "ko": "Mac과 같은 Coucou 창",
+            "ja": "Mac と同じ Coucou ウィンドウ"
+          },
+          "detail": {
+            "en": "Flow, the Mochis and Memory in the sidebar; every setting behind Settings, and the plans up top.",
+            "zh-Hans": "侧边栏里有 Flow、Mochi 和记忆；所有设置都在“设置”里，方案在顶部。",
+            "hi": "साइडबार में Flow, Mochi और मेमोरी; हर सेटिंग Settings में, और प्लान ऊपर।",
+            "es": "Flow, los Mochis y la Memoria en la barra lateral; los ajustes en Ajustes y los planes arriba.",
+            "ar": "Flow والـ Mochi والذاكرة في الشريط الجانبي؛ كل الإعدادات في الإعدادات، والخطط في الأعلى.",
+            "fr": "Flow, les Mochis et la Mémoire dans la barre latérale ; tous les réglages dans Réglages, les offres en haut.",
+            "bn": "সাইডবারে Flow, Mochi আর মেমোরি; সব সেটিং Settings-এ, আর প্ল্যান উপরে।",
+            "pt-BR": "Flow, os Mochis e a Memória na barra lateral; os ajustes em Ajustes e os planos no topo.",
+            "ru": "Flow, Mochi и Память в боковой панели; все настройки в «Настройках», тарифы наверху.",
+            "id": "Flow, para Mochi, dan Memori di bilah samping; semua pengaturan di Pengaturan, paket di atas.",
+            "de": "Flow, die Mochis und das Gedächtnis in der Seitenleiste; alle Einstellungen unter Einstellungen.",
+            "tr": "Kenar çubuğunda Flow, Mochi'ler ve Hafıza; tüm ayarlar Ayarlar'da, planlar en üstte.",
+            "ko": "사이드바에 Flow, Mochi, 메모리. 모든 설정은 설정 안에, 플랜은 맨 위에.",
+            "ja": "サイドバーに Flow、Mochi、メモリ。設定はすべて「設定」に、プランは上に。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory",
+            "zh-Hans": "记忆",
+            "hi": "मेमोरी",
+            "es": "Memoria",
+            "ar": "الذاكرة",
+            "fr": "La Mémoire",
+            "bn": "মেমোরি",
+            "pt-BR": "Memória",
+            "ru": "Память",
+            "id": "Memori",
+            "de": "Gedächtnis",
+            "tr": "Hafıza",
+            "ko": "메모리",
+            "ja": "メモリ"
+          },
+          "detail": {
+            "en": "Search all you did with Claude, Codex, Gemini, ChatGPT and the others. It stays on your PC.",
+            "zh-Hans": "搜索你与 Claude、Codex、Gemini、ChatGPT 等做过的一切。它留在你的电脑上。",
+            "hi": "Claude, Codex, Gemini, ChatGPT और बाकी के साथ किया सब खोजो। यह तुम्हारे PC पर रहता है।",
+            "es": "Busca todo lo que hiciste con Claude, Codex, Gemini, ChatGPT y los demás. Se queda en tu PC.",
+            "ar": "ابحث في كل ما فعلته مع Claude وCodex وGemini وChatGPT وغيرها. يبقى على الكمبيوتر.",
+            "fr": "Cherche tout ce que tu as fait avec Claude, Codex, Gemini, ChatGPT et les autres. Ça reste sur ton PC.",
+            "bn": "Claude, Codex, Gemini, ChatGPT আর অন্যদের সাথে যা করেছ সব খোঁজো। সব তোমার PC-তে থাকে।",
+            "pt-BR": "Pesquise tudo o que fez com Claude, Codex, Gemini, ChatGPT e os outros. Fica no seu PC.",
+            "ru": "Ищи всё, что делал с Claude, Codex, Gemini, ChatGPT и другими. Всё остаётся на твоём ПК.",
+            "id": "Cari semua yang kamu lakukan dengan Claude, Codex, Gemini, ChatGPT, dan lainnya. Tetap di PC-mu.",
+            "de": "Durchsuche alles, was du mit Claude, Codex, Gemini, ChatGPT & Co. gemacht hast. Bleibt auf dem PC.",
+            "tr": "Claude, Codex, Gemini, ChatGPT ve diğerleriyle yaptığın her şeyi ara. PC'nde kalır.",
+            "ko": "Claude, Codex, Gemini, ChatGPT 등과 한 모든 일을 검색해요. PC에만 남아요.",
+            "ja": "Claude、Codex、Gemini、ChatGPT などでやったことをすべて検索。PC の中だけに残ります。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "The Mochis",
+            "zh-Hans": "Mochi 们",
+            "hi": "Mochi",
+            "es": "Los Mochis",
+            "ar": "الـ Mochi",
+            "fr": "Les Mochis",
+            "bn": "Mochi-রা",
+            "pt-BR": "Os Mochis",
+            "ru": "Mochi",
+            "id": "Para Mochi",
+            "de": "Die Mochis",
+            "tr": "Mochi'ler",
+            "ko": "Mochi",
+            "ja": "Mochi たち"
+          },
+          "detail": {
+            "en": "Small agents that wake up on their own and report to you. Nothing is posted without your click.",
+            "zh-Hans": "会自己醒来并向你汇报的小代理。没有你的点击，什么都不会发布。",
+            "hi": "छोटे एजेंट जो खुद जागते हैं और तुम्हें बताते हैं। तुम्हारे क्लिक के बिना कुछ पोस्ट नहीं होता।",
+            "es": "Pequeños agentes que despiertan solos y te informan. Nada se publica sin tu clic.",
+            "ar": "وكلاء صغار يستيقظون من تلقاء أنفسهم ويخبرونك. لا يُنشر شيء دون نقرتك.",
+            "fr": "De petits agents qui se réveillent seuls et te font leur rapport. Rien n'est publié sans ton clic.",
+            "bn": "ছোট এজেন্ট যারা নিজে জেগে ওঠে আর তোমাকে জানায়। তোমার ক্লিক ছাড়া কিছুই পোস্ট হয় না।",
+            "pt-BR": "Pequenos agentes que acordam sozinhos e te avisam. Nada é publicado sem o seu clique.",
+            "ru": "Маленькие агенты сами просыпаются и отчитываются. Без твоего клика ничего не публикуется.",
+            "id": "Agen kecil yang bangun sendiri dan melapor padamu. Tak ada yang diposting tanpa klikmu.",
+            "de": "Kleine Agenten, die von selbst aufwachen und dir berichten. Ohne deinen Klick wird nichts gepostet.",
+            "tr": "Kendi kendine uyanıp sana rapor veren küçük ajanlar. Tıklaman olmadan hiçbir şey paylaşılmaz.",
+            "ko": "스스로 깨어나 보고하는 작은 에이전트. 클릭 없이는 아무것도 올리지 않아요.",
+            "ja": "自分で起きて報告する小さなエージェント。クリックなしに何も投稿しません。"
+          }
+        },
+        {
+          "icon": "puzzle",
+          "title": {
+            "en": "Your memory in every AI",
+            "zh-Hans": "你的记忆接入每个 AI",
+            "hi": "हर AI में तुम्हारी मेमोरी",
+            "es": "Tu memoria en cada IA",
+            "ar": "ذاكرتك في كل ذكاء اصطناعي",
+            "fr": "Ta mémoire dans chaque IA",
+            "bn": "প্রতিটি AI-তে তোমার মেমোরি",
+            "pt-BR": "Sua memória em cada IA",
+            "ru": "Твоя память в каждом ИИ",
+            "id": "Memorimu di setiap AI",
+            "de": "Dein Gedächtnis in jeder KI",
+            "tr": "Hafızan her yapay zekâda",
+            "ko": "모든 AI에 내 메모리",
+            "ja": "すべての AI にメモリを"
+          },
+          "detail": {
+            "en": "Memory › Sources plugs it into Claude Code, Codex, Cursor, Gemini, Antigravity and more.",
+            "zh-Hans": "记忆 › 来源：把它接入 Claude Code、Codex、Cursor、Gemini、Antigravity 等。",
+            "hi": "मेमोरी › स्रोत इसे Claude Code, Codex, Cursor, Gemini, Antigravity आदि से जोड़ता है।",
+            "es": "Memoria › Fuentes la conecta a Claude Code, Codex, Cursor, Gemini, Antigravity y más.",
+            "ar": "الذاكرة › المصادر تربطها بـ Claude Code وCodex وCursor وGemini وAntigravity وغيرها.",
+            "fr": "Mémoire › Sources la branche à Claude Code, Codex, Cursor, Gemini, Antigravity et d'autres.",
+            "bn": "মেমোরি › উৎস এটাকে Claude Code, Codex, Cursor, Gemini, Antigravity-তে যুক্ত করে।",
+            "pt-BR": "Memória › Fontes a conecta ao Claude Code, Codex, Cursor, Gemini, Antigravity e outros.",
+            "ru": "Память › Источники подключает её к Claude Code, Codex, Cursor, Gemini, Antigravity и др.",
+            "id": "Memori › Sumber menghubungkannya ke Claude Code, Codex, Cursor, Gemini, Antigravity, dll.",
+            "de": "Gedächtnis › Quellen verbindet es mit Claude Code, Codex, Cursor, Gemini, Antigravity u. a.",
+            "tr": "Hafıza › Kaynaklar onu Claude Code, Codex, Cursor, Gemini, Antigravity ve fazlasına bağlar.",
+            "ko": "메모리 › 소스에서 Claude Code, Codex, Cursor, Gemini, Antigravity 등에 연결해요.",
+            "ja": "メモリ › ソースで Claude Code、Codex、Cursor、Gemini、Antigravity などにつなげます。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.7.0",
       "items": [
         {

@@ -491,6 +491,20 @@ export const THEMES: Record<string, Theme> = {
   mailRules: { color: "#34D399", cast: [m("#34D399", 56, 0.3, { outfit: "roundGlasses" }), m("#8E939C", 46, 0.85)] },
   mailBanned: { color: "#FF453A", cast: [m("#FF453A", 54, 0.25, { outfit: "sunglasses" }), m("#F5F6F8", 44, 0.8, { state: "sleeping", roams: false })] },
   mailVIP: { color: "#F5A524", cast: [m("#F5A524", 60, 0.3, { outfit: "crown" }), m("#2F8CFF", 46, 0.85)] },
+  mochisTeam: {
+    color: "#F472B6",
+    cast: [m("#F472B6", 58, 0.15, { state: "working" }), m("#3B9EFF", 50, 0.45, { outfit: "beanie" }), m("#34D399", 46, 0.72), m("#F5A524", 42, 0.95, { outfit: "crown" })],
+  },
+  mochisResults: { color: "#34D399", cast: [m("#34D399", 58, 0.3, { outfit: "roundGlasses" }), m("#F5F6F8", 46, 0.85, { state: "thinking", roams: false })] },
+  mochisCloud: { color: "#60A5FA", cast: [m("#60A5FA", 58, 0.25), m("#F5F6F8", 46, 0.7, { state: "sleeping", roams: false }), m("#A78BFA", 40, 1)] },
+  memorySearch: { color: "#A78BFA", cast: [m("#A78BFA", 60, 0.25, { outfit: "roundGlasses", state: "thinking" }), m("#F5F6F8", 46, 0.8)] },
+  memoryRecurrences: { color: "#22D3EE", cast: [m("#22D3EE", 56, 0.2), m("#A78BFA", 48, 0.55), m("#22D3EE", 40, 0.9)] },
+  memoryUsage: { color: "#34D399", cast: [m("#34D399", 58, 0.3, { state: "working" }), m("#F5F6F8", 46, 0.85)] },
+  memorySettings: { color: "#8E939C", cast: [m("#A78BFA", 54, 0.3), m("#8E939C", 46, 0.9, { state: "sleeping", roams: false })] },
+  plans: {
+    color: "#C084FC",
+    cast: [m("#34D399", 46, 0.1), m("#60A5FA", 50, 0.38), m("#C084FC", 56, 0.66, { outfit: "crown" }), m("#F5A524", 46, 0.94, { outfit: "sunglasses" })],
+  },
 };
 
 /** The band itself: title, line, actions, and the Mochis. */

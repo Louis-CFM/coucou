@@ -80,6 +80,9 @@ pub struct Settings {
     /// the local network. Off until the user turns it on in Settings → Phone;
     /// owned by the Rust side, so what a webview sends back is ignored.
     pub phone_link: bool,
+    /// Coucou wakes coucou-brain while it runs (brain.rs): the Mochis every 15 min, the memory every
+    /// hour. None (never set): on, once brain is installed. Set from Memory's settings.
+    pub brain_wake: Option<bool>,
     /// The phone may chat through this computer's API keys (phone_link/chat.rs).
     /// Off until the user turns it on in Settings → Android phone; owned by the
     /// Rust side like `phone_link`, so what a webview sends back is ignored.
@@ -183,6 +186,7 @@ impl Default for Settings {
             language: String::new(),
             desktop_mochi: DesktopMochiPref::default(),
             phone_link: false,
+            brain_wake: None,
             phone_chat: false,
             phone_chat_models: Vec::new(),
             phone_details: false,

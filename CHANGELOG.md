@@ -3,7 +3,6 @@
 ## Unreleased
 
 - **Yandex Music pill** *(macOS, GitHub build)* — title and artist, a progress bar you drag to seek, play/pause and previous/next, read from the system's Now Playing (no permission, no account; no cover or volume), and Mochi dances while it plays
-- **Yandex Music pill** *(Windows)* — the same pill and card, cover included, read from the system media controls; the volume comes from the Windows mixer; **Open Yandex Music** goes through its `yandexmusic:` link, else **Get Yandex Music** opens its download page
 - **Mochis: memory and Ship Log work again** *(Memory, Mochis)* — the hourly memory and the Mochis now find Claude Code where its installer puts it (`~/.local/bin`) even when the background task's PATH leaves it out: every session had been failing with `spawnSync claude ENOENT`, so the memory stopped growing and Ship Log had nothing to write from
 - **Ship Log and the briefs read what was merged on GitHub** — the commits of the week are read from the remote's default branch after a fetch, not only from your local copy, which is often behind
 - **A failed Mochi says why** — the error Claude Code writes in its reply is shown instead of an empty `claude a échoué (1) :`, in your language; when your Claude login has expired, Coucou says so and how to fix it (`claude`, then `/login`) (#1336)
@@ -51,6 +50,15 @@ Fixes:
 - **Mochi on the desktop stays above your windows** after he flies back (#1252 by @tatsuki26)
 - **An island opened by an alert folds again** after the auto-close delay (#1253 by @tatsuki26)
 - **Coucou finds brain when Node comes from nvm** with a short default alias such as `22` (#1254 by @nicolas-de-letter)
+
+## Windows and Linux 0.8.0 — December 10, 2026
+
+- **The Coucou window, laid out like the Mac's** — the sidebar has Flow, Mail *(Windows)*, the Mochis and Memory, one section open at a time; every setting sits behind **Settings** at its foot, which slides the sidebar to the Settings menu (General, Flow, Agents, Integrations, Mail, Memory) with its way back; **Plans** shines at the top. The search field still finds any setting
+- **Memory** — search everything you did with your AIs: Claude Code, claude.ai, Codex, Gemini CLI, Qwen Code, and ChatGPT or DeepSeek exports, with a filter per source and the conversation beside the results. **Patterns** shows the topics and errors that keep coming back and what Claude created, **Usage** which memories your agents actually use. Coucou installs coucou-brain with npm on your click (and Node.js with winget when it's missing), reads your conversations once, then keeps the memory up to date every 15 minutes while it runs. Everything stays on your PC
+- **Your memory in every AI** — Memory › Sources plugs it into Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Windsurf, OpenCode and VS Code: Coucou shows the change to the AI's settings file, writes it only after your click, and keeps a dated backup. ChatGPT, DeepSeek and claude.ai come in with their data export
+- **The Mochis** — hire ready-made Mochis (PR Reviewer, Night Shift, CI Fixer, Prod Watch…), turn them on, run them now; they wake up on their own, and what they propose waits in **Results** with the text they would post: nothing is posted on GitHub without your click. **Cloud** signs in with GitHub and keeps them working while the PC sleeps, on your Anthropic key
+- **Plans** — the offers, compared, with the questions people ask before they pay; payment goes through Stripe in your browser
+- **Yandex Music pill** *(Windows)* — the same pill and card, cover included, read from the system media controls; the volume comes from the Windows mixer; **Open Yandex Music** goes through its `yandexmusic:` link, else **Get Yandex Music** opens its download page
 
 ## Windows and Linux 0.7.0 — December 4, 2026
 
