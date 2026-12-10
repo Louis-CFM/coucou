@@ -361,6 +361,8 @@ in Windows).
 | Where | What |
 |---|---|
 | Memory → Search | Everything you did with Claude Code, claude.ai, Codex, Gemini CLI, Qwen Code, and ChatGPT or DeepSeek exports, with a filter per source and the conversation beside the results |
+| Memory → Graph | Your memory as a galaxy around a black hole: drag to turn around it, scroll to zoom, click a project to fly into it, click a star to open its page. Home sums it up |
+| Memory → Copies | What you copy, kept at hand: the last 30 copies in memory only, Keep saves one on the PC, Claude sums it up or corrects it. The clipboard is glanced at once a second (on Windows only its counter, nothing read until it changes); what password managers mark as not to be watched is left out on Windows. Turn it off with *Watch the clipboard* |
 | Memory → Patterns, Usage | The topics and errors that come back, what Claude created, and which memories your agents actually use |
 | Settings → Memory → Sources | Plug the memory into Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Windsurf, OpenCode and VS Code. Coucou shows the change to the AI's settings file and writes it only after your click, with a dated backup. Import a claude.ai, ChatGPT or DeepSeek export (the zip, or its unzipped folder) |
 | Mochis → Team, Results, Cloud | Hire ready-made Mochis, turn them on and run them; approve or discard what they propose (nothing is posted without your click); move them to Coucou Cloud so they work while the PC sleeps |

@@ -8358,6 +8358,21 @@
       "tr": "İsteğe bağlı: anahtar olmadan Mochi'ler Claude planını Claude Code üzerinden kullanır. Anahtar bu PC'nin anahtar deposunda kalır.",
       "ko": "선택 사항: 키가 없으면 Mochi가 Claude Code를 통해 Claude 플랜을 사용해요. 키는 이 PC의 키 저장소에 보관돼요.",
       "ja": "任意：キーがなければ、Mochi は Claude Code 経由で Claude プランを使います。キーはこの PC のキーストアに保存されます。"
+    },
+    "What you copy, kept at hand. The last copies stay in memory only; the ones you keep are saved on this PC.": {
+      "zh-Hans": "你复制的内容随手可用。最近的复制只在内存中；只有你保留的才会存到这台 PC。",
+      "hi": "आप जो कॉपी करते हैं, हाथ के पास। हाल की कॉपी सिर्फ़ मेमोरी में रहती हैं; जो आप रखते हैं वही इस PC पर सेव होती हैं।",
+      "es": "Lo que copias, a mano. Las últimas copias quedan solo en memoria; solo las que guardas se guardan en este PC.",
+      "ar": "ما تنسخه في متناول يدك. تبقى آخر النسخ في الذاكرة فقط؛ وما تحتفظ به وحده يُحفظ على هذا الكمبيوتر.",
+      "fr": "Ce que tu copies, à garder sous la main. Les dernières copies restent en mémoire vive ; seules celles que tu gardes sont enregistrées sur ce PC.",
+      "bn": "আপনি যা কপি করেন, হাতের কাছে। সাম্প্রতিক কপি শুধু মেমরিতে থাকে; যেগুলো রাখেন সেগুলোই এই PC-তে সেভ হয়।",
+      "pt-BR": "O que você copia, à mão. As últimas cópias ficam só na memória; só as que você guarda são salvas neste PC.",
+      "ru": "То, что ты копируешь, под рукой. Последние копии только в памяти; на этом ПК сохраняются лишь те, что ты оставишь.",
+      "id": "Yang kamu salin, selalu siap. Salinan terakhir hanya di memori; hanya yang kamu simpan yang disimpan di PC ini.",
+      "de": "Was du kopierst, griffbereit. Die letzten Kopien bleiben nur im Arbeitsspeicher; nur was du behältst, wird auf diesem PC gespeichert.",
+      "tr": "Kopyaladıkların el altında. Son kopyalar yalnızca bellekte kalır; sadece sakladıkların bu PC'ye kaydedilir.",
+      "ko": "복사한 글을 가까이에. 최근 복사본은 메모리에만 있고, 보관한 것만 이 PC에 저장돼요.",
+      "ja": "コピーしたものを手元に。最近のコピーはメモリ上だけ。残したものだけがこの PC に保存されます。"
     }
   }
 }

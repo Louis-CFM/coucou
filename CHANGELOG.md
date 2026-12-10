@@ -51,6 +51,11 @@ Fixes:
 - **An island opened by an alert folds again** after the auto-close delay (#1253 by @tatsuki26)
 - **Coucou finds brain when Node comes from nvm** with a short default alias such as `22` (#1254 by @nicolas-de-letter)
 
+## Windows and Linux 0.8.1 — December 10, 2026
+
+- **Memory › Graph** — your memory as a galaxy around a black hole (you), as on the Mac: your projects, your conversations and what was retained from them, linked. Drag to turn around it, scroll or pinch to zoom, click a project to fly into it, click a star to open its page; **Home** sums it all up, **Memories** lists and filters them
+- **Memory › Copies** — what you copy, kept at hand: the last 30 copies stay in memory only, **Keep** saves one on the PC, and Claude can sum a kept text up or correct it. What password managers mark as not to be watched (Windows) and Coucou's own pastes are left out; *Watch the clipboard* turns it off
+
 ## Windows and Linux 0.8.0 — December 10, 2026
 
 - **The Coucou window, laid out like the Mac's** — the sidebar has Flow, Mail *(Windows)*, the Mochis and Memory, one section open at a time; every setting sits behind **Settings** at its foot, which slides the sidebar to the Settings menu (General, Flow, Agents, Integrations, Mail, Memory) with its way back; **Plans** shines at the top. The search field still finds any setting

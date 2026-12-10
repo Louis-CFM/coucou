@@ -14,6 +14,8 @@ import { mailBannedPage, mailOverviewPage, mailRulesPage, mailVIPPage } from "./
 import { memoryRecurrencesPage, memorySearchPage, memorySettingsPage, memoryUsagePage } from "./pages/memory";
 import { mochisCloudPage, mochisResultsPage, mochisTeamPage } from "./pages/mochis";
 import { plansPage } from "./pages/plans";
+import { memoryGraphPage } from "./pages/galaxy";
+import { clipsPage } from "./pages/clips";
 
 export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
   dictation: dictationPage,
@@ -33,7 +35,9 @@ export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
   mochisResults: mochisResultsPage,
   mochisCloud: mochisCloudPage,
   memorySearch: memorySearchPage,
+  memoryGraph: memoryGraphPage,
   memoryRecurrences: memoryRecurrencesPage,
+  clips: clipsPage,
   memoryUsage: memoryUsagePage,
   memorySettings: memorySettingsPage,
   plans: plansPage,
