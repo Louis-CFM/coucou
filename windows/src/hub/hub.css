@@ -3039,3 +3039,164 @@ button.galaxy-hbar:hover:not(:disabled) {
   overflow: hidden;
   word-break: break-word;
 }
+
+/* ── Settings › Phone, laid out like the Mac's: cards of rows, switches on the right, orange ticks ── */
+
+.phone-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.phone-page .hint,
+.phone-page .hub-note {
+  font-size: 12px;
+  color: var(--hub-secondary);
+}
+
+.phone-card {
+  gap: 14px;
+}
+
+.phone-label {
+  margin-top: 6px;
+}
+
+.phone-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phone-setting > .hint:empty {
+  display: none;
+}
+
+.phone-row {
+  align-items: flex-start;
+}
+
+.phone-row .detail {
+  line-height: 1.45;
+  max-width: 640px;
+}
+
+.phone-row > .switch,
+.phone-row > button {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.phone-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phone-notes .qr {
+  align-self: flex-start;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+  line-height: 0;
+}
+
+.phone-notes .qr svg {
+  width: 180px;
+  height: 180px;
+}
+
+.phone-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.phone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.phone-chips:empty {
+  display: none;
+}
+
+.phone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hub-line);
+  font: 500 12.5px var(--font);
+  color: var(--hub-body);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.phone-chip:has(.phone-tick:checked) {
+  background: rgba(251, 146, 60, 0.12);
+  border-color: rgba(251, 146, 60, 0.45);
+  color: var(--hub-text);
+}
+
+/* The tick itself: a rounded square that fills orange, with a dark check. */
+.phone-tick {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.phone-tick:checked {
+  background: var(--hub-accent);
+  border-color: var(--hub-accent);
+}
+
+.phone-tick:checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid var(--hub-on-accent);
+  border-width: 0 2px 2px 0;
+  transform: translate(0, -1px) rotate(45deg);
+}
+
+.phone-tick:focus-visible {
+  outline: 2px solid rgba(251, 146, 60, 0.6);
+  outline-offset: 2px;
+}
+
+/* The page is its cards: no frame around them, the same space between each. */
+#settings-root section.phone-page {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+}
+
+.phone-page > div:not(.hub-card):not(.hub-label) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.phone-page > div:not(.hub-card):not(.hub-label):empty {
+  display: none;
+}
+
+.phone-page > div > div:empty {
+  display: none;
+}
