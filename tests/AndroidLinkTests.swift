@@ -189,7 +189,7 @@ enum AndroidLinkTests {
         check(parse("{\"type\":\"answer\",\"fingerprint\":\"f\",\"picks\":[]}") == .other(type: "answer"), "empty picks")
         check(parse("{\"type\":\"answer\",\"fingerprint\":\"f\",\"picks\":[[1]]}") == .other(type: "answer"), "picks must be strings")
         check(parse("{\"type\":\"answer\",\"fingerprint\":\"f\",\"picks\":[[\"a\"],[\"a\"],[\"a\"],[\"a\"],[\"a\"]]}") == .other(type: "answer"), "at most 4 questions")
-        check(parse("{\"type\":\"chatSend\"}") == .other(type: "chatSend"), "unknown types are ignored, not errors")
+        check(parse("{\"type\":\"somethingNew\"}") == .other(type: "somethingNew"), "unknown types are ignored, not errors")
         check(parse("not json") == nil && parse("[1]") == nil, "not an object")
     }
 
