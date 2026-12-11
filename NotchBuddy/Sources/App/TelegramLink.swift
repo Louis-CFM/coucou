@@ -675,10 +675,15 @@ final class TelegramLink {
         if saysWhen, let date = MochiDates.parse(r.t) {
             head += " · " + esc(date.formatted(.relative(presentation: .named)))
         }
+        let body = excerpt(r, 700)
+        // a Mochi whose result starts with ‼️ is raising an alarm: it goes first, so the
+        // phone's notification shows it without opening the chat
+        if r.status == "ok", body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("‼️") {
+            head = "‼️‼️‼️ " + head
+        }
         var lines = [head]
         let t = title(of: r)
         if !t.isEmpty { lines.append(esc(t)) }
-        let body = excerpt(r, 700)
         if !body.isEmpty { lines.append("\n" + esc(body)) }
         let rows = (m.waiting ?? []).filter { $0.t == r.t }.map { proposalButtons($0, of: m) }
         await send(lines.joined(separator: "\n"), buttons: rows, mochi: m.id)
