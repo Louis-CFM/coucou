@@ -204,10 +204,15 @@ function greetPose(t: number): Pose {
   };
 }
 
-function smallPose(): Pose {
+/**
+ * Mochi in the compact island the greeting collapses into. On a side edge that
+ * island stands up (core/position.ts standsUp): he shrinks where he is, in the
+ * middle, and the agents' dots are not drawn.
+ */
+function smallPose(side = false): Pose {
   return {
     hb: (EAR_HB * COMPACT.botDiameter) / 20,
-    x: GREETING_W / 2 - COMPACT.width / 2 + EAR_X,
+    x: side ? GREETING_W / 2 : GREETING_W / 2 - COMPACT.width / 2 + EAR_X,
     y: COMPACT.botCenterY,
     sx: 1, sy: 1, tilt: 0,
     eye: "dot", open: 1, eyeRoll: 0,
@@ -220,11 +225,14 @@ function smallPose(): Pose {
   };
 }
 
-/** Mochi's pose `t` seconds in; `tc` is when the collapse began (∞ if not yet). */
-export function greetingPose(t: number, tc = Number.POSITIVE_INFINITY): Pose {
+/**
+ * Mochi's pose `t` seconds in; `tc` is when the collapse began (∞ if not yet),
+ * `side` when the island is on the left or right edge.
+ */
+export function greetingPose(t: number, tc = Number.POSITIVE_INFINITY, side = false): Pose {
   if (t < tc) return greetPose(Math.min(t, T.end + 10));
   const a = greetPose(tc);
-  const b = smallPose();
+  const b = smallPose(side);
   // Same curve and duration (340 ms) as the island shrinking around him: with
   // the Mac's inOut ease the island got ahead of Mochi and cut his body off
   // when the greeting was left early.
@@ -253,7 +261,7 @@ export function greetingPose(t: number, tc = Number.POSITIVE_INFINITY): Pose {
   p.open = bk > 0 && bk < 1 ? 1 - Math.sin(Math.PI * bk) * 0.94 : 1;
   p.lookX = a.lookX * (1 - e);
   p.lookY = a.lookY * (1 - e);
-  p.minis = E.back(seg(t, tc + 0.24, tc + 0.42));
+  p.minis = side ? 0 : E.back(seg(t, tc + 0.24, tc + 0.42));
   p.fx = 1 - seg(t, tc, tc + 0.2);
   return p;
 }
@@ -596,6 +604,15 @@ export class Greeting {
 
   onComplete: (() => void) | null = null;
 
+  /**
+   * The island's width the greeting is drawn for: GREETING_W at the top and
+   * the bottom, narrower on the left and right edges (core/position.ts
+   * sideCardWidth). Its card stays centred on Mochi, with the same margins.
+   */
+  width = GREETING_W;
+  /** The island is on the left or right edge. */
+  side = false;
+
   start() {
     this.startMs = performance.now();
     this.tc = Number.POSITIVE_INFINITY;
@@ -650,19 +667,21 @@ export class Greeting {
     const t = this.elapsed;
     if (!this.fired && t >= T.end && this.tc >= T.autoLeave) this.fire();
 
-    const p = greetingPose(t, this.tc);
+    const p = greetingPose(t, this.tc, this.side);
     x.clearRect(0, 0, GREETING_W, GREETING_H);
 
+    const cardW = Math.min(CARD.w, this.width - 2 * CARD.x);
+    const cardX = (GREETING_W - cardW) / 2;
     if (p.card > 0) {
       x.save();
       x.globalAlpha = p.card;
-      rr(x, CARD.x, CARD.y, CARD.w, CARD.h, CARD_R);
+      rr(x, cardX, CARD.y, cardW, CARD.h, CARD_R);
       x.fillStyle = "#141518";
       x.fill();
       x.restore();
 
       x.save();
-      rr(x, CARD.x, CARD.y, CARD.w, CARD.h, CARD_R);
+      rr(x, cardX, CARD.y, cardW, CARD.h, CARD_R);
       x.clip();
       drawParticles(x, t, p);
       x.restore();

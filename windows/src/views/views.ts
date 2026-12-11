@@ -79,6 +79,8 @@ export interface ViewHost {
   tick?(nowMs: number): boolean | void;
   /** Ctrl+O / Ctrl+E while the view is on screen (island/shortcuts.ts). */
   command?(command: ViewCommand): void;
+  /** The view shows only its controls, nothing in them yet: it may be drawn lower (the chat on a side edge). */
+  bare?(): boolean;
 }
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────

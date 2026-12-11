@@ -255,6 +255,8 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
   const picker = buildPicker(() => {
     body.classList.toggle("picking", picker.isOpen);
     drawModelButton();
+    // On a side the empty chat is lower: the picker needs the chat's full height.
+    onHeightChange();
   });
   body.append(chipRow, log, picker.el, modelRow, bar);
   void loadSubscriptions().then(() => drawModelButton());
@@ -381,6 +383,10 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
     focus() {
       input.focus();
       input.select();
+    },
+    // Only the model's row and the input: no message, no file's chip, no model picker.
+    bare() {
+      return State.chatHistory.length === 0 && !State.droppedFile && !picker.isOpen;
     },
   };
 }

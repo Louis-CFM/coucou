@@ -8478,6 +8478,21 @@
       "tr": "settings.json zaten doğru. Coucou, coucou-brain sunucusunu claude mcp remove ile Claude Code'dan kaldırır.",
       "ko": "settings.json은 이미 맞아요. Coucou가 claude mcp remove로 coucou-brain 서버를 Claude Code에서 빼요.",
       "ja": "settings.json はすでに正しい状態です。Coucou が claude mcp remove で coucou-brain サーバーを Claude Code から外します。"
+    },
+    "Top": {
+      "zh-Hans": "顶部",
+      "hi": "ऊपर",
+      "es": "Arriba",
+      "ar": "أعلى",
+      "fr": "En haut",
+      "bn": "উপরে",
+      "pt-BR": "Em cima",
+      "ru": "Вверху",
+      "id": "Atas",
+      "de": "Oben",
+      "tr": "Üst",
+      "ko": "위",
+      "ja": "上"
     }
   }
 }
