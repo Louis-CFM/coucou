@@ -29,7 +29,11 @@ use ::windows::Win32::System::Diagnostics::ToolHelp::{
 };
 use ::windows::Win32::System::Ole::RevokeDragDrop;
 use ::windows::Win32::System::Pipes::GetNamedPipeClientProcessId;
-use ::windows::Win32::System::Registry::{RegGetValueW, HKEY_CLASSES_ROOT, RRF_RT_REG_SZ};
+use ::windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+use ::windows::Win32::System::Registry::{
+    RegCloseKey, RegDeleteValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CLASSES_ROOT,
+    HKEY_CURRENT_USER, KEY_SET_VALUE, REG_BINARY, REG_SZ, RRF_RT_REG_SZ,
+};
 use ::windows::Win32::System::SystemInformation::GetLocalTime;
 use ::windows::Win32::System::Threading::{
     AttachThreadInput, GetCurrentProcess, GetCurrentThreadId, OpenProcess, OpenProcessToken,
@@ -63,6 +67,92 @@ pub const HOME_VAR: &str = "USERPROFILE";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 // ── Files ─────────────────────────────────────────────────────────────────────
+
+/// The Run-key command the installer writes, and the one we write when Settings
+/// turns launch-at-sign-in on. Quoted, so a profile path with spaces still starts.
+/// `--autostart` is what `launched_at_login` looks for.
+pub fn login_item_command(exe: &str) -> String {
+    format!("\"{exe}\" --autostart")
+}
+
+/// Creates or removes the current user's login item. `name` is the product name,
+/// the same value tauri-plugin-autostart and the installer use.
+pub fn set_login_item(name: &str, enabled: bool) -> std::io::Result<()> {
+    const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const APPROVED: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+    unsafe {
+        let run = open_run_key(RUN)?;
+        if enabled {
+            let exe = std::env::current_exe()?;
+            let command = login_item_command(&exe.display().to_string());
+            set_sz(run, name, &command)?;
+            // Missing on some machines. The Run value is enough without it.
+            if let Ok(approved) = open_run_key(APPROVED) {
+                let bytes = [0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                let _ = set_bytes(approved, name, REG_BINARY, &bytes);
+                let _ = RegCloseKey(approved);
+            }
+        } else {
+            delete_value(run, name)?;
+            if let Ok(approved) = open_run_key(APPROVED) {
+                let _ = delete_value(approved, name);
+                let _ = RegCloseKey(approved);
+            }
+        }
+        let _ = RegCloseKey(run);
+    }
+    Ok(())
+}
+
+unsafe fn open_run_key(subkey: &str) -> std::io::Result<HKEY> {
+    let mut key = HKEY::default();
+    let wide = wide_z(subkey);
+    let err = RegOpenKeyExW(
+        HKEY_CURRENT_USER,
+        PCWSTR(wide.as_ptr()),
+        None,
+        KEY_SET_VALUE,
+        &mut key,
+    );
+    if err == ERROR_SUCCESS {
+        Ok(key)
+    } else {
+        Err(std::io::Error::from_raw_os_error(err.0 as i32))
+    }
+}
+
+unsafe fn set_sz(key: HKEY, name: &str, value: &str) -> std::io::Result<()> {
+    let bytes = utf16_bytes(value);
+    set_bytes(key, name, REG_SZ, &bytes)
+}
+
+unsafe fn set_bytes(key: HKEY, name: &str, kind: ::windows::Win32::System::Registry::REG_VALUE_TYPE, bytes: &[u8]) -> std::io::Result<()> {
+    let wide = wide_z(name);
+    let err = RegSetValueExW(key, PCWSTR(wide.as_ptr()), None, kind, Some(bytes));
+    if err == ERROR_SUCCESS {
+        Ok(())
+    } else {
+        Err(std::io::Error::from_raw_os_error(err.0 as i32))
+    }
+}
+
+unsafe fn delete_value(key: HKEY, name: &str) -> std::io::Result<()> {
+    let wide = wide_z(name);
+    let err = RegDeleteValueW(key, PCWSTR(wide.as_ptr()));
+    if err == ERROR_SUCCESS || err == ERROR_FILE_NOT_FOUND {
+        Ok(())
+    } else {
+        Err(std::io::Error::from_raw_os_error(err.0 as i32))
+    }
+}
+
+fn wide_z(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+fn utf16_bytes(s: &str) -> Vec<u8> {
+    wide_z(s).iter().flat_map(|unit| unit.to_le_bytes()).collect()
+}
 
 /// %APPDATA%\Coucou — preferences.
 pub fn config_dir() -> PathBuf {
@@ -913,6 +1003,14 @@ pub fn set_pill_input(_win: &WebviewWindow, _rects: Vec<(f64, f64, f64, f64)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_login_item_quotes_a_path_with_spaces() {
+        assert_eq!(
+            login_item_command(r"C:\Users\Andre Jordaan\AppData\Local\Coucou\coucou.exe"),
+            "\"C:\\Users\\Andre Jordaan\\AppData\\Local\\Coucou\\coucou.exe\" --autostart"
+        );
+    }
 
     #[test]
     fn ensure_private_dir_applies_protected_owner_dacl() {
