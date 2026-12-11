@@ -88,9 +88,9 @@ fn npm(node: &Path) -> Option<PathBuf> {
     platform::find_on_path("npm")
 }
 
-/// A command that never opens a console window, with Node's folder first on PATH.
-fn command(program: &Path, node: &Path) -> tokio::process::Command {
-    let mut cmd = tokio::process::Command::new(program);
+/// PATH with Node's folder first. npm is a `#!/usr/bin/env node` script: started
+/// from the desktop without nvm's folder on PATH, it could not find its Node.
+fn path_for(node: &Path) -> Option<std::ffi::OsString> {
     let mut dirs: Vec<PathBuf> = node.parent().map(|d| vec![d.to_path_buf()]).unwrap_or_default();
     // npm's global folder: where `claude.cmd`, `brain.cmd` and co. land.
     if cfg!(windows) {
@@ -102,8 +102,14 @@ fn command(program: &Path, node: &Path) -> tokio::process::Command {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
-    if let Ok(joined) = std::env::join_paths(dirs) {
-        cmd.env("PATH", joined);
+    std::env::join_paths(dirs).ok()
+}
+
+/// A command that never opens a console window, with Node's folder first on PATH.
+fn command(program: &Path, node: &Path) -> tokio::process::Command {
+    let mut cmd = tokio::process::Command::new(program);
+    if let Some(path) = path_for(node) {
+        cmd.env("PATH", path);
     }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     platform::no_console(cmd.as_std_mut());
@@ -126,6 +132,9 @@ fn global_root(node: &Path) -> Option<PathBuf> {
         let npm = npm(node)?;
         let mut cmd = std::process::Command::new(npm);
         cmd.args(["root", "-g"]).stdin(Stdio::null()).stderr(Stdio::null());
+        if let Some(path) = path_for(node) {
+            cmd.env("PATH", path);
+        }
         platform::no_console(&mut cmd);
         let out = cmd.output().ok()?;
         let root = String::from_utf8_lossy(&out.stdout).trim().to_string();
