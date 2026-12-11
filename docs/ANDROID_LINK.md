@@ -288,7 +288,39 @@ sent nothing about it, and its `launch` messages are an unknown type: ignored an
   nothing. If no `launchResult` comes within 10 seconds the phone says so and does not claim the session started.
 - Old and new together: a computer that does not know `launch` does not offer it and ignores the message, and the phone says "Your
   computer doesn't offer this yet"; an older phone never asks, so a newer computer sends it nothing new.
-- Windows and Linux only for now. The Mac does not offer `launch`.
+- The Mac (GitHub build) offers it too, behind its own switch, in the same permission mode, with `launchAgents` and `memory`.
+
+### Starting the task with another agent (optional capability `launchAgents`, with `launch`)
+
+The iPhone starts a task with Claude Code, Codex, Cursor Agent or Antigravity (`PhoneAgents.swift`); the phone can too. A phone that sends
+`"launchAgents"` in its `hello.caps`, to a computer that offers it in `welcome.caps` (it must also offer `launch`), shows an agent picker.
+Nothing else changes for the phones that do not ask.
+
+| message | change |
+|---|---|
+| phone to computer `launch` | optional `agent`: `"codex"`, `"cursor"` or `"antigravity"`. **Omitted for Claude Code** (an `agent` of `"claude"` is never sent). |
+| computer to phone `projects` | optional `agents`: the ids it can start, from `claude`, `codex`, `cursor`, `antigravity`. Absent means all four; unknown ids are ignored. |
+
+- The phone never sends an `agent` the computer did not list or when `launchAgents` was not offered (it does not fall back to Claude Code
+  silently: it sends nothing and says so). A computer that receives an unknown `agent` answers `launchResult` with `ok: false` and `reason: "unknown_agent"`.
+- Everything else (the project id from its list, the 4000-character prompt, the screen lock, the answer) is as for `launch`.
+
+## Searching the computer's memory (optional capability `memory`)
+
+A phone that sends `"memory"` in its `hello.caps`, to a computer whose memory search is on, is offered `memory` in `welcome.caps`. Any other phone is
+sent nothing about it, and its `memorySearch` is an unknown type: ignored and not answered.
+
+| direction | type | fields |
+|---|---|---|
+| phone to computer | `memorySearch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `query` (at most 200 characters) |
+| computer to phone | `memoryResults` | `id`, `ok`, `items` (at most 20, each `title`, `snippet` at most 240 characters, `date`, `source`), optional `error` (a short reason) |
+
+- The phone cuts the query to 200 characters, turns control characters into spaces and sends nothing else. The answer goes to the phone that asked.
+- The phone parses defensively: at most 20 items, each field cut (title 120, snippet 240, date and source 40, error 80) with control characters
+  turned into spaces, unknown fields ignored, items that say nothing dropped. An answer for an id that is not waiting is ignored.
+- **Nothing stays on the phone**: the results are shown while the search screen is open, are never written to disk or logged, are not in the saved
+  instance state, and are forgotten when the screen closes or the link drops. The screen is hidden from screenshots and says that the memory stays
+  on the computer. If no `memoryResults` comes within 15 seconds the phone says so.
 
 ## Admission (what a flood cannot do)
 

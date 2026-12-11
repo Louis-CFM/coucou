@@ -4429,21 +4429,6 @@
       "ko": "최근 단계(아일랜드에 보이는 그대로라 명령이 들어갈 수 있어요), 마지막 줄, 프로젝트 폴더 이름, 색상을 보내요. 경로는 절대 안 보내요.",
       "ja": "直近のステップ（アイランドの表示と同じなので、コマンドを含むことがあります）、最終行、プロジェクトのフォルダ名、色を送ります。パスは送りません。"
     },
-    "Show the files an agent changed on the phone": {
-      "zh-Hans": "在手机上显示智能体修改过的文件",
-      "hi": "फ़ोन पर वे फ़ाइलें दिखाएँ जिन्हें एजेंट ने बदला",
-      "es": "Mostrar en el teléfono los archivos que un agente ha cambiado",
-      "ar": "عرض الملفات التي غيّرها الوكيل على الهاتف",
-      "fr": "Afficher sur le téléphone les fichiers qu'un agent a modifiés",
-      "bn": "এজেন্ট যে ফাইলগুলো বদলেছে সেগুলো ফোনে দেখান",
-      "pt-BR": "Mostrar no celular os arquivos que um agente alterou",
-      "ru": "Показывать на телефоне файлы, изменённые агентом",
-      "id": "Tampilkan file yang diubah agen di ponsel",
-      "de": "Vom Agenten geänderte Dateien auf dem Telefon anzeigen",
-      "tr": "Ajanın değiştirdiği dosyaları telefonda göster",
-      "ko": "휴대폰에서 에이전트가 바꾼 파일 보기",
-      "ja": "エージェントが変更したファイルをスマートフォンに表示"
-    },
     "The phone lists the files each agent changed and, when you tap one, shows what changed in it (200 lines at most, long lines cut). File names and lines go only to your paired phone, over the pinned encrypted link, and only when it asks.": {
       "zh-Hans": "手机会列出每个智能体修改过的文件，点按某个文件即可查看其中的改动（最多 200 行，过长的行会被截断）。文件名和内容只会在手机请求时，通过已固定证书的加密连接发送给已配对的手机。",
       "hi": "फ़ोन हर एजेंट की बदली हुई फ़ाइलों की सूची दिखाता है और किसी फ़ाइल पर टैप करने पर उसमें हुए बदलाव दिखाता है (अधिकतम 200 पंक्तियाँ, लंबी पंक्तियाँ कटी हुई)। फ़ाइल के नाम और पंक्तियाँ केवल आपके जोड़े गए फ़ोन को, पिन किए गए एन्क्रिप्टेड लिंक से, और केवल उसके माँगने पर जाती हैं।",
@@ -4473,21 +4458,6 @@
       "tr": "Telefon, Claude ve Codex planlarını ne kadar kullandığını ve ne zaman sıfırlandıklarını gösterir: buradaki araçlarla aynı yüzdeler, başka hiçbir şey.",
       "ko": "휴대폰에 Claude·Codex 요금제를 얼마나 썼는지, 언제 초기화되는지 보여 줘요. 여기 모찌들과 같은 퍼센트만, 그 외엔 아무것도 안 보내요.",
       "ja": "スマートフォンに Claude と Codex のプランの使用量とリセット時期が表示されます。ここのピルと同じ割合だけで、それ以外は送りません。"
-    },
-    "Show my weekly recap on the phone": {
-      "zh-Hans": "在手机上显示我的每周回顾",
-      "hi": "फ़ोन पर मेरा साप्ताहिक सारांश दिखाएँ",
-      "es": "Mostrar en el teléfono mi resumen semanal",
-      "ar": "عرض ملخصي الأسبوعي على الهاتف",
-      "fr": "Afficher sur le téléphone mon récap de la semaine",
-      "bn": "ফোনে আমার সাপ্তাহিক সারাংশ দেখান",
-      "pt-BR": "Mostrar no celular meu resumo semanal",
-      "ru": "Показывать на телефоне мой итог недели",
-      "id": "Tampilkan rekap mingguan saya di ponsel",
-      "de": "Meine Wochenübersicht auf dem Telefon anzeigen",
-      "tr": "Haftalık özetimi telefonda göster",
-      "ko": "iPhone에서 내 주간 리캡 보기",
-      "ja": "週間まとめをスマートフォンに表示"
     },
     "The phone shows last week's recap: time coding, sessions, files, lines, commands, permissions and the agent you used most. Counts only. The project's name is added only if you also show session details.": {
       "zh-Hans": "手机会显示上周的回顾：编程时长、会话、文件、行数、命令、权限，以及您用得最多的代理。只有数字。只有在您同时开启会话详情时，才会加上项目名称。",
