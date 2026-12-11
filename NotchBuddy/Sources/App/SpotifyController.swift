@@ -50,6 +50,7 @@ final class SpotifyController: ObservableObject {
     private var notifTokens: [Any] = []
     private var cancellables = Set<AnyCancellable>()
     private let queue = DispatchQueue(label: "fr.louisraille.coucou.spotify")
+    private var isInitialized = false
     private var artworkCache: [String: NSImage] = [:]
     private var artworkCacheOrder: [String] = []
     private var artworkLoadingId: String?
@@ -149,6 +150,7 @@ final class SpotifyController: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+        isInitialized = true
     }
 
     // MARK: - State
@@ -189,6 +191,7 @@ final class SpotifyController: ObservableObject {
             artwork = artworkCache[newTrack.id]
         }
         syncTaskName()
+        if isInitialized { CompactNowPlaying.syncLayout() }
     }
 
     private func setPlaying(_ playing: Bool) {
@@ -198,6 +201,7 @@ final class SpotifyController: ObservableObject {
             anchor(position(at: Date()))
         }
         isPlaying = playing
+        if isInitialized { CompactNowPlaying.syncLayout() }
         // Reveal only on transition from not-playing → playing
         if playing && !wasPlaying {
             NotificationCenter.default.post(name: .musicReveal, object: nil)
@@ -215,6 +219,7 @@ final class SpotifyController: ObservableObject {
         isPlaying = false
         anchor(0)
         syncTaskName()
+        if isInitialized { CompactNowPlaying.syncLayout() }
     }
 
     private func syncTaskName() {
