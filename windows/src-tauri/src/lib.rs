@@ -29,6 +29,7 @@ mod log;
 mod mail;
 mod net;
 mod notes;
+mod onboarding;
 mod openai_compat;
 mod phone_link;
 mod pipe;
@@ -131,6 +132,11 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         settings.phone_chat_models = current.phone_chat_models.clone();
         // Antigravity approvals: only their own switch changes them (agy_approvals.rs).
         settings.agy_approvals_enabled = current.agy_approvals_enabled;
+        // The onboarding keeps its own fields (onboarding.rs).
+        settings.onboarding_done = current.onboarding_done;
+        settings.onboarding_step = current.onboarding_step.clone();
+        settings.onboarding_resume_offered = current.onboarding_resume_offered;
+        settings.user_name = current.user_name.clone();
         *current = settings;
         (current.clone(), screen_changed, autostart_changed, shortcuts_changed)
     };
@@ -1051,7 +1057,17 @@ fn open_settings_window(app: AppHandle, page: Option<String>) {
 
 pub fn run() {
     platform::prepare_environment();
-    let loaded = settings::load();
+    // Before anything saves the settings: no file yet is a first launch.
+    let first_launch = !settings::exists();
+    let mut loaded = settings::load();
+    let before = (loaded.onboarding_done, loaded.onboarding_resume_offered);
+    let opening = onboarding::decide(!first_launch, &mut loaded);
+    if (loaded.onboarding_done, loaded.onboarding_resume_offered) != before {
+        if let Err(err) = settings::save(&loaded) {
+            log::line(format!("could not save settings: {err}"));
+        }
+    }
+    onboarding::set_at_launch(opening);
     i18n::set_picked(&loaded.language);
     let gate = Arc::new(PollGate::new());
 
@@ -1121,6 +1137,13 @@ pub fn run() {
             reposition,
             fit_zoom,
             hub_shown,
+            onboarding::onboarding_launch,
+            onboarding::onboarding_take_pending,
+            onboarding::onboarding_state,
+            onboarding::onboarding_save_step,
+            onboarding::onboarding_set_name,
+            onboarding::onboarding_finish,
+            onboarding::onboarding_agents,
             list_monitors,
             open_url,
             open_gitlab_url,

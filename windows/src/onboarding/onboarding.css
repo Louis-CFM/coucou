@@ -1,0 +1,480 @@
+/* The onboarding (./view.ts): over the whole Coucou window, the night of the
+   hub's bands, the island at the top where Mochi sleeps, Mochi and his line in
+   the middle, the step's controls under them, the troupe at the bottom. Uses
+   the window's own colours (hub.css). */
+
+.onb {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  color: var(--hub-text, #f5f6f8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  animation: onb-in 0.35s ease-out both;
+}
+
+.onb.leaving {
+  animation: onb-out 0.4s ease-in both;
+}
+
+@keyframes onb-in {
+  from { opacity: 0; }
+}
+
+@keyframes onb-out {
+  to { opacity: 0; }
+}
+
+.onb-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+/* The island Mochi wakes up in, as at the top of the screen. */
+.onb-island {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 184px;
+  height: 32px;
+  transform: translateX(-50%);
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: none;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+
+.onb-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--hub-secondary, #8e939c);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.onb-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--hub-text, #f5f6f8);
+}
+
+.onb-center {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(760px, 100% - 48px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 64px;
+  gap: 14px;
+}
+
+/* Mochi: asleep in the island, dropping out of it, in the middle, or a
+   little smaller and higher where the page has more to show. */
+.onb-hero {
+  width: 150px;
+  height: 150px;
+  flex: 0 0 auto;
+  transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.5, 1), width 0.45s ease, height 0.45s ease;
+}
+
+.onb-hero canvas {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.onb-hero[data-at="island"] {
+  transform: translateY(-82px) scale(0.16);
+  transition: transform 0.4s ease;
+}
+
+.onb-hero[data-at="drop"] {
+  animation: onb-drop 0.9s cubic-bezier(0.3, 0, 0.6, 1) both;
+}
+
+@keyframes onb-drop {
+  0% { transform: translateY(-82px) scale(0.16) rotate(0); }
+  25% { transform: translateY(-86px) translateX(18px) scale(0.2) rotate(18deg); }
+  70% { transform: translateY(8px) scale(1.04, 0.92) rotate(360deg); }
+  85% { transform: translateY(-10px) scale(0.98, 1.03) rotate(360deg); }
+  100% { transform: translateY(0) scale(1) rotate(360deg); }
+}
+
+.onb-hero[data-at="small"] {
+  width: 96px;
+  height: 96px;
+}
+
+.onb-line {
+  min-height: 44px;
+  max-width: 620px;
+  text-align: center;
+  font: 600 17px/1.45 var(--font);
+  color: var(--hub-text, #f5f6f8);
+  text-wrap: balance;
+}
+
+.onb-controls {
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  overflow-y: auto;
+  padding-bottom: 8px;
+  animation: onb-in 0.3s ease-out both;
+}
+
+.onb-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.onb-hint {
+  max-width: 620px;
+  text-align: center;
+  color: var(--hub-secondary, #8e939c);
+  font-size: 12.5px;
+}
+
+.onb-error {
+  max-width: 620px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 69, 58, 0.12);
+  color: #ffb4ae;
+  font-size: 12.5px;
+}
+
+.onb-path {
+  color: var(--hub-muted, #6b7079);
+  font: 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.onb-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 17px;
+  border: 1px solid var(--hub-line, rgba(255, 255, 255, 0.07));
+  background: var(--hub-field, #1f2024);
+  color: var(--hub-text, #f5f6f8);
+  font: 600 13px var(--font);
+  cursor: pointer;
+}
+
+.onb-btn:hover:not(:disabled) {
+  background: #2a2b30;
+}
+
+.onb-btn.primary {
+  background: var(--hub-accent, #fb923c);
+  border-color: transparent;
+  color: var(--hub-on-accent, #170c04);
+}
+
+.onb-btn.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.onb-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.onb-name {
+  width: 240px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: 1px solid var(--hub-line, rgba(255, 255, 255, 0.07));
+  background: var(--hub-field, #1f2024);
+  color: var(--hub-text, #f5f6f8);
+  font: 500 14px var(--font);
+  text-align: center;
+}
+
+.onb-name:focus,
+.onb-service input:focus {
+  outline: 2px solid var(--hub-accent, #fb923c);
+  outline-offset: 1px;
+}
+
+/* An agent, a pill: a coloured orb, lit when chosen. */
+.onb-orb {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+
+.onb-chip,
+.onb-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--hub-line, rgba(255, 255, 255, 0.07));
+  background: var(--hub-card, #18191c);
+  color: var(--hub-text, #f5f6f8);
+  font: 500 13px var(--font);
+  text-align: start;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.2s, border-color 0.2s, transform 0.15s;
+  animation: onb-pop 0.3s cubic-bezier(0.34, 1.6, 0.5, 1) both;
+}
+
+.onb-chip .onb-orb,
+.onb-pill .onb-orb {
+  filter: saturate(0.25);
+  box-shadow: none;
+}
+
+.onb-chip.on,
+.onb-pill.on {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--c) 55%, transparent);
+}
+
+.onb-chip.on .onb-orb,
+.onb-pill.on .onb-orb {
+  filter: none;
+  box-shadow: 0 0 10px var(--c);
+}
+
+.onb-chip:hover,
+.onb-pill:hover {
+  transform: translateY(-1px);
+}
+
+.onb-chip.absent .onb-chip-name {
+  color: var(--hub-secondary, #8e939c);
+}
+
+@keyframes onb-pop {
+  from { transform: scale(0.6); opacity: 0; }
+}
+
+.onb-agents,
+.onb-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 700px;
+}
+
+.onb-chip-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.onb-chip-name {
+  font-weight: 600;
+}
+
+.onb-chip-sub {
+  color: var(--hub-secondary, #8e939c);
+  font-size: 11.5px;
+}
+
+.onb-count {
+  color: var(--hub-secondary, #8e939c);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Screen 3: what will be plugged in, then the exact diff. */
+.onb-plug-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(620px, 100%);
+}
+
+.onb-plug,
+.onb-review-head,
+.onb-service-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.onb-plug {
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--hub-card, #18191c);
+}
+
+.onb-plug .onb-path {
+  margin-inline-start: auto;
+}
+
+.onb-review {
+  width: min(700px, 100%);
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--hub-panel, #0e0f11);
+  border: 1px solid var(--hub-line, rgba(255, 255, 255, 0.07));
+}
+
+.onb-review .diff {
+  max-height: none;
+}
+
+/* Screen 5: the keys. */
+.onb-services {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(620px, 100%);
+}
+
+.onb-service {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--hub-card, #18191c);
+  border: 1px solid var(--hub-line, rgba(255, 255, 255, 0.07));
+}
+
+.onb-service .onb-row {
+  flex-wrap: nowrap;
+  justify-content: stretch;
+}
+
+.onb-service input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hub-line, rgba(255, 255, 255, 0.07));
+  background: var(--hub-field, #1f2024);
+  color: var(--hub-text, #f5f6f8);
+  font: 13px var(--font);
+}
+
+.onb-service-ok {
+  display: none;
+  color: var(--hub-green, #34d399);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.onb-service.connected {
+  border-color: color-mix(in srgb, var(--hub-green, #34d399) 40%, transparent);
+}
+
+.onb-service.connected .onb-service-ok {
+  display: inline;
+}
+
+.onb-link {
+  margin-inline-start: auto;
+  border: none;
+  background: none;
+  color: var(--hub-accent, #fb923c);
+  font: 600 12px var(--font);
+  cursor: pointer;
+}
+
+/* The troupe of pills, walking at the bottom. */
+.onb-stage {
+  flex: 0 0 auto;
+  width: min(760px, 100% - 48px);
+  height: 74px;
+}
+
+.onb-foot {
+  flex: 0 0 auto;
+  width: min(760px, 100% - 48px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0 16px;
+}
+
+.onb-ghost {
+  min-width: 90px;
+  height: 30px;
+  border: none;
+  border-radius: 15px;
+  background: none;
+  color: var(--hub-secondary, #8e939c);
+  font: 500 13px var(--font);
+  cursor: pointer;
+}
+
+.onb-ghost:hover:not(:disabled) {
+  color: var(--hub-text, #f5f6f8);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.onb-ghost:disabled {
+  visibility: hidden;
+}
+
+.onb-ghost-space {
+  min-width: 90px;
+}
+
+.onb-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.onb-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+  transition: width 0.25s, background 0.25s;
+}
+
+.onb-dots i.on {
+  width: 18px;
+  background: var(--hub-accent, #fb923c);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb,
+  .onb-hero,
+  .onb-hero[data-at="drop"],
+  .onb-chip,
+  .onb-pill,
+  .onb-controls {
+    animation: none;
+    transition: none;
+  }
+}

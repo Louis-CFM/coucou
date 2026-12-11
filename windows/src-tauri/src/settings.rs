@@ -127,6 +127,19 @@ pub struct Settings {
     /// (agy_approvals.rs). Off by default; owned by the Rust side like `phone_link`, so
     /// what a webview sends back is ignored. The Mac's key is the same.
     pub agy_approvals_enabled: bool,
+    /// The first-launch onboarding (onboarding.rs): absent until the first
+    /// launch of this version decides it, false while one is under way, true
+    /// once it is finished or was never for this install. Owned by the Rust
+    /// side, like `phone_link`: what a webview sends back is ignored.
+    pub onboarding_done: Option<bool>,
+    /// The step a first onboarding stopped at (src/onboarding/flow.ts), to
+    /// pick it up at the next launch. Owned by the Rust side.
+    pub onboarding_step: String,
+    /// A first onboarding left halfway was offered once more already.
+    pub onboarding_resume_offered: bool,
+    /// What Mochi calls you (the onboarding's first screen); empty: "you".
+    /// Owned by the Rust side.
+    pub user_name: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -202,6 +215,10 @@ impl Default for Settings {
             click_opens_window: false,
             closed_island: "mochi".into(),
             agy_approvals_enabled: false,
+            onboarding_done: None,
+            onboarding_step: String::new(),
+            onboarding_resume_offered: false,
+            user_name: String::new(),
         }
     }
 }
@@ -214,6 +231,11 @@ pub fn hook_exe_path() -> PathBuf {
 
 fn settings_path() -> PathBuf {
     config_dir().join("settings.json")
+}
+
+/// Whether a settings.json is there at all: none means a first launch.
+pub fn exists() -> bool {
+    settings_path().exists()
 }
 
 pub fn load() -> Settings {
@@ -507,7 +529,11 @@ mod tests {
   "showClock": true,
   "clickOpensWindow": true,
   "closedIsland": "music",
-  "agyApprovalsEnabled": true
+  "agyApprovalsEnabled": true,
+  "onboardingDone": true,
+  "onboardingStep": "pills",
+  "onboardingResumeOffered": true,
+  "userName": "Louis"
 }"##;
 
     fn custom() -> Value {
@@ -1043,6 +1069,10 @@ mod tests {
                 "clickOpensWindow",
                 "closedIsland",
                 "agyApprovalsEnabled",
+                "onboardingDone",
+                "onboardingStep",
+                "onboardingResumeOffered",
+                "userName",
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);

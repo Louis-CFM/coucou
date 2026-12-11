@@ -11,6 +11,13 @@ import type { SpotifyState } from "./spotify";
 import type { YandexMusicState } from "./yandex-music";
 import type { UpdateStatus } from "./update";
 import type { WaIslandView, WaSettingsView, WaTestResult } from "./whatsapp";
+import type { OnboardingAgent } from "../onboarding/flow";
+
+/** The onboarding Rust asks the Coucou window to open (onboarding::Opening). */
+export interface OnboardingOpening {
+  /** Picks up where a first onboarding stopped. */
+  resume: boolean;
+}
 
 export const IS_TAURI =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -297,6 +304,20 @@ export const Bridge = {
 
   /** Writes to %LOCALAPPDATA%\Coucou\coucou.log, next to the Rust lines. */
   log: (message: string) => call<void>("log_line", { message }),
+
+  // ── First-launch onboarding (src-tauri/src/onboarding.rs) ─────────────────
+  /** The island's greeting is over: opens the onboarding decided at launch, if any. */
+  onboardingLaunch: () => call<void>("onboarding_launch"),
+  /** The Coucou window asks at load whether it should open the onboarding. */
+  onboardingTakePending: () => call<OnboardingOpening>("onboarding_take_pending"),
+  /** Where a first onboarding stopped, and what Mochi calls you. */
+  onboardingState: () => call<{ step: string; name: string }>("onboarding_state"),
+  onboardingSaveStep: (step: string) => call<void>("onboarding_save_step", { step }),
+  /** Returns the name as kept (one short line). */
+  onboardingSetName: (name: string) => call<string>("onboarding_set_name", { name }),
+  onboardingFinish: () => call<void>("onboarding_finish"),
+  /** Claude Code and the agents of Settings → Agents: on this computer, plugged in. */
+  onboardingAgents: () => call<OnboardingAgent[]>("onboarding_agents"),
 
   // ── Claude Code hooks ─────────────────────────────────────────────────────
   hooksStatus: () => call<HookStatus>("hooks_status"),
