@@ -50,7 +50,7 @@ fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// node.exe: on PATH, or where its installers put it.
+/// node.exe or node: on PATH, or where its installers and version managers put it.
 fn node() -> Option<PathBuf> {
     if let Some(p) = platform::find_on_path("node") {
         return Some(p);
@@ -70,10 +70,10 @@ fn node() -> Option<PathBuf> {
             candidates.push(local.join("Volta").join("bin").join("node.exe"));
         }
     } else {
-        for dir in ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin"] {
-            candidates.push(PathBuf::from(dir).join("node"));
-        }
-        candidates.push(home().join(".volta").join("bin").join("node"));
+        // PATH, ~/.local/bin, npm's, Volta's, Bun's and pnpm's folders,
+        // /usr/local/bin, /usr/bin and nvm's newest Node: a desktop launch
+        // leaves nvm and most of these out of PATH.
+        candidates.extend(platform::cli_candidates("node"));
     }
     candidates.into_iter().find(|p| p.is_file())
 }
