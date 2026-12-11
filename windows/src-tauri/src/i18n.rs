@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(resolve("de", &["fr-FR".to_string()]), "de");
         assert_eq!(resolve("fr", &["de-DE".to_string()]), "fr");
         set_for_test("de");
-        assert_eq!(t("Allow"), "Zulassen");
+        assert_eq!(t("Allow"), "Erlauben");
         assert_eq!(t("Deny"), "Ablehnen");
         assert_eq!(t("Open the chat"), "Chat öffnen");
         assert_eq!(tf("Uploading {name}", &[("name", "Grüße.pdf")]), "Grüße.pdf wird hochgeladen");

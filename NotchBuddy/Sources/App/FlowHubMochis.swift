@@ -379,6 +379,14 @@ struct HubHeroTheme {
                 m("#34D399", 46, 0.6, outfit: .roundGlasses),
                 m("#F7B32B", 40, 0.95)
             ])
+        case .crew:
+            return .init(color: Color(hex: "#F472B6"), cast: [
+                m("#FF7A1A", 58, 0.15, outfit: .crown, state: .working),
+                m("#3B9EFF", 48, 0.4, outfit: .partyHat),
+                m("#34D399", 46, 0.62, outfit: .captainHat),
+                m("#F472B6", 44, 0.85, outfit: .bow),
+                m("#FACC15", 40, 1, outfit: .headset)
+            ])
         case .plans:
             return .init(color: Color(hex: "#A78BFA"), cast: [
                 m("#60A5FA", 56, 0.2, outfit: .crown, state: .working),

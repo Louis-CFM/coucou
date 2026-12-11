@@ -348,6 +348,31 @@ goes only to the chat's AI you picked (your key or your subscription), and only 
 chat's Mail switch is on. On some company PCs, Outlook may ask whether to let a program use
 it: that is Outlook's own security prompt, set by your IT department.
 
+## Memory and the Mochis
+
+Memory and the Mochis are the Mac's, run by the same engine,
+[coucou-brain](../brain). The first time you open Memory or the Mochis, Coucou installs it
+with npm on your click (it needs Node.js 20 or later: Coucou installs it with winget, or
+opens its download page), then reads your conversations once. While Coucou runs, it wakes
+brain every 15 minutes: new conversations go in, and the Mochis whose time has come run
+(Memory › Sources › *Keep the memory and the Mochis up to date*; there is no scheduled task
+in Windows).
+
+| Where | What |
+|---|---|
+| Memory → Search | Everything you did with Claude Code, claude.ai, Codex, Gemini CLI, Qwen Code, and ChatGPT or DeepSeek exports, with a filter per source and the conversation beside the results |
+| Memory → Graph | Your memory as a galaxy around a black hole: drag to turn around it, scroll to zoom, click a project to fly into it, click a star to open its page. Home sums it up |
+| Memory → Copies | What you copy, kept at hand: the last 30 copies in memory only, Keep saves one on the PC, Claude sums it up or corrects it. The clipboard is glanced at once a second (on Windows only its counter, nothing read until it changes); what password managers mark as not to be watched is left out on Windows. Turn it off with *Watch the clipboard* |
+| Memory → Patterns, Usage | The topics and errors that come back, what Claude created, and which memories your agents actually use |
+| Settings → Memory → Sources | Plug the memory into Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Windsurf, OpenCode and VS Code. Coucou shows the change to the AI's settings file and writes it only after your click, with a dated backup. Import a claude.ai, ChatGPT or DeepSeek export (the zip, or its unzipped folder) |
+| Mochis → Team, Results, Cloud | Hire ready-made Mochis, turn them on and run them; approve or discard what they propose (nothing is posted without your click); move them to Coucou Cloud so they work while the PC sleeps |
+| Plans | The offers, compared; payment goes through Stripe in your browser |
+
+The Mochis use your Claude plan through Claude Code, or an Anthropic key you give them in
+Mochis → Team. That key and the Cloud's sign-in stay in the system's keystore (Windows
+Credential Manager, the Secret Service on Linux) and reach brain only through its
+environment, never a file. Everything else stays in `~/CoucouBrain`.
+
 ## WhatsApp (experimental)
 
 The same as on the Mac. Your WhatsApp messages in the island, through a
@@ -655,6 +680,12 @@ on; other agents and Claude Desktop ask in their own window.
   its `spotify:` link, and without Spotify **Get Spotify** opens its download
   page. Windows gives no Spotify link for the track, so an ad is told apart by
   having a title and no artist or album.
+- **Yandex Music** (Settings → Integrations) is read the same way, from the
+  system media controls: title, artist, progress bar with seek, play/pause,
+  previous, next, the cover and the Windows mixer volume (no shuffle or
+  repeat), and Mochi dances while it plays. **Open Yandex Music** goes through
+  its `yandexmusic:` link, and without it **Get Yandex Music** opens its
+  download page. Not on Linux: there is no official client.
 - Not in this version: sending a dropped file by email and dragging Mochi onto
   a window to attach it as context. On the Mac, email goes through Resend or
   Apple Mail's scripting; neither has a safe equivalent that attaches a file
@@ -685,6 +716,9 @@ on; other agents and Claude Desktop ask in their own window.
   MultiEdit and Write, on whichever pill its session is on (VS Code, Cursor,
   Claude Desktop); other agents' edits show as plain steps.
 - There is no iPhone to keep fetching the GitHub lists while the pill is off.
+- The iPhone (Botan) reaches a PC through Settings › Phone, over the Wi-Fi, like Coucou for Android, and only while
+  Botan is open: a PC has no iCloud, so there is no push to the iPhone. The Mac's iPhone link goes through iCloud
+  and works with the app closed.
 - Keyboard shortcuts use `Ctrl+Alt` where the Mac uses `⌃⌥`, with different
   keys (see [Keyboard shortcuts](#keyboard-shortcuts)), and `Ctrl` where the
   Mac uses `⌘` inside the island. "Bring the terminal forward" is "Open

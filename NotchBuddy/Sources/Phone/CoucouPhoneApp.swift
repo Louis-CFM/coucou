@@ -17,7 +17,16 @@ struct CoucouPhoneApp: App {
                 .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await PhoneLink.shared.refresh() } }
+            switch phase {
+            case .active:
+                Task { await PhoneLink.shared.refresh() }
+                // A paired Windows or Linux PC: its link lives while the app is open.
+                PCLink.shared.appCameBack()
+            case .background:
+                PCLink.shared.appWentToBackground()
+            default:
+                break
+            }
         }
     }
 }

@@ -32,6 +32,18 @@ struct AboutView: View {
         }
     }
 
+    @State private var pastedNothing = false
+
+    private var pcStatus: String {
+        switch PCLink.shared.state {
+        case .connected: "Connected"
+        case .connecting: "Connecting…"
+        case .waiting: "Trying again…"
+        case .refused: "Pair again"
+        case .off: "Connects when Botan is open"
+        }
+    }
+
     private var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
@@ -83,6 +95,31 @@ struct AboutView: View {
                 }
             } footer: {
                 Text("Botan is the little screen with one button on the back of your iPhone. It shows what your agents are doing on your Mac, and its button allows a request or picks an answer without unlocking your iPhone. It stays linked with your iPhone locked, and on iOS 26 even after you close the app.")
+            }
+
+            Section {
+                let pc = PCLink.shared
+                if pc.isPaired {
+                    LabeledContent(pc.computerName) {
+                        Text(pcStatus).foregroundStyle(pc.state == .connected ? Color.secondary : Color.orange)
+                    }
+                    if let problem = pc.problem, pc.state != .connected {
+                        Text(problem).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                    Button("Forget this PC", role: .destructive) { pc.unpair() }
+                } else {
+                    Button("Paste the pairing link") {
+                        pastedNothing = !pc.offerFromClipboard()
+                    }
+                    if pastedNothing {
+                        Text("No pairing link on the clipboard. On your PC: Coucou › Settings › Phone › Show the pairing code › Copy link.")
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
+                }
+            } header: {
+                Text("Windows or Linux PC")
+            } footer: {
+                Text("On your PC, open Coucou's Settings › Phone, turn the link on and show the pairing code. Scan it with your iPhone's camera. Botan then shows the PC's agents and you can allow or deny their requests, while Botan is open on the same Wi-Fi.")
             }
 
             Section("Connection") {

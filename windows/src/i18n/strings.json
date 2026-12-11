@@ -362,6 +362,21 @@
    "ko": "빌드가 실패했어요",
    "ja": "ビルドが失敗しました"
   },
+  "A click on a session's pill brings its terminal or editor forward, as Open terminal does.": {
+   "zh-Hans": "点击会话的标签会把它的终端或编辑器调到前面，和“打开终端”一样。",
+   "hi": "किसी सेशन की पिल पर क्लिक करने से उसका टर्मिनल या एडिटर सामने आ जाता है, जैसे टर्मिनल खोलें करता है।",
+   "es": "Un clic en la píldora de una sesión trae al frente su terminal o editor, como Abrir terminal.",
+   "ar": "النقر على حبة جلسة يُظهر طرفيتها أو محررها في المقدمة، كما يفعل فتح الطرفية.",
+   "fr": "Un clic sur la pastille d'une session met son terminal ou son éditeur au premier plan, comme Ouvrir le terminal.",
+   "bn": "কোনো সেশনের পিলে ক্লিক করলে তার টার্মিনাল বা এডিটর সামনে আসে, টার্মিনাল খুলুন-এর মতো।",
+   "pt-BR": "Um clique na pílula de uma sessão traz o terminal ou o editor dela para a frente, como Abrir terminal.",
+   "ru": "Щелчок по пилюле сеанса выводит вперёд его терминал или редактор, как «Открыть терминал».",
+   "id": "Klik pada pil sesi membawa terminal atau editornya ke depan, seperti Buka terminal.",
+   "de": "Ein Klick auf die Pille einer Sitzung holt ihr Terminal oder ihren Editor nach vorn, wie Terminal öffnen.",
+   "tr": "Bir oturumun hapına tıklamak, Terminali aç gibi terminalini ya da düzenleyicisini öne getirir.",
+   "ko": "세션 알약을 클릭하면 터미널 열기처럼 그 터미널이나 편집기를 앞으로 가져와요.",
+   "ja": "セッションのピルをクリックすると、「ターミナルを開く」と同じようにそのターミナルやエディタを前面に出します。"
+  },
   "A client or a subject": {
    "zh-Hans": "客户或主题",
    "hi": "कोई क्लाइंट या विषय",
@@ -556,6 +571,21 @@
    "tr": "Bir ekip tek bir proje üzerinde çalışır. Mochi'lerini seç: lideri her sabah işlerine bakar, doğru olanları net bir istekle gönderir ve sana tek bir rapor yazar. Senin tıklaman olmadan hiçbir şey birleştirilmez, kapatılmaz ya da paylaşılmaz.",
    "ko": "팀은 하나의 프로젝트를 맡아요. 팀의 Mochi를 고르세요: 리더가 매일 아침 이들의 작업을 보고, 알맞은 Mochi에게 구체적인 일을 맡기고, 보고서 하나를 써 줘요. 클릭 없이는 아무것도 병합·종료·게시되지 않아요.",
    "ja": "チームはひとつのプロジェクトを担当します。Mochi を選んでください。リーダーが毎朝その仕事を確認し、ふさわしい Mochi に具体的な依頼を出して、あなたに報告をひとつ書きます。あなたのクリックなしにマージ・クローズ・投稿されることはありません。"
+  },
+  "A terminal opens in a project you worked in lately. The phone asks for your screen lock first.": {
+   "zh-Hans": "终端会在你最近使用的项目中打开。手机会先要求验证屏幕锁。",
+   "hi": "हाल के किसी प्रोजेक्ट में टर्मिनल खुलता है। फ़ोन पहले स्क्रीन लॉक माँगता है।",
+   "es": "Se abre un terminal en un proyecto reciente. El teléfono pide antes el bloqueo de pantalla.",
+   "ar": "تُفتح نافذة طرفية في مشروع عملت عليه مؤخرًا. يطلب الهاتف قفل الشاشة أولًا.",
+   "fr": "Un terminal s’ouvre dans un projet récent. Le téléphone demande d’abord votre verrouillage d’écran.",
+   "bn": "সাম্প্রতিক কোনো প্রজেক্টে একটি টার্মিনাল খোলে। ফোন আগে স্ক্রিন লক চায়।",
+   "pt-BR": "Um terminal abre em um projeto recente. O celular pede o bloqueio de tela antes.",
+   "ru": "Открывается терминал в одном из недавних проектов. Сначала телефон запросит блокировку экрана.",
+   "id": "Terminal terbuka di proyek yang baru Anda kerjakan. Ponsel meminta kunci layar lebih dulu.",
+   "de": "Ein Terminal öffnet sich in einem deiner letzten Projekte. Das Handy fragt vorher nach der Displaysperre.",
+   "tr": "Son çalıştığınız bir projede terminal açılır. Telefon önce ekran kilidinizi ister.",
+   "ko": "최근 작업한 프로젝트에서 터미널이 열립니다. 휴대폰은 먼저 화면 잠금을 확인합니다.",
+   "ja": "最近作業したプロジェクトでターミナルが開きます。スマートフォンは先に画面ロックの解除を求めます。"
   },
   "A word, a phrase or an address": {
    "zh-Hans": "单词、短语或地址",
@@ -1637,6 +1667,21 @@
    "ko": "내 대화 분석",
    "ja": "会話を分析"
   },
+  "And you, who wandered all the way here: thank you for exploring every corner, and for using Coucou. You're part of the crew too.": {
+   "zh-Hans": "还有一路逛到这里的你：谢谢你探索每一个角落，也谢谢你使用 Coucou。你也是船员的一员。",
+   "hi": "और आप, जो घूमते-घूमते यहाँ तक आ पहुँचे: हर कोना छानने और Coucou इस्तेमाल करने के लिए शुक्रिया। आप भी इस क्रू का हिस्सा हैं।",
+   "es": "Y tú, que has curioseado hasta aquí: gracias por explorar cada rincón y por usar Coucou. Tú también eres parte de la tripulación.",
+   "ar": "وأنت، يا من تجوّلت حتى هنا: شكرًا لاستكشافك كل زاوية، ولاستخدامك Coucou. أنت أيضًا جزء من الطاقم.",
+   "fr": "Et toi, qui t'es baladé jusqu'ici : merci de fouiller dans chaque recoin, et merci d'utiliser Coucou. Tu fais partie de l'équipage, toi aussi.",
+   "bn": "আর তুমি, যে ঘুরতে ঘুরতে এখানে চলে এসেছ: প্রতিটা কোণ ঘুরে দেখার জন্য আর Coucou ব্যবহার করার জন্য ধন্যবাদ। তুমিও এই ক্রুর একজন।",
+   "pt-BR": "E você, que passeou até aqui: obrigado por explorar cada cantinho e por usar o Coucou. Você também faz parte da tripulação.",
+   "ru": "И тебе, кто добрался сюда: спасибо, что заглядываешь в каждый уголок и пользуешься Coucou. Ты тоже часть команды.",
+   "id": "Dan kamu, yang sudah menjelajah sampai ke sini: terima kasih sudah menelusuri setiap sudut, dan sudah memakai Coucou. Kamu juga bagian dari kru.",
+   "de": "Und du, der du bis hierher gestöbert hast: Danke, dass du jede Ecke erkundest und Coucou benutzt. Du gehörst auch zur Crew.",
+   "tr": "Ve buraya kadar gezinen sen: her köşeyi keşfettiğin ve Coucou'yu kullandığın için teşekkürler. Sen de ekibin bir parçasısın.",
+   "ko": "그리고 여기까지 둘러보러 온 당신, 구석구석 살펴봐 주고 Coucou를 써 줘서 고마워요. 당신도 크루의 일원이에요.",
+   "ja": "そして、ここまでたどり着いたあなたへ。隅々まで探検してくれて、Coucou を使ってくれてありがとう。あなたもクルーの一員です。"
+  },
   "Android phone": {
    "zh-Hans": "Android 手机",
    "hi": "Android फ़ोन",
@@ -2341,6 +2386,21 @@
    "tr": "Geri",
    "ko": "뒤로",
    "ja": "戻る"
+  },
+  "Back to Coucou": {
+   "zh-Hans": "返回 Coucou",
+   "hi": "Coucou पर वापस जाएँ",
+   "es": "Volver a Coucou",
+   "ar": "العودة إلى Coucou",
+   "fr": "Retour à Coucou",
+   "bn": "Coucou-তে ফিরে যাও",
+   "pt-BR": "Voltar ao Coucou",
+   "ru": "Вернуться в Coucou",
+   "id": "Kembali ke Coucou",
+   "de": "Zurück zu Coucou",
+   "tr": "Coucou'ya dön",
+   "ko": "Coucou로 돌아가기",
+   "ja": "Coucou に戻る"
   },
   "Banned words": {
    "zh-Hans": "屏蔽词",
@@ -3902,6 +3962,21 @@
    "ko": "클릭해서 기록",
    "ja": "クリックして記録"
   },
+  "Clicking an agent opens its window": {
+   "zh-Hans": "点击代理即打开其窗口",
+   "hi": "एजेंट पर क्लिक करने से उसकी विंडो खुलती है",
+   "es": "Al hacer clic en un agente se abre su ventana",
+   "ar": "النقر على وكيل يفتح نافذته",
+   "fr": "Cliquer sur un agent ouvre sa fenêtre",
+   "bn": "এজেন্টে ক্লিক করলে তার উইন্ডো খোলে",
+   "pt-BR": "Clicar em um agente abre a janela dele",
+   "ru": "Щелчок по агенту открывает его окно",
+   "id": "Mengeklik agen membuka jendelanya",
+   "de": "Ein Klick auf einen Agenten öffnet sein Fenster",
+   "tr": "Bir ajana tıklamak penceresini açar",
+   "ko": "에이전트를 클릭하면 창이 열려요",
+   "ja": "エージェントをクリックするとそのウインドウを開く"
+  },
   "Close": {
    "zh-Hans": "关闭",
    "hi": "बंद करें",
@@ -4756,6 +4831,21 @@
    "tr": "Coucou henüz yapıştıramıyor veya Esc tuşunu algılayamıyor: Erişilebilirlik izni gerekiyor. Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik bölümünde Coucou'yu etkinleştir. Zaten etkinse − ile kaldırıp yeniden ekle: Coucou'nun yeni derlemesi için yeniden izin gerekir.",
    "ko": "Coucou가 아직 붙여넣지도, Esc를 알아채지도 못해요. 손쉬운 사용 권한이 필요해요! 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 Coucou를 켜 주세요. 이미 켜져 있다면 −로 뺐다가 다시 추가해 주세요. Coucou를 새로 빌드하면 다시 허용해야 하거든요.",
    "ja": "Coucou はまだペーストしたり Esc を検知したりできません。アクセシビリティの権限が必要です。システム設定 → プライバシーとセキュリティ → アクセシビリティで Coucou をオンにしてください。すでにオンの場合は − で削除してから追加し直してください。Coucou の新しいビルドでは再度必要です。"
+  },
+  "Coucou can't read Now Playing on this Mac": {
+   "zh-Hans": "Coucou 无法在此 Mac 上读取“正在播放”",
+   "hi": "Coucou इस Mac पर “अभी चल रहा है” को नहीं पढ़ सकता",
+   "es": "Coucou no puede leer «Ahora suena» en este Mac",
+   "ar": "لا يستطيع Coucou قراءة معلومات التشغيل الحالي على هذا الـ Mac",
+   "fr": "Coucou ne peut pas lire « En cours de lecture » sur ce Mac",
+   "bn": "Coucou এই Mac-এ “এখন চলছে” পড়তে পারছে না",
+   "pt-BR": "O Coucou não consegue ler “Tocando Agora” neste Mac",
+   "ru": "Coucou не может прочитать «Исполняется» на этом Mac",
+   "id": "Coucou tidak dapat membaca “Sedang Diputar” di Mac ini",
+   "de": "Coucou kann „Aktuelle Wiedergabe“ auf diesem Mac nicht lesen",
+   "tr": "Coucou bu Mac’te “Çalıyor” bilgisini okuyamıyor",
+   "ko": "Coucou가 이 Mac의 '지금 재생 중'을 읽을 수 없습니다",
+   "ja": "Coucou はこの Mac の「再生中」を読み取れません"
   },
   "Coucou can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.": {
    "zh-Hans": "Coucou 无法使用麦克风。请在“系统设置”→“隐私与安全性”→“麦克风”中允许。",
@@ -6677,6 +6767,21 @@
    "ko": "매주 금요일, 내 저장소에서 죽은 코드를 찾아 줘",
    "ja": "毎週金曜、リポジトリの使われていないコードを探して"
   },
+  "Every Mochi jumping around here belongs to someone who built Coucou: a fix, a feature, a translation, a commit at 3 a.m. Coucou is what it is today because of each one of you. Thank you, from the bottom of my heart.": {
+   "zh-Hans": "这里每一个蹦来蹦去的 Mochi，都属于一位打造了 Coucou 的人：一次修复、一个功能、一段翻译、一次凌晨三点的提交。Coucou 能有今天，靠的是你们每一个人。发自内心地感谢。",
+   "hi": "यहाँ उछल रहा हर Mochi किसी ऐसे इंसान का है जिसने Coucou बनाया: एक फ़िक्स, एक फ़ीचर, एक अनुवाद, रात 3 बजे का एक commit। Coucou आज जो है, आप सब की वजह से है। दिल से शुक्रिया।",
+   "es": "Cada Mochi que salta por aquí pertenece a alguien que construyó Coucou: un arreglo, una función, una traducción, un commit a las 3 de la madrugada. Coucou es lo que es hoy gracias a cada uno de vosotros. Gracias, de todo corazón.",
+   "ar": "كل Mochi يقفز هنا يعود لشخص ساهم في بناء Coucou: إصلاح، ميزة، ترجمة، commit في الثالثة فجرًا. Coucou هو ما هو عليه اليوم بفضل كل واحد منكم. شكرًا من أعماق قلبي.",
+   "fr": "Chaque Mochi qui saute ici appartient à quelqu'un qui a construit Coucou : un fix, une fonctionnalité, une traduction, un commit à 3 h du matin. Coucou est ce qu'il est aujourd'hui grâce à chacun de vous. Merci, du fond du cœur.",
+   "bn": "এখানে লাফিয়ে বেড়ানো প্রতিটা Mochi এমন কারও, যে Coucou বানিয়েছে: একটা ফিক্স, একটা ফিচার, একটা অনুবাদ, রাত ৩টার একটা commit। Coucou আজ যা, তা তোমাদের প্রত্যেকের জন্যই। মন থেকে ধন্যবাদ।",
+   "pt-BR": "Cada Mochi pulando por aqui pertence a alguém que construiu o Coucou: uma correção, uma funcionalidade, uma tradução, um commit às 3 da manhã. O Coucou é o que é hoje graças a cada um de vocês. Obrigado, do fundo do coração.",
+   "ru": "Каждый Мочи, который здесь прыгает, принадлежит тому, кто строил Coucou: фикс, функция, перевод, коммит в 3 часа ночи. Coucou стал таким, какой он есть, благодаря каждому из вас. Спасибо от всего сердца.",
+   "id": "Setiap Mochi yang melompat di sini milik seseorang yang membangun Coucou: sebuah perbaikan, fitur, terjemahan, commit jam 3 pagi. Coucou menjadi seperti sekarang berkat kalian semua. Terima kasih, dari lubuk hatiku.",
+   "de": "Jeder Mochi, der hier herumspringt, gehört jemandem, der Coucou mitgebaut hat: ein Fix, ein Feature, eine Übersetzung, ein Commit um 3 Uhr morgens. Coucou ist heute, was es ist, dank jedem Einzelnen von euch. Danke, von ganzem Herzen.",
+   "tr": "Burada zıplayan her Mochi, Coucou'yu inşa eden birine ait: bir düzeltme, bir özellik, bir çeviri, gece 3'te atılmış bir commit. Coucou bugün ne ise her biriniz sayesinde. Kalbimin derinliklerinden teşekkürler.",
+   "ko": "여기서 뛰어다니는 Mochi는 모두 Coucou를 만든 누군가의 것이에요. 버그 수정, 기능, 번역, 새벽 3시의 커밋까지. 지금의 Coucou는 여러분 한 명 한 명 덕분이에요. 진심으로 고마워요.",
+   "ja": "ここで跳ね回っている Mochi は、みんな Coucou を作ってくれた誰かのもの。修正、機能、翻訳、深夜3時のコミット。今の Coucou があるのは、ひとりひとりのおかげです。心からありがとう。"
+  },
   "Every Monday, recap what moved in my projects": {
    "zh-Hans": "每周一，总结我的项目有哪些变化",
    "hi": "हर सोमवार, मेरे प्रोजेक्ट्स में क्या बदला उसका सार दो",
@@ -7051,6 +7156,21 @@
    "tr": "Dosya geçerli JSON değil — hiçbir şey yazılmadı.",
    "ko": "파일이 유효한 JSON이 아닙니다 — 쓰기 없음.",
    "ja": "ファイルが有効なJSONではありません — 書き込みはされませんでした。"
+  },
+  "File names and line counts; the lines only when you open a file on the phone.": {
+   "zh-Hans": "仅发送文件名和行数；只有在手机上打开文件时才发送内容。",
+   "hi": "फ़ाइल नाम और पंक्तियों की संख्या; पंक्तियाँ तभी जब आप फ़ोन पर फ़ाइल खोलें।",
+   "es": "Nombres y número de líneas; el contenido solo cuando abres un archivo en el teléfono.",
+   "ar": "أسماء الملفات وعدد الأسطر؛ والأسطر فقط عند فتح ملف على الهاتف.",
+   "fr": "Noms des fichiers et nombre de lignes ; le contenu seulement quand vous ouvrez un fichier sur le téléphone.",
+   "bn": "ফাইলের নাম ও লাইনের সংখ্যা; ফোনে ফাইল খুললে তবেই লাইনগুলো।",
+   "pt-BR": "Nomes e número de linhas; o conteúdo só quando você abre um arquivo no celular.",
+   "ru": "Имена файлов и число строк; сами строки — только когда вы открываете файл на телефоне.",
+   "id": "Nama file dan jumlah baris; isinya hanya saat Anda membuka file di ponsel.",
+   "de": "Dateinamen und Zeilenzahlen; die Zeilen erst, wenn du eine Datei auf dem Handy öffnest.",
+   "tr": "Dosya adları ve satır sayıları; satırlar yalnızca telefonda bir dosya açtığınızda.",
+   "ko": "파일 이름과 줄 수만 보내며, 내용은 휴대폰에서 파일을 열 때만 보냅니다.",
+   "ja": "ファイル名と行数のみ。中身はスマートフォンでファイルを開いたときだけ送られます。"
   },
   "File not found: {0}": {
    "zh-Hans": "找不到文件：{0}",
@@ -7487,6 +7607,21 @@
    "ko": "Spotify 받기",
    "ja": "Spotify を入手"
   },
+  "Get Yandex Music": {
+   "zh-Hans": "获取 Yandex Music",
+   "hi": "Yandex Music पाएँ",
+   "es": "Descargar Yandex Music",
+   "ar": "احصل على Yandex Music",
+   "fr": "Obtenir Yandex Music",
+   "bn": "Yandex Music নিন",
+   "pt-BR": "Baixar o Yandex Music",
+   "ru": "Скачать Яндекс Музыку",
+   "id": "Dapatkan Yandex Music",
+   "de": "Yandex Music herunterladen",
+   "tr": "Yandex Music'ı edin",
+   "ko": "Yandex Music 받기",
+   "ja": "Yandex Music を入手"
+  },
   "Get a key": {
    "zh-Hans": "获取密钥",
    "hi": "की पाओ",
@@ -7591,6 +7726,21 @@
    "tr": "GitHub'a ulaşılamadı. Birazdan tekrar dene.",
    "ko": "GitHub에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
    "ja": "GitHub に接続できませんでした。少ししてからもう一度お試しください。"
+  },
+  "GitHub couldn't be reached: the crew will be here next time.": {
+   "zh-Hans": "无法连接 GitHub：下次船员们就会在这里。",
+   "hi": "GitHub तक नहीं पहुँच पाए: क्रू अगली बार यहाँ होगी।",
+   "es": "No se pudo contactar con GitHub: la tripulación estará aquí la próxima vez.",
+   "ar": "تعذّر الوصول إلى GitHub: سيكون الطاقم هنا في المرة القادمة.",
+   "fr": "GitHub n'a pas répondu : l'équipage sera là la prochaine fois.",
+   "bn": "GitHub-এ পৌঁছানো গেল না: পরের বার ক্রু এখানে থাকবে।",
+   "pt-BR": "Não foi possível falar com o GitHub: a tripulação estará aqui da próxima vez.",
+   "ru": "Не удалось связаться с GitHub: команда будет здесь в следующий раз.",
+   "id": "GitHub tidak bisa dijangkau: para kru akan ada di sini lain kali.",
+   "de": "GitHub war nicht erreichbar: Die Crew ist beim nächsten Mal da.",
+   "tr": "GitHub'a ulaşılamadı: ekip bir dahaki sefere burada olacak.",
+   "ko": "GitHub에 연결할 수 없어요: 다음엔 크루가 여기 있을 거예요.",
+   "ja": "GitHub に接続できませんでした。次はクルーがここにいます。"
   },
   "Give me a sec — back to work in three seconds.": {
    "zh-Hans": "给我一秒钟——三秒后恢复工作。",
@@ -9992,6 +10142,21 @@
    "ko": "마지막 실행 {0}, %.0f초",
    "ja": "前回 {0}、%.0f 秒"
   },
+  "Last week's numbers only: no file names, commands or prompts.": {
+   "zh-Hans": "仅发送上周的数字：不含文件名、命令或提示词。",
+   "hi": "केवल पिछले हफ़्ते के आँकड़े: कोई फ़ाइल नाम, कमांड या प्रॉम्प्ट नहीं।",
+   "es": "Solo las cifras de la semana pasada: sin nombres de archivo, comandos ni prompts.",
+   "ar": "أرقام الأسبوع الماضي فقط: بلا أسماء ملفات أو أوامر أو طلبات.",
+   "fr": "Seulement les chiffres de la semaine passée : aucun nom de fichier, commande ou prompt.",
+   "bn": "শুধু গত সপ্তাহের সংখ্যা: কোনো ফাইলের নাম, কমান্ড বা প্রম্পট নয়।",
+   "pt-BR": "Só os números da semana passada: sem nomes de arquivos, comandos ou prompts.",
+   "ru": "Только цифры за прошлую неделю: без имён файлов, команд и запросов.",
+   "id": "Hanya angka minggu lalu: tanpa nama file, perintah, atau prompt.",
+   "de": "Nur die Zahlen der letzten Woche: keine Dateinamen, Befehle oder Prompts.",
+   "tr": "Yalnızca geçen haftanın sayıları: dosya adı, komut veya istem yok.",
+   "ko": "지난주 수치만 보냅니다. 파일 이름, 명령, 프롬프트는 없습니다.",
+   "ja": "先週の数字のみ。ファイル名、コマンド、プロンプトは含まれません。"
+  },
   "Later": {
    "zh-Hans": "稍后",
    "hi": "बाद में",
@@ -10231,6 +10396,51 @@
    "tr": "Telefon Claude Code'un sorularını yanıtlayabilsin",
    "ko": "휴대폰에서 Claude Code 질문에 답하기",
    "ja": "スマートフォンから Claude Code の質問に答える"
+  },
+  "Let the phone chat through this Mac": {
+   "zh-Hans": "允许手机通过这台 Mac 聊天",
+   "hi": "फ़ोन को इस Mac के ज़रिए चैट करने दें",
+   "es": "Permitir que el teléfono chatee a través de este Mac",
+   "ar": "السماح للهاتف بالدردشة عبر هذا الجهاز",
+   "fr": "Autoriser le téléphone à discuter via ce Mac",
+   "bn": "ফোনকে এই Mac-এর মাধ্যমে চ্যাট করতে দিন",
+   "pt-BR": "Permitir que o celular converse por este Mac",
+   "ru": "Разрешить телефону общаться в чате через этот Mac",
+   "id": "Izinkan ponsel mengobrol lewat Mac ini",
+   "de": "Das Handy darf über diesen Mac chatten",
+   "tr": "Telefon bu Mac üzerinden sohbet edebilsin",
+   "ko": "휴대폰에서 이 Mac을 통해 채팅 허용",
+   "ja": "スマートフォンがこの Mac を通じてチャットできるようにする"
+  },
+  "Let the phone search my memory": {
+   "zh-Hans": "允许手机搜索我的记忆",
+   "hi": "फ़ोन को मेरी मेमोरी में खोजने दें",
+   "es": "Permitir que el teléfono busque en mi memoria",
+   "ar": "السماح للهاتف بالبحث في ذاكرتي",
+   "fr": "Autoriser le téléphone à chercher dans ma mémoire",
+   "bn": "ফোনকে আমার মেমরিতে খুঁজতে দিন",
+   "pt-BR": "Permitir que o celular pesquise na minha memória",
+   "ru": "Разрешить телефону искать в моей памяти",
+   "id": "Izinkan ponsel mencari di memori saya",
+   "de": "Das Handy darf mein Gedächtnis durchsuchen",
+   "tr": "Telefon belleğimde arama yapabilsin",
+   "ko": "휴대폰에서 내 메모리 검색 허용",
+   "ja": "スマートフォンからメモリを検索できるようにする"
+  },
+  "Let the phone start tasks on this Mac": {
+   "zh-Hans": "允许手机在这台 Mac 上启动任务",
+   "hi": "फ़ोन को इस Mac पर काम शुरू करने दें",
+   "es": "Permitir que el teléfono inicie tareas en este Mac",
+   "ar": "السماح للهاتف ببدء مهام على جهاز Mac هذا",
+   "fr": "Autoriser le téléphone à lancer des tâches sur ce Mac",
+   "bn": "ফোনকে এই Mac-এ কাজ শুরু করতে দিন",
+   "pt-BR": "Permitir que o celular inicie tarefas neste Mac",
+   "ru": "Разрешить телефону запускать задачи на этом Mac",
+   "id": "Izinkan ponsel memulai tugas di Mac ini",
+   "de": "Das Handy darf Aufgaben auf diesem Mac starten",
+   "tr": "Telefon bu Mac’te görev başlatabilsin",
+   "ko": "휴대폰에서 이 Mac의 작업 시작 허용",
+   "ja": "スマートフォンからこの Mac でタスクを開始できるようにする"
   },
   "Let's go": {
    "zh-Hans": "出发",
@@ -10771,6 +10981,36 @@
    "tr": "Mac sesi",
    "ko": "Mac 음성",
    "ja": "Mac の声"
+  },
+  "Made Coucou": {
+   "zh-Hans": "创造了 Coucou",
+   "hi": "Coucou बनाया",
+   "es": "Creó Coucou",
+   "ar": "صنع Coucou",
+   "fr": "A créé Coucou",
+   "bn": "Coucou বানিয়েছে",
+   "pt-BR": "Criou o Coucou",
+   "ru": "Создал Coucou",
+   "id": "Membuat Coucou",
+   "de": "Hat Coucou erschaffen",
+   "tr": "Coucou'yu yarattı",
+   "ko": "Coucou를 만든 사람",
+   "ja": "Coucou の生みの親"
+  },
+  "Made with Claude": {
+   "zh-Hans": "与 Claude 一起打造",
+   "hi": "Claude के साथ बनाया",
+   "es": "Hecho con Claude",
+   "ar": "صُنع مع Claude",
+   "fr": "Fait avec Claude",
+   "bn": "Claude-এর সাথে বানানো",
+   "pt-BR": "Feito com o Claude",
+   "ru": "Сделано с Claude",
+   "id": "Dibuat bersama Claude",
+   "de": "Mit Claude gemacht",
+   "tr": "Claude ile yapıldı",
+   "ko": "Claude와 함께 만듦",
+   "ja": "Claude と一緒に作った"
   },
   "Mail": {
    "zh-Hans": "邮件",
@@ -14341,6 +14581,21 @@
    "tr": "Visual Studio Code'u aç",
    "ko": "Visual Studio Code 열기",
    "ja": "Visual Studio Code を開く"
+  },
+  "Open Yandex Music": {
+   "zh-Hans": "打开 Yandex Music",
+   "hi": "Yandex Music खोलें",
+   "es": "Abrir Yandex Music",
+   "ar": "فتح Yandex Music",
+   "fr": "Ouvrir Yandex Music",
+   "bn": "Yandex Music খুলুন",
+   "pt-BR": "Abrir o Yandex Music",
+   "ru": "Открыть Яндекс Музыку",
+   "id": "Buka Yandex Music",
+   "de": "Yandex Music öffnen",
+   "tr": "Yandex Music'ı aç",
+   "ko": "Yandex Music 열기",
+   "ja": "Yandex Music を開く"
   },
   "Open chat": {
    "zh-Hans": "打开聊天",
@@ -18047,6 +18302,21 @@
    "ko": "팀 보기",
    "ja": "チームを見る"
   },
+  "See what's waiting ({0})": {
+   "zh-Hans": "查看等你处理的内容（{0}）",
+   "hi": "देखें क्या इंतज़ार कर रहा है ({0})",
+   "es": "Ver lo que te espera ({0})",
+   "ar": "اعرض ما ينتظرك ({0})",
+   "fr": "Voir ce qui t'attend ({0})",
+   "bn": "আপনার অপেক্ষায় যা আছে দেখুন ({0})",
+   "pt-BR": "Ver o que espera por você ({0})",
+   "ru": "Посмотреть, что ждёт ({0})",
+   "id": "Lihat yang menunggumu ({0})",
+   "de": "Ansehen, was auf dich wartet ({0})",
+   "tr": "Seni bekleyenleri gör ({0})",
+   "ko": "기다리는 항목 보기 ({0})",
+   "ja": "待っているものを見る（{0}）"
+  },
   "Seen in {0}": {
    "zh-Hans": "见于 {0}",
    "hi": "{0} में दिखा",
@@ -18286,6 +18556,21 @@
    "tr": "Servisler",
    "ko": "서비스",
    "ja": "サービス"
+  },
+  "Services shown on the phone": {
+   "zh-Hans": "在手机上显示的服务",
+   "hi": "फ़ोन पर दिखाई जाने वाली सेवाएँ",
+   "es": "Servicios que se muestran en el teléfono",
+   "ar": "الخدمات المعروضة على الهاتف",
+   "fr": "Services affichés sur le téléphone",
+   "bn": "ফোনে দেখানো পরিষেবা",
+   "pt-BR": "Serviços mostrados no celular",
+   "ru": "Сервисы, показываемые на телефоне",
+   "id": "Layanan yang ditampilkan di ponsel",
+   "de": "Auf dem Handy gezeigte Dienste",
+   "tr": "Telefonda gösterilen hizmetler",
+   "ko": "휴대폰에 표시할 서비스",
+   "ja": "スマートフォンに表示するサービス"
   },
   "Session finished": {
    "zh-Hans": "会话已结束",
@@ -18587,6 +18872,21 @@
    "ko": "휴대폰에서 요금제 사용량 보기",
    "ja": "プランの使用状況をスマートフォンに表示"
   },
+  "Show my weekly recap on the phone": {
+   "zh-Hans": "在手机上显示我的每周回顾",
+   "hi": "मेरा साप्ताहिक सार फ़ोन पर दिखाएँ",
+   "es": "Mostrar mi resumen semanal en el teléfono",
+   "ar": "عرض ملخص الأسبوع على الهاتف",
+   "fr": "Afficher mon récap de la semaine sur le téléphone",
+   "bn": "আমার সাপ্তাহিক সারাংশ ফোনে দেখান",
+   "pt-BR": "Mostrar meu resumo semanal no celular",
+   "ru": "Показывать итоги недели на телефоне",
+   "id": "Tampilkan rekap mingguan saya di ponsel",
+   "de": "Meinen Wochenrückblick auf dem Handy zeigen",
+   "tr": "Haftalık özetimi telefonda göster",
+   "ko": "내 주간 요약을 휴대폰에 표시",
+   "ja": "週間まとめをスマートフォンに表示"
+  },
   "Show pairing code": {
    "zh-Hans": "显示配对码",
    "hi": "पेयरिंग कोड दिखाएँ",
@@ -18616,6 +18916,21 @@
    "tr": "Oturum ayrıntılarını telefonda göster",
    "ko": "휴대폰에서 세션 세부 정보 보기",
    "ja": "セッションの詳細をスマートフォンに表示"
+  },
+  "Show the files an agent changed on the phone": {
+   "zh-Hans": "在手机上显示代理修改过的文件",
+   "hi": "एजेंट द्वारा बदली गई फ़ाइलें फ़ोन पर दिखाएँ",
+   "es": "Mostrar en el teléfono los archivos que cambió un agente",
+   "ar": "عرض الملفات التي عدّلها الوكيل على الهاتف",
+   "fr": "Afficher sur le téléphone les fichiers modifiés par un agent",
+   "bn": "এজেন্টের বদলানো ফাইল ফোনে দেখান",
+   "pt-BR": "Mostrar no celular os arquivos alterados por um agente",
+   "ru": "Показывать на телефоне файлы, изменённые агентом",
+   "id": "Tampilkan di ponsel file yang diubah agen",
+   "de": "Geänderte Dateien eines Agenten auf dem Handy zeigen",
+   "tr": "Bir ajanın değiştirdiği dosyaları telefonda göster",
+   "ko": "에이전트가 변경한 파일을 휴대폰에 표시",
+   "ja": "エージェントが変更したファイルをスマートフォンに表示"
   },
   "Show the room": {
    "zh-Hans": "显示房间",
@@ -19772,6 +20087,21 @@
    "ko": "본문",
    "ja": "本文"
   },
+  "Thanks for being here": {
+   "zh-Hans": "谢谢你在这里",
+   "hi": "यहाँ होने के लिए शुक्रिया",
+   "es": "Gracias por estar aquí",
+   "ar": "شكرًا لوجودك هنا",
+   "fr": "Merci d'être là",
+   "bn": "এখানে থাকার জন্য ধন্যবাদ",
+   "pt-BR": "Obrigado por estar aqui",
+   "ru": "Спасибо, что ты здесь",
+   "id": "Terima kasih sudah di sini",
+   "de": "Danke, dass du da bist",
+   "tr": "Burada olduğun için teşekkürler",
+   "ko": "여기 있어 줘서 고마워요",
+   "ja": "ここにいてくれてありがとう"
+  },
   "That didn't work. You can hire it later in Coucou › Mochis.": {
    "zh-Hans": "没成功。你可以稍后在 Coucou › Mochis 里雇用。",
    "hi": "नहीं हो पाया। बाद में Coucou › Mochis में रख सकते हो।",
@@ -19951,6 +20281,21 @@
    "tr": "Pano izlenmiyor. Yukarıdan aç ya da kopyalananı elle sakla.",
    "ko": "클립보드를 지켜보지 않고 있어요. 위에서 켜거나 직접 보관하세요.",
    "ja": "クリップボードは監視していません。上でオンにするか、手動で残してください。"
+  },
+  "The crew": {
+   "zh-Hans": "船员",
+   "hi": "क्रू",
+   "es": "La tripulación",
+   "ar": "الطاقم",
+   "fr": "L'équipage",
+   "bn": "ক্রু",
+   "pt-BR": "A tripulação",
+   "ru": "Команда",
+   "id": "Para kru",
+   "de": "Die Crew",
+   "tr": "Ekip",
+   "ko": "크루",
+   "ja": "クルー"
   },
   "The desk: Mochi works there while an agent runs.": {
    "zh-Hans": "书桌：有智能体在运行时，Mochi 就在这里工作。",
@@ -20191,6 +20536,21 @@
    "tr": "Çentik, ajanların, Flow, Notetaker",
    "ko": "노치, 에이전트, Flow, Notetaker",
    "ja": "ノッチ、エージェント、Flow、Notetaker"
+  },
+  "The phone gets titles and short excerpts, never a whole conversation.": {
+   "zh-Hans": "手机只会收到标题和简短摘录，绝不会收到完整对话。",
+   "hi": "फ़ोन को केवल शीर्षक और छोटे अंश मिलते हैं, कभी पूरी बातचीत नहीं।",
+   "es": "El teléfono recibe títulos y extractos cortos, nunca una conversación entera.",
+   "ar": "يستلم الهاتف عناوين ومقتطفات قصيرة، وليس محادثة كاملة أبدًا.",
+   "fr": "Le téléphone reçoit des titres et de courts extraits, jamais une conversation entière.",
+   "bn": "ফোন শুধু শিরোনাম ও ছোট অংশ পায়, কখনও পুরো কথোপকথন নয়।",
+   "pt-BR": "O celular recebe títulos e trechos curtos, nunca uma conversa inteira.",
+   "ru": "Телефон получает заголовки и короткие фрагменты, но никогда не весь разговор.",
+   "id": "Ponsel menerima judul dan kutipan singkat, tidak pernah seluruh percakapan.",
+   "de": "Das Handy erhält Titel und kurze Auszüge, nie eine ganze Unterhaltung.",
+   "tr": "Telefon başlıkları ve kısa alıntıları alır, hiçbir zaman tüm konuşmayı değil.",
+   "ko": "휴대폰은 제목과 짧은 발췌만 받으며 대화 전체는 받지 않습니다.",
+   "ja": "スマートフォンに届くのはタイトルと短い抜粋だけで、会話全体が送られることはありません。"
   },
   "The pills shown in the notch, their order and their colours.": {
    "zh-Hans": "刘海中显示的胶囊、顺序和颜色。",
@@ -21571,6 +21931,21 @@
    "tr": "Kullanım (30 gün)",
    "ko": "사용 (30일)",
    "ja": "使用回数（30日）"
+  },
+  "Uses this Mac's chat model and key. Text only: it can't run anything.": {
+   "zh-Hans": "使用这台 Mac 的聊天模型和密钥。仅限文字：无法运行任何内容。",
+   "hi": "इस Mac का चैट मॉडल और कुंजी इस्तेमाल होती है। सिर्फ़ टेक्स्ट: यह कुछ भी चला नहीं सकता।",
+   "es": "Usa el modelo de chat y la clave de este Mac. Solo texto: no puede ejecutar nada.",
+   "ar": "يستخدم نموذج الدردشة ومفتاح هذا الجهاز. نص فقط: لا يمكنه تشغيل أي شيء.",
+   "fr": "Utilise le modèle de chat et la clé de ce Mac. Texte uniquement : rien ne peut être exécuté.",
+   "bn": "এই Mac-এর চ্যাট মডেল ও কী ব্যবহার করে। শুধু লেখা: এটি কিছু চালাতে পারে না।",
+   "pt-BR": "Usa o modelo de chat e a chave deste Mac. Só texto: não pode executar nada.",
+   "ru": "Использует модель чата и ключ этого Mac. Только текст: запускать ничего нельзя.",
+   "id": "Memakai model obrolan dan kunci Mac ini. Hanya teks: tidak dapat menjalankan apa pun.",
+   "de": "Nutzt das Chatmodell und den Schlüssel dieses Macs. Nur Text: Es kann nichts ausführen.",
+   "tr": "Bu Mac’in sohbet modelini ve anahtarını kullanır. Yalnızca metin: hiçbir şey çalıştıramaz.",
+   "ko": "이 Mac의 채팅 모델과 키를 사용합니다. 텍스트만 가능하며 아무것도 실행할 수 없습니다.",
+   "ja": "この Mac のチャットモデルとキーを使います。テキストのみで、何も実行できません。"
   },
   "Uses your Anthropic API key (Keychain): each run is billed by Anthropic.": {
    "zh-Hans": "使用你的 Anthropic API 密钥（钥匙串）：每次运行由 Anthropic 计费。",
@@ -23492,6 +23867,36 @@
    "ko": "쓸 내용, 예: Claude Code",
    "ja": "書く内容、例：Claude Code"
   },
+  "Yandex Music": {
+   "zh-Hans": "Yandex Music",
+   "hi": "Yandex Music",
+   "es": "Yandex Music",
+   "ar": "Yandex Music",
+   "fr": "Yandex Music",
+   "bn": "Yandex Music",
+   "pt-BR": "Yandex Music",
+   "ru": "Яндекс Музыка",
+   "id": "Yandex Music",
+   "de": "Yandex Music",
+   "tr": "Yandex Music",
+   "ko": "Yandex Music",
+   "ja": "Yandex Music"
+  },
+  "Yandex Music not installed": {
+   "zh-Hans": "未安装 Yandex Music",
+   "hi": "Yandex Music इंस्टॉल नहीं है",
+   "es": "Yandex Music no está instalado",
+   "ar": "Yandex Music غير مثبت",
+   "fr": "Yandex Music n'est pas installé",
+   "bn": "Yandex Music ইনস্টল নেই",
+   "pt-BR": "Yandex Music não está instalado",
+   "ru": "Яндекс Музыка не установлена",
+   "id": "Yandex Music belum terpasang",
+   "de": "Yandex Music nicht installiert",
+   "tr": "Yandex Music kurulu değil",
+   "ko": "Yandex Music이 설치되어 있지 않습니다",
+   "ja": "Yandex Music はインストールされていません"
+  },
   "Year": {
    "zh-Hans": "年",
    "hi": "साल",
@@ -23594,8 +23999,23 @@
    "id": "Kamu",
    "de": "Du",
    "tr": "Sen",
-   "ko": "나",
+   "ko": "당신",
    "ja": "あなた"
+  },
+  "You found the secret page": {
+   "zh-Hans": "你发现了秘密页面",
+   "hi": "आपने गुप्त पेज ढूँढ लिया",
+   "es": "Encontraste la página secreta",
+   "ar": "لقد وجدت الصفحة السرية",
+   "fr": "Tu as trouvé la page secrète",
+   "bn": "তুমি গোপন পাতাটা খুঁজে পেয়েছ",
+   "pt-BR": "Você achou a página secreta",
+   "ru": "Ты нашёл секретную страницу",
+   "id": "Kamu menemukan halaman rahasia",
+   "de": "Du hast die geheime Seite gefunden",
+   "tr": "Gizli sayfayı buldun",
+   "ko": "비밀 페이지를 찾았어요",
+   "ja": "秘密のページを見つけたね"
   },
   "You have {0}": {
    "zh-Hans": "当前版本 {0}",
@@ -25232,6 +25652,21 @@
    "ko": "{0}이(가) 이슈 #{1}에 답했어요",
    "ja": "{0} がissue #{1} に返信しました"
   },
+  "{0} commits": {
+   "zh-Hans": "{0} 次提交",
+   "hi": "{0} कमिट",
+   "es": "{0} commits",
+   "ar": "{0} commit",
+   "fr": "{0} commits",
+   "bn": "{0} কমিট",
+   "pt-BR": "{0} commits",
+   "ru": "Коммитов: {0}",
+   "id": "{0} commit",
+   "de": "{0} Commits",
+   "tr": "{0} commit",
+   "ko": "커밋 {0}개",
+   "ja": "{0} コミット"
+  },
   "{0} contains “{1}” → {2}": {
    "zh-Hans": "{0}包含“{1}”→ {2}",
    "hi": "{0} में “{1}” → {2}",
@@ -25727,6 +26162,21 @@
    "ko": "{0}분",
    "ja": "{0} 分"
   },
+  "{0} more wait for you in Coucou.": {
+   "zh-Hans": "还有 {0} 项在 Coucou 里等你处理。",
+   "hi": "{0} और Coucou में आपका इंतज़ार कर रहे हैं।",
+   "es": "{0} más te esperan en Coucou.",
+   "ar": "و{0} أخرى بانتظارك في Coucou.",
+   "fr": "{0} de plus t'attendent dans Coucou.",
+   "bn": "আরও {0} টি Coucou-তে আপনার অপেক্ষায়।",
+   "pt-BR": "Mais {0} esperam por você no Coucou.",
+   "ru": "Ещё {0} ждут тебя в Coucou.",
+   "id": "{0} lagi menunggumu di Coucou.",
+   "de": "{0} weitere warten in Coucou auf dich.",
+   "tr": "Coucou'da seni bekleyen {0} tane daha var.",
+   "ko": "Coucou에서 {0}개가 더 기다리고 있어요.",
+   "ja": "ほかに {0} 件が Coucou で待っています。"
+  },
   "{0} needs permission": {
    "zh-Hans": "{0} 需要权限",
    "hi": "{0} को अनुमति चाहिए",
@@ -25876,6 +26326,21 @@
    "tr": "{0} taslak PR açtı",
    "ko": "{0}이(가) 초안 PR을 열었어요",
    "ja": "{0} がドラフトPRを作成しました"
+  },
+  "{0} people made Coucou": {
+   "zh-Hans": "{0} 人打造了 Coucou",
+   "hi": "{0} लोगों ने Coucou बनाया",
+   "es": "{0} personas hicieron Coucou",
+   "ar": "صنع Coucou {0} شخصًا",
+   "fr": "{0} personnes ont fait Coucou",
+   "bn": "{0} জন মিলে Coucou বানিয়েছে",
+   "pt-BR": "{0} pessoas fizeram o Coucou",
+   "ru": "Coucou сделали {0} человек",
+   "id": "{0} orang membuat Coucou",
+   "de": "{0} Menschen haben Coucou gemacht",
+   "tr": "Coucou'yu {0} kişi yaptı",
+   "ko": "{0}명이 Coucou를 만들었어요",
+   "ja": "{0} 人が Coucou を作りました"
   },
   "{0} posted its review on PR #{1}": {
    "zh-Hans": "{0} 已在 PR #{1} 发布评审",
@@ -26146,6 +26611,21 @@
    "tr": "{0} — Spotify'ı aç",
    "ko": "{0} — Spotify 열기",
    "ja": "{0} — Spotify を開く"
+  },
+  "{0} — open Yandex Music": {
+   "zh-Hans": "{0} — 打开 Yandex Music",
+   "hi": "{0} — Yandex Music खोलें",
+   "es": "{0} — abrir Yandex Music",
+   "ar": "{0} — فتح Yandex Music",
+   "fr": "{0} — ouvrir Yandex Music",
+   "bn": "{0} — Yandex Music খুলুন",
+   "pt-BR": "{0} — abrir o Yandex Music",
+   "ru": "{0} — открыть Яндекс Музыку",
+   "id": "{0} — buka Yandex Music",
+   "de": "{0} — Yandex Music öffnen",
+   "tr": "{0} — Yandex Music'ı aç",
+   "ko": "{0} — Yandex Music 열기",
+   "ja": "{0} — Yandex Music を開く"
   },
   "{0} → {1}": {
    "zh-Hans": "{0} → {1}",

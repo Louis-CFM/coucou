@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // MARK: - Android link: what the phone is told, and what it may decide
@@ -32,6 +33,53 @@ struct AndroidSessionIn: Equatable, Sendable {
     /// The folder the session runs in; only its last segment is ever kept.
     var project: String? = nil
     var color: String? = nil
+    /// The files the session changed, newest last; only phones with `diffs` hear of them.
+    var files: [AndroidFileIn] = []
+}
+
+struct AndroidFileIn: Equatable, Sendable {
+    var id: Int
+    /// A name or a path: only its last part is ever kept.
+    var name: String
+    var added: Int
+    var removed: Int
+    var tooLarge: Bool = false
+    var isNew: Bool = false
+}
+
+/// One line of a diff: `+`, `-`, a space (context) or `@` (a hunk starts).
+struct AndroidDiffLine: Equatable, Sendable {
+    var kind: String
+    var text: String
+}
+
+/// The last completed week, in numbers (cap `recap`). `project` is a folder name.
+struct AndroidRecapIn: Equatable, Sendable {
+    var week: String
+    var minutes = 0
+    var sessions = 0
+    var files = 0
+    var added = 0
+    var removed = 0
+    var commands = 0
+    var allowed = 0
+    var denied = 0
+    var topAgent: String? = nil
+    var project: String? = nil
+}
+
+/// A read-only card of a service pill (cap `services`).
+struct AndroidServiceCard: Equatable, Sendable {
+    var id: String
+    var title: String
+    var headline: String
+    var reason: String = ""
+    var items: [Item] = []
+
+    struct Item: Equatable, Sendable {
+        var label: String
+        var detail: String
+    }
 }
 
 /// The permission request waiting on the island.
@@ -86,13 +134,31 @@ struct AndroidLinkCaps: Equatable, Sendable {
     var details = false
     var answers = false
     var usage = false
+    var launch = false
+    /// The agent picker; only ever with `launch`.
+    var launchAgents = false
+    var memory = false
+    var prefs = false
+    var diffs = false
+    var recap = false
+    /// The services the user ticked; empty means `services` is not offered.
+    var services: [String] = []
+    var chat = false
 
     /// The `caps` of the welcome line, in the Rust order; empty means the field is left out.
     var offered: [String] {
         var list: [String] = []
+        if chat { list.append("chat") }
         if details { list.append("details") }
         if answers { list.append("answers") }
+        if prefs { list.append("prefs") }
+        if diffs { list.append("diffs") }
         if usage { list.append("usage") }
+        if recap { list.append("recap") }
+        if !services.isEmpty { list.append("services") }
+        if launch { list.append("launch") }
+        if launch && launchAgents { list.append("launchAgents") }
+        if memory { list.append("memory") }
         return list
     }
 }
@@ -113,6 +179,38 @@ protocol AndroidLinkHost: AnyObject, Sendable {
     /// the question's options. Only called for the question still pending; the app builds the agent's
     /// `{question: label}` shape with the island's own `AskQuestion.buildAnswers`.
     func answer(requestId: String, picks: [[String]])
+    /// The agents installed on this Mac, by their wire ids.
+    func agents() -> [String]
+    /// A phone started a task: open a terminal in `folder` (one of the published projects) with
+    /// `agent`. `done(false)` when no terminal could be opened.
+    func launch(folder: String, prompt: String, agent: String, done: @escaping @Sendable (Bool) -> Void)
+    /// A phone searched the memory. Answered once, on any thread.
+    func memorySearch(query: String, done: @escaping @Sendable (AndroidMemoryAnswer) -> Void)
+    /// The lines of a changed file, or nil when the island no longer has it.
+    func diff(pillId: String, fileId: Int, done: @escaping @Sendable ([AndroidDiffLine]?) -> Void)
+}
+
+/// A host that offers neither starting tasks nor the memory.
+extension AndroidLinkHost {
+    func agents() -> [String] { [] }
+    func launch(folder: String, prompt: String, agent: String, done: @escaping @Sendable (Bool) -> Void) { done(false) }
+    func memorySearch(query: String, done: @escaping @Sendable (AndroidMemoryAnswer) -> Void) { done(.failed("unavailable")) }
+    func diff(pillId: String, fileId: Int, done: @escaping @Sendable ([AndroidDiffLine]?) -> Void) { done(nil) }
+}
+
+/// One thing the memory found: nothing else of a conversation reaches the phone.
+struct AndroidMemoryItem: Equatable, Sendable {
+    var title: String
+    var snippet: String
+    var date: String
+    /// `code` (a Claude Code session) or `claude` (a Claude conversation).
+    var source: String
+}
+
+enum AndroidMemoryAnswer: Equatable, Sendable {
+    case found([AndroidMemoryItem])
+    /// A short reason: `unavailable`, `bad_query` or `failed`.
+    case failed(String)
 }
 
 /// What became of a decision from a phone.
@@ -145,6 +243,7 @@ final class AndroidLinkHub: @unchecked Sendable {
         var finalLine: String?
         var project: String?
         var color: String?
+        var files: [AndroidFileIn]
 
         func sameContent(as other: Session) -> Bool {
             var a = self, b = other
@@ -172,6 +271,12 @@ final class AndroidLinkHub: @unchecked Sendable {
         var createdAt: UInt64
     }
 
+    private struct Project: Equatable {
+        var id: String
+        var name: String
+        var path: String
+    }
+
     private struct Sub {
         let id: UInt64
         let send: AndroidLinkSender
@@ -187,6 +292,17 @@ final class AndroidLinkHub: @unchecked Sendable {
     private var usage: String?
     private var subs: [Sub] = []
     private var nextSub: UInt64 = 0
+    /// The projects a phone may start a task in. The paths never leave this Mac.
+    private var projects: [Project] = []
+    private let projectSalt = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
+    private var launchIds: [String] = []
+    private var launches: [UInt64] = []
+    private var memoryAsks: [UInt64] = []
+    private var memoryBusy = false
+    private var outfit: String?
+    private var recap: AndroidRecapIn?
+    private var cards: [AndroidServiceCard] = []
+    private var diffAsks: [UInt64: [UInt64]] = [:]
 
     init(host: AndroidLinkHost) {
         self.host = host
@@ -211,7 +327,8 @@ final class AndroidLinkHub: @unchecked Sendable {
                 steps: P.cleanSteps(s.steps),
                 finalLine: s.finalLine.map { P.clip($0, P.maxTextChars) }.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 },
                 project: s.project.flatMap(P.projectName),
-                color: s.color.flatMap { P.isColor($0) ? $0 : nil })
+                color: s.color.flatMap { P.isColor($0) ? $0 : nil },
+                files: Self.cleanFiles(s.files))
             if let old = sessions.first(where: { $0.pillId == fresh.pillId }), old.sameContent(as: fresh) {
                 fresh.updatedAt = old.updatedAt
             }
@@ -294,10 +411,16 @@ final class AndroidLinkHub: @unchecked Sendable {
         expire(now: now)
         let id = nextSub
         nextSub += 1
-        _ = send(.line(Self.sessionsLine(sessions, details: caps.details)))
+        _ = send(.line(Self.sessionsLine(sessions, details: caps.details, diffs: caps.diffs)))
         if let a = approval { _ = send(.line(Self.approvalLine(a))) }
         if caps.answers, let q = question { _ = send(.line(Self.questionLine(q))) }
         if caps.usage, let u = usage { _ = send(.line(u)) }
+        if caps.prefs, let o = outfit { _ = send(.line(Self.prefsLine(o))) }
+        if caps.recap, let r = recap { _ = send(.line(Self.recapLine(r, details: caps.details))) }
+        if let line = Self.servicesLine(cards, ticked: caps.services), !Self.visible(cards, caps.services).isEmpty {
+            _ = send(.line(line))
+        }
+        if caps.launch { _ = send(.line(Self.projectsLine(projects, agents: agentList()))) }
         subs.append(Sub(id: id, send: send, caps: caps))
         return id
     }
@@ -374,6 +497,347 @@ final class AndroidLinkHub: @unchecked Sendable {
         return .applied
     }
 
+    // MARK: Starting a task (cap `launch`)
+
+    static let maxProjects = 10
+    static let maxPromptChars = 4000
+    static let launchesPerWindow = 6
+    static let launchWindowMs: UInt64 = 10 * 60 * 1000
+    static let rememberedLaunchIds = 32
+    static let launchAgentIds = ["claude", "codex", "cursor", "antigravity"]
+
+    /// The folders sessions ran in, most recent first, as full paths. Phones that have `launch` get the
+    /// folder's name and an id each.
+    func publishProjects(_ paths: [String]) {
+        var next: [Project] = []
+        for path in paths {
+            if next.count >= Self.maxProjects { break }
+            guard !path.isEmpty, path.unicodeScalars.count <= 1024,
+                  !path.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
+                  let name = AndroidLinkProtocol.projectName(path) else { continue }
+            var salted = projectSalt
+            salted.append(Data(path.utf8))
+            let id = AndroidLinkProtocol.hex(Array(SHA256.hash(data: salted)).prefix(8))
+            if next.contains(where: { $0.id == id }) { continue }
+            next.append(Project(id: id, name: name, path: path))
+        }
+        let agents = agentList()
+        lock.lock(); defer { lock.unlock() }
+        if next == projects { return }
+        projects = next
+        broadcast(Self.projectsLine(next, agents: agents), onlyTo: { $0.launch })
+    }
+
+    /// A phone asks for a new task. Only a phone that has `launch` is heard; it is always answered with
+    /// a `launchResult`. `enabled` is the user's switch as it is right now.
+    func launch(sub: UInt64, id: String, project: String, prompt: String, agent: String?, enabled: Bool, now: UInt64) {
+        guard Self.isLaunchId(id) else { return }   // nothing to answer to
+        let text = Self.cleanLine(prompt)
+        let wanted = agent ?? "claude"
+        lock.lock()
+        guard subs.contains(where: { $0.id == sub && $0.caps.launch }), !launchIds.contains(id) else {
+            lock.unlock()
+            return
+        }
+        launchIds.append(id)
+        if launchIds.count > Self.rememberedLaunchIds { launchIds.removeFirst() }
+        launches.removeAll { Self.age(now, since: $0) >= Self.launchWindowMs }
+        var refused: String?
+        var folder = ""
+        if !enabled {
+            refused = "off"
+        } else if text.isEmpty {
+            refused = "empty"
+        } else if text.unicodeScalars.count > Self.maxPromptChars {
+            refused = "too_long"
+        } else if !Self.launchAgentIds.contains(wanted) {
+            refused = "unknown_agent"
+        } else if let found = projects.first(where: { AndroidLinkProtocol.constantEq($0.id, project) }) {
+            if launches.count >= Self.launchesPerWindow {
+                refused = "rate"
+            } else {
+                launches.append(now)
+                folder = found.path
+            }
+        } else {
+            refused = "unknown_project"
+        }
+        lock.unlock()
+        if let refused {
+            reply(to: sub, Self.launchResultLine(id, refused: refused))
+            return
+        }
+        // Outside the lock: the host opens the terminal.
+        host.launch(folder: folder, prompt: text, agent: wanted) { [weak self] ok in
+            self?.reply(to: sub, Self.launchResultLine(id, refused: ok ? nil : "failed"))
+        }
+    }
+
+    // MARK: Searching the memory (cap `memory`)
+
+    static let maxMemoryQueryChars = 200
+    static let maxMemoryItems = 20
+    static let maxMemorySnippetChars = 240
+    static let maxMemoryTitleChars = 120
+    static let memorySearchesPerMinute = 10
+
+    /// A phone searches the memory. Read only. Only a phone that has `memory` is heard; it is always
+    /// answered with a `memoryResults`.
+    func memorySearch(sub: UInt64, id: String, query: String, enabled: Bool, now: UInt64) {
+        guard Self.isRequestId(id) else { return }
+        let text = Self.cleanLine(query)
+        lock.lock()
+        guard subs.contains(where: { $0.id == sub && $0.caps.memory }) else {
+            lock.unlock()
+            return
+        }
+        memoryAsks.removeAll { Self.age(now, since: $0) >= 60_000 }
+        var refused: String?
+        if !enabled {
+            refused = "off"
+        } else if text.isEmpty || text.unicodeScalars.count > Self.maxMemoryQueryChars {
+            refused = "bad_query"
+        } else if memoryAsks.count >= Self.memorySearchesPerMinute {
+            refused = "rate"
+        } else if memoryBusy {
+            refused = "busy"
+        } else {
+            memoryAsks.append(now)
+            memoryBusy = true
+        }
+        lock.unlock()
+        if let refused {
+            reply(to: sub, Self.memoryLine(id, .failed(refused)))
+            return
+        }
+        host.memorySearch(query: text) { [weak self] answer in
+            guard let self else { return }
+            self.lock.lock()
+            self.memoryBusy = false
+            self.lock.unlock()
+            self.reply(to: sub, Self.memoryLine(id, answer))
+        }
+    }
+
+    /// One line to the phone that asked, if it is still there.
+    private func reply(to sub: UInt64, _ line: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard let found = subs.first(where: { $0.id == sub }) else { return }
+        if !found.send(.line(line)) { subs.removeAll { $0.id == sub } }
+    }
+
+    /// `claude` always, then the installed agents that are known, in the phone's order, each once.
+    private func agentList() -> [String] {
+        let installed = host.agents()
+        return Self.launchAgentIds.filter { $0 == "claude" || installed.contains($0) }
+    }
+
+    /// Control characters become spaces, then trimmed.
+    static func cleanLine(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : $0 }))
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    static func isLaunchId(_ id: String) -> Bool {
+        !id.isEmpty && id.utf8.count <= 64
+            && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+    }
+
+    static func isRequestId(_ id: String) -> Bool {
+        !id.isEmpty && id.utf8.count <= 64 && id.utf8.allSatisfy { $0 > 0x20 && $0 < 0x7F }
+    }
+
+    private static func projectsLine(_ projects: [Project], agents: [String]) -> String {
+        AndroidLinkProtocol.json(["type": "projects", "projects": projects.map { ["id": $0.id, "name": $0.name] }, "agents": agents])
+    }
+
+    private static func launchResultLine(_ id: String, refused: String?) -> String {
+        var v: [String: Any] = ["type": "launchResult", "id": id, "ok": refused == nil]
+        if let refused { v["reason"] = refused }
+        return AndroidLinkProtocol.json(v)
+    }
+
+    static func memoryLine(_ id: String, _ answer: AndroidMemoryAnswer) -> String {
+        switch answer {
+        case .failed(let reason):
+            return AndroidLinkProtocol.json(["type": "memoryResults", "id": id, "ok": false, "items": [Any](), "error": reason])
+        case .found(let found):
+            func oneLine(_ s: String, _ max: Int) -> String {
+                let words = cleanLine(s).split(separator: " ").joined(separator: " ")
+                return AndroidLinkProtocol.clip(words, max)
+            }
+            let items: [[String: String]] = found
+                .filter { $0.source == "code" || $0.source == "claude" }
+                .map { item in
+                    let date = String(item.date.prefix(10))
+                    let isDate = date.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil
+                    return ["title": oneLine(item.title, maxMemoryTitleChars),
+                            "snippet": oneLine(item.snippet, maxMemorySnippetChars),
+                            "date": isDate ? date : "", "source": item.source]
+                }
+                .filter { !($0["title"] ?? "").isEmpty || !($0["snippet"] ?? "").isEmpty }
+            return AndroidLinkProtocol.json(["type": "memoryResults", "id": id, "ok": true, "items": Array(items.prefix(maxMemoryItems))])
+        }
+    }
+
+    // MARK: Mochi's outfit (cap `prefs`)
+
+    static let outfits = ["auto", "none", "partyHat", "beanie", "crown", "sunglasses", "roundGlasses", "bow", "scarf",
+                          "witchHat", "pumpkin", "santaHat", "bunnyEars"]
+
+    func publishOutfit(_ value: String) {
+        guard Self.outfits.contains(value) else { return }
+        lock.lock(); defer { lock.unlock() }
+        if value == outfit { return }
+        outfit = value
+        broadcast(Self.prefsLine(value), onlyTo: { $0.prefs })
+    }
+
+    private static func prefsLine(_ outfit: String) -> String {
+        AndroidLinkProtocol.json(["type": "prefs", "outfit": outfit])
+    }
+
+    // MARK: File changes (cap `diffs`)
+
+    static let maxFiles = 20
+    static let maxDiffLines = 200
+    static let diffLinesPerPart = 100
+    static let maxDiffLineChars = 400
+    static let diffAsksPerTenSeconds = 20
+
+    /// The newest files, each by its name only.
+    static func cleanFiles(_ files: [AndroidFileIn]) -> [AndroidFileIn] {
+        files.suffix(maxFiles).map { file in
+            var clean = file
+            let last = file.name.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? "file"
+            clean.name = AndroidLinkProtocol.clip(cleanLine(last), 80)
+            clean.added = max(0, file.added)
+            clean.removed = max(0, file.removed)
+            return clean
+        }
+    }
+
+    private static func fileJSON(_ f: AndroidFileIn) -> [String: Any] {
+        var v: [String: Any] = ["id": f.id, "name": f.name, "added": f.added, "removed": f.removed]
+        if f.tooLarge { v["tooLarge"] = true }
+        if f.isNew { v["isNew"] = true }
+        return v
+    }
+
+    /// A phone asks for the lines of one file. Only a phone with `diffs` is heard.
+    func getDiff(sub: UInt64, pillId: String, fileId: Int, now: UInt64) {
+        lock.lock()
+        guard subs.contains(where: { $0.id == sub && $0.caps.diffs }) else {
+            lock.unlock()
+            return
+        }
+        var asks = (diffAsks[sub] ?? []).filter { Self.age(now, since: $0) < 10_000 }
+        guard asks.count < Self.diffAsksPerTenSeconds else {
+            lock.unlock()
+            return
+        }
+        asks.append(now)
+        diffAsks[sub] = asks
+        let file = sessions.first(where: { $0.pillId == pillId })?.files.first(where: { $0.id == fileId })
+        lock.unlock()
+        guard let file else {
+            for line in Self.diffMessages(pillId: pillId, file: AndroidFileIn(id: fileId, name: "", added: 0, removed: 0), lines: nil) {
+                reply(to: sub, line)
+            }
+            return
+        }
+        host.diff(pillId: pillId, fileId: fileId) { [weak self] lines in
+            for line in Self.diffMessages(pillId: pillId, file: file, lines: lines) { self?.reply(to: sub, line) }
+        }
+    }
+
+    /// At most 200 lines of at most 400 characters, in parts of 100. nil: the island no longer has it.
+    static func diffMessages(pillId: String, file: AndroidFileIn, lines: [AndroidDiffLine]?) -> [String] {
+        let all = file.tooLarge ? [] : (lines ?? [])
+        let kept: [[String]] = all.prefix(maxDiffLines).map { line in
+            let kind = ["+", "-", " ", "@"].contains(line.kind) ? line.kind : " "
+            return [kind, AndroidLinkProtocol.clip(line.text, maxDiffLineChars)]
+        }
+        var parts: [[[String]]] = stride(from: 0, to: kept.count, by: diffLinesPerPart).map {
+            Array(kept[$0 ..< min($0 + diffLinesPerPart, kept.count)])
+        }
+        if parts.isEmpty { parts = [[]] }
+        return parts.enumerated().map { index, part in
+            AndroidLinkProtocol.json([
+                "type": "diff", "pillId": pillId, "fileId": file.id, "name": file.name, "added": file.added,
+                "removed": file.removed, "tooLarge": file.tooLarge, "gone": lines == nil && !file.tooLarge,
+                "truncated": all.count > maxDiffLines, "part": index, "parts": parts.count, "lines": part,
+            ])
+        }
+    }
+
+    // MARK: Weekly recap (cap `recap`)
+
+    /// nil: nothing to show, the phone removes its card.
+    func publishRecap(_ next: AndroidRecapIn?) {
+        lock.lock(); defer { lock.unlock() }
+        if next == recap { return }
+        recap = next
+        if let next {
+            broadcast(Self.recapLine(next, details: true), onlyTo: { $0.recap && $0.details })
+            broadcast(Self.recapLine(next, details: false), onlyTo: { $0.recap && !$0.details })
+        } else {
+            broadcast(AndroidLinkProtocol.json(["type": "recap"]), onlyTo: { $0.recap })
+        }
+    }
+
+    /// Counts only; the project's folder name only for a phone that is shown session details.
+    static func recapLine(_ r: AndroidRecapIn, details: Bool) -> String {
+        func count(_ n: Int) -> Int { max(0, n) }
+        var v: [String: Any] = ["type": "recap", "week": r.week, "minutes": min(10_080, count(r.minutes)),
+                                "sessions": count(r.sessions), "files": count(r.files), "added": count(r.added),
+                                "removed": count(r.removed), "commands": count(r.commands),
+                                "allowed": count(r.allowed), "denied": count(r.denied)]
+        if let agent = r.topAgent {
+            let clean = String(agent.filter { $0.isLetter || $0.isNumber || " -._".contains($0) }.prefix(24))
+            if !clean.isEmpty { v["topAgent"] = clean }
+        }
+        if details, let project = r.project.flatMap(AndroidLinkProtocol.projectName) { v["project"] = project }
+        return AndroidLinkProtocol.json(v)
+    }
+
+    // MARK: Service cards (cap `services`)
+
+    static let serviceIds = ["integration_stripe", "integration_github", "integration_vercel", "integration_n8n",
+                             "integration_resend", "integration_notion", "integration_calcom"]
+
+    func publishServices(_ next: [AndroidServiceCard]) {
+        lock.lock(); defer { lock.unlock() }
+        if next == cards { return }
+        let old = cards
+        cards = next
+        subs.removeAll { s in
+            guard !s.caps.services.isEmpty,
+                  Self.visible(old, s.caps.services) != Self.visible(next, s.caps.services),
+                  let line = Self.servicesLine(next, ticked: s.caps.services) else { return false }
+            return !s.send(.line(line))
+        }
+    }
+
+    /// The cards this phone may see: ticked, known, once each.
+    static func visible(_ cards: [AndroidServiceCard], _ ticked: [String]) -> [AndroidServiceCard] {
+        var seen: Set<String> = []
+        return cards.filter { serviceIds.contains($0.id) && ticked.contains($0.id) && seen.insert($0.id).inserted }
+    }
+
+    static func servicesLine(_ cards: [AndroidServiceCard], ticked: [String]) -> String? {
+        guard !ticked.isEmpty else { return nil }
+        func one(_ s: String, _ max: Int) -> String { AndroidLinkProtocol.clip(cleanLine(s), max) }
+        let list: [[String: Any]] = visible(cards, ticked).map { card in
+            var v: [String: Any] = ["id": card.id, "title": one(card.title, 24), "headline": one(card.headline, 40),
+                                    "items": card.items.prefix(3).map { ["label": one($0.label, 60), "detail": one($0.detail, 60)] }]
+            let reason = one(card.reason, 80)
+            if !reason.isEmpty { v["reason"] = reason }
+            return v
+        }
+        return AndroidLinkProtocol.json(["type": "services", "services": list])
+    }
+
     // MARK: Rules (pure, for the tests)
 
     static func fitsTheLimits(_ items: [AndroidQuestionItemIn]) -> Bool {
@@ -419,12 +883,13 @@ final class AndroidLinkHub: @unchecked Sendable {
 
     /// Every phone gets the picture it asked for: the v1 line, or the one with details.
     private func broadcastSessions() {
-        var lines: [Bool: String] = [:]
+        var lines: [Int: String] = [:]
         subs.removeAll { s in
+            let key = (s.caps.details ? 1 : 0) + (s.caps.diffs ? 2 : 0)
             let line: String
-            if let known = lines[s.caps.details] { line = known } else {
-                line = Self.sessionsLine(sessions, details: s.caps.details)
-                lines[s.caps.details] = line
+            if let known = lines[key] { line = known } else {
+                line = Self.sessionsLine(sessions, details: s.caps.details, diffs: s.caps.diffs)
+                lines[key] = line
             }
             return !s.send(.line(line))
         }
@@ -448,7 +913,7 @@ final class AndroidLinkHub: @unchecked Sendable {
 
     /// The v1 line, or the one with `steps`, `finalLine`, `project` and `color` where there is something to
     /// say. Steps are dropped from the oldest first (and then from all sessions) until the line fits the budget.
-    private static func sessionsLine(_ sessions: [Session], details: Bool) -> String {
+    private static func sessionsLine(_ sessions: [Session], details: Bool, diffs: Bool) -> String {
         var keep = AndroidLinkProtocol.maxSteps
         while true {
             let list: [[String: Any]] = sessions.map { s in
@@ -460,6 +925,7 @@ final class AndroidLinkHub: @unchecked Sendable {
                     if let p = s.project { v["project"] = p }
                     if let c = s.color { v["color"] = c }
                 }
+                if diffs && !s.files.isEmpty { v["files"] = s.files.map(fileJSON) }
                 return v
             }
             let line = AndroidLinkProtocol.json(["type": "sessions", "sessions": list])

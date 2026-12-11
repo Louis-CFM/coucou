@@ -6,6 +6,7 @@
  *             [--session <id...>] [--repo <name...>] [--repos-only] [--sessions-only]
  * brain stats
  */
+import { claudeCommand } from "./claude-cli.js";
 import { Command } from "commander";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -105,6 +106,13 @@ program
 
     if (!opts.dryRun) {
       ensureBrainDir(config);
+      // Clean what brain's own sessions brought into the memory, once (idempotent).
+      const { forgetInternalSessions } = await import("./internal.js");
+      const gone = forgetInternalSessions(config);
+      if (gone.records || gone.memories) {
+        rebuildAllPages(config);
+        console.log(`\n  🧹 Travail de brain lui-même retiré de la mémoire : ${gone.records} fiche(s), ${gone.memories} souvenir(s)`);
+      }
     }
 
     // Collect repo paths for file normalization
@@ -1027,7 +1035,7 @@ program
   .description("Search indexed conversations and sessions (raw text, no LLM)")
   .option("--limit <n>", "Max results per page (default 10)", parseInt)
   .option("--offset <n>", "Skip first N conversations", parseInt)
-  .option("--source <src>", "Filter by source: claude (claude.ai) or code (Claude Code sessions)")
+  .option("--source <src>", "Filter by source: claude (claude.ai), code (Claude Code sessions), codex, gemini, qwen, chatgpt, deepseek")
   .option("--json", "Output raw JSON for programmatic use (Coucou app)")
   .action(async (query: string, opts: { limit?: number; offset?: number; source?: string; json?: boolean }) => {
     const config = loadConfig();
@@ -1055,9 +1063,8 @@ program
     }
 
     // Map --source flag to internal source filter
-    let sourceFilter: "desktop" | "session" | undefined;
-    if (opts.source === "claude") sourceFilter = "desktop";
-    else if (opts.source === "code") sourceFilter = "session";
+    // claude and code are the Mac's names; the other AIs keep theirs (codex, gemini, chatgpt…)
+    const sourceFilter = opts.source === "claude" ? "desktop" : opts.source === "code" ? "session" : opts.source || undefined;
 
     const limit = opts.limit ?? 10;
     const offset = opts.offset ?? 0;
@@ -1069,7 +1076,7 @@ program
         results: results.map((r) => ({
           id: r.convId,
           titre: r.convTitle,
-          source: r.source === "desktop" ? "claude" : "code",
+          source: r.source === "desktop" ? "claude" : r.source === "session" ? "code" : r.source,
           date: r.convDate,
           extrait: r.excerpt,
           lien: r.convLink,
@@ -1224,7 +1231,7 @@ program
       console.log(JSON.stringify({
         id: conv.id,
         titre: conv.titre,
-        source: conv.source === "desktop" ? "claude" : "code",
+        source: conv.source === "desktop" ? "claude" : conv.source === "session" ? "code" : conv.source,
         date: conv.date,
         lien: conv.lien,
         projet: conv.projet,
@@ -1451,6 +1458,16 @@ async function quiet(json: boolean | undefined, fn: () => Promise<void>): Promis
 }
 
 // ── mochis ───────────────────────────────────────────────────────────────────
+
+/** Proposals dropped here that came from the Cloud: the Cloud drops them too, best effort. */
+async function tellCloudDropped(config: ReturnType<typeof loadConfig>, runIds: string[]): Promise<void> {
+  if (!runIds.length) return;
+  const { cloudDecide, readCloudConfig } = await import("./cloud-client.js");
+  if (!readCloudConfig(config)) return;
+  for (const id of runIds) {
+    try { await cloudDecide(config, id, false); } catch { /* dropped here already; the Cloud keeps its copy */ }
+  }
+}
 
 const mochi = program.command("mochi").description("Mochis: small agents that work from your memory");
 const cliPath = () => new URL(import.meta.url).pathname;
@@ -1946,6 +1963,13 @@ mochi
       },
     });
     for (const r of ran) if (!noted.has(r.t + r.status)) console.log(`${stamp()} ${r.status} ${r.file ?? r.error ?? ""}`);
+    // what waits for a click but no longer matters (closed, merged, a week old): once an hour
+    const { pruneAllProposals } = await import("./mochis.js");
+    for (const p of pruneAllProposals(config)) {
+      if (!p.dropped) continue;
+      await tellCloudDropped(config, p.cloudRuns);
+      console.log(`${stamp()} ${p.name} (${p.id}) · ${p.dropped} proposal(s) dropped · ${JSON.stringify(p.reasons)}`);
+    }
   });
 
 mochi
@@ -2017,6 +2041,34 @@ mochi
       if (opts.json) { console.log(JSON.stringify({ state: "failed", error: (e as Error).message })); return; }
       console.error(`✗ ${(e as Error).message}`); process.exitCode = 1;
     }
+  });
+
+mochi
+  .command("prune [id]")
+  .description("Drop what waits for a click but no longer matters: closed or merged PRs and issues, duplicates, older than a week")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string | undefined, opts: { json?: boolean }) => {
+    const config = loadConfig();
+    const { pruneAllProposals, pruneProposals } = await import("./mochis.js");
+    const res = id ? [pruneProposals(config, id, { force: true })].filter(r => r !== null) : pruneAllProposals(config, { force: true });
+    for (const r of res) await tellCloudDropped(config, r.cloudRuns);
+    if (opts.json) { console.log(JSON.stringify(res)); return; }
+    const fr = (config.language ?? "fr").toLowerCase().startsWith("fr");
+    const label: Record<string, string> = fr
+      ? { closed: "fermées ou mergées", duplicate: "en double", old: "de plus d'une semaine" }
+      : { closed: "closed or merged", duplicate: "duplicates", old: "older than a week" };
+    let total = 0, kept = 0;
+    for (const r of res) {
+      total += r.dropped; kept += r.kept;
+      // a Mochi with nothing waiting has nothing to say
+      if (!r.waiting) continue;
+      const why = Object.entries(r.reasons).map(([k, n]) => `${n} ${label[k] ?? k}`).join(", ");
+      const gh = r.github ? "" : fr ? " · GitHub injoignable : âge et doublons seulement" : " · GitHub unreachable: age and duplicates only";
+      console.log(fr
+        ? `  ${r.name} : ${r.dropped} retirée(s)${why ? ` (${why})` : ""}, ${r.kept} en attente${gh}`
+        : `  ${r.name}: ${r.dropped} dropped${why ? ` (${why})` : ""}, ${r.kept} waiting${gh}`);
+    }
+    console.log(fr ? `✓ ${total} proposition(s) retirée(s), ${kept} t'attendent encore` : `✓ ${total} proposal(s) dropped, ${kept} still wait for you`);
   });
 
 mochi
@@ -2152,7 +2204,7 @@ program
 
 program
   .command("import <zip>")
-  .description("Import a Claude.ai conversations export (zip or folder) into the raw FTS index")
+  .description("Import a Claude.ai, ChatGPT or DeepSeek conversations export (zip or folder) into the raw FTS index")
   .option("--json", "Output result as JSON")
   .action(async (zip: string, opts: { json?: boolean }) => {
     const config = loadConfig();
@@ -2327,6 +2379,46 @@ program
     }
   });
 
+// ── connect ───────────────────────────────────────────────────────────────────
+
+program
+  .command("connect [id] [state]")
+  .description("Plug the memory into an AI (Claude Code, Codex, Cursor, Gemini, Antigravity, Qwen…): list, or `connect <id> on|off` (shows the change; --yes writes it, after a dated backup)")
+  .option("--yes", "Write the change")
+  .option("--json", "Output JSON (Coucou app)")
+  .action(async (id: string | undefined, state: string | undefined, opts: { yes?: boolean; json?: boolean }) => {
+    const { listTargets, plan, apply } = await import("./connect.js");
+    if (!id) {
+      const targets = listTargets();
+      if (opts.json) { console.log(JSON.stringify({ targets })); return; }
+      for (const t of targets) {
+        const mark = t.kind === "export" ? "↓" : t.connected ? "✓" : t.installed ? "·" : " ";
+        console.log(`${mark} ${t.id.padEnd(15)} ${t.name}${t.kind === "export" ? "  (export → brain import)" : t.installed ? "" : "  (not installed)"}`);
+      }
+      return;
+    }
+    if (state !== "on" && state !== "off") {
+      console.error("brain connect <id> on|off");
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      if (!opts.yes) {
+        const p = plan(id, state === "on");
+        if (opts.json) { console.log(JSON.stringify(p)); return; }
+        console.log(p.same ? `${p.file}: nothing to change` : `${p.file}\n--- before\n${p.before}\n--- after\n${p.after}\n(brain connect ${id} ${state} --yes to write it)`);
+        return;
+      }
+      const r = apply(id, state === "on");
+      if (opts.json) { console.log(JSON.stringify(r)); return; }
+      console.log(r.error ? `⚠️  ${r.error}` : `✓ ${r.file}${r.backup ? ` (backup: ${r.backup})` : ""}`);
+    } catch (e) {
+      if (opts.json) { console.log(JSON.stringify({ error: (e as Error).message })); return; }
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    }
+  });
+
 // ── doctor ────────────────────────────────────────────────────────────────────
 
 program
@@ -2353,7 +2445,7 @@ program
       hasMcp = "coucou-brain" in servers;
       if (!hasMcp) {
         // Also try via `claude mcp list` output as fallback
-        const mcpCheck = spawnSync("claude", ["mcp", "list"], { encoding: "utf8", timeout: 5000 });
+        const mcpCheck = spawnSync(claudeCommand().cmd, [...claudeCommand().args, "mcp", "list"], { encoding: "utf8", timeout: 5000 });
         hasMcp = (mcpCheck.stdout ?? "").includes("coucou-brain");
       }
     } catch {}

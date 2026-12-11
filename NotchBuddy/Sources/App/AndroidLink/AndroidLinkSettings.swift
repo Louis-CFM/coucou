@@ -34,6 +34,12 @@ struct AndroidLinkSettingsBox: View {
     @AppStorage(AndroidLinkDefaultsFeatures.detailsKey) private var details = false
     @AppStorage(AndroidLinkDefaultsFeatures.answersKey) private var answers = false
     @AppStorage(AndroidLinkDefaultsFeatures.usageKey) private var usage = false
+    @AppStorage(AndroidLinkDefaultsFeatures.launchKey) private var launch = false
+    @AppStorage(AndroidLinkDefaultsFeatures.memoryKey) private var memory = false
+    @AppStorage(AndroidLinkDefaultsFeatures.diffsKey) private var diffs = false
+    @AppStorage(AndroidLinkDefaultsFeatures.recapKey) private var recap = false
+    @AppStorage(AndroidLinkDefaultsFeatures.chatKey) private var chat = false
+    @State private var services = Set(AndroidLinkDefaultsFeatures().services())
     @State private var showCode = false
     @State private var pairing: String?
 
@@ -69,9 +75,43 @@ struct AndroidLinkSettingsBox: View {
                     .disabled(!enabled)
                     .onChange(of: usage) { _, _ in link.switchesChanged() }
                 note(String(localized: "android.link.usage.description"))
+                Toggle(String(localized: "android.link.launch"), isOn: $launch)
+                    .disabled(!enabled)
+                    .onChange(of: launch) { _, _ in link.switchesChanged() }
+                note(String(localized: "android.link.launch.description"))
+                Toggle(String(localized: "android.link.memory"), isOn: $memory)
+                    .disabled(!enabled)
+                    .onChange(of: memory) { _, _ in link.switchesChanged() }
+                note(String(localized: "android.link.memory.description"))
+                Toggle(String(localized: "android.link.diffs"), isOn: $diffs)
+                    .disabled(!enabled)
+                    .onChange(of: diffs) { _, _ in link.switchesChanged() }
+                note(String(localized: "android.link.diffs.description"))
+                Toggle(String(localized: "android.link.recap"), isOn: $recap)
+                    .disabled(!enabled)
+                    .onChange(of: recap) { _, _ in link.switchesChanged() }
+                note(String(localized: "android.link.recap.description"))
+                Toggle(String(localized: "android.link.chat"), isOn: $chat)
+                    .disabled(!enabled)
+                    .onChange(of: chat) { _, _ in link.switchesChanged() }
+                note(String(localized: "android.link.chat.description"))
+                note(String(localized: "android.link.services"))
+                ForEach(AndroidLinkHub.serviceIds, id: \.self) { id in
+                    Toggle(PillCatalog.definition(for: id)?.name ?? id, isOn: service(id))
+                        .disabled(!enabled)
+                }
             }
             .padding(6)
         }
+    }
+
+    /// One tick per service, none by default.
+    private func service(_ id: String) -> Binding<Bool> {
+        Binding(get: { services.contains(id) }, set: { on in
+            if on { services.insert(id) } else { services.remove(id) }
+            UserDefaults.standard.set(services.sorted(), forKey: AndroidLinkDefaultsFeatures.servicesKey)
+            link.switchesChanged()
+        })
     }
 
     @ViewBuilder private var status: some View {

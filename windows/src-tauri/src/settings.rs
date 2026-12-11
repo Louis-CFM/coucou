@@ -80,6 +80,9 @@ pub struct Settings {
     /// the local network. Off until the user turns it on in Settings → Phone;
     /// owned by the Rust side, so what a webview sends back is ignored.
     pub phone_link: bool,
+    /// Coucou wakes coucou-brain while it runs (brain.rs): the Mochis every 15 min, the memory every
+    /// hour, once brain is installed. On by default; Memory › Sources turns it off.
+    pub brain_wake: bool,
     /// The phone may chat through this computer's API keys (phone_link/chat.rs).
     /// Off until the user turns it on in Settings → Android phone; owned by the
     /// Rust side like `phone_link`, so what a webview sends back is ignored.
@@ -110,6 +113,8 @@ pub struct Settings {
     pub phone_relay_url: String,
     /// The date and time in the middle of the compact island. Off by default.
     pub show_clock: bool,
+    /// A click on an agent's pill brings its terminal or editor forward too. Off by default.
+    pub click_opens_window: bool,
     /// What the closed island shows at the top of the screen, where the Mac
     /// has its notch: "mochi" (the Mac's island on a screen without a notch),
     /// "time", "datetime", "claude" (the plan's usage), "music" (what plays),
@@ -194,6 +199,7 @@ impl Default for Settings {
             language: String::new(),
             desktop_mochi: DesktopMochiPref::default(),
             phone_link: false,
+            brain_wake: true,
             phone_chat: false,
             phone_chat_models: Vec::new(),
             phone_details: false,
@@ -206,6 +212,7 @@ impl Default for Settings {
             phone_relay: false,
             phone_relay_url: String::new(),
             show_clock: false,
+            click_opens_window: false,
             closed_island: "mochi".into(),
             agy_approvals_enabled: false,
             onboarding_done: None,
@@ -507,6 +514,7 @@ mod tests {
   "language": "pt-BR",
   "desktopMochi": { "onDesktop": true, "spot": { "x": 1500.5, "y": -300.0, "space": "screen" } },
   "phoneLink": true,
+  "brainWake": false,
   "phoneChat": true,
   "phoneChatModels": ["openai/gpt-x"],
   "phoneDetails": true,
@@ -519,6 +527,7 @@ mod tests {
   "phoneRelay": true,
   "phoneRelayUrl": "wss://relay.example.workers.dev",
   "showClock": true,
+  "clickOpensWindow": true,
   "closedIsland": "music",
   "agyApprovalsEnabled": true,
   "onboardingDone": true,
@@ -1044,6 +1053,7 @@ mod tests {
                 "language",
                 "desktopMochi",
                 "phoneLink",
+                "brainWake",
                 "phoneChat",
                 "phoneChatModels",
                 "phoneDetails",
@@ -1056,6 +1066,7 @@ mod tests {
                 "phoneRelay",
                 "phoneRelayUrl",
                 "showClock",
+                "clickOpensWindow",
                 "closedIsland",
                 "agyApprovalsEnabled",
                 "onboardingDone",
