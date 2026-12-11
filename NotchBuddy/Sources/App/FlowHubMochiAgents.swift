@@ -1095,7 +1095,7 @@ struct MochiPresetGallery: View {
                                  look: p.outfit)
                         .frame(width: 54, height: 52)
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(String(format: String(localized: "hub.mochis.recruit-wanted %@"), p.name))
+                        Text(verbatim: p.name)  // just the name: no "Wanted:" (Louis, 11 Dec 2026)
                             .font(.system(size: 14, weight: .bold))
                             .lineLimit(1)
                         Text(verbatim: p.pitch)

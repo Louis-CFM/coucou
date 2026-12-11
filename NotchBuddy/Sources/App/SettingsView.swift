@@ -111,6 +111,7 @@ struct SettingsView: View {
     @State private var calcomKey: String    = KeychainStore.shared.get("calcom-api-key")  ?? ""
     @State private var instagramToken: String = KeychainStore.shared.get("instagram-token") ?? ""
     @State private var instagramAccount: String = UserDefaults.standard.string(forKey: "instagramAccountId") ?? ""
+    @State private var instagramTrialLog: String = UserDefaults.standard.string(forKey: "instagramTrialLog") ?? ""
     @State private var notionKey: String    = KeychainStore.shared.get("notion-api-key")  ?? ""
     @AppStorage(CryptoSettings.exchangeKey)     private var cryptoExchange = CryptoExchange.coinbase.rawValue
     @AppStorage(CryptoSettings.currencyKey)     private var cryptoCurrency = "EUR"
@@ -1545,6 +1546,8 @@ struct SettingsView: View {
                         .textFieldStyle(.roundedBorder)
                     TextField(String("Account ID (optional, found from the token)"), text: $instagramAccount)
                         .textFieldStyle(.roundedBorder)
+                    TextField(String("Trial reels list on GitHub (optional): owner/repo/path.jsonl"), text: $instagramTrialLog)
+                        .textFieldStyle(.roundedBorder)
                     Text(verbatim: "A long-lived token of a professional account, with instagram_basic and instagram_manage_insights. Coucou reads the account every 30 minutes for the Mochis given Instagram; nothing is posted.")
                         .font(.system(size: 10))
                         .foregroundColor(Color(hex: "#8E939C"))
@@ -2434,7 +2437,11 @@ struct SettingsView: View {
         } else {
             UserDefaults.standard.set(account, forKey: InstagramFeed.accountKey)
         }
-        if KeychainStore.shared.get(InstagramFeed.tokenKey) != prevInstagram || account != prevAccount {
+        let prevTrialLog = UserDefaults.standard.string(forKey: InstagramFeed.trialLogKey) ?? ""
+        let trialLog = instagramTrialLog.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trialLog.isEmpty { UserDefaults.standard.removeObject(forKey: InstagramFeed.trialLogKey) }
+        else { UserDefaults.standard.set(trialLog, forKey: InstagramFeed.trialLogKey) }
+        if KeychainStore.shared.get(InstagramFeed.tokenKey) != prevInstagram || account != prevAccount || trialLog != prevTrialLog {
             InstagramFeed.shared.pollNow()
         }
         #endif
@@ -2447,7 +2454,10 @@ struct SettingsView: View {
         let feed = InstagramFeed.shared
         if let error = feed.error { return error }
         guard let user = feed.username else { return nil }
-        return "Connected: @\(user)" + (feed.followers.map { " · \($0.formatted(.number)) followers" } ?? "")
+        var status = "Connected: @\(user)" + (feed.followers.map { " · \($0.formatted(.number)) followers" } ?? "")
+        if let error = feed.trialLogError { status += " · \(error)" }
+        else if let ids = feed.trialIds { status += " · \(ids.count) trial reels in the list" }
+        return status
     }
     #endif
 

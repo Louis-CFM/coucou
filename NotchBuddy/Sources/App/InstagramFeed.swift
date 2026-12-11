@@ -30,6 +30,11 @@ final class InstagramFeed: ObservableObject {
     static let accountKey = "instagramAccountId"
     /// The first follower count seen each day ("2026-12-11": 59860), the last 14 days
     private static let followersKey = "instagramFollowersByDay"
+    /// Optional: a JSON Lines file on GitHub ("owner/repo/path") listing the trial reels an
+    /// automation published, one {"media_id": …} per line. Instagram's API doesn't say which
+    /// reels are trials, so Coucou reads that list (with the GitHub token of Integrations)
+    /// and marks each post TRIAL or PUBLIC for the Mochis.
+    static let trialLogKey = "instagramTrialLog"
 
     @Published private(set) var username: String?
     @Published private(set) var followers: Int?
@@ -37,6 +42,9 @@ final class InstagramFeed: ObservableObject {
     @Published private(set) var viewsToday: Int?
     @Published private(set) var error: String?
     @Published private(set) var readAt: Date?
+    /// The trial reels' media IDs from the trial log; nil when no log is set
+    @Published private(set) var trialIds: Set<String>?
+    @Published private(set) var trialLogError: String?
 
     private var loop: Task<Void, Never>?
     private var polling = false
@@ -124,11 +132,12 @@ final class InstagramFeed: ObservableObject {
         }
         polling = true
         defer { polling = false }
+        await readTrialLog()
         do {
             let id = try await accountId(token)
             let account = try await get("/\(id)", ["fields": "username,followers_count"], token: token)
             let media = try await get("/\(id)/media", [
-                "fields": "id,caption,media_product_type,timestamp,permalink,like_count,comments_count", "limit": "30",
+                "fields": "id,caption,media_product_type,timestamp,permalink,like_count,comments_count", "limit": "50",
             ], token: token)
             let iso = ISO8601DateFormatter()
             iso.formatOptions = [.withInternetDateTime]
@@ -174,6 +183,54 @@ final class InstagramFeed: ObservableObject {
 
     private func clear() {
         username = nil; followers = nil; posts = []; viewsToday = nil; error = nil; readAt = nil
+        trialIds = nil; trialLogError = nil
+    }
+
+    // MARK: Which reels are trials
+
+    private func readTrialLog() async {
+        let spec = (UserDefaults.standard.string(forKey: Self.trialLogKey) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "https://github.com/", with: "")
+            .replacingOccurrences(of: "/blob/main/", with: "/")
+        guard !spec.isEmpty else { trialIds = nil; trialLogError = nil; return }
+        let parts = spec.split(separator: "/", maxSplits: 2).map(String.init)
+        guard parts.count == 3,
+              let path = parts[2].addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let url = URL(string: "https://api.github.com/repos/\(parts[0])/\(parts[1])/contents/\(path)") else {
+            trialLogError = "Trial reels list: write it as owner/repo/path/to/file.jsonl"
+            return
+        }
+        var req = URLRequest(url: url, timeoutInterval: 20)
+        req.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
+        if let gh = KeychainStore.shared.get("github-token"), !gh.isEmpty {
+            req.setValue("Bearer \(gh)", forHTTPHeaderField: "Authorization")
+        }
+        guard let result = try? await URLSession.shared.data(for: req) else {
+            trialLogError = "No connection to GitHub for the trial reels list"
+            return
+        }
+        let (data, response) = result
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else {
+            trialLogError = code == 404
+                ? "Trial reels list not found on GitHub: check the path, and that the GitHub token in Integrations can read that repository"
+                : "GitHub refused the trial reels list (HTTP \(code))"
+            return
+        }
+        var ids = Set<String>()
+        for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
+            guard let row = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }
+            if let id = row["media_id"] as? String { ids.insert(id) }
+            else if let id = row["media_id"] as? Int { ids.insert(String(id)) }
+        }
+        trialIds = ids
+        trialLogError = nil
+    }
+
+    /// TRIAL or PUBLIC, when a trial list is set
+    private func isTrial(_ p: InstagramPost) -> Bool? {
+        trialIds.map { $0.contains(p.id) }
     }
 
     // MARK: Followers by day
@@ -210,26 +267,52 @@ final class InstagramFeed: ObservableObject {
         let number: (Int) -> String = { $0.formatted(.number) }
 
         var lines: [String] = []
-        if let last = posts.map(\.date).max() {
-            let hours = Int(now.timeIntervalSince(last) / 3600)
-            lines.append("Last post \(hours) h ago (\(last.formatted(local)), local time)")
-        } else {
-            lines.append("No post yet")
+        let day1: ([InstagramPost]) -> Int = { $0.filter { now.timeIntervalSince($0.date) <= 24 * 3600 }.count }
+        let day2: ([InstagramPost]) -> Int = { $0.filter { (86_400.0...172_800.0).contains(now.timeIntervalSince($0.date)) }.count }
+        func last(_ list: [InstagramPost], _ what: String) {
+            if let date = list.map(\.date).max() {
+                lines.append("Last \(what) \(Int(now.timeIntervalSince(date) / 3600)) h ago (\(date.formatted(local)), local time)")
+            } else {
+                lines.append("No \(what) in the last 50 posts")
+            }
         }
-        let day1 = posts.filter { now.timeIntervalSince($0.date) <= 24 * 3600 }.count
-        let day2 = posts.filter { (86_400.0...172_800.0).contains(now.timeIntervalSince($0.date)) }.count
-        lines.append("\(day1) posts in the last 24 h, \(day2) in the 24 h before")
+        if trialIds != nil {
+            let trials = posts.filter { isTrial($0) == true }, publics = posts.filter { isTrial($0) == false }
+            last(trials, "trial reel")
+            lines.append("\(day1(trials)) trial reels in the last 24 h, \(day2(trials)) in the 24 h before")
+            lines.append("\(day1(publics)) public posts in the last 24 h")
+        } else {
+            last(posts, "post")
+            lines.append("\(day1(posts)) posts in the last 24 h, \(day2(posts)) in the 24 h before")
+        }
+        if let trialLogError { lines.append(trialLogError) }
         if let viewsToday { lines.append("Account views today: \(number(viewsToday))") }
         if let error { lines.append("Last read failed: \(error)") }
         if let readAt { lines.append("Read at \(readAt.formatted(local)), local time") }
 
+        // by local day, so "yesterday" is whole for the morning recap (a section shows 12 posts at most)
         var sections: [ServiceSection] = []
-        let recent = posts.filter { now.timeIntervalSince($0.date) <= 3 * 24 * 3600 }
-        if !recent.isEmpty {
-            sections.append(ServiceSection(title: "Posts of the last 3 days, newest first (views read \(readAt?.formatted(local) ?? "?"))",
-                                           items: recent.map(item)))
+        let calendar = Calendar.current
+        let read = "views read \(readAt?.formatted(local) ?? "?")"
+        let groups: [(String, (InstagramPost) -> Bool)] = trialIds != nil
+            ? [("TRIAL reels", { self.isTrial($0) == true }), ("PUBLIC posts", { self.isTrial($0) == false })]
+            : [("Posts", { _ in true })]
+        for (name, belongs) in groups {
+            let today = posts.filter { belongs($0) && calendar.isDateInToday($0.date) }
+            let yesterday = posts.filter { belongs($0) && calendar.isDateInYesterday($0.date) }
+            let views = yesterday.compactMap(\.views)
+            lines.append("Yesterday: \(yesterday.count) \(name.lowercased()), \(number(views.reduce(0, +))) views in all")
+            if !today.isEmpty {
+                sections.append(ServiceSection(title: "\(name) — today, newest first (\(read))", items: today.prefix(12).map(item)))
+            }
+            if !yesterday.isEmpty {
+                // yesterday by views, most viewed first: the top and the flop are the first and the last
+                let ranked = yesterday.sorted { ($0.views ?? -1) > ($1.views ?? -1) }
+                let shown = ranked.count > 12 ? Array(ranked.prefix(6) + ranked.suffix(6)) : ranked
+                sections.append(ServiceSection(title: "\(name) — yesterday, most viewed first (\(read))", items: shown.map(item)))
+            }
         }
-        let older = posts.filter { now.timeIntervalSince($0.date) > 3 * 24 * 3600 }.prefix(10)
+        let older = posts.filter { !calendar.isDateInToday($0.date) && !calendar.isDateInYesterday($0.date) }.prefix(8)
         if !older.isEmpty {
             sections.append(ServiceSection(title: "Older posts", items: older.map(item)))
         }
@@ -249,7 +332,8 @@ final class InstagramFeed: ObservableObject {
     private func item(_ p: InstagramPost) -> ServiceItem {
         let first = p.caption.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         let title = first.isEmpty ? "(no caption)" : String(first.prefix(90))
-        var parts = [p.kind.isEmpty ? "POST" : p.kind]
+        let kind = p.kind.isEmpty ? "POST" : p.kind
+        var parts = [isTrial(p).map { $0 ? "TRIAL \(kind)" : "PUBLIC \(kind)" } ?? kind]
         if let v = p.views { parts.append("\(v.formatted(.number)) views") }
         if let l = p.likes { parts.append("\(l.formatted(.number)) likes") }
         if let c = p.comments { parts.append("\(c.formatted(.number)) comments") }
