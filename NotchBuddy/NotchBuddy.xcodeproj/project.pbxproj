@@ -117,8 +117,10 @@
 		3451DB0668FAEEF09503D808 /* WakePhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12EC8F605BBC37F8223D7AA /* WakePhrase.swift */; };
 		352CD4E146AE486013366EC9 /* VoiceQuery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 654AF6918593586EFF1989C6 /* VoiceQuery.swift */; };
 		35468D647AFF3E66EE158994 /* SettingsSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C57EA9BF72452EE9425662 /* SettingsSearch.swift */; };
+		36CBA505FF19FFC27239A5F8 /* YandexMusicNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FB6905F7C7616EC7990508 /* YandexMusicNowPlaying.swift */; };
 		36EBFB9A047DEBAC43E5D0CC /* VoiceCaptionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A8FB03801C49690C3789EFD /* VoiceCaptionManager.swift */; };
 		3756B7E1A55D9CEC8C4D34A4 /* IslandStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8212018F09EA1E96FBD63CD /* IslandStateMachine.swift */; };
+		37F35599A1BAB48786E82A20 /* FlowHubMochiAgents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FA7392A4786D26BB2093DF /* FlowHubMochiAgents.swift */; };
 		387C264EC24937E8DE1D1DA7 /* MailAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3354331F3796665541F42FF /* MailAgent.swift */; };
 		38EEB2D3A6EC538958D92575 /* GitHubPulse.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D3AD61802A32C4833F3EDA /* GitHubPulse.swift */; };
 		390486F7CDC01C1BCDBB27F9 /* VoiceActionRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2737EC4885ADB8FDDA1C610 /* VoiceActionRunner.swift */; };
@@ -143,6 +145,7 @@
 		43C858397BE8373A5B30623B /* ClaudeDesktopChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5CB029F97C5F050CCF9A79 /* ClaudeDesktopChat.swift */; };
 		440AAF9FA27CC3DF7CC9EF51 /* MochiStill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 045E7300878138F0AC385920 /* MochiStill.swift */; };
 		44C7DD4E6F3527820DE1E4EA /* PortfolioSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0793C2DA3333A385E075A04E /* PortfolioSettingsView.swift */; };
+		462AC12A36A3FD6DDC20CAF5 /* FlowHubMochiAgents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FA7392A4786D26BB2093DF /* FlowHubMochiAgents.swift */; };
 		464608502EE497379F618D89 /* WhatsNewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3943C1C1CF60ADF28D23B13A /* WhatsNewViews.swift */; };
 		4755AAC633DCE5DAA6D54A3C /* ServiceDetailRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6AAC67875F84A862BC2A9AF /* ServiceDetailRunner.swift */; };
 		4778852A12726803BCF8B357 /* SessionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A27178AA6007F7B56901750 /* SessionDetailView.swift */; };
@@ -152,6 +155,7 @@
 		4976F8BF814D6F817370F1D8 /* ChatMarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE88A53AEAA637F866D479D /* ChatMarkdownView.swift */; };
 		49EF271474F09D5251E16552 /* FlowDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD4A635006365A493A57B18 /* FlowDictation.swift */; };
 		4A32FB2EA69E8BA70EBEA8A7 /* ServiceLiveDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B710512DB99390EC564487 /* ServiceLiveDetail.swift */; };
+		4AE78723D17DD1D34A8E58C9 /* YandexMusicController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65B9D1909C2E8EC1ACD028D /* YandexMusicController.swift */; };
 		4B6AC00F22EC75E90E0157D5 /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F6D7015D6A77AA59323C0E7 /* AppLog.swift */; };
 		4B83070258D5AAAC8FCEB15F /* MochiOutfitDrawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84E5D91129352E8A1D32AA4 /* MochiOutfitDrawing.swift */; };
 		4B99E2AD54926078AB087B43 /* SpotifyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914A792788D403F836BEB570 /* SpotifyViews.swift */; };
@@ -162,6 +166,7 @@
 		4CA7948E8518229C04C6BE5A /* WakeWindowBackoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C3405BCC9BF5F378094BFB /* WakeWindowBackoff.swift */; };
 		4D34FF10654B19B69FE1964C /* TurnSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1C4152EBDBD7C24CABFFD7 /* TurnSnapshot.swift */; };
 		4D3F75B2546ACB133C604638 /* NoteModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74146BD3F4B9884F6A43936F /* NoteModels.swift */; };
+		4D78B4CE3FA3285BE1AD7796 /* MochiCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C642A29B8194E4CE1A791C /* MochiCenter.swift */; };
 		4D958F2DDCE9504490FDA357 /* DiffEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32FB972D02162720E566674 /* DiffEngine.swift */; };
 		4F1E0B3C838DA3CD6F864BC0 /* CalcomPoller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3104222B3F17BA5E8DEA5277 /* CalcomPoller.swift */; };
 		4F31F26B573E5CABAB224C11 /* IslandTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0365DDE3C554F5E8570055F4 /* IslandTypes.swift */; };
@@ -203,6 +208,7 @@
 		63F9F3AAC881D3EDDDD8AED9 /* UserIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A13AEE6E06F46CEC9D908C /* UserIdentity.swift */; };
 		640D3B3296748445A8F96F6D /* question.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5DC0954D23B69B247578437 /* question.wav */; };
 		649E9AC6BFD5B33403C9FD20 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E2C10416B58B437F402ABCEB /* PrivacyInfo.xcprivacy */; };
+		64B52015A47A7F8D58235FD8 /* FlowHubMemoryUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C472858E363844267682D482 /* FlowHubMemoryUsage.swift */; };
 		64FE8055CCAD30B44FE398E7 /* VoiceAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87F39805C78722F614295B4 /* VoiceAudio.swift */; };
 		651FA3F09608DE5D02D61CCE /* BotCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29F4C0B02BE91654D02AA0C /* BotCanvasView.swift */; };
 		654A8E7D8BA79AF90FA8B0DA /* QuestionPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C6993B34A0FFF8E3D454ADC /* QuestionPayload.swift */; };
@@ -273,6 +279,7 @@
 		818E87607FD9F0CA5406BF35 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B2AA83D80260660475FAB052 /* Localizable.xcstrings */; };
 		82E72E0AFCAB192D98AB2004 /* MochiActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE18399D1CD69468CCF57966 /* MochiActivityState.swift */; };
 		845D762E9F4F0AD0D5FCEDF4 /* BotEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66E6F5FC81429871B6F766A8 /* BotEngine.swift */; };
+		85472A3DB55FF38D355D7B3C /* YandexMusicViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E492501AE30435B38E6C7E /* YandexMusicViews.swift */; };
 		8551E592C5FFC6A0A7458A26 /* TurnEndPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787D306C2399FBAE8BBB86ED /* TurnEndPolicy.swift */; };
 		856B67334EC6DD09930AC0B8 /* SessionBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A869C1D5C97B68BC04E49FF6 /* SessionBoard.swift */; };
 		862CE6CB220D55E46F646DA9 /* GitHubPulse.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D3AD61802A32C4833F3EDA /* GitHubPulse.swift */; };
@@ -398,8 +405,10 @@
 		B6C18F8EA3DCAFEAB19ED804 /* WhatsAppViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047257909800DC0D5A7DBEE1 /* WhatsAppViews.swift */; };
 		B7099B3DE267F84569E58555 /* BotanLinkScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E2CA52B2F1F81D7D08E8F4D /* BotanLinkScreen.swift */; };
 		B733A76DD197F6D6D949284C /* HotKeyCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1218B86E249691AF44F819AC /* HotKeyCenter.swift */; };
+		B788C1C647C775E3C1342125 /* FlowHubMemoryUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C472858E363844267682D482 /* FlowHubMemoryUsage.swift */; };
 		B7C93262AA9D5DEAA0B79C7C /* MacStubs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B66D0C664FB9FF74517AAF5 /* MacStubs.swift */; };
 		B7ED198C941104866BB3BC57 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86B99CF65C5E4BC887888C6 /* Haptics.swift */; };
+		B8AC87AE3F261CAA7EBEBB33 /* YandexMusicNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FB6905F7C7616EC7990508 /* YandexMusicNowPlaying.swift */; };
 		B9560210C8B8140D6522B8F7 /* VoiceGenderNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 065B61C0809F2E3A461E9466 /* VoiceGenderNames.swift */; };
 		B957D76CBE6A0DF91E918C57 /* FlowHubInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35CE2B25C51E1F2186416192 /* FlowHubInsights.swift */; };
 		BA60BB18ACBA07E3451EDFBE /* AndroidLinkProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C65A00A8A2D5A40F3DE5CDA /* AndroidLinkProtocol.swift */; };
@@ -415,6 +424,7 @@
 		BEC3D806C75A6D6DDE9CCFDC /* FlowHubNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2669CBBE5BDF9C775132D1 /* FlowHubNotes.swift */; };
 		BEC5DDB55B3DA67C61CA8470 /* DesktopMochi.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DDC96E7967032F5D0BD585 /* DesktopMochi.swift */; };
 		BF3F437B1FE9C246E9014F76 /* VoiceActionRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2737EC4885ADB8FDDA1C610 /* VoiceActionRunner.swift */; };
+		BFC12EE779BEF34F29AFC0C3 /* YandexMusicController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65B9D1909C2E8EC1ACD028D /* YandexMusicController.swift */; };
 		BFCBB2517D4BC82685A2EE46 /* MochiMood.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE096F3D7C3CD989EEBA55C4 /* MochiMood.swift */; };
 		C07E0C853112F1E7F6E950B4 /* WhatsNewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3943C1C1CF60ADF28D23B13A /* WhatsNewViews.swift */; };
 		C07E9A04E827284FDF33DB16 /* ShortcutLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA51E5B140C20812641168EA /* ShortcutLogic.swift */; };
@@ -448,6 +458,7 @@
 		C9ED8FFDC406DD1A23AABC7C /* TurnSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1C4152EBDBD7C24CABFFD7 /* TurnSnapshot.swift */; };
 		CA3321C14A11FED94E48B3E3 /* IslandRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15A1A8206F73376F4CAF2057 /* IslandRootView.swift */; };
 		CAC1A12153A798730E5FA835 /* MochiStill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 045E7300878138F0AC385920 /* MochiStill.swift */; };
+		CBBBEFAA36680371DE1F5ED2 /* MochiCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C642A29B8194E4CE1A791C /* MochiCenter.swift */; };
 		CC81DAE27417672CB93349A5 /* PillCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C64C4C5D705CE486221B74 /* PillCatalog.swift */; };
 		CCB8645DD4FF7B794F7B974D /* ServiceItemPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B357EB008AFC8DB194EF1F0F /* ServiceItemPage.swift */; };
 		CD05A497A7D0B3D723D92C06 /* QuestionPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C6993B34A0FFF8E3D454ADC /* QuestionPayload.swift */; };
@@ -499,6 +510,7 @@
 		E19B34442625F2DB29DF03CC /* AndroidLinkServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 196392ADB84D6B58731A3594 /* AndroidLinkServer.swift */; };
 		E2414533EDC7565286141198 /* SpotifyController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A9E6EB7C8468A8339CF6A5C /* SpotifyController.swift */; };
 		E345BBD08FA34603D55DDE01 /* AnalyzerDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B580132E58253D7BE8C34A22 /* AnalyzerDictation.swift */; };
+		E40B35D2AEB52EAD8984ECC2 /* YandexMusicViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E492501AE30435B38E6C7E /* YandexMusicViews.swift */; };
 		E4B93DC2345688488FEAE078 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26CBF0D968BFB1AB0E36B18F /* ScreenCapture.swift */; };
 		E4B9986674F4D425826F15A8 /* StripePoller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF78999D68D56ADE4CEFBE2 /* StripePoller.swift */; };
 		E5274F8A616F2E0D55F40491 /* CoucoudoroController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63757212F52E5CE6F98F36B /* CoucoudoroController.swift */; };
@@ -669,8 +681,10 @@
 		324FEF6CF23F9D4A95799431 /* FlowText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowText.swift; sourceTree = "<group>"; };
 		32570CFC49621A0AA41F6A23 /* FlowHubMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowHubMemory.swift; sourceTree = "<group>"; };
 		344E876933F4FCF67912CD86 /* SessionLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionLauncher.swift; sourceTree = "<group>"; };
+		34E492501AE30435B38E6C7E /* YandexMusicViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YandexMusicViews.swift; sourceTree = "<group>"; };
 		35AB8212001574D202F092BF /* Journal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Journal.swift; sourceTree = "<group>"; };
 		35CE2B25C51E1F2186416192 /* FlowHubInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowHubInsights.swift; sourceTree = "<group>"; };
+		35FA7392A4786D26BB2093DF /* FlowHubMochiAgents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowHubMochiAgents.swift; sourceTree = "<group>"; };
 		363E14E2DF8A6FC629E1C89E /* SessionDrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDrop.swift; sourceTree = "<group>"; };
 		369F5AFDE37A03A1C25EB262 /* Decisions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Decisions.swift; sourceTree = "<group>"; };
 		37147F42613183DBA8896835 /* finish.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = finish.wav; sourceTree = "<group>"; };
@@ -685,6 +699,7 @@
 		3D3C36DE7C1DC055250C811D /* MacUpdateViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateViews.swift; sourceTree = "<group>"; };
 		3E294E62B9E8EE437648DDBB /* MemorySettingsLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemorySettingsLogic.swift; sourceTree = "<group>"; };
 		41B5FC38A89178D5CEF108B0 /* IslandPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandPlacement.swift; sourceTree = "<group>"; };
+		41FB6905F7C7616EC7990508 /* YandexMusicNowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YandexMusicNowPlaying.swift; sourceTree = "<group>"; };
 		425D3D31AEE0A0BEEBA05CA5 /* CornerIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CornerIsland.swift; sourceTree = "<group>"; };
 		444604C7E2C530B664849EF9 /* ClaudeResponseText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeResponseText.swift; sourceTree = "<group>"; };
 		4983B1317913482E61EB344D /* FlowKeyLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowKeyLogic.swift; sourceTree = "<group>"; };
@@ -704,6 +719,7 @@
 		60401D1023D17C3FD30D7113 /* PhoneAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = PhoneAssets.xcassets; sourceTree = "<group>"; };
 		61B5FDDE03F5F711146937E2 /* ResendPoller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResendPoller.swift; sourceTree = "<group>"; };
 		62CF42AE7611EF212CA0458F /* ShortcutsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsSettingsView.swift; sourceTree = "<group>"; };
+		63C642A29B8194E4CE1A791C /* MochiCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MochiCenter.swift; sourceTree = "<group>"; };
 		645CF912A29A1CEAB6D28A01 /* FlowShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowShortcut.swift; sourceTree = "<group>"; };
 		6544ED02D945CF9F00647AD1 /* MacDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDictation.swift; sourceTree = "<group>"; };
 		654AF6918593586EFF1989C6 /* VoiceQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceQuery.swift; sourceTree = "<group>"; };
@@ -819,6 +835,7 @@
 		C2DFAEAF1DD1CBF03D3C314E /* TurnRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnRecorder.swift; sourceTree = "<group>"; };
 		C2E4F18AA940EFF7E047B9F7 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		C2E5DF01F97CBDED4D54508F /* WhatsAppWebhook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppWebhook.swift; sourceTree = "<group>"; };
+		C472858E363844267682D482 /* FlowHubMemoryUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowHubMemoryUsage.swift; sourceTree = "<group>"; };
 		C563E55884A7750B40EC9A01 /* VoiceBrain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBrain.swift; sourceTree = "<group>"; };
 		C581F7B1A9F14B281B60063E /* GreetingCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GreetingCanvasView.swift; sourceTree = "<group>"; };
 		C81C753771364CDA6E8A992B /* CoucoudoroViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoucoudoroViews.swift; sourceTree = "<group>"; };
@@ -846,6 +863,7 @@
 		E18E74B3586BC0861C69E70A /* InstructionComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstructionComposer.swift; sourceTree = "<group>"; };
 		E2C10416B58B437F402ABCEB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		E4162B4B5D5776EC9FD0866F /* QuestionQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionQueue.swift; sourceTree = "<group>"; };
+		E65B9D1909C2E8EC1ACD028D /* YandexMusicController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YandexMusicController.swift; sourceTree = "<group>"; };
 		E6AAC67875F84A862BC2A9AF /* ServiceDetailRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDetailRunner.swift; sourceTree = "<group>"; };
 		E70248AAD04ACA7E4366ECC1 /* PendingApprovals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingApprovals.swift; sourceTree = "<group>"; };
 		E84E5D91129352E8A1D32AA4 /* MochiOutfitDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MochiOutfitDrawing.swift; sourceTree = "<group>"; };
@@ -974,6 +992,8 @@
 				982CBB722685931BB8958162 /* FlowHubHome.swift */,
 				35CE2B25C51E1F2186416192 /* FlowHubInsights.swift */,
 				32570CFC49621A0AA41F6A23 /* FlowHubMemory.swift */,
+				C472858E363844267682D482 /* FlowHubMemoryUsage.swift */,
+				35FA7392A4786D26BB2093DF /* FlowHubMochiAgents.swift */,
 				79E7E2106BCE86A472ED8051 /* FlowHubMochis.swift */,
 				CC2669CBBE5BDF9C775132D1 /* FlowHubNotes.swift */,
 				759B8940F3BAE3417CC0A0A2 /* FlowHubRoom.swift */,
@@ -1016,6 +1036,7 @@
 				23F907A5CC3CC05876548E96 /* MailViews.swift */,
 				CB8768C0697B55B821021653 /* MemoryGalaxy.swift */,
 				3E294E62B9E8EE437648DDBB /* MemorySettingsLogic.swift */,
+				63C642A29B8194E4CE1A791C /* MochiCenter.swift */,
 				BEBDC5F12DE9C57A09918A15 /* MochiRoom.swift */,
 				4F142FB3952B5F0639383047 /* MusicController.swift */,
 				B89DA1A0C21AE3535A1760BB /* N8nPoller.swift */,
@@ -1070,6 +1091,9 @@
 				3943C1C1CF60ADF28D23B13A /* WhatsNewViews.swift */,
 				E91B733ADC638E14E9BB6EFA /* WindowContextCapture.swift */,
 				8AF710C95C63F321C50CB4DF /* WorkStreak.swift */,
+				E65B9D1909C2E8EC1ACD028D /* YandexMusicController.swift */,
+				41FB6905F7C7616EC7990508 /* YandexMusicNowPlaying.swift */,
+				34E492501AE30435B38E6C7E /* YandexMusicViews.swift */,
 				299C44A896D3235C267A8721 /* AndroidLink */,
 				37F0FCAE6D3462A7B0D4A8C6 /* BotanLink */,
 				9207F9B32D9C7844F5332A31 /* PhoneLink */,
@@ -1631,6 +1655,8 @@
 				56E12FFCAAB2C4F31600B0F8 /* FlowHubHome.swift in Sources */,
 				1EE6D325934B60A16520ECA1 /* FlowHubInsights.swift in Sources */,
 				BA612B24B1B4A7B3E0BC53B0 /* FlowHubMemory.swift in Sources */,
+				B788C1C647C775E3C1342125 /* FlowHubMemoryUsage.swift in Sources */,
+				37F35599A1BAB48786E82A20 /* FlowHubMochiAgents.swift in Sources */,
 				D62CFFA91DA4BC5755E55186 /* FlowHubMochis.swift in Sources */,
 				14869F429444B31D072A75B8 /* FlowHubNotes.swift in Sources */,
 				8F05452C9DE3F98ADBBF0769 /* FlowHubRoom.swift in Sources */,
@@ -1680,6 +1706,7 @@
 				C1869612980E2C45BC562B4C /* MemoryGalaxy.swift in Sources */,
 				0CCE8125FF47CD7FB9C9E447 /* MemorySettingsLogic.swift in Sources */,
 				D34D31C27D97D23C0441D1BE /* MochiActivityState.swift in Sources */,
+				4D78B4CE3FA3285BE1AD7796 /* MochiCenter.swift in Sources */,
 				C420F939B6D425B4AEE4C516 /* MochiMood.swift in Sources */,
 				DD2EEF113DB5EAA35CD88312 /* MochiOutfitDrawing.swift in Sources */,
 				C2B27FEA49844E6694445F57 /* MochiRoom.swift in Sources */,
@@ -1771,6 +1798,9 @@
 				464608502EE497379F618D89 /* WhatsNewViews.swift in Sources */,
 				2875610F701376BD65573386 /* WindowContextCapture.swift in Sources */,
 				D6169A6FDB54ED45A461060A /* WorkStreak.swift in Sources */,
+				4AE78723D17DD1D34A8E58C9 /* YandexMusicController.swift in Sources */,
+				B8AC87AE3F261CAA7EBEBB33 /* YandexMusicNowPlaying.swift in Sources */,
+				E40B35D2AEB52EAD8984ECC2 /* YandexMusicViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1937,6 +1967,8 @@
 				67B768A8B9395BC6AC32AD54 /* FlowHubHome.swift in Sources */,
 				B957D76CBE6A0DF91E918C57 /* FlowHubInsights.swift in Sources */,
 				0074FF1436316576BB84A4CC /* FlowHubMemory.swift in Sources */,
+				64B52015A47A7F8D58235FD8 /* FlowHubMemoryUsage.swift in Sources */,
+				462AC12A36A3FD6DDC20CAF5 /* FlowHubMochiAgents.swift in Sources */,
 				F558DBB511DF88077B8A6159 /* FlowHubMochis.swift in Sources */,
 				BEC3D806C75A6D6DDE9CCFDC /* FlowHubNotes.swift in Sources */,
 				7AED491D34342A17200D1CA2 /* FlowHubRoom.swift in Sources */,
@@ -1986,6 +2018,7 @@
 				50894BF2008A66330BFA9548 /* MemoryGalaxy.swift in Sources */,
 				18B1169CF837130899F8DC15 /* MemorySettingsLogic.swift in Sources */,
 				82E72E0AFCAB192D98AB2004 /* MochiActivityState.swift in Sources */,
+				CBBBEFAA36680371DE1F5ED2 /* MochiCenter.swift in Sources */,
 				11CF033FB4438541075CAE25 /* MochiMood.swift in Sources */,
 				ADBB9C15DDA4044625B325BE /* MochiOutfitDrawing.swift in Sources */,
 				1D3FCF22A38C906115FAF2AE /* MochiRoom.swift in Sources */,
@@ -2077,6 +2110,9 @@
 				C07E0C853112F1E7F6E950B4 /* WhatsNewViews.swift in Sources */,
 				2CC2E3B688B15BBEB3AE3BCE /* WindowContextCapture.swift in Sources */,
 				F21043A1121544B10FAAAD01 /* WorkStreak.swift in Sources */,
+				BFC12EE779BEF34F29AFC0C3 /* YandexMusicController.swift in Sources */,
+				36CBA505FF19FFC27239A5F8 /* YandexMusicNowPlaying.swift in Sources */,
+				85472A3DB55FF38D355D7B3C /* YandexMusicViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -4,6 +4,8 @@ mod agent_hooks;
 mod agents;
 mod agy_approvals;
 mod agy_rules;
+mod brain;
+mod clips;
 mod chat;
 mod claude;
 mod claude_code;
@@ -44,6 +46,7 @@ mod spotify;
 mod tray;
 mod update;
 mod voice;
+mod yandex_music;
 #[cfg(windows)]
 mod webview_drop;
 mod webview_memory;
@@ -117,6 +120,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         settings.desktop_mochi = current.desktop_mochi.clone();
         // Same for the phone link: only its own commands turn it on or off.
         settings.phone_link = current.phone_link;
+        settings.brain_wake = current.brain_wake;
         settings.phone_chat = current.phone_chat;
         settings.phone_details = current.phone_details;
         settings.phone_answers = current.phone_answers;
@@ -171,6 +175,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     integrations::settings_saved(&app, &settings.active_integrations);
     spotify::sync(&app, &settings.active_integrations);
     whatsapp::sync(&settings.active_integrations);
+    yandex_music::sync(&app, &settings.active_integrations);
     if shortcuts_changed {
         shortcuts::apply(&app, &settings.shortcuts);
     }
@@ -700,6 +705,118 @@ fn secret_present(key: String) -> bool {
     secrets::present(&key)
 }
 
+/// coucou-brain (brain.rs): installed or not, and what it needs.
+#[tauri::command]
+async fn brain_status() -> brain::Status {
+    tauri::async_runtime::spawn_blocking(brain::status).await.unwrap_or_default()
+}
+
+/// Installs or updates coucou-brain with npm, on the user's click.
+#[tauri::command]
+async fn brain_install(app: AppHandle) -> Result<brain::Status, String> {
+    let st = brain::install().await?;
+    brain::start(app);
+    Ok(st)
+}
+
+/// Runs `brain <args>` and returns its stdout (JSON for `--json` commands).
+#[tauri::command]
+async fn brain_run(args: Vec<String>, stdin: Option<String>) -> Result<String, String> {
+    brain::run(args, stdin).await
+}
+
+/// Memory → Copies (clips.rs): what the page shows.
+#[tauri::command]
+fn clips_view() -> clips::View {
+    clips::view()
+}
+
+#[tauri::command]
+fn clips_set_watch(on: bool) -> Result<(), String> {
+    clips::set_watching(on)
+}
+
+#[tauri::command]
+fn clips_keep(id: String) {
+    clips::keep(&id);
+}
+
+/// Keeps what's on the clipboard now; false when it holds no text.
+#[tauri::command]
+fn clips_keep_now() -> bool {
+    clips::keep_clipboard()
+}
+
+#[tauri::command]
+fn clips_remove(id: String) {
+    clips::remove(&id);
+}
+
+#[tauri::command]
+fn clips_copy(text: String) -> bool {
+    clips::copy(&text)
+}
+
+/// Claude sums a kept text up ("summary") or corrects it ("correction").
+#[tauri::command]
+async fn clips_rework(id: String, kind: String) -> Result<(), String> {
+    clips::rework(id, kind).await
+}
+
+#[tauri::command]
+fn clips_apply_correction(id: String) {
+    clips::apply_correction(&id);
+}
+
+#[tauri::command]
+fn clips_drop_correction(id: String) {
+    clips::drop_correction(&id);
+}
+
+/// A Mochi's result (Markdown in the memory folder).
+#[tauri::command]
+fn brain_read(path: String) -> Result<String, String> {
+    brain::read(&path)
+}
+
+/// Keeps (or forgets, when empty) the Mochis' API key or the Cloud token in the keystore.
+#[tauri::command]
+fn brain_set_secret(which: String, value: String) -> Result<(), String> {
+    brain::set_secret(&which, &value)
+}
+
+/// Coucou wakes brain or not (Memory's settings).
+#[tauri::command]
+fn brain_set_wake(app: AppHandle, shared: State<Shared>, on: bool) -> Result<(), String> {
+    let settings = {
+        let mut current = shared.settings.lock().unwrap();
+        current.brain_wake = on;
+        current.clone()
+    };
+    settings::save(&settings).map_err(|e| e.to_string())?;
+    if on {
+        brain::start(app);
+    }
+    Ok(())
+}
+
+/// Node.js is missing: winget installs it (its own window asks the user), else its download page.
+#[tauri::command]
+fn brain_get_node() {
+    #[cfg(windows)]
+    {
+        if platform::find_on_path("winget").is_some() {
+            let spawned = std::process::Command::new("cmd")
+                .args(["/C", "start", "Node.js", "winget", "install", "--id", "OpenJS.NodeJS.LTS", "-e", "--source", "winget"])
+                .spawn();
+            if spawned.is_ok() {
+                return;
+            }
+        }
+    }
+    platform::open_url("https://nodejs.org/en/download");
+}
+
 /// Whether Claude can answer: an API key, or else the user's own Claude Code.
 #[tauri::command]
 fn claude_ready() -> bool {
@@ -990,6 +1107,22 @@ pub fn run() {
         .manage(recap::load())
         .invoke_handler(tauri::generate_handler![
             boot,
+            brain_status,
+            brain_install,
+            brain_run,
+            brain_set_secret,
+            brain_set_wake,
+            brain_get_node,
+            brain_read,
+            clips_view,
+            clips_set_watch,
+            clips_keep,
+            clips_keep_now,
+            clips_remove,
+            clips_copy,
+            clips_rework,
+            clips_apply_correction,
+            clips_drop_correction,
             mail::mail_refresh,
             mail::mail_more,
             mail::mail_search,
@@ -1136,6 +1269,10 @@ pub fn run() {
             whatsapp::whatsapp_save_gateway,
             whatsapp::whatsapp_test,
             whatsapp::whatsapp_install,
+            yandex_music::yandex_music_refresh,
+            yandex_music::yandex_music_control,
+            yandex_music::yandex_music_open,
+            yandex_music::yandex_music_installed,
             flow::flow_status,
             flow::flow_set_prefs,
             flow::flow_history,
@@ -1220,11 +1357,14 @@ pub fn run() {
             hooks::ensure_hook_exe(&handle);
             pipe::start(handle.clone());
             phone_link::start_if_enabled(&handle);
+            brain::start(handle.clone());
+            clips::start(handle.clone());
             integrations::start(handle.clone());
             mail::start(handle.clone());
             spotify::sync(&handle, &loaded.active_integrations);
             // WhatsApp (experimental): nothing runs unless it is turned on and its pill is active.
             whatsapp::start(&handle, &loaded.active_integrations);
+            yandex_music::sync(&handle, &loaded.active_integrations);
             shortcuts::apply(&handle, &loaded.shortcuts);
             // New versions: nothing goes to GitHub until the user agrees (update.rs).
             update::start(handle.clone());

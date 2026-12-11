@@ -237,6 +237,18 @@ enum AndroidLinkIncoming: Equatable {
     case bye
     case decision(fingerprint: String, decision: String)
     case answer(fingerprint: String, picks: [[String]])
+    /// Start a task (cap `launch`). `agent` is nil when the phone said nothing (Claude Code), and an
+    /// empty string when it sent something that is not text, so it is refused and never defaulted.
+    case launch(id: String, project: String, prompt: String, agent: String?)
+    /// Search this Mac's memory (cap `memory`).
+    case memorySearch(id: String, query: String)
+    /// The lines of one changed file (cap `diffs`).
+    case getDiff(pillId: String, fileId: Int)
+    /// Chat from the phone (cap `chat`).
+    case chatModels
+    case chatReset
+    case chatCancel(id: String)
+    case chatSend(id: String, model: String, text: String)
     /// A well-formed message of a type this version ignores (unknown types are ignored, by contract).
     case other(type: String)
 
@@ -256,6 +268,22 @@ enum AndroidLinkIncoming: Equatable {
         case "answer":
             guard let picks = parsePicks(object["picks"]) else { return .other(type: type) }
             return .answer(fingerprint: object["fingerprint"] as? String ?? "", picks: picks)
+        case "launch":
+            let sent = object["agent"]
+            let agent: String? = (sent == nil || sent is NSNull) ? nil : (sent as? String ?? "")
+            return .launch(id: object["id"] as? String ?? "", project: object["project"] as? String ?? "",
+                           prompt: object["prompt"] as? String ?? "", agent: agent)
+        case "chatModels": return .chatModels
+        case "chatReset": return .chatReset
+        case "chatCancel": return .chatCancel(id: object["id"] as? String ?? "")
+        case "chatSend":
+            return .chatSend(id: object["id"] as? String ?? "", model: object["model"] as? String ?? "",
+                             text: object["text"] as? String ?? "")
+        case "getDiff":
+            guard let fileId = Self.int(object["fileId"]) else { return .other(type: type) }
+            return .getDiff(pillId: object["pillId"] as? String ?? "", fileId: fileId)
+        case "memorySearch":
+            return .memorySearch(id: object["id"] as? String ?? "", query: object["query"] as? String ?? "")
         default:
             return .other(type: type)
         }

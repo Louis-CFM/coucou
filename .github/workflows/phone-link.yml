@@ -9,6 +9,8 @@ on:
     paths:
       - 'windows/src-tauri/src/phone_link/**'
       - 'android/app/src/**'
+      - 'android/scripts/gradle-ci.sh'
+      - 'android/settings.gradle.kts'
       - 'docs/ANDROID_LINK.md'
       - '.github/workflows/phone-link.yml'
   push:
@@ -16,6 +18,8 @@ on:
     paths:
       - 'windows/src-tauri/src/phone_link/**'
       - 'android/app/src/**'
+      - 'android/scripts/gradle-ci.sh'
+      - 'android/settings.gradle.kts'
       - 'docs/ANDROID_LINK.md'
       - 'docs/RELAY_LINK.md'
       - '.github/workflows/phone-link.yml'
@@ -77,7 +81,7 @@ jobs:
         working-directory: android
         env:
           COUCOU_RUST_INTEROP: '1'
-        run: ./gradlew testDebugUnitTest --tests '*RustDesktopInteropTest' --console=plain
+        run: bash scripts/gradle-ci.sh testDebugUnitTest --tests '*RustDesktopInteropTest' --console=plain
 
   relay:
     runs-on: ubuntu-24.04
@@ -155,6 +159,6 @@ jobs:
       - name: Tests, debug build, lint
         env:
           COUCOU_NODE_RELAY: '1'
-        run: ./gradlew test assembleDebug lint --console=plain
+        run: bash scripts/gradle-ci.sh test assembleDebug lint --console=plain
       - name: No ads, billing or analytics (condition of the author's permission)
         run: "! grep -rEi 'admob|play-services|billingclient|firebase|crashlytics|com.google.android.gms|mlkit' app/build.gradle.kts"

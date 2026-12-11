@@ -14,6 +14,7 @@
  * today and that hasn't run since runs then (so a Mac asleep at 8:30 still gets its brief when it
  * wakes). Each Mochi has a budget of runs per day: every run uses the user's AI quota.
  */
+import { claudeCommand, claudeError, envelopeFailed } from "./claude-cli.js";
 import { repoSystem } from "./prompt-core.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -818,7 +819,7 @@ export function mochiStatuses(config: BrainConfig, now = new Date()): MochiStatu
     const { instructions: _omit, ...rest } = m;
     const states = readProposalStates(config, m.id);
     // what waits for the click — and what an autonomous Mochi tried on its own but couldn't post
-    const waiting = runs.filter(r => r.proposal && ((states[r.t]?.state ?? "waiting") === "waiting" || (states[r.t]?.state === "failed" && states[r.t]?.auto)))
+    const waiting = runs.filter(r => r.proposal && isWaiting(states[r.t]))
       .reverse().map(r => ({ t: r.t, proposal: r.proposal!, item: r.item }));
     return {
       ...rest,
@@ -983,18 +984,19 @@ export function claudeLLM(config: BrainConfig): MochiLLM {
     const env = modelEnv(m);
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "brain-mochi-"));
     try {
-      const r = spawnSync("claude", [
+      const claude = claudeCommand(env);
+      const r = spawnSync(claude.cmd, [...claude.args,
         "--print", "--output-format", "json", "--model", m.model,
         "--system-prompt", systemPrompt(config),
         "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
         "--tools", "", "--disallowed-tools", "LSP",
       ], { input: prompt, cwd: tmp, timeout: m.on === "pr-queue" ? 600_000 : 360_000, maxBuffer: 20 * 1024 * 1024, encoding: "utf8", env });
       if (r.error) throw new Error(`claude : ${r.error.message}`);
-      if (r.status !== 0) throw new Error(`claude a échoué (${r.status}) : ${(r.stderr ?? "").slice(0, 300)}`);
-      try {
-        const j = JSON.parse(r.stdout);
-        return { text: String(j.result ?? r.stdout), usage: usageOf(j) };
-      } catch { return r.stdout; }
+      if (r.status !== 0) throw claudeError(r.status, r.stdout, r.stderr, french(config));
+      let j: { result?: unknown };
+      try { j = JSON.parse(r.stdout); } catch { return r.stdout; }
+      if (envelopeFailed(j)) throw claudeError(r.status, r.stdout, r.stderr, french(config));
+      return { text: String(j.result ?? r.stdout), usage: usageOf(j) };
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -1267,6 +1269,102 @@ export function applyMochiProposal(config: BrainConfig, id: string, t: string, s
   }
 }
 
+// ── Proposals nobody will click: cleared on their own ─────────────────────────
+
+/** A proposal older than this is dropped: whatever it answered has moved on. */
+export const PROPOSAL_DAYS = 7;
+const PRUNE_EVERY_MS = 3_600_000;
+
+function isWaiting(st: ProposalState | undefined): boolean {
+  return (st?.state ?? "waiting") === "waiting" || (st?.state === "failed" && !!st.auto);
+}
+
+function tooOld(t: string, now: Date): boolean {
+  const at = Date.parse(t);
+  return Number.isFinite(at) && now.getTime() - at > PROPOSAL_DAYS * 86_400_000;
+}
+
+export interface PruneResult {
+  id: string; name: string;
+  /** What waited before, what was dropped (by reason), what still waits */
+  waiting: number; dropped: number; reasons: Record<string, number>; kept: number;
+  /** GitHub was asked which PRs and issues are still open */
+  github: boolean;
+  /** Runs that came from the Cloud and were dropped here: the Cloud is told too (`brain mochi due`, `prune`) */
+  cloudRuns: string[];
+}
+
+/**
+ * Drops what waits for a click but no longer can matter: a review or a reply for a PR or an issue
+ * that is closed or merged, PRs to close that are all closed, an older proposal for the same PR or
+ * issue as a newer one, and anything older than PROPOSAL_DAYS. Nothing is posted: a dropped
+ * proposal is discarded (its local branch deleted), as if you had clicked Discard.
+ * Asks GitHub at most once an hour per Mochi, unless forced; without GitHub only age and
+ * duplicates count. A Mochi in the Cloud too: its runs are dropped here, and their ids returned
+ * so the caller tells the Cloud (that call is async, this one isn't).
+ */
+export function pruneProposals(config: BrainConfig, id: string, opts: { sh?: Sh; now?: Date; force?: boolean } = {}): PruneResult | null {
+  const m = loadMochi(config, id);
+  if (!m || m.kind !== "repo" || !m.repo) return null;
+  const now = opts.now ?? new Date();
+  const sh = opts.sh ?? realSh;
+  const states = readProposalStates(config, id);
+  const waiting = readRuns(config, id).filter(r => r.proposal && isWaiting(states[r.t]));
+  const res: PruneResult = { id, name: m.name, waiting: waiting.length, dropped: 0, reasons: {}, kept: waiting.length, github: false, cloudRuns: [] };
+  if (!waiting.length) return res;
+  const stamp = path.join(stateDir(config, id), "pruned");
+  let last = 0;
+  try { last = Number(fs.readFileSync(stamp, "utf8")) || 0; } catch { /* never */ }
+  if (!opts.force && now.getTime() - last < PRUNE_EVERY_MS) return res;
+  fs.mkdirSync(stateDir(config, id), { recursive: true });
+  fs.writeFileSync(stamp, String(now.getTime()), "utf8");
+
+  // what is still open on GitHub: PRs and issues share their numbers
+  let open: Set<number> | null = null;
+  try {
+    const prs = ghJson<{ number: number }[]>(sh, m.repo, ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number"]);
+    const issues = ghJson<{ number: number }[]>(sh, m.repo, ["issue", "list", "--state", "open", "--limit", "1000", "--json", "number"]);
+    open = new Set([...prs, ...issues].map(x => x.number));
+    res.github = true;
+  } catch { /* GitHub can't be asked now: age and duplicates only */ }
+
+  const target = (p: Proposal): number | null =>
+    p.type === "review" ? p.pr : p.type === "issue-comment" ? p.issue : null;
+  const seen = new Set<number>();
+  // newest first: the newest proposal for a PR or an issue is the one kept
+  for (const r of [...waiting].reverse()) {
+    const p = r.proposal!;
+    const n = target(p);
+    let why: string | null = null;
+    if (tooOld(r.t, now)) why = "old";
+    else if (n !== null && open && !open.has(n)) why = "closed";
+    else if (p.type === "close" && open && p.prs.every(x => !open!.has(x.number))) why = "closed";
+    else if (n !== null && seen.has(n)) why = "duplicate";
+    if (n !== null) seen.add(n);
+    if (!why) continue;
+    // a Cloud run's branch lives in the Cloud; a local one's here
+    if (r.cloud) res.cloudRuns.push(r.cloud);
+    else try { discardProposal(m.repo, p, sh); } catch { /* the branch may be gone already */ }
+    setProposalState(config, id, r.t, { state: "discarded", auto: true, error: why });
+    res.dropped++;
+    res.kept--;
+    res.reasons[why] = (res.reasons[why] ?? 0) + 1;
+  }
+  return res;
+}
+
+/** Every local repo Mochi (`brain mochi due` hourly, `brain mochi prune` now). */
+export function pruneAllProposals(config: BrainConfig, opts: { sh?: Sh; now?: Date; force?: boolean } = {}): PruneResult[] {
+  const out: PruneResult[] = [];
+  for (const m of loadMochis(config)) {
+    try {
+      const r = pruneProposals(config, m.id, opts);
+      if (r) out.push(r);
+    } catch { /* one Mochi that can't be cleaned doesn't stop the others */ }
+  }
+  return out;
+}
+
 /** Not wanted: nothing was pushed; a branch it made goes away. */
 export function discardMochiProposal(config: BrainConfig, id: string, t: string, sh?: Sh): ProposalState {
   const { m, run } = findRunWithProposal(config, id, t);
@@ -1379,7 +1477,9 @@ export function plistContent(config: BrainConfig, node: string, cli: string): st
 
 /** Install (or refresh) the launchd agent that wakes the Mochis. macOS only. */
 export function installScheduler(config: BrainConfig, cli: string): void {
-  if (process.platform !== "darwin") throw new Error("la planification des Mochis n'existe que sur macOS pour l'instant");
+  // On Windows and Linux, the Coucou app wakes the Mochis itself (`brain mochi due`, every 15 min):
+  // nothing to install here.
+  if (process.platform !== "darwin") return;
   const file = plistPath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.mkdirSync(path.join(expandHome(config.brainPath), ".state", "logs"), { recursive: true });

@@ -14,11 +14,12 @@ import {
   type BotEmoteName, type IslandMode, type IslandViewName,
 } from "../core/layout";
 import { Sound } from "../core/sound";
-import { State } from "../core/state";
+import { State, type AgentTask } from "../core/state";
 import {
   type IslandEdge, type PlacedIsland, SIDE_COLUMN_W, isSideEdge, islandEdge, placeIsland, sideCardWidth, sideChatHeight, sideColumn, sideColumnHeight, standsUp,
 } from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
+import { YANDEX_MUSIC_ID, yandexIslandDances } from "../core/yandex-music";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting } from "../mochi/greeting";
 import { createMiniBot, pruneMiniBots, syncMiniBotStates, tickMiniBots } from "../mochi/minibots";
@@ -45,6 +46,13 @@ import { UPDATE_BLUE, showsUpdateHint } from "../whats-new/whats-new";
 const BOT_OVERHANG = 40;
 const UPDATE_BLUE_RGB = hexToRGB(UPDATE_BLUE);
 const CLAUDE_DESKTOP_ID = "agent_claude-desktop";
+
+/** The window a session runs in; sessions from the Claude desktop app live there, not in a terminal. */
+function openSessionWindow(task: AgentTask | null | undefined) {
+  if (task?.id === CLAUDE_DESKTOP_ID) void Bridge.openClaudeDesktop();
+  else void Bridge.openSession(task?.sessionId ?? null, task?.sessionCwd ?? null);
+}
+
 /** Extra canvas on each side of Mochi, for the witch hat's brim and the Santa hat's tip. */
 const BOT_SIDE = 24;
 /** The bot canvas's smallest bitmap (see drawBot): the biggest Mochi of the island. */
@@ -254,14 +262,14 @@ export class Island {
         // A pill with a waiting request opens on its card: going back to it
         // after looking at another pill brings the card up again.
         const req = State.pendingApproval;
-        if (req?.pillId === id) this.setView(req.questions ? "question" : "approval");
-      },
-      openTerminal: () => {
         const task = State.focusTask;
-        // Sessions from the Claude desktop app live there, not in a terminal.
-        if (task?.id === CLAUDE_DESKTOP_ID) void Bridge.openClaudeDesktop();
-        else void Bridge.openSession(task?.sessionId ?? null, task?.sessionCwd ?? null);
+        if (req?.pillId === id) this.setView(req.questions ? "question" : "approval");
+        // Settings → General → Clicking an agent opens its window.
+        else if (State.settings.clickOpensWindow && task && (task.sessionId || task.id === CLAUDE_DESKTOP_ID)) {
+          openSessionWindow(task);
+        }
       },
+      openTerminal: () => openSessionWindow(State.focusTask),
       // The ↗ button — same targets as openAgentTarget() on macOS.
       openTarget: () => {
         const task = State.focusTask;
@@ -282,6 +290,7 @@ export class Island {
         else if (task.id === "integration_whatsapp") void Bridge.whatsappOpenApp();
         else if (task.id === "integration_gitea") void Bridge.openGitea();
         else if (task.id === SPOTIFY_ID) void Bridge.spotifyOpen();
+        else if (task.id === YANDEX_MUSIC_ID) void Bridge.yandexMusicOpen();
         else if (urls[task.id]) void Bridge.openUrl(urls[task.id]);
       },
       openUrl: (url) => {
@@ -1794,13 +1803,21 @@ export class Island {
     this.engine.setOutfit(showOutfit ? outfit : "none", !inWardrobe);
     // Dances while music plays: always in the compact island, expanded only on
     // the music pill's card (BotCanvasView, macOS). Asked every frame.
-    this.engine.setDancing(islandDances({
-      music: State.spotifyPlaying,
-      state: State.effectiveState,
-      mode: State.mode,
-      view: State.view,
-      focusId: State.focusTask?.id,
-    }));
+    this.engine.setDancing(
+      islandDances({
+        music: State.spotifyPlaying,
+        state: State.effectiveState,
+        mode: State.mode,
+        view: State.view,
+        focusId: State.focusTask?.id,
+      }) || yandexIslandDances({
+        music: State.yandexMusicPlaying,
+        state: State.effectiveState,
+        mode: State.mode,
+        view: State.view,
+        focusId: State.focusTask?.id,
+      }),
+    );
 
     this.engine.update(dt);
     // Cleared in device pixels, the whole canvas. At a fractional scale (150 %)

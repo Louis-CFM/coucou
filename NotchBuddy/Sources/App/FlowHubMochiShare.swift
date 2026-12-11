@@ -410,7 +410,7 @@ struct MochiCommunityGallery: View {
                 Text(String(localized: "hub.community.error")).font(.system(size: 12)).foregroundColor(Color(hex: "#FF6B6B"))
             }
             if let teams {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12, alignment: .top)], spacing: 12) {
                     ForEach(teams) { card($0) }
                 }
             }
@@ -431,8 +431,11 @@ struct MochiCommunityGallery: View {
                 Text(verbatim: t.description[lang] ?? t.description["en"] ?? "")
                     .font(.system(size: 12))
                     .foregroundColor(HubTheme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(6)
+                    .help(t.description[lang] ?? t.description["en"] ?? "")
             }
+            // every card the same height, its author and Import at the bottom
+            Spacer(minLength: 0)
             HStack(spacing: 8) {
                 Text(verbatim: "@" + t.author)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -448,7 +451,7 @@ struct MochiCommunityGallery: View {
             }
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 236, maxHeight: 236, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(HubTheme.card))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HubTheme.line))
     }
