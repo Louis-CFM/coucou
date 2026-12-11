@@ -24,6 +24,8 @@ export interface Preset {
   model: string;
   /** Team Lead: runs its team (a team's own Mochi, added from the team, not from the gallery) */
   lead?: boolean;
+  /** The services it reads at each run (mochis.ts MOCHI_SERVICES): what Coucou knows of them */
+  services?: string[];
   instructions: { fr: string; en: string };
 }
 
@@ -352,6 +354,64 @@ Lessons and decisions that come back and deserve a line in their project's CLAUD
 What no longer seems true.
 
 Be short; if a section is empty, write "Nothing".`,
+    },
+  }),
+  P({
+    id: "insta-watch",
+    name: { fr: "Insta Watch", en: "Insta Watch" },
+    pitch: {
+      fr: "Chaque matin, le récap de tes posts Instagram d'hier, et ‼️ dès que la publication s'arrête.",
+      en: "Every morning, yesterday's Instagram posts in one message, and ‼️ the moment posting stops.",
+    },
+    color: "#E1306C", outfit: "sunglasses", kind: "brief", on: "schedule", schedule: "daily 07:15",
+    tools: "read", needsRepo: false, budget: 2, model: "sonnet", services: ["instagram"],
+    instructions: {
+      fr: `Tu surveilles mon compte Instagram à partir de ce que Coucou en sait (« Tes outils : Instagram » plus bas).
+Je publie environ 10 reels par jour, la plupart en reels d'essai, par une automatisation : ton rôle est de me dire
+ce qui a marché, ce qui n'a pas marché, et surtout si l'automatisation est cassée.
+
+Écris un message court, en texte simple (pas de titre, pas de markdown), qui sera envoyé sur mon téléphone.
+
+Si quelque chose ne va pas, ta toute première ligne commence par ‼️ et dit le problème en une phrase :
+- Instagram ne peut pas être lu (token expiré ou refusé, compte introuvable) ;
+- aucun post depuis plus de 8 h ;
+- moins de 6 posts dans les dernières 24 h ;
+- la partie Instagram dit que Coucou n'a rien de ce service (Coucou fermé ou plus connecté).
+S'il n'y a aucun de ces problèmes, n'écris ‼️ nulle part.
+
+Ensuite, exactement :
+Hier : <nombre de posts d'hier> posts · <total de leurs vues> vues
+🔥 Top : <début de la légende> — <vues> vues
+<lien>
+🧊 Flop : <début de la légende> — <vues> vues
+<lien>
+Abonnés : <nombre> (<écart avec la veille>)
+
+« Hier » = le jour d'avant aujourd'hui, en heure locale (celle des posts). Utilise seulement les chiffres écrits plus bas,
+n'invente rien ; s'il manque une donnée, dis-le en quelques mots.`,
+      en: `You watch my Instagram account from what Coucou knows of it ("Your tools: Instagram" below).
+I post about 10 reels a day, most of them trial reels, through an automation: tell me what worked, what didn't,
+and above all whether the automation is broken.
+
+Write a short message, plain text (no title, no markdown), that goes to my phone.
+
+If something is wrong, your very first line starts with ‼️ and says the problem in one sentence:
+- Instagram can't be read (token expired or refused, account not found);
+- no post for more than 8 hours;
+- fewer than 6 posts in the last 24 hours;
+- the Instagram part says Coucou has nothing from this service (Coucou closed or not connected).
+If none of these is true, write ‼️ nowhere.
+
+Then, exactly:
+Yesterday: <yesterday's posts> posts · <their total views> views
+🔥 Top: <start of the caption> — <views> views
+<link>
+🧊 Flop: <start of the caption> — <views> views
+<link>
+Followers: <count> (<change since the day before>)
+
+"Yesterday" = the day before today, in local time (the posts' time). Only use the figures written below, invent nothing;
+if something is missing, say so in a few words.`,
     },
   }),
   P({

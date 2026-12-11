@@ -109,6 +109,8 @@ struct SettingsView: View {
     @State private var githubToken: String  = KeychainStore.shared.get("github-token")    ?? ""
     @State private var stripeKey: String    = KeychainStore.shared.get("stripe-api-key")  ?? ""
     @State private var calcomKey: String    = KeychainStore.shared.get("calcom-api-key")  ?? ""
+    @State private var instagramToken: String = KeychainStore.shared.get("instagram-token") ?? ""
+    @State private var instagramAccount: String = UserDefaults.standard.string(forKey: "instagramAccountId") ?? ""
     @State private var notionKey: String    = KeychainStore.shared.get("notion-api-key")  ?? ""
     @AppStorage(CryptoSettings.exchangeKey)     private var cryptoExchange = CryptoExchange.coinbase.rawValue
     @AppStorage(CryptoSettings.currencyKey)     private var cryptoCurrency = "EUR"
@@ -1532,6 +1534,30 @@ struct SettingsView: View {
                         .textFieldStyle(.roundedBorder)
                 }
 
+                #if !APPSTORE
+                // Instagram: for the Mochis only (Its tools → Instagram), nothing in the notch
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Circle().fill(Color(hex: "#E1306C")).frame(width: 8, height: 8)
+                        Text(verbatim: "Instagram").font(.system(size: 12, weight: .semibold))
+                    }
+                    SecureField("Graph API token  (EAA… or IGAA…)", text: $instagramToken)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("Account ID (optional, found from the token)", text: $instagramAccount)
+                        .textFieldStyle(.roundedBorder)
+                    Text(verbatim: "A long-lived token of a professional account, with instagram_basic and instagram_manage_insights. Coucou reads the account every 30 minutes for the Mochis given Instagram; nothing is posted.")
+                        .font(.system(size: 10))
+                        .foregroundColor(Color(hex: "#8E939C"))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let status = instagramStatus {
+                        Text(verbatim: status)
+                            .font(.system(size: 10))
+                            .foregroundColor(Color(hex: InstagramFeed.shared.error == nil ? "#34D399" : "#F4505E"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                #endif
+
                 // Crypto: public prices, no key. Changes apply at once.
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
@@ -2397,8 +2423,33 @@ struct SettingsView: View {
         saveKey("stripe-api-key",  value: stripeKey)
         saveKey("calcom-api-key",  value: calcomKey)
         saveKey("notion-api-key",  value: notionKey)
+        #if !APPSTORE
+        let prevInstagram = KeychainStore.shared.get(InstagramFeed.tokenKey)
+        let prevAccount = UserDefaults.standard.string(forKey: InstagramFeed.accountKey) ?? ""
+        saveKey(InstagramFeed.tokenKey, value: instagramToken.trimmingCharacters(in: .whitespacesAndNewlines))
+        let account = instagramAccount.trimmingCharacters(in: .whitespaces)
+        // no ID typed: Coucou finds the account from the token (again, if the token changed)
+        if account.isEmpty {
+            UserDefaults.standard.removeObject(forKey: InstagramFeed.accountKey)
+        } else {
+            UserDefaults.standard.set(account, forKey: InstagramFeed.accountKey)
+        }
+        if KeychainStore.shared.get(InstagramFeed.tokenKey) != prevInstagram || account != prevAccount {
+            InstagramFeed.shared.pollNow()
+        }
+        #endif
         statusMessage = String(localized: "status.integrations-saved")
     }
+
+    #if !APPSTORE
+    /// Under the Instagram fields: who the token reads, or why it can't.
+    private var instagramStatus: String? {
+        let feed = InstagramFeed.shared
+        if let error = feed.error { return error }
+        guard let user = feed.username else { return nil }
+        return "Connected: @\(user)" + (feed.followers.map { " · \($0.formatted(.number)) followers" } ?? "")
+    }
+    #endif
 
     private func saveKey(_ key: String, value: String) {
         if value.isEmpty {
