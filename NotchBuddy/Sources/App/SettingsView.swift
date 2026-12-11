@@ -1541,9 +1541,9 @@ struct SettingsView: View {
                         Circle().fill(Color(hex: "#E1306C")).frame(width: 8, height: 8)
                         Text(verbatim: "Instagram").font(.system(size: 12, weight: .semibold))
                     }
-                    SecureField("Graph API token  (EAA… or IGAA…)", text: $instagramToken)
+                    SecureField(String("Graph API token  (EAA… or IGAA…)"), text: $instagramToken)
                         .textFieldStyle(.roundedBorder)
-                    TextField("Account ID (optional, found from the token)", text: $instagramAccount)
+                    TextField(String("Account ID (optional, found from the token)"), text: $instagramAccount)
                         .textFieldStyle(.roundedBorder)
                     Text(verbatim: "A long-lived token of a professional account, with instagram_basic and instagram_manage_insights. Coucou reads the account every 30 minutes for the Mochis given Instagram; nothing is posted.")
                         .font(.system(size: 10))

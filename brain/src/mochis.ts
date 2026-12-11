@@ -1398,7 +1398,7 @@ export function presetTeam(presetId: string, fr: boolean): string {
     "night-shift": ["Code", "Code"], "ci-fixer": ["Code", "Code"], "issue-triage": ["Code", "Code"],
     "pr-reviewer": ["Qualité", "Quality"], "deps-security": ["Qualité", "Quality"], "pr-triage": ["Qualité", "Quality"],
     "release-prep": ["Release", "Release"], "ship-log": ["Release", "Release"],
-    "prod-watch": ["Veille", "Watch"], "memory-gardener": ["Mémoire", "Memory"] "insta-watch": ["Veille", "Watch"],
+    "prod-watch": ["Veille", "Watch"], "memory-gardener": ["Mémoire", "Memory"], "insta-watch": ["Veille", "Watch"],
   };
   const t = team[presetId];
   return t ? (fr ? t[0] : t[1]) : "";
