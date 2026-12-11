@@ -39,7 +39,7 @@ final class AppState: ObservableObject {
     var isPresent: Bool = true
 
     // Pinned (alerts that stay open, never auto-close)
-    var isPinned: Bool = false
+    @Published var isPinned: Bool = false
 
     // Keyboard navigation — index of the selected item within the current card's list (nil = none)
     @Published var cardSelection: Int? = nil
@@ -142,7 +142,7 @@ final class AppState: ObservableObject {
     /// actions on them. Off at each launch.
     @Published var chatMailMode = false
 
-    @Published var chatProvider: ChatProvider = .anthropic {
+    @Published var chatProvider: ChatProvider = .ollama {
         didSet { UserDefaults.standard.set(chatProvider.rawValue, forKey: "chatProvider") }
     }
     @Published var googleChatModel: String = ChatProvider.google.defaultModel {
@@ -299,8 +299,14 @@ final class AppState: ObservableObject {
     ]
 
     /// The model currently active for chat (provider-aware).
+    var activeChatProvider: ChatProvider { activeChatTab.provider }
+
     var activeChatModel: String {
-        switch chatProvider {
+        chatModel(for: activeChatTab, provider: activeChatTab.provider)
+    }
+
+    private func configuredChatModel(for provider: ChatProvider) -> String {
+        switch provider {
         case .anthropic: return claudeModel
         case .google:    return googleChatModel
         case .openai:    return openAIChatModel
@@ -310,6 +316,30 @@ final class AppState: ObservableObject {
         case .qwen:      return qwenChatModel
         case .moonshot:  return moonshotChatModel
         case .cursor, .copilot: return ""
+        }
+    }
+
+    private func chatModel(for tab: ChatTab, provider: ChatProvider) -> String {
+        tab.models[provider] ?? configuredChatModel(for: provider)
+    }
+
+    func chatConfiguration(for tabID: UUID) -> (provider: ChatProvider, model: String)? {
+        guard let tab = chatTabs.first(where: { $0.id == tabID }) else { return nil }
+        return (tab.provider, chatModel(for: tab, provider: tab.provider))
+    }
+
+    func selectChatProvider(_ provider: ChatProvider, for tabID: UUID? = nil) {
+        updateChatTab(tabID ?? activeChatTabID) { tab in
+            tab.provider = provider
+            if tab.models[provider] == nil {
+                tab.models[provider] = configuredChatModel(for: provider)
+            }
+        }
+    }
+
+    func selectChatModel(_ model: String) {
+        updateChatTab(activeChatTabID) { tab in
+            tab.models[tab.provider] = model
         }
     }
 
@@ -341,14 +371,15 @@ final class AppState: ObservableObject {
     @Published var noteMessage: String? = nil
 
     // Auto-close delay — persisted
-    // Hovering the island opens it (folds shortly after the pointer leaves) — persisted, off by default
-    @Published var openOnHover: Bool = false {
+    // Hovering the island opens it (folds shortly after the pointer leaves) — persisted, on by default
+    @Published var openOnHover: Bool = true {
         didSet { UserDefaults.standard.set(openOnHover, forKey: "openOnHover") }
     }
     /// A click on an agent's pill brings its terminal or app forward too — persisted, off by default.
     @Published var clickOpensWindow: Bool = false {
         didSet { UserDefaults.standard.set(clickOpensWindow, forKey: "clickOpensWindow") }
     }
+    @Published var chatIslandHeight: CGFloat = 240
     /// A pill other than the one shown finishes or fails: show its card for a moment (#683).
     @Published var alertsFromAllPills: Bool = false {
         didSet { UserDefaults.standard.set(alertsFromAllPills, forKey: "alertsFromAllPills") }
@@ -467,7 +498,24 @@ final class AppState: ObservableObject {
     @Published var n8nRuns: [N8nRun] = []
 
     // Chat conversation history
-    @Published var chatHistory: [ChatMessage] = []
+    @Published private(set) var chatTabs: [ChatTab]
+    @Published var activeChatTabID: UUID
+    @Published var isResizingChat = false
+    @Published var isChatModelPickerOpen = false
+
+    var activeChatTab: ChatTab {
+        chatTabs.first(where: { $0.id == activeChatTabID }) ?? chatTabs[0]
+    }
+
+    var chatHistory: [ChatMessage] {
+        get { activeChatTab.messages }
+        set { updateChatTab(activeChatTabID) { $0.messages = newValue } }
+    }
+
+    var chatDraft: String {
+        get { activeChatTab.draft }
+        set { updateChatTab(activeChatTabID) { $0.draft = newValue } }
+    }
 
     // Pending approval request from Claude Code hook
     @Published var pendingApproval: ApprovalInfo? = nil
@@ -589,6 +637,10 @@ final class AppState: ObservableObject {
     // MARK: - Init (loads persisted settings)
 
     private init() {
+        let initialChatTab = ChatTab()
+        chatTabs = [initialChatTab]
+        activeChatTabID = initialChatTab.id
+
         let ud = UserDefaults.standard
 
         if let v = ud.object(forKey: "soundEnabled") as? Bool   { soundEnabled = v }
@@ -598,10 +650,24 @@ final class AppState: ObservableObject {
         pillOutfits = PillOutfits.stored
         if let v = ud.string(forKey: "claudeModel"),
            !v.trimmingCharacters(in: .whitespaces).isEmpty { claudeModel = v }
-        if let v = ud.string(forKey: "chatProvider"), let p = ChatProvider(rawValue: v) { chatProvider = p }
+        let didApplyLlamaChatDefault = ud.bool(forKey: "didApplyLlama31ChatDefault")
+        if didApplyLlamaChatDefault,
+           let v = ud.string(forKey: "chatProvider"), let p = ChatProvider(rawValue: v) {
+            chatProvider = p
+        } else {
+            chatProvider = .ollama
+            ud.set(ChatProvider.ollama.rawValue, forKey: "chatProvider")
+            ud.set(true, forKey: "didApplyLlama31ChatDefault")
+        }
         if let v = ud.string(forKey: "googleChatModel"), !v.isEmpty { googleChatModel = v }
         if let v = ud.string(forKey: "openAIChatModel"), !v.isEmpty { openAIChatModel = v }
-        if let v = ud.string(forKey: "ollamaChatModel"), !v.isEmpty { ollamaChatModel = v }
+        if didApplyLlamaChatDefault,
+           let v = ud.string(forKey: "ollamaChatModel"), !v.isEmpty {
+            ollamaChatModel = v
+        } else {
+            ollamaChatModel = "llama3.1:8b"
+            ud.set("llama3.1:8b", forKey: "ollamaChatModel")
+        }
         if let v = ud.string(forKey: "lmstudioChatModel"), !v.isEmpty { lmstudioChatModel = v }
         if let v = ud.string(forKey: "deepseekChatModel"), !v.isEmpty { deepseekChatModel = v }
         if let v = ud.string(forKey: "qwenChatModel"),     !v.isEmpty { qwenChatModel     = v }
@@ -615,6 +681,7 @@ final class AppState: ObservableObject {
         if let v = ud.object(forKey: "autoCloseInterval") as? Double {
             autoCloseInterval = (v == 60) ? 15 : v
         }
+
         if let v = ud.object(forKey: "absenceInterval")   as? Double { absenceInterval   = v }
         if let v = ud.object(forKey: "greetThreshold")    as? Double { greetThresholdSeconds = v }
         if let v = ud.object(forKey: "hotkeyEnabled") as? Bool  { hotkeyEnabled = v }
@@ -631,6 +698,10 @@ final class AppState: ObservableObject {
            let a = try? JSONDecoder().decode([String].self, from: d) { n8nWorkflowFilter = Set(a) }
         if let d = ud.data(forKey: "activeIntegrations"),
            let a = try? JSONDecoder().decode([String].self, from: d) { activeIntegrations = Set(a) }
+        updateChatTab(initialChatTab.id) {
+            $0.provider = chatProvider
+            $0.models[chatProvider] = configuredChatModel(for: chatProvider)
+        }
         if let v = ud.string(forKey: "mainPill"), !v.isEmpty,
            PillCatalog.available.contains(where: { $0.id == v && $0.canBeMain }) {
             mainPillId = v
@@ -648,6 +719,80 @@ final class AppState: ObservableObject {
 
         // Always load integration pills
         loadIntegrationTasks()
+    }
+
+    @discardableResult
+    func addChatTab() -> Bool {
+        guard chatTabs.count < 3 else { return false }
+        let current = activeChatTab
+        let tab = ChatTab(provider: current.provider, models: current.models)
+        chatTabs.append(tab)
+        activeChatTabID = tab.id
+        stateOverride = nil
+        return true
+    }
+
+    func selectChatTab(_ id: UUID) {
+        guard chatTabs.contains(where: { $0.id == id }), activeChatTabID != id else { return }
+        activeChatTabID = id
+        stateOverride = activeChatTab.isSending ? .thinking : nil
+    }
+
+    func closeChatTab(_ id: UUID) {
+        guard chatTabs.count > 1,
+              let index = chatTabs.firstIndex(where: { $0.id == id }),
+              !chatTabs[index].isSending else { return }
+        chatTabs.remove(at: index)
+        ClaudeService.shared.clearConversation(for: id)
+        if activeChatTabID == id {
+            activeChatTabID = chatTabs[min(index, chatTabs.count - 1)].id
+            stateOverride = activeChatTab.isSending ? .thinking : nil
+        }
+    }
+
+    func clearActiveChatTab() {
+        guard !activeChatTab.isSending else { return }
+        let id = activeChatTabID
+        updateChatTab(id) {
+            $0.messages = []
+            $0.draft = ""
+            $0.isSending = false
+        }
+        ClaudeService.shared.clearConversation(for: id)
+        stateOverride = nil
+    }
+
+    func setChatTabSending(_ isSending: Bool, for id: UUID) {
+        updateChatTab(id) { $0.isSending = isSending }
+        if activeChatTabID == id {
+            stateOverride = isSending ? .thinking : nil
+        }
+    }
+
+    func chatTabIsSending(_ id: UUID) -> Bool {
+        chatTabs.first(where: { $0.id == id })?.isSending ?? false
+    }
+
+    func appendChatMessage(_ message: ChatMessage, to id: UUID) {
+        updateChatTab(id) { $0.messages.append(message) }
+    }
+
+    func updateChatMessage(id messageID: UUID, content: String, in tabID: UUID) {
+        updateChatTab(tabID) { tab in
+            guard let index = tab.messages.firstIndex(where: { $0.id == messageID }) else { return }
+            tab.messages[index].content = content
+        }
+    }
+
+    func removeChatMessage(id messageID: UUID, from tabID: UUID) {
+        updateChatTab(tabID) { $0.messages.removeAll { $0.id == messageID } }
+    }
+
+    private func updateChatTab(_ id: UUID, _ update: (inout ChatTab) -> Void) {
+        guard let index = chatTabs.firstIndex(where: { $0.id == id }) else { return }
+        var updated = chatTabs
+        update(&updated[index])
+        chatTabs = updated
     }
 
     // MARK: - Computed
@@ -1010,4 +1155,27 @@ struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: ChatRole
     var content: String   // var for streaming updates
+}
+
+struct ChatTab: Identifiable, Equatable {
+    let id: UUID
+    var messages: [ChatMessage] = []
+    var draft = ""
+    var isSending = false
+    var provider: ChatProvider
+    var models: [ChatProvider: String]
+
+    init(id: UUID = UUID(), provider: ChatProvider = .anthropic,
+         models: [ChatProvider: String] = [:]) {
+        self.id = id
+        self.provider = provider
+        self.models = models
+    }
+
+    var title: String {
+        guard let firstMessage = messages.first(where: { $0.role == .user })?.content,
+              !firstMessage.isEmpty else { return String(localized: "Chat") }
+        let title = firstMessage.split(whereSeparator: \.isNewline).first.map(String.init) ?? firstMessage
+        return title.count > 16 ? String(title.prefix(15)) + "…" : title
+    }
 }

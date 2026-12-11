@@ -166,7 +166,7 @@ enum ChatProvider: String, CaseIterable, Codable {
         case .anthropic: "claude-sonnet-4-6"
         case .google:    "gemini-2.0-flash"
         case .openai:    "gpt-4o"
-        case .ollama:    "llama3.2"
+        case .ollama:    "llama3.1:8b"
         case .lmstudio:  "local-model"
         case .deepseek:  "deepseek-chat"
         case .qwen:      "qwen-max"

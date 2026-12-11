@@ -20,6 +20,8 @@ final class IslandStateMachine {
 
     /// When non-nil and returns true, timers and mouse-leave never auto-collapse or hide the island.
     var isHeldOpen: (() -> Bool)?
+    /// A user-pinned island stays expanded until explicitly unpinned or closed.
+    var isPinnedOpen: (() -> Bool)?
 
     /// home → petit delay (seconds), kept in sync with the auto-close preference.
     var homeToPetitDelay: TimeInterval = 15 {
@@ -42,8 +44,8 @@ final class IslandStateMachine {
     /// coucou → petit delay when mouse is hovering over the greeting.
     var greetHoverCollapseDelay: TimeInterval = 10
 
-    /// Opt-in (Settings → General → Behavior): hovering the island opens it, and an island
-    /// opened that way folds shortly after the pointer leaves. Off: hover only peeks (petit).
+    /// Settings → General → Behavior: hovering the island opens it, and an island opened
+    /// that way folds shortly after the pointer leaves. Off: hover only peeks (petit).
     var openOnHover = false
     /// Grace period after the pointer leaves a hover-opened island (no flicker at the edge).
     var hoverCloseDelay: TimeInterval = 0.6
@@ -102,19 +104,23 @@ final class IslandStateMachine {
 
     /// Mouse left the island notch area
     func mouseLeft() {
+        guard !isKeptOpen else { return }
         switch state {
         case .hidden:
             break
         case .petit:
             schedulePetitHide()
         case .home:
-            if isHeldOpen?() != true { scheduleHomeCollapse() }
-        case .coucou:
-            if isHeldOpen?() != true {
-                // Interrupt greeting immediately → compact (overrides 10s auto-collapse)
-                greetCollapseWork?.cancel(); greetCollapseWork = nil
+            if openedByHover {
+                cancelTimers()
                 transition(to: .petit)
+            } else {
+                scheduleHomeCollapse()
             }
+        case .coucou:
+            // Interrupt greeting immediately → compact (overrides 10s auto-collapse)
+            greetCollapseWork?.cancel(); greetCollapseWork = nil
+            transition(to: .petit)
         case .listening:
             break   // never auto-collapse while listening
         }
@@ -187,6 +193,7 @@ final class IslandStateMachine {
     /// Schedules auto-collapse. Does not override a longer hover timer already running.
     func greetComplete() {
         guard state == .coucou else { return }
+        guard !isKeptOpen else { return }
         // If mouse entered before this fires (hover timer already running), don't override it
         if greetCollapseWork == nil {
             scheduleGreetCollapse(delay: greetAutoCollapseDelay)
@@ -196,7 +203,7 @@ final class IslandStateMachine {
     private func scheduleGreetCollapse(delay: TimeInterval) {
         greetCollapseWork?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            guard let self, self.state == .coucou else { return }
+            guard let self, self.state == .coucou, !self.isKeptOpen else { return }
             self.transition(to: .petit)
         }
         greetCollapseWork = item
@@ -216,7 +223,7 @@ final class IslandStateMachine {
     private func schedulePetitHide() {
         petitHideWork?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            guard let self, self.state == .petit, !(self.isHeldOpen?() ?? false) else { return }
+            guard let self, self.state == .petit, !self.isKeptOpen else { return }
             self.transition(to: .hidden)
         }
         petitHideWork = item
@@ -226,7 +233,7 @@ final class IslandStateMachine {
     private func scheduleHomeCollapse() {
         homeCollapseWork?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            guard let self, self.state == .home, !(self.isHeldOpen?() ?? false) else { return }
+            guard let self, self.state == .home, !self.isKeptOpen else { return }
             self.openedByHover = false
             self.transition(to: .petit)
         }
@@ -245,6 +252,10 @@ final class IslandStateMachine {
         petitHideWork?.cancel();    petitHideWork = nil
         homeCollapseWork?.cancel(); homeCollapseWork = nil
         greetCollapseWork?.cancel(); greetCollapseWork = nil
+    }
+
+    private var isKeptOpen: Bool {
+        isHeldOpen?() == true || isPinnedOpen?() == true
     }
 
     private func transition(to new: State) {

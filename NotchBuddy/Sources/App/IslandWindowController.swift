@@ -20,6 +20,8 @@ final class IslandWindowController: NSWindowController {
     private var autoCloseSubscription: AnyCancellable?
     private var absenceSubscription: AnyCancellable?
     private var openOnHoverSubscription: AnyCancellable?
+    private var pinnedSubscription: AnyCancellable?
+    private var viewBeforeMouseExit: IslandView?
 
     // Confused recovery timer (set by handleDizzy)
     private var confusedRecoveryTimer: DispatchWorkItem?
@@ -80,7 +82,7 @@ final class IslandWindowController: NSWindowController {
         let nH = geometry.height
 
         let panelW: CGFloat = 720
-        let panelH: CGFloat = 560
+        let panelH = max(560, Self.chatMaximumHeight)
         let origin = AppState.shared.islandPlacement.panelOrigin(
             screen: screen.frame, visible: screen.visibleFrame, panelSize: CGSize(width: panelW, height: panelH))
         Self.panelFrame = NSRect(origin: origin, size: CGSize(width: panelW, height: panelH))
@@ -117,8 +119,6 @@ final class IslandWindowController: NSWindowController {
 
         let contentSize = panel.contentRect(forFrameRect: panel.frame).size
 
-        // Apple-recommended pattern: put NSHostingView and drag destination as siblings
-        // inside a common superview, rather than embedding one inside the other.
         let container = NSView(frame: NSRect(origin: .zero, size: contentSize))
         container.autoresizingMask = [.width, .height]
 
@@ -137,13 +137,10 @@ final class IslandWindowController: NSWindowController {
             Task { @MainActor in
                 let iLoc = self?.windowToIsland(loc) ?? CGPoint(x: 320, y: 88)
                 AppState.shared.fileDragOver = true
-                // The voice mail card stays on screen: the file will be its attachment.
                 if AppState.shared.voiceMailDraft != nil && AppState.shared.view == .mail {
                     NotificationCenter.default.post(name: .botMorphTo, object: CGFloat(1))
                     return
                 }
-                // enterZone sets isActive=true BEFORE hookExpand triggers re-render,
-                // so IslandContainer sees isActive=true when state.view becomes .upload.
                 UploadSequenceEngine.shared.enterZone(x: iLoc.x, y: iLoc.y)
                 NotificationCenter.default.post(name: .hookExpand, object: IslandView.upload)
                 NotificationCenter.default.post(name: .botMorphTo, object: CGFloat(1))
@@ -194,8 +191,8 @@ final class IslandWindowController: NSWindowController {
             }
         }
 
-        container.addSubview(hosting)    // z-bottom: SwiftUI + mouse events
-        container.addSubview(dropView)   // z-top: drag only (hitTest→nil, transparent to mouse)
+        container.addSubview(hosting)
+        container.addSubview(dropView)
         panel.contentView = container
 
         startPolling()
@@ -267,7 +264,7 @@ final class IslandWindowController: NSWindowController {
         AppState.shared.hasNotch = hasNotch
         Self.currentScreen = screen
 
-        let size = panel.frame.size
+        let size = CGSize(width: panel.frame.width, height: max(560, Self.chatMaximumHeight))
         let origin = state.islandPlacement.panelOrigin(screen: screen.frame, visible: screen.visibleFrame,
                                                        panelSize: size)
         Self.panelFrame = NSRect(origin: origin, size: size)
@@ -300,6 +297,16 @@ final class IslandWindowController: NSWindowController {
         }
         openOnHoverSubscription = state.$openOnHover.sink { [weak self] on in
             self?.fsm.openOnHover = on
+        }
+        pinnedSubscription = state.$isPinned.sink { [weak self] pinned in
+            guard let self else { return }
+            if pinned {
+                self.fsm.cancelTimers()
+            } else if self.wasInIsland {
+                self.fsm.mouseEntered()
+            } else {
+                self.fsm.mouseLeft()
+            }
         }
 
         fsm.onTransition = { [weak self] from, to in
@@ -334,7 +341,11 @@ final class IslandWindowController: NSWindowController {
                 if !self.wasInIsland { self.fsm.mouseLeft() }
 
             case .home:
-                self.expand(to: self.defaultView())
+                let view = self.fsm.openedByHover
+                    ? (self.viewBeforeMouseExit ?? self.defaultView())
+                    : self.defaultView()
+                self.viewBeforeMouseExit = nil
+                self.expand(to: view)
                 // Start collapse timer if mouse not currently hovering
                 if !self.wasInIsland {
                     self.fsm.mouseLeft()
@@ -367,6 +378,7 @@ final class IslandWindowController: NSWindowController {
         #else
         fsm.isHeldOpen = { AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil }
         #endif
+        fsm.isPinnedOpen = { AppState.shared.isPinned }
 
         // Voice: wake phrase detected → open listening island
         #if !APPSTORE
@@ -498,7 +510,7 @@ final class IslandWindowController: NSWindowController {
                                                    width: b.width, height: b.height))
             }
         }
-        let inIsland = hoverRect.contains(local)
+        let inIsland = hoverRect.contains(local) || state.isResizingChat
         let peek = placement.isCorner && state.mode == .compact && inIsland
         if state.cornerPeek != peek { state.cornerPeek = peek }
 
@@ -535,7 +547,12 @@ final class IslandWindowController: NSWindowController {
             fsm.mouseEntered()
         }
         if !inIsland && previouslyInIsland {
-            fsm.mouseLeft()
+            if fsm.state == .home, state.mode == .expanded {
+                viewBeforeMouseExit = state.view
+            }
+            if !state.isChatModelPickerOpen {
+                fsm.mouseLeft()
+            }
         }
 
         // Bot-head hover (love emote)
@@ -575,6 +592,9 @@ final class IslandWindowController: NSWindowController {
         ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.resumePollingAfterScreenOff() }
         }
+        ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.restoreIslandOnActiveSpace() }
+        }
         dc.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.pausePollingForScreenOff() }
         }
@@ -593,6 +613,14 @@ final class IslandWindowController: NSWindowController {
         guard screenOff else { return }
         screenOff = false
         startPolling(interval: Self.idlePoll)
+    }
+
+    private func restoreIslandOnActiveSpace() {
+        guard let panel = window as? IslandPanel else { return }
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        if state.mode != .hidden {
+            panel.orderFrontRegardless()
+        }
     }
 
     private var lastMouse: CGPoint = .zero
@@ -1493,9 +1521,7 @@ final class IslandWindowController: NSWindowController {
         // Chat view resizes dynamically — must match IslandContainer.chatPromptHeight
         let islandH: CGFloat
         if s.mode == .expanded && s.view == .prompt {
-            let base: CGFloat = 240
-            let perMsg: CGFloat = 40
-            islandH = min(300, base + CGFloat(s.chatHistory.count) * perMsg)
+            islandH = s.chatIslandHeight
         } else {
             islandH = fixedH
         }
@@ -1564,6 +1590,10 @@ final class IslandWindowController: NSWindowController {
                                     menuBarHeight: NSStatusBar.system.thickness)
     }
 
+    static var chatMaximumHeight: CGFloat {
+        islandScreen().visibleFrame.height * 0.7
+    }
+
     static func islandScreen() -> NSScreen {
         if let s = currentScreen, NSScreen.screens.contains(s) { return s }
         return notchScreen() ?? NSScreen.main!
@@ -1629,9 +1659,7 @@ final class IslandPanel: NSPanel {
                                       progress: s.uploadProgress, nw: nw, nh: nh)
         let h: CGFloat
         if s.mode == .expanded && s.view == .prompt {
-            let base: CGFloat = 240
-            let perMsg: CGFloat = 40
-            h = min(300, base + CGFloat(s.chatHistory.count) * perMsg)
+            h = s.chatIslandHeight
         } else {
             h = fixedH
         }

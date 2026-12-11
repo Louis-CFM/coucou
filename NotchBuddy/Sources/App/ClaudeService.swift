@@ -204,21 +204,53 @@ final class ClaudeService {
         }
     }
 
-    /// Chosen in Settings; falls back to the default when the field is left empty.
+    /// Settings model used by search and voice when their fast model is unavailable.
     private var model: String {
-        let m = AppState.shared.claudeModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        return m.isEmpty ? AppState.defaultClaudeModel : m
+        let configured = AppState.shared.claudeModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        return configured.isEmpty ? AppState.defaultClaudeModel : configured
     }
 
     var apiKey: String? { KeychainStore.shared.get("anthropic-api-key") }
 
-    // Multi-turn conversation messages (for API)
-    private var conversationMessages: [[String: Any]] = []
+    // Provider-specific request history is isolated per chat tab.
+    private var conversationMessagesByTab: [UUID: [[String: Any]]] = [:]
+    private struct RunningChat {
+        let id: UUID
+        let task: Task<Void, Never>
+    }
+    private var runningChats: [UUID: RunningChat] = [:]
+
+    func startChat(
+        query: String,
+        context: PromptContext?,
+        state: AppState,
+        tabID: UUID,
+        onCompletion: @MainActor @escaping () -> Void
+    ) {
+        let requestID = UUID()
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.chat(query: query, context: context, state: state, tabID: tabID)
+            if self.runningChats[tabID]?.id == requestID {
+                self.runningChats[tabID] = nil
+            }
+            onCompletion()
+        }
+        runningChats[tabID] = RunningChat(id: requestID, task: task)
+    }
+
+    func cancelChat(tabID: UUID) {
+        runningChats[tabID]?.task.cancel()
+    }
 
     func clearConversation() {
-        conversationMessages = []
+        clearConversation(for: AppState.shared.activeChatTabID)
+    }
+
+    func clearConversation(for tabID: UUID) {
+        conversationMessagesByTab[tabID] = nil
         #if !APPSTORE
-        relayHistory = []
+        relayHistoryByTab[tabID] = nil
         #endif
     }
 
@@ -235,12 +267,13 @@ final class ClaudeService {
     // MARK: - Chat through the user's subscription (CLIRelay.swift)
 
     /// The relay's turns, as plain text: they never mix with the API's content blocks.
-    private var relayHistory: [(user: String, assistant: String)] = []
+    private var relayHistoryByTab: [UUID: [(user: String, assistant: String)]] = [:]
 
-    private func chatThroughSubscription(_ provider: ChatProvider, query: String, context: PromptContext?, state: AppState) async {
+    private func chatThroughSubscription(_ provider: ChatProvider, model: String, query: String, context: PromptContext?, state: AppState, tabID: UUID) async {
+        let relayHistory = relayHistoryByTab[tabID, default: []]
         guard let cli = provider.installedCLI else {
             let tool = provider.subscriptionCLIs.first?.displayName ?? provider.displayName
-            await showError(String(format: String(localized: "chat.subscriptions.error.missing"), tool), state: state)
+            await showChatError(String(format: String(localized: "chat.subscriptions.error.missing"), tool), state: state, tabID: tabID)
             return
         }
         var contextLine: String?
@@ -285,13 +318,16 @@ final class ClaudeService {
         )
         do {
             let text = try await CLIRelay.ask(cli, request)
-            relayHistory.append((user: historyContext.map { "\($0)\n\n\(query)" } ?? query, assistant: text))
-            state.chatHistory.append(ChatMessage(role: .assistant, content: text))
-            state.stateOverride = nil
-            state.view = .prompt
+            relayHistoryByTab[tabID, default: []].append((user: historyContext.map { "\($0)\n\n\(query)" } ?? query, assistant: text))
+            state.appendChatMessage(ChatMessage(role: .assistant, content: text), to: tabID)
+            finishChatTurn(state: state, tabID: tabID)
             NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.happy)
         } catch {
-            await showError(error.localizedDescription, state: state)
+            if Task.isCancelled {
+                finishChatTurn(state: state, tabID: tabID)
+            } else {
+                await showChatError(error.localizedDescription, state: state, tabID: tabID)
+            }
         }
     }
     #endif
@@ -324,11 +360,16 @@ final class ClaudeService {
 
     // MARK: - Chat (multi-turn, natural text + web search)
 
-    func chat(query: String, context: PromptContext?, state: AppState) async {
+    func chat(query: String, context: PromptContext?, state: AppState, tabID: UUID? = nil) async {
+        let tabID = tabID ?? state.activeChatTabID
+        guard !state.chatTabIsSending(tabID) else { return }
+        guard let configuration = state.chatConfiguration(for: tabID) else { return }
+        let provider = configuration.provider
+        let model = configuration.model
+        state.setChatTabSending(true, for: tabID)
         if DemoEngine.shared.isActive {
-            state.stateOverride = .thinking
-            await DemoEngine.shared.streamChatResponse(for: query)
-            state.stateOverride = nil
+            await DemoEngine.shared.streamChatResponse(for: query, tabID: tabID)
+            state.setChatTabSending(false, for: tabID)
             return
         }
         #if !APPSTORE
@@ -353,20 +394,21 @@ final class ClaudeService {
         #if !APPSTORE
         // "Use my subscription": the provider's own terminal tool answers, signed in with
         // the user's account.
-        if state.usesSubscription(state.chatProvider) {
-            await chatThroughSubscription(state.chatProvider, query: query, context: context, state: state)
+        if state.usesSubscription(provider) {
+            await chatThroughSubscription(provider, model: model, query: query, context: context, state: state, tabID: tabID)
             return
         }
         #endif
-        guard state.chatProvider == .anthropic else {
-            await chatOpenAICompatible(query: query, context: context, state: state)
+        guard provider == .anthropic else {
+            await chatOpenAICompatible(provider: provider, model: model, query: query, context: context, state: state, tabID: tabID)
             return
         }
         guard let key = apiKey, !key.isEmpty else {
-            await showError("API key missing. Open settings.", state: state)
+            await showChatError("API key missing. Open settings.", state: state, tabID: tabID)
             return
         }
 
+        var conversationMessages = conversationMessagesByTab[tabID, default: []]
         // Build user content for this turn
         var userContent: [[String: Any]] = []
 
@@ -387,6 +429,7 @@ final class ClaudeService {
         userContent.append(["type": "text", "text": query])
 
         conversationMessages.append(["role": "user", "content": userContent])
+        conversationMessagesByTab[tabID] = conversationMessages
 
         let body: [String: Any] = [
             "model": model,
@@ -398,18 +441,24 @@ final class ClaudeService {
 
         do {
             let data = try await callAPI(body: body, key: key, beta: "web-search-2025-03-05")
-            await handleChatResult(data, state: state)
+            if Task.isCancelled { throw CancellationError() }
+            await handleChatResult(data, state: state, tabID: tabID)
         } catch {
             conversationMessages.removeLast()
-            await showError(error.localizedDescription, state: state)
+            conversationMessagesByTab[tabID] = conversationMessages
+            if Task.isCancelled {
+                finishChatTurn(state: state, tabID: tabID)
+            } else {
+                await showChatError(error.localizedDescription, state: state, tabID: tabID)
+            }
         }
     }
 
     // MARK: - OpenAI-compatible chat (Google Gemini / OpenAI / Ollama / LM Studio)
 
-    func chatOpenAICompatible(query: String, context: PromptContext?, state: AppState) async {
-        let provider = state.chatProvider
+    func chatOpenAICompatible(provider: ChatProvider, model: String, query: String, context: PromptContext?, state: AppState, tabID: UUID) async {
         guard provider != .anthropic else { return }
+        var conversationMessages = conversationMessagesByTab[tabID, default: []]
 
         let baseURL: String
         if provider == .ollama {
@@ -430,11 +479,16 @@ final class ClaudeService {
         guard !baseURL.isEmpty else {
             if provider.isLocal {
                 let name = provider == .ollama ? "Ollama" : "LM Studio"
-                await showError("Connect \(name) in Settings → Chat first.", state: state)
+                await showChatError("Connect \(name) in Settings → Chat first.", state: state, tabID: tabID)
+            } else {
+                await showChatError("This chat provider is not available.", state: state, tabID: tabID)
             }
             return
         }
-        guard let url = URL(string: "\(baseURL)/chat/completions") else { return }
+        guard let url = URL(string: "\(baseURL)/chat/completions") else {
+            await showChatError("Invalid chat provider URL.", state: state, tabID: tabID)
+            return
+        }
 
         // Auth header
         let authHeader: String
@@ -444,7 +498,7 @@ final class ClaudeService {
             cloudKey = nil
         } else {
             guard let key = KeychainStore.shared.get(provider.keychainKey), !key.isEmpty else {
-                await showError("\(provider.displayName) API key missing. Configure it in Settings.", state: state)
+                await showChatError("\(provider.displayName) API key missing. Configure it in Settings.", state: state, tabID: tabID)
                 return
             }
             authHeader = "Bearer \(key)"
@@ -489,10 +543,11 @@ final class ClaudeService {
         }
         msgs.append(["role": "user", "content": userText])
         conversationMessages.append(["role": "user", "content": userText])
+        conversationMessagesByTab[tabID] = conversationMessages
 
         let useStream = provider.isLocal || provider == .deepseek || provider == .qwen || provider == .moonshot
         var body: [String: Any] = [
-            "model": state.activeChatModel,
+            "model": model,
             "max_tokens": 4096,
             "messages": msgs,
         ]
@@ -508,9 +563,8 @@ final class ClaudeService {
             // Add placeholder (hidden until first token via ChatBubble empty-content guard)
             let placeholder = ChatMessage(role: .assistant, content: "")
             let msgId = placeholder.id
-            state.chatHistory.append(placeholder)
-            state.stateOverride = .thinking
-            let modelCopy = state.activeChatModel
+            state.appendChatMessage(placeholder, to: tabID)
+            let modelCopy = model
             let streamBody: [String: Any] = [
                 "model": modelCopy,
                 "messages": msgs,
@@ -524,25 +578,23 @@ final class ClaudeService {
                     encodedBody: encodedBody,
                     model: modelCopy,
                     apiKey: cloudKey
-                ) { [state, msgId] visible in
-                    if !visible.isEmpty, state.stateOverride == .thinking {
-                        state.stateOverride = nil   // hide typing dots on first visible text
-                    }
-                    if let idx = state.chatHistory.firstIndex(where: { $0.id == msgId }) {
-                        state.chatHistory[idx].content = visible
-                    }
+                ) { [state, msgId, tabID] visible in
+                    state.updateChatMessage(id: msgId, content: visible, in: tabID)
                 }
+                if Task.isCancelled { throw CancellationError() }
                 conversationMessages.append(["role": "assistant", "content": final])
-                if let idx = state.chatHistory.firstIndex(where: { $0.id == msgId }) {
-                    state.chatHistory[idx].content = final
-                }
-                state.stateOverride = nil
-                state.view = .prompt
+                conversationMessagesByTab[tabID] = conversationMessages
+                state.updateChatMessage(id: msgId, content: final, in: tabID)
+                finishChatTurn(state: state, tabID: tabID)
                 NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.happy)
             } catch let e as LocalChatError {
                 conversationMessages.removeLast()
-                state.chatHistory.removeAll { $0.id == msgId }
-                state.stateOverride = nil
+                conversationMessagesByTab[tabID] = conversationMessages
+                state.removeChatMessage(id: msgId, from: tabID)
+                if Task.isCancelled {
+                    finishChatTurn(state: state, tabID: tabID)
+                    return
+                }
                 let msg: String
                 switch e {
                 case .serverUnreachable:
@@ -558,17 +610,22 @@ final class ClaudeService {
                 case .serverError(let s):
                     msg = s
                 }
-                await showError(msg, state: state)
+                await showChatError(msg, state: state, tabID: tabID)
             } catch {
                 conversationMessages.removeLast()
-                state.chatHistory.removeAll { $0.id == msgId }
-                state.stateOverride = nil
-                await showError(error.localizedDescription, state: state)
+                conversationMessagesByTab[tabID] = conversationMessages
+                state.removeChatMessage(id: msgId, from: tabID)
+                if Task.isCancelled {
+                    finishChatTurn(state: state, tabID: tabID)
+                } else {
+                    await showChatError(error.localizedDescription, state: state, tabID: tabID)
+                }
             }
         } else {
             // Non-streaming (Google, OpenAI)
             do {
                 let (data, response) = try await URLSession.shared.data(for: req)
+                if Task.isCancelled { throw CancellationError() }
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                     if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                        let err = (json["error"] as? [String: Any])?["message"] as? String {
@@ -584,13 +641,18 @@ final class ClaudeService {
                 }
                 let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
                 conversationMessages.append(["role": "assistant", "content": trimmed])
-                state.chatHistory.append(ChatMessage(role: .assistant, content: trimmed))
-                state.stateOverride = nil
-                state.view = .prompt
+                conversationMessagesByTab[tabID] = conversationMessages
+                state.appendChatMessage(ChatMessage(role: .assistant, content: trimmed), to: tabID)
+                finishChatTurn(state: state, tabID: tabID)
                 NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.happy)
             } catch {
                 conversationMessages.removeLast()
-                await showError(error.localizedDescription, state: state)
+                conversationMessagesByTab[tabID] = conversationMessages
+                if Task.isCancelled {
+                    finishChatTurn(state: state, tabID: tabID)
+                } else {
+                    await showChatError(error.localizedDescription, state: state, tabID: tabID)
+                }
             }
         }
     }
@@ -770,26 +832,26 @@ final class ClaudeService {
 
     // MARK: - Chat result handler
 
-    private func handleChatResult(_ data: Data, state: AppState) async {
+    private func handleChatResult(_ data: Data, state: AppState, tabID: UUID) async {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let content = json["content"] as? [[String: Any]] else {
-            await showError("Unexpected API response.", state: state)
+            await showChatError("Unexpected API response.", state: state, tabID: tabID)
             return
         }
 
         // Store full content (includes tool_use/tool_result blocks) for correct multi-turn context
+        var conversationMessages = conversationMessagesByTab[tabID, default: []]
         conversationMessages.append(["role": "assistant", "content": content])
+        conversationMessagesByTab[tabID] = conversationMessages
 
         guard let text = claudeResponseText(fromContent: content) else {
-            await showError("No response text.", state: state)
+            await showChatError("No response text.", state: state, tabID: tabID)
             return
         }
 
         // Add to display history
-        state.chatHistory.append(ChatMessage(role: .assistant, content: text))
-
-        state.stateOverride = nil
-        state.view = .prompt
+        state.appendChatMessage(ChatMessage(role: .assistant, content: text), to: tabID)
+        finishChatTurn(state: state, tabID: tabID)
         NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.happy)
     }
 
@@ -847,6 +909,22 @@ final class ClaudeService {
         state.stateOverride = .error
         state.noteMessage = message
         state.view = .note
+    }
+
+    private func finishChatTurn(state: AppState, tabID: UUID) {
+        state.setChatTabSending(false, for: tabID)
+        if state.activeChatTabID == tabID {
+            state.view = .prompt
+        }
+    }
+
+    private func showChatError(_ message: String, state: AppState, tabID: UUID) async {
+        state.setChatTabSending(false, for: tabID)
+        if state.activeChatTabID == tabID {
+            await showError(message, state: state)
+        } else {
+            state.appendChatMessage(ChatMessage(role: .assistant, content: message), to: tabID)
+        }
     }
 
     // MARK: - File content block builder

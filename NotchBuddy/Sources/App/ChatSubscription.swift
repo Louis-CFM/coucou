@@ -66,17 +66,24 @@ extension AppState {
         UserDefaults.standard.set(on, forKey: Self.subscriptionKey(p))
         objectWillChange.send()
         // The chat can't stay on a provider that no longer answers.
-        if !on && p.subscriptionOnly && chatProvider == p { chatProvider = .anthropic }
+        if !on && p.subscriptionOnly {
+            if chatProvider == p { chatProvider = .anthropic }
+            let tabIDs = chatTabs.filter { $0.provider == p }.map(\.id)
+            for id in tabIDs {
+                selectChatProvider(.anthropic, for: id)
+            }
+        }
         fetchedProviderModels[p] = nil
         providerModelFetchError[p] = nil
     }
 
     /// Shown on the chat's model chip.
     var chatChipLabel: String {
+        let provider = activeChatProvider
         #if !APPSTORE
-        if usesSubscription(chatProvider) {
-            let tool = (chatProvider.installedCLI ?? chatProvider.subscriptionCLIs.first)?.displayName ?? ""
-            return chatProvider == .anthropic ? "\(claudeModel) · \(tool)" : tool
+        if usesSubscription(provider) {
+            let tool = (provider.installedCLI ?? provider.subscriptionCLIs.first)?.displayName ?? ""
+            return provider == .anthropic ? "\(activeChatModel) · \(tool)" : tool
         }
         #endif
         return activeChatModel
@@ -100,6 +107,6 @@ extension AppState {
     /// The model the chat's picker shows as chosen: the tool's own default ("") when a
     /// tool other than Claude Code answers.
     var pickerModel: String {
-        usesSubscription(chatProvider) && chatProvider != .anthropic ? "" : activeChatModel
+        usesSubscription(activeChatProvider) && activeChatProvider != .anthropic ? "" : activeChatModel
     }
 }
