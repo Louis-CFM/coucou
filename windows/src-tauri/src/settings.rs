@@ -127,6 +127,8 @@ pub struct Settings {
     /// (agy_approvals.rs). Off by default; owned by the Rust side like `phone_link`, so
     /// what a webview sends back is ignored. The Mac's key is the same.
     pub agy_approvals_enabled: bool,
+    /// Screenshot roam without the scan cutscene: a quick sweep, then capture.
+    pub quick_scan: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -202,6 +204,7 @@ impl Default for Settings {
             click_opens_window: false,
             closed_island: "mochi".into(),
             agy_approvals_enabled: false,
+            quick_scan: false,
         }
     }
 }
@@ -507,7 +510,8 @@ mod tests {
   "showClock": true,
   "clickOpensWindow": true,
   "closedIsland": "music",
-  "agyApprovalsEnabled": true
+  "agyApprovalsEnabled": true,
+  "quickScan": true
 }"##;
 
     fn custom() -> Value {
@@ -1043,6 +1047,7 @@ mod tests {
                 "clickOpensWindow",
                 "closedIsland",
                 "agyApprovalsEnabled",
+                "quickScan",
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
