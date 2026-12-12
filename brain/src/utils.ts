@@ -23,25 +23,53 @@ export function toSlug(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
+/** How Claude Code names a ~/.claude/projects entry: every character that is not a letter or
+ *  a digit (/, -, space, _, .) becomes "-". */
+const encodeFolderName = (name: string) => name.replace(/[^a-zA-Z0-9]/g, "-");
+
+/** Match a projects entry against the real folders, one level at a time, so a dash inside a
+ *  folder name ("my-app") is not taken for a path separator. `dir` is the deepest folder
+ *  reached; `exact` is true when the whole name was matched. */
+function resolveClaudeProjectPath(encoded: string): { dir: string | null; exact: boolean } {
+  const best = { dir: null as string | null, pos: 0 };
+  const walk = (dir: string, pos: number): boolean => {
+    if (pos >= encoded.length) return true;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return false;
+    }
+    const next = entries
+      .map((e) => ({ e, enc: encodeFolderName(e.name) }))
+      .filter(({ enc }) => {
+        const end = pos + 1 + enc.length;
+        return encoded.startsWith(enc, pos + 1) && (end === encoded.length || encoded[end] === "-");
+      })
+      .sort((a, b) => b.enc.length - a.enc.length); // "my-app" before "my"
+    for (const { e, enc } of next) {
+      const child = path.join(dir, e.name);
+      const isDir = e.isDirectory() || (e.isSymbolicLink() && fs.statSync(child, { throwIfNoEntry: false })?.isDirectory());
+      if (!isDir) continue;
+      const end = pos + 1 + enc.length;
+      if (end > best.pos) { best.dir = child; best.pos = end; }
+      if (walk(child, end)) return true;
+    }
+    return false;
+  };
+  if (!encoded.startsWith("-")) return { dir: null, exact: false };
+  const exact = walk(path.sep, 0);
+  return { dir: best.dir, exact };
+}
+
 /** Decode a Claude projects dir name back to its filesystem path.
  *  e.g. "-Users-alice-Developer-myproject" → "/Users/alice/Developer/myproject"
- *  This is a heuristic: Claude encodes path separators as "-", so ambiguity
- *  exists when folder names contain dashes. We try to find the longest
- *  existing prefix. Falls back to the last segment.
+ *  Claude writes every separator, dash, space, underscore and dot as "-", so the name is
+ *  matched against the real folders. When the project folder no longer exists, this returns
+ *  the deepest folder that does, or null.
  */
 export function decodeClaudeProjectPath(encoded: string): string | null {
-  // Strip leading "-" and replace with "/"
-  const candidate = ("/" + encoded.slice(1)).replace(/-/g, "/");
-
-  // Walk from full path down to find something that exists
-  let p = candidate;
-  while (p.length > 1) {
-    if (fs.existsSync(p)) return p;
-    const parent = path.dirname(p);
-    if (parent === p) break;
-    p = parent;
-  }
-  return null;
+  return resolveClaudeProjectPath(encoded).dir;
 }
 
 /** Extract the last meaningful segment from a Claude projects dir name.
@@ -49,9 +77,9 @@ export function decodeClaudeProjectPath(encoded: string): string | null {
  *  "-Users-alice-Documents-Projects-myapp" → "myapp" (best-effort)
  */
 export function projectNameFromClaudePath(encoded: string): string {
-  // Try to decode and use actual folder name
-  const decoded = decodeClaudeProjectPath(encoded);
-  if (decoded) return path.basename(decoded);
+  // The real folder name, when the project folder still exists
+  const { dir, exact } = resolveClaudeProjectPath(encoded);
+  if (dir && exact) return path.basename(dir);
 
   // Fallback: strip common prefixes and take last 1-2 segments
   const withoutUser = encoded.replace(/^-Users-[^-]+-/, "-");
