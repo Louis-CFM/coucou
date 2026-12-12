@@ -61,6 +61,8 @@ class TranslationsTest {
             "widget_sample_ring_label", "usage_claude", "usage_codex", "widget_pill_cd", "chat_count", "files_counts", "usage_window_5h", "ago_minutes",
             "ago_hours", "ago_hours_minutes", "widget_btn_chat", "chat_model", "app_name", "tab_chat", "chat_title", "settings_volume", "question_ok", "diag_ok", "agent_kind",
             "wardrobe_auto_tag", "usage_pct", "tool_a_file", "widget_mochi_description", "widget_sample_two_waiting",
+            // Product proper names preserved verbatim.
+            "tab_coudrop", "coudrop_title",
             // The same word in the language (French "Licences", "Services", "Standard").
             "licences_title", "services_title", "vibration_standard", "recap_sessions",
         )
