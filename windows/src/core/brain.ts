@@ -106,6 +106,11 @@ export interface MemoryStatus {
   depth: string;
   rawIndex: { messages: number; conversations: number; sessions: number } | null;
   pause: string | null;
+  /** The sessions Claude may sum up in a day, and how many it did today. */
+  dailyLimit?: number;
+  digestedToday?: number;
+  /** The digest running now (`brain ingest`), or null. */
+  digest?: { running: boolean; done: number; total: number; pid: number } | null;
 }
 
 /** An AI the memory can be plugged into (`brain connect --json`). */
@@ -282,6 +287,8 @@ export const Brain = {
   setSecret: (which: "mochi" | "cloud", value: string) => call<void>("brain_set_secret", { which, value }),
   /** Coucou wakes brain every 15 minutes (Mochis, new conversations), or not. */
   setWake: (on: boolean) => call<void>("brain_set_wake", { on }),
+  /** The Stop button: ends the digest running now. */
+  stopDigest: () => call<number>("brain_stop_digest"),
   /** A Mochi's result (Markdown inside the memory folder). */
   read: (path: string) => call<string>("brain_read", { path }),
   /** Node.js is missing: winget, else its download page. */
