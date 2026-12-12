@@ -2,7 +2,7 @@ import Foundation
 
 @main
 struct TerminalTargetTests {
-    static func main() {
+    @MainActor static func main() {
         var failures = 0
         func check(_ cond: Bool, _ msg: String) {
             if cond { print("✓ \(msg)") } else { print("✗ \(msg)"); failures += 1 }
@@ -44,6 +44,24 @@ struct TerminalTargetTests {
         let c = TerminalTarget.candidates(sessionBundleId: "com.mitchellh.ghostty")
         check(c.first == "com.mitchellh.ghostty" && c.filter { $0 == "com.mitchellh.ghostty" }.count == 1,
               "session app is listed once, first")
+
+        // herdr: only plain terminal ids reach herdr-app, as in herdr.rs
+        check(Herdr.validName("t5"), "herdr terminal id t5 is accepted")
+        for bad in ["", "-x", "t5;rm", "t 5", "t5\n", "é5", String(repeating: "t", count: 65)] {
+            check(!Herdr.validName(bad), "herdr terminal id \(bad.debugDescription) is refused")
+        }
+        check(Herdr.commandArgs("t5") == ["do", "agent.focus", "--terminal", "t5"], "herdr-app focuses the pane")
+        func herdr(_ s: String, _ t: String) -> [String: Any] { ["session_id": s, "herdr_terminal": t, "bundle_id": "dev.herdr.app"] }
+        Herdr.observe(herdr("s1", "t5"), event: "UserPromptSubmit")
+        check(Herdr.terminal(for: "s1") == "t5", "a herdr session keeps its pane")
+        Herdr.observe(["session_id": "s1", "herdr_terminal": "t5", "bundle_id": "com.microsoft.VSCode"], event: "PreToolUse")
+        check(Herdr.terminal(for: "s1") == nil, "an app started from a herdr pane is not a herdr session")
+        Herdr.observe(herdr("s2", "t6"), event: "SessionStart")
+        Herdr.observe(herdr("s2", "t6"), event: "SessionEnd")
+        check(Herdr.terminal(for: "s2") == nil, "SessionEnd forgets the pane")
+        for i in 0...Herdr.maxSessions { Herdr.observe(herdr("cap\(i)", "t1"), event: "PreToolUse") }
+        check(Herdr.terminal(for: "cap0") == nil && Herdr.terminal(for: "cap\(Herdr.maxSessions)") == "t1",
+              "the pane list is capped")
 
         if failures > 0 { print("\(failures) failure(s)"); exit(1) }
         print("All terminal target tests passed")

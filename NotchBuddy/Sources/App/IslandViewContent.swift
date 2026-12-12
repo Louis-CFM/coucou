@@ -282,6 +282,7 @@ struct OverviewView: View {
 
     private func openAgentTarget(_ task: AgentTask?) {
         guard let task else { return }
+        Herdr.focus(session: task.sessionId)
         switch task.pill {
         case "integration_claude":
             if ClaudeHost.activate(task.hostApp) { return }
@@ -820,7 +821,9 @@ private func isPhoneTask(_ task: AgentTask?) -> Bool {
     return PhoneTaskSessions.ids.contains(id)
 }
 
+@MainActor
 private func openSessionApp(_ task: AgentTask?) {
+    Herdr.focus(session: task?.sessionId)
     if !(task?.pill == "integration_claude" && ClaudeHost.activate(task?.hostApp)),
        !TerminalTarget.activate(sessionBundleId: task?.sessionBundleId) {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
@@ -2482,7 +2485,10 @@ struct IntegrationCardView: View {
 
                 HStack(spacing: 8) {
                     if task.pill == "integration_claude", task.hostApp != nil {
-                        Button("Open \(ClaudeHost.name(for: task.hostApp))") { ClaudeHost.activate(task.hostApp) }
+                        Button("Open \(ClaudeHost.name(for: task.hostApp))") {
+                            Herdr.focus(session: task.sessionId)
+                            ClaudeHost.activate(task.hostApp)
+                        }
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(Color(hex: task.color).opacity(0.7))
                             .buttonStyle(.plain)
