@@ -211,7 +211,7 @@ val BarClearance = 96.dp
  * from the everyday switches), the island, sound, notices, more, and About (Louis Raillé's required notice).
  */
 @Composable
-fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit, onWardrobe: () -> Unit, onOverlay: (Boolean) -> Unit, onDiagnostics: () -> Unit, onLicences: () -> Unit) {
+fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit, onWardrobe: () -> Unit, onOverlay: (Boolean) -> Unit, onDiagnostics: () -> Unit, onLicences: () -> Unit, onRoom: () -> Unit = {}) {
     val s = model.settings
     val uri = LocalUriHandler.current
     val t = tokens()
@@ -376,6 +376,8 @@ fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit
         item { SectionHeading(stringResource(R.string.settings_section_more)) }
         item {
             Panel {
+                LinkRow(stringResource(R.string.room_title), onRoom)
+                RowDivider()
                 LinkRow(stringResource(R.string.history_title), onHistory)
                 RowDivider()
                 LinkRow(stringResource(R.string.wardrobe_title), onWardrobe)
