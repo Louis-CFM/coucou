@@ -259,6 +259,43 @@ Every event is fire-and-forget: if the app is closed or unreachable, nothing is 
 | `post_llm_call` | `Stop` |
 | `pre_approval_request` | `PreToolUse` (observer only, shows "⏳ Approval pending in Hermes") |
 
+### Timon (macOS)
+
+[Timon](https://github.com/ai-timon/timon) runs its agents on the CLIs you already use
+(Claude Code, Codex, OpenCode, Hermes, Copilot CLI, any ACP agent). The Timon plugin
+[timon-plugin-coucou](https://github.com/KoroKira/timon-plugin-coucou) sends every mission to Coucou's socket with
+`coucou_agent: timon` (or `timon-<agent>`, one pill per Timon agent, in its settings) and
+`session_id: timon-<missionId>`. Nothing is installed in Coucou: the plugin goes into Timon
+(steps in its README, in English and French):
+
+```sh
+git clone https://github.com/KoroKira/timon-plugin-coucou.git && cd timon-plugin-coucou
+npm pack --pack-destination ~/.timon/plugins
+timon plugin add ~/.timon/plugins/timon-plugin-coucou-0.2.0.tgz
+```
+
+Timon rewrites every provider's stream into Claude Code's stream-json, and the plugin renames
+each provider's tools to Claude Code's names (`bash`, `shell`, `terminal` → `Bash`;
+`write_file`, `fs/write_text_file` → `Write`; `str_replace`, OpenCode's `edit` → `Edit`…), so
+steps get their labels and Edit / Write their diffs whatever the provider.
+
+| Timon event | Canonical event |
+|---|---|
+| `mission_started` | `SessionStart` |
+| transcript `user` (a message) | `UserPromptSubmit` |
+| transcript `assistant` (`tool_use`) | `PreToolUse` |
+| transcript `user` (`tool_result`) | `PostToolUse` / `PostToolUseFailure` |
+| `permission_request` | `Notification` "Approval pending in Timon: <tool> ?" |
+| `question_pending` | `Notification` (the question, ending with `?`) |
+| `provider_retry` (rate limit) | `Notification` "Rate limit reached…" |
+| `turn_complete` | `Stop` / `StopFailure` / `Interrupt` |
+| `mission_complete` | `SessionEnd` |
+
+Every event is fire-and-forget (one connection, 1.5 s timeout): if Coucou is closed, Timon
+carries on. Approvals stay in Timon: like other third-party agents, its permission requests
+get no card, the pill only shows that one is waiting. Linux and Windows are not tested yet
+(on Windows, set the pipe `\\.\pipe\coucou-<SID>` in the plugin's `socketPath` setting).
+
 ### Any other tool
 
 Follow the generic pattern: call `nb-hook --agent <your-name> <EventName>` (macOS),
