@@ -50,7 +50,7 @@ fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// node.exe: on PATH, or where its installers put it.
+/// node.exe or node: on PATH, or where its installers and version managers put it.
 fn node() -> Option<PathBuf> {
     if let Some(p) = platform::find_on_path("node") {
         return Some(p);
@@ -70,10 +70,10 @@ fn node() -> Option<PathBuf> {
             candidates.push(local.join("Volta").join("bin").join("node.exe"));
         }
     } else {
-        for dir in ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin"] {
-            candidates.push(PathBuf::from(dir).join("node"));
-        }
-        candidates.push(home().join(".volta").join("bin").join("node"));
+        // PATH, ~/.local/bin, npm's, Volta's, Bun's and pnpm's folders,
+        // /usr/local/bin, /usr/bin and nvm's newest Node: a desktop launch
+        // leaves nvm and most of these out of PATH.
+        candidates.extend(platform::cli_candidates("node"));
     }
     candidates.into_iter().find(|p| p.is_file())
 }
@@ -88,9 +88,9 @@ fn npm(node: &Path) -> Option<PathBuf> {
     platform::find_on_path("npm")
 }
 
-/// A command that never opens a console window, with Node's folder first on PATH.
-fn command(program: &Path, node: &Path) -> tokio::process::Command {
-    let mut cmd = tokio::process::Command::new(program);
+/// PATH with Node's folder first. npm is a `#!/usr/bin/env node` script: started
+/// from the desktop without nvm's folder on PATH, it could not find its Node.
+fn path_for(node: &Path) -> Option<std::ffi::OsString> {
     let mut dirs: Vec<PathBuf> = node.parent().map(|d| vec![d.to_path_buf()]).unwrap_or_default();
     // npm's global folder: where `claude.cmd`, `brain.cmd` and co. land.
     if cfg!(windows) {
@@ -102,8 +102,14 @@ fn command(program: &Path, node: &Path) -> tokio::process::Command {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
-    if let Ok(joined) = std::env::join_paths(dirs) {
-        cmd.env("PATH", joined);
+    std::env::join_paths(dirs).ok()
+}
+
+/// A command that never opens a console window, with Node's folder first on PATH.
+fn command(program: &Path, node: &Path) -> tokio::process::Command {
+    let mut cmd = tokio::process::Command::new(program);
+    if let Some(path) = path_for(node) {
+        cmd.env("PATH", path);
     }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     platform::no_console(cmd.as_std_mut());
@@ -126,6 +132,9 @@ fn global_root(node: &Path) -> Option<PathBuf> {
         let npm = npm(node)?;
         let mut cmd = std::process::Command::new(npm);
         cmd.args(["root", "-g"]).stdin(Stdio::null()).stderr(Stdio::null());
+        if let Some(path) = path_for(node) {
+            cmd.env("PATH", path);
+        }
         platform::no_console(&mut cmd);
         let out = cmd.output().ok()?;
         let root = String::from_utf8_lossy(&out.stdout).trim().to_string();
