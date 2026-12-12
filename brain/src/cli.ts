@@ -24,6 +24,10 @@ import {
   formatConversationAsSessionCondensed,
 } from "./collect.js";
 import { Manifest } from "./manifest.js";
+import {
+  backgroundPlan, dailyLimitOf, digestedToday, takeLock, dropLock, writeProgress, clearProgress, readProgress,
+  countDigest, FailureBreaker,
+} from "./background.js";
 import { digestSessionWithRetry, digestRepo, digestPromptHash, ClaudeLimitError } from "./digest.js";
 import {
   ensureBrainDir,
@@ -98,9 +102,26 @@ program
   .option("--sessions-only", "Only process sessions, skip repos")
   .option("--force", "Re-digest sessions even if already processed with the same prompt version")
   .option("--claude-export <path>", "Ingest a Claude.ai data export (zip or folder with conversations.json)")
+  .option("--background", "How an app starts it on a timer: nothing at the default depth, at most dailyLimit sessions a day, sessions only")
   .action(async (opts) => {
     const config = loadConfig();
     assertNoRemote(config.brainPath);
+
+    // A run an app starts on a timer spends the user's Claude limit: it keeps to the depth and the daily limit.
+    const background = opts.background ? backgroundPlan(config) : null;
+    if (background && !background.run) {
+      console.log(background.reason === "depth"
+        ? "Depth is \"search\": nothing is read by a model. Choose Live or Full in the memory settings to digest sessions."
+        : `Daily limit reached (${dailyLimitOf(config)} sessions today). It continues tomorrow.`);
+      return;
+    }
+    if (!opts.dryRun) {
+      if (!takeLock(config)) {
+        console.log("Another ingest is already running: nothing to do.");
+        return;
+      }
+      process.on("exit", () => { dropLock(config); clearProgress(config); });
+    }
     const manifest = new Manifest(config.brainPath);
     const currentPromptHash = digestPromptHash();
 
@@ -125,7 +146,7 @@ program
     if (!opts.reposOnly && !opts.claudeExport) {
       const allDiscovered = discoverSessions(config, {
         includeSubagents: opts.includeSubagents,
-        sinceDate: opts.since,
+        sinceDate: opts.since ?? background?.since,
         projectFilter: opts.project,
       });
 
@@ -184,12 +205,13 @@ program
         }
       }
 
-      const toProcess = opts.limit ? pending.slice(0, opts.limit) : pending;
+      const limit = background ? background.max : opts.limit;
+      const toProcess = limit ? pending.slice(0, limit) : pending;
 
       console.log("\n📚 Sessions");
       console.log(`  Découvertes : ${discovered.length}`);
       console.log(`  À traiter   : ${pending.length}`);
-      if (opts.limit) console.log(`  Limitées à  : ${toProcess.length}`);
+      if (limit) console.log(`  Limitées à  : ${toProcess.length}`);
 
       if (opts.dryRun) {
         console.log("\n--- DRY RUN : sessions ---");
@@ -218,9 +240,11 @@ program
         const maskedByType: Record<string, number> = {};
         let doneCount = 0;
         let failCount = 0;
+        const breaker = new FailureBreaker();
 
         for (const s of toProcess) {
           const idx = doneCount + failCount + 1;
+          writeProgress(config, idx - 1, toProcess.length);
           console.log(
             `\n  [${idx}/${toProcess.length}] ${s.project_path.slice(-50)} / ${s.id.slice(0, 8)}…`
           );
@@ -290,6 +314,8 @@ program
             updatePeople(digest, condensed.date, recordId, config, allIds);
 
             manifest.markSessionDone(s.id, recordId, digest.projects, currentPromptHash);
+            countDigest(config);
+            breaker.ok();
             doneCount++;
             console.log(`    ✓ ${recordId}`);
           } catch (e) {
@@ -301,11 +327,16 @@ program
             console.error(`    ✗ Échec: ${(e as Error).message.slice(0, 200)}`);
             manifest.markSessionFailed(s.id);
             failCount++;
+            const stop = breaker.failed();
 
             // Clean up: delete record file if it was created before the failure
             if (recordFileCreated && fs.existsSync(recordFileCreated)) {
               fs.unlinkSync(recordFileCreated);
               console.log(`    🗑  fiche supprimée (échec propre)`);
+            }
+            if (stop) {
+              console.error("    ⏸  Trois échecs de suite : arrêt, pour ne pas dépenser la limite de Claude pour rien.");
+              break;
             }
           }
         }
@@ -318,7 +349,7 @@ program
     }
 
     // ── Repos ─────────────────────────────────────────────────────────────────
-    if (!opts.sessionsOnly && !opts.claudeExport) {
+    if (!opts.sessionsOnly && !opts.claudeExport && !background) {
       const repos = discoverRepos(config);
       console.log(`\n🗂  Repos : ${repos.length} découverts`);
 
@@ -2172,8 +2203,10 @@ program
       rawIndex,
       manifest: manifestStats,
       pause,
-      dailyLimit: config.dailyLimit ?? 50,
+      dailyLimit: dailyLimitOf(config),
       concurrency: config.concurrency ?? 3,
+      digest: readProgress(config),
+      digestedToday: digestedToday(config),
     };
 
     if (opts.json) {
