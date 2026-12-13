@@ -2841,6 +2841,10 @@ const EVENT_MAP = {
   'session.error': 'StopFailure',
   'session.deleted': 'SessionEnd',
   'permission.asked': 'PermissionRequest',
+  // OpenCode 2 names a turn's start and end instead (#609).
+  'session.execution.started': 'UserPromptSubmit',
+  'session.execution.succeeded': 'Stop',
+  'session.execution.failed': 'StopFailure',
 };
 
 function forward(hook_event_name, payload) {
@@ -2882,6 +2886,51 @@ export const CoucouPlugin = async (_ctx) => ({
     });
   },
 });
+
+// OpenCode 2 loads a plugin through its default export ("must export a default
+// definition"); OpenCode 1 keeps reading the named export above.
+export default {
+  id: 'coucou',
+  setup: async (ctx = {}) => {
+    const dir = ctx.directory || ctx.location?.directory || '';
+    if (ctx.tool?.hook) {
+      try {
+        ctx.tool.hook('execute.before', async (input, output) => {
+          forward('PreToolUse', {
+            session_id: input?.sessionID || '',
+            cwd: dir,
+            tool_name: typeof input?.tool === 'string' ? input.tool : '',
+            tool_input: output?.args ?? input?.input ?? null,
+          });
+        });
+        ctx.tool.hook('execute.after', async (input) => {
+          forward('PostToolUse', {
+            session_id: input?.sessionID || '',
+            cwd: dir,
+            tool_name: typeof input?.tool === 'string' ? input.tool : '',
+          });
+        });
+      } catch {}
+    }
+    if (ctx.event?.subscribe) {
+      (async () => {
+        try {
+          for await (const event of ctx.event.subscribe()) {
+            const hook_event_name = EVENT_MAP[event?.type];
+            if (!hook_event_name) continue;
+            const props = event?.properties || {};
+            forward(hook_event_name, {
+              session_id: props.sessionID || props.info?.id || event?.data?.sessionID || event?.sessionID || '',
+              cwd: dir,
+            });
+          }
+        } catch {}
+      })();
+    }
+    return CoucouPlugin(ctx);
+  },
+  server: CoucouPlugin,
+};
 """
     }
 
