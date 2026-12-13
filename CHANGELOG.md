@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Settings › Hide after works** *(Windows)* — the compact island now hides after the delay you set (180 s by default, as on the Mac) instead of a fixed minute; the setting had been saved but never read (#1087)
+- **Sound off really is off** *(Windows, Linux)* — a muted Coucou closes its audio stream instead of keeping it open, which could overflow PipeWire and freeze sound for other apps (#420)
+- **Gemini works again in the chat** *(Windows, Linux, macOS)* — the default model is `gemini-flash-latest`, since `gemini-2.0-flash` has been shut down; a saved retired model falls back to it (#616)
+- **No more "Resetting…" for days** *(Windows, macOS)* — the plan card says "Resetting…" for ten minutes after a limit's reset, then "—" until fresh numbers arrive (#1334)
+- **The chat stays where you scrolled** *(Windows, Linux)* — scroll up while an answer streams and it no longer jumps back to the bottom (#1163)
+- **brain finds its hooks, and Node under fnm** *(Windows, Linux, coucou-brain)* — `brain-hooks.json` names the real hooks folder and is written on Windows too, and the app finds a Node managed by fnm (#1265)
+- **Projects with a dash in their name** *(coucou-brain)* — a project is named after the folder Claude Code ran in, so `my-app` is no longer filed under its parent folder, and Windows drives are kept. Run `brain index` again to rename the ones already indexed (#1266)
+- **OpenCode 2 loads Coucou's plugin** *(macOS)* — reinstall it once from Settings → Agents → OpenCode (#609)
+- **Linux downloads** — the README links the current release, and `linux-latest` now carries the `.deb` and `.rpm` too (#1053)
 - **Chat from your Android phone through your Mac** *(macOS, GitHub build)* — with its own switch, off by default: the phone talks to the model your Mac's chat uses, with the Mac's key, which never leaves it. Text only
 - **Your Android phone sees more of your Mac** *(macOS, GitHub build)* — Mochi's outfit follows the Mac's, and new switches in Settings → Android phone (all off by default) show the files an agent changed, last week's recap and the service cards you tick
 - **Start a task and search your memory from your Android phone** *(macOS, GitHub build)* — Settings → Android phone has two new switches, both off by default: the phone can start Claude Code, Codex, Cursor Agent or Antigravity in a project you worked in lately, and search your memory (it gets titles and short excerpts, never a whole conversation)
