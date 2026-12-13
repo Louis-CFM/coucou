@@ -29,7 +29,8 @@ import type { BrainConfig } from "./config.js";
 import { getConversationMessages, getFirstRequests, readAllConversations } from "./rawindex.js";
 import { maskSecrets } from "./mask.js";
 import { expandHome } from "./utils.js";
-import { INTERNAL_MARKER } from "./digest.js";
+import { INTERNAL_MARKER, isFrench } from "./digest.js";
+import { buildMergePromptEn, buildPatternPromptEn, buildSkillPromptEn } from "./patterns-prompt-en.js";
 import { existingSkills, projectDirs, snapshotProject, type ExistingSkill, type ProjectSnapshot } from "./project-files.js";
 
 export type Llm = (prompt: string, model: string) => string;
@@ -217,6 +218,16 @@ export function buildPatternPrompt(
   language = "fr",
   extra: { fichiers?: ProjectSnapshot; skills?: ExistingSkill[] } = {},
 ): string {
+  if (!isFrench(language)) {
+    return buildPatternPromptEn(
+      INTERNAL_MARKER,
+      projet,
+      items,
+      MIN_CONVERSATIONS,
+      extra.fichiers?.text,
+      extra.skills,
+    );
+  }
   const lines = items.map((it, i) => `[${i}] ${it.date} | ${it.titre} | ${it.demande}`).join("\n");
   const files = extra.fichiers?.text
     ? `\nEt voici ce que contiennent les fichiers du projet (extraits) :\n\n${extra.fichiers.text}\n`
@@ -388,6 +399,9 @@ function rawHash(cache: PatternsCache): string {
 }
 
 export function buildMergePrompt(list: SkillPattern[], language = "fr"): string {
+  if (!isFrench(language)) {
+    return buildMergePromptEn(INTERNAL_MARKER, list);
+  }
   const lines = list.map((p, i) => `[${i}] ${p.nom} — ${p.description} (${p.projet}, ${p.count} fois${p.sources?.length ? ", fichiers : " + p.sources.join(", ") : ""})`).join("\n");
   return `${INTERNAL_MARKER}
 Voici des tâches qu'un utilisateur demande régulièrement à Claude, trouvées projet par projet :
@@ -525,6 +539,9 @@ export function skillMaterial(config: BrainConfig, pattern: SkillPattern, budget
 }
 
 export function buildSkillPrompt(pattern: SkillPattern, material: string, language = "fr"): string {
+  if (!isFrench(language)) {
+    return buildSkillPromptEn(INTERNAL_MARKER, pattern, material);
+  }
   return `${INTERNAL_MARKER}
 Un utilisateur refait régulièrement la même tâche avec Claude : « ${pattern.nom} » (${pattern.description}),
 dans son projet « ${pattern.projet} »${pattern.count ? `, ${pattern.count} fois` : ""}${pattern.sources?.length ? ` (on la voit aussi dans : ${pattern.sources.join(", ")})` : ""}.
