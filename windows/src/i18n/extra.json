@@ -8478,6 +8478,36 @@
       "tr": "settings.json zaten doğru. Coucou, coucou-brain sunucusunu claude mcp remove ile Claude Code'dan kaldırır.",
       "ko": "settings.json은 이미 맞아요. Coucou가 claude mcp remove로 coucou-brain 서버를 Claude Code에서 빼요.",
       "ja": "settings.json はすでに正しい状態です。Coucou が claude mcp remove で coucou-brain サーバーを Claude Code から外します。"
+    },
+    "This uses your own Claude account: Claude reads your past sessions (about {0} here), at most {1} a day, and it counts against your Claude usage limit. You can stop it at any time.": {
+      "zh-Hans": "这会使用你自己的 Claude 账户：Claude 会读取你过去的会话（这里约 {0} 个），每天最多 {1} 个，并计入你的 Claude 用量上限。你可以随时停止。",
+      "hi": "यह आपके अपने Claude खाते का उपयोग करता है: Claude आपके पिछले सेशन पढ़ेगा (यहाँ लगभग {0}), रोज़ाना अधिकतम {1}, और यह आपकी Claude उपयोग सीमा में गिना जाएगा। आप इसे कभी भी रोक सकते हैं।",
+      "es": "Esto usa tu propia cuenta de Claude: Claude lee tus sesiones pasadas (unas {0} aquí), como máximo {1} al día, y cuenta para tu límite de uso de Claude. Puedes detenerlo en cualquier momento.",
+      "ar": "يستخدم هذا حساب Claude الخاص بك: يقرأ Claude جلساتك السابقة (حوالي {0} هنا) بحد أقصى {1} يوميًا، ويُحتسب ضمن حد استخدام Claude الخاص بك. يمكنك إيقافه في أي وقت.",
+      "fr": "Cela utilise votre propre compte Claude : Claude lit vos sessions passées (environ {0} ici), au plus {1} par jour, et cela compte dans votre limite d'utilisation de Claude. Vous pouvez l'arrêter à tout moment.",
+      "bn": "এটি আপনার নিজের Claude অ্যাকাউন্ট ব্যবহার করে: Claude আপনার আগের সেশনগুলো পড়বে (এখানে প্রায় {0}টি), দিনে সর্বোচ্চ {1}টি, এবং এটি আপনার Claude ব্যবহারের সীমায় গণনা হবে। আপনি যেকোনো সময় থামাতে পারেন।",
+      "pt-BR": "Isso usa sua própria conta do Claude: o Claude lê suas sessões passadas (cerca de {0} aqui), no máximo {1} por dia, e conta no seu limite de uso do Claude. Você pode parar a qualquer momento.",
+      "ru": "Используется ваша собственная учётная запись Claude: Claude читает ваши прошлые сессии (здесь около {0}), не более {1} в день, и это расходует ваш лимит использования Claude. Остановить можно в любой момент.",
+      "id": "Ini memakai akun Claude Anda sendiri: Claude membaca sesi lama Anda (sekitar {0} di sini), paling banyak {1} per hari, dan dihitung dalam batas penggunaan Claude Anda. Anda bisa menghentikannya kapan saja.",
+      "de": "Das nutzt Ihr eigenes Claude-Konto: Claude liest Ihre früheren Sitzungen (hier etwa {0}), höchstens {1} pro Tag, und es zählt auf Ihr Claude-Nutzungslimit. Sie können es jederzeit stoppen.",
+      "tr": "Bu, kendi Claude hesabınızı kullanır: Claude geçmiş oturumlarınızı okur (burada yaklaşık {0}), günde en fazla {1}, ve bu Claude kullanım sınırınızdan sayılır. İstediğiniz zaman durdurabilirsiniz.",
+      "ko": "본인의 Claude 계정을 사용합니다. Claude가 지난 세션을 읽으며(여기 약 {0}개) 하루 최대 {1}개이고, Claude 사용 한도에 포함됩니다. 언제든지 중지할 수 있습니다.",
+      "ja": "ご自身の Claude アカウントを使います。Claude が過去のセッション（ここでは約 {0} 件）を 1 日に最大 {1} 件読み、Claude の利用上限に含まれます。いつでも停止できます。"
+    },
+    "Summing up {0} of {1} conversations…": {
+      "zh-Hans": "正在总结第 {0} / {1} 个对话…",
+      "hi": "{1} में से {0} बातचीत का सार बन रहा है…",
+      "es": "Resumiendo la conversación {0} de {1}…",
+      "ar": "جارٍ تلخيص المحادثة {0} من {1}…",
+      "fr": "Résumé de la conversation {0} sur {1}…",
+      "bn": "{1}টির মধ্যে {0} নম্বর কথোপকথনের সারাংশ হচ্ছে…",
+      "pt-BR": "Resumindo a conversa {0} de {1}…",
+      "ru": "Подводится итог разговора {0} из {1}…",
+      "id": "Meringkas percakapan {0} dari {1}…",
+      "de": "Fasse Unterhaltung {0} von {1} zusammen…",
+      "tr": "{1} konuşmadan {0}. özetleniyor…",
+      "ko": "대화 {1}개 중 {0}번째 요약 중…",
+      "ja": "{1} 件中 {0} 件目の会話を要約中…"
     }
   }
 }

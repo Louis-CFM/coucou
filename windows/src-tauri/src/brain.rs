@@ -5,12 +5,13 @@
 // the system keystore, never written anywhere.
 //
 // On the Mac, launchd wakes brain. Here Coucou does, while it runs: the Mochis every 15 minutes
-// (`brain mochi due`), the memory every hour (`brain ingest`).
+// (`brain mochi due`), the memory every hour (`brain ingest --background`: nothing until the user
+// chose a depth, then at most the daily limit; Stop and closing Coucou end it).
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -213,14 +214,25 @@ pub async fn run(args: Vec<String>, stdin: Option<String>) -> Result<String, Str
         cmd.env("COUCOU_CLOUD_TOKEN", token);
     }
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let pid = child.id();
+    if let Some(pid) = pid {
+        RUNNING.lock().unwrap().push(pid);
+    }
     if let Some(mut pipe) = child.stdin.take() {
         if let Some(input) = stdin {
             let _ = pipe.write_all(input.as_bytes()).await;
         }
         drop(pipe);
     }
-    let out = tokio::time::timeout(RUN_TIMEOUT, child.wait_with_output())
-        .await
+    let waited = tokio::time::timeout(RUN_TIMEOUT, child.wait_with_output()).await;
+    if let Some(pid) = pid {
+        RUNNING.lock().unwrap().retain(|p| *p != pid);
+        // Out of time: stop brain and the `claude` calls it started, not only brain itself.
+        if waited.is_err() {
+            kill_tree(pid);
+        }
+    }
+    let out = waited
         .map_err(|_| "brain took too long".to_string())?
         .map_err(|e| e.to_string())?;
     let stderr = String::from_utf8_lossy(&out.stderr);
@@ -236,6 +248,41 @@ pub async fn run(args: Vec<String>, stdin: Option<String>) -> Result<String, Str
         return Err(if said.is_empty() { format!("brain exited with {}", out.status) } else { said });
     }
     Ok(stdout)
+}
+
+/// The brain processes Coucou started and that are still running.
+static RUNNING: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+/// Stops a process and everything it started: brain, and the `claude` calls it makes. On Windows a
+/// child outlives its parent, so killing brain alone would leave a digest running.
+fn kill_tree(pid: u32) {
+    let mut cmd = std::process::Command::new(if cfg!(windows) { "taskkill" } else { "pkill" });
+    if cfg!(windows) {
+        cmd.args(["/PID", &pid.to_string(), "/T", "/F"]);
+    } else {
+        // Its children first, then itself.
+        cmd.args(["-TERM", "-P", &pid.to_string()]);
+    }
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    platform::no_console(&mut cmd);
+    let _ = cmd.status();
+    #[cfg(unix)]
+    {
+        let mut me = std::process::Command::new("kill");
+        me.args(["-TERM", &pid.to_string()]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        let _ = me.status();
+    }
+}
+
+/// Stops what brain is digesting now: the Stop button, the switch turned off, Coucou closing.
+/// Returns how many runs it stopped.
+pub fn stop_all() -> usize {
+    let pids: Vec<u32> = std::mem::take(&mut *RUNNING.lock().unwrap());
+    for pid in &pids {
+        kill_tree(*pid);
+    }
+    // A run started by hand in a terminal is the user's own; only ours are stopped.
+    pids.len()
 }
 
 /// A file brain wrote (a Mochi's result), read for the Coucou window: only inside the memory
@@ -288,7 +335,8 @@ pub fn start(app: AppHandle) {
                     log::line(format!("brain: mochi due: {err}"));
                 }
                 if tick % 4 == 0 {
-                    match run(vec!["ingest".into()], None).await {
+                    // `--background`: at the default depth it reads nothing, and it keeps to the daily limit.
+                    match run(vec!["ingest".into(), "--background".into()], None).await {
                         Ok(_) => {
                             let _ = app.emit("brain-changed", "ingest");
                         }
@@ -323,6 +371,36 @@ mod tests {
         assert!(node_ok("v20.0.0"));
         assert!(!node_ok("v18.19.1"));
         assert!(!node_ok(""));
+    }
+
+    /// Stop and closing Coucou must end what brain is doing, not only forget about it.
+    #[test]
+    fn stopping_ends_the_running_process() {
+        let mut cmd = std::process::Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+        if cfg!(windows) {
+            cmd.args(["-n", "60", "127.0.0.1"]);
+        } else {
+            cmd.arg("60");
+        }
+        cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        platform::no_console(&mut cmd);
+        let mut child = cmd.spawn().expect("a long-running process");
+        RUNNING.lock().unwrap().push(child.id());
+        assert!(child.try_wait().unwrap().is_none(), "still running");
+        assert!(stop_all() >= 1);
+        let mut ended = false;
+        for _ in 0..50 {
+            if child.try_wait().unwrap().is_some() {
+                ended = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if !ended {
+            let _ = child.kill();
+        }
+        assert!(ended, "the process should have been stopped");
+        assert_eq!(stop_all(), 0, "nothing left to stop");
     }
 
     #[test]
