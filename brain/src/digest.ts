@@ -97,7 +97,7 @@ const DIGEST_SYSTEM_PROMPT =
  */
 export class ClaudeLimitError extends Error {}
 
-const LIMIT_RE = /usage limit|rate.?limit|limit reached|overloaded|prompt is too long|too long for|credit balance|not logged in|invalid api key|please run \/login/i;
+export const LIMIT_RE = /usage limit|rate.?limit|limit reached|hit your (?:\w+ )?limit|(?:5.hour|weekly|session|monthly) limit|out of (?:extra )?usage|resets? (?:at )?\d|overloaded|prompt is too long|too long for|credit balance|not logged in|invalid api key|please run \/login/i;
 
 /** The model reading a session: `digestModel`, Sonnet when unset. */
 export function digestModelOf(config: BrainConfig): string {

@@ -173,6 +173,10 @@ il n'y a que l'adresse du Cloud et le client id, dans `.state/cloud/config.json`
 
 `digestModel` est le modèle qui lit chaque session pour écrire sa fiche (`brain ingest`) : Sonnet par défaut, parce que c'est l'appel le plus fréquent. `mergeModel` sert aux brouillons de skills et de Mochis, plus rares. Quand Claude refuse pour une limite (quota atteint, rate limit, prompt trop long), `brain ingest` s'arrête là sans relancer et sans marquer les sessions en échec : elles repassent au prochain run.
 
+## Ingestion en arrière-plan
+
+Quand une app lance `brain ingest --background` à intervalle régulier (Coucou sur Windows et Linux, toutes les heures), chaque session lue dépense la limite Claude de l'utilisateur. Alors : rien ne tourne tant que `depth` est `search` (le défaut) ; en `live`, seules les sessions des 7 derniers jours sont lues ; en `live` comme en `full`, au plus `dailyLimit` sessions par jour (20 par défaut, `0` coupe tout) ; jamais deux ingests à la fois (`.state/ingest.lock`) ; arrêt après 3 échecs de suite ; les dépôts ne sont pas lus. L'avancement est dans `.state/ingest-progress.json` et `brain status --json` (`digest`, `digestedToday`) pour que l'app l'affiche et puisse l'arrêter. Un `brain ingest` tapé à la main reste le choix de l'utilisateur : sans limite, mais avec le verrou.
+
 ## Cache et re-ingestion
 
 Le manifeste SQLite (`~/CoucouBrain/.state/manifest.db`) suit chaque session avec son `prompt_hash` — le SHA-256 du template de prompt au moment de la digestion. Une relance ne retraite que :

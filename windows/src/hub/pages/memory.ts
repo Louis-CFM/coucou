@@ -18,6 +18,29 @@ import { errorCard, loading, shortDate, withBrain } from "./brain-setup";
 
 const PAGE_SIZE = 20;
 
+/** "Summing up 3 of 20 conversations…" with a Stop button; it follows the run until it ends. */
+function digestRow(done: number, total: number, redraw: () => void): HTMLElement {
+  const line = () => t("Summing up {0} of {1} conversations…", { 0: Math.min(done + 1, total), 1: total });
+  const stop = button(t("Stop"), async () => {
+    stop.disabled = true;
+    try { await Brain.stopDigest(); } catch { /* the next status says it */ }
+    redraw();
+  }, "danger", true);
+  const el = row(line(), "", stop);
+  const follow = window.setInterval(async () => {
+    if (!el.isConnected) { window.clearInterval(follow); return; }
+    try {
+      const s = await Brain.json<MemoryStatus>(["status", "--json"]);
+      if (!s.digest?.running) { window.clearInterval(follow); redraw(); return; }
+      done = s.digest.done;
+      total = s.digest.total;
+      const title = el.querySelector(".title");
+      if (title) title.textContent = line();
+    } catch { /* try again */ }
+  }, 5000);
+  return el;
+}
+
 // ── Search ───────────────────────────────────────────────────────────────────
 
 const SOURCES: [string, () => string][] = [
@@ -368,6 +391,8 @@ export async function memorySettingsPage(page: HTMLElement, ctx: HubContext) {
     indexCard.append(divider(), row(t("Keep the memory and the Mochis up to date"),
       t("While Coucou runs, it wakes brain every 15 minutes: new conversations go in, and the Mochis whose time has come run."),
       toggle(st.wake, (on) => void Brain.setWake(on))));
+    // A digest running now: how far it is, and the way to stop it.
+    if (s?.digest?.running) indexCard.append(divider(), digestRow(s.digest.done, s.digest.total, redraw));
   })();
 
   // How deep brain reads: the text only, or each conversation summed up into memories by Claude.
@@ -380,21 +405,43 @@ export async function memorySettingsPage(page: HTMLElement, ctx: HubContext) {
   ];
   void (async () => {
     let current = "search";
+    let sessions = 0;
+    let perDay = 20;
     try {
-      current = (await Brain.json<MemoryStatus>(["status", "--json"])).depth || "search";
+      const s = await Brain.json<MemoryStatus>(["status", "--json"]);
+      current = s.depth || "search";
+      sessions = s.rawIndex?.sessions ?? 0;
+      perDay = s.dailyLimit ?? 20;
     } catch { /* search */ }
+    // Choosing a depth where Claude reads the conversations asks first: it spends the user's Claude limit.
+    let asking: string | null = null;
+    const apply = async (id: string) => {
+      current = id;
+      asking = null;
+      draw();
+      await Brain.text(["config", "set", "depth", id, "--json"]).catch(() => "");
+    };
     const draw = () => {
       clear(depthCard);
       depths.forEach(([id, title, detail], i) => {
         if (i) depthCard.append(divider());
         const on = id === current;
-        const pick = h("button", { class: on ? "brain-depth on" : "brain-depth", onclick: async () => {
-          current = id;
+        const pick = h("button", { class: on ? "brain-depth on" : "brain-depth", onclick: () => {
+          if (id === current) return;
+          if (id === "search") { void apply(id); return; }
+          asking = id;
           draw();
-          await Brain.text(["config", "set", "depth", id, "--json"]).catch(() => "");
         } }, h("span", { class: "brain-radio" }), h("div", { class: "text" }, h("div", { class: "title", text: title() }), h("div", { class: "detail", text: detail() })));
         depthCard.append(pick);
       });
+      if (asking) {
+        const id = asking;
+        depthCard.append(divider(), row(
+          t("This uses your own Claude account: Claude reads your past sessions (about {0} here), at most {1} a day, and it counts against your Claude usage limit. You can stop it at any time.", { 0: sessions, 1: perDay }),
+          "",
+          button(t("Cancel"), () => { asking = null; draw(); }, "", true),
+          button(t("Turn on"), () => void apply(id), "primary", true)));
+      }
       depthCard.append(h("div", { class: "hub-note", text: t("The Graph and the memories fill up as conversations are summed up; Search finds everything from the start.") }));
     };
     draw();
