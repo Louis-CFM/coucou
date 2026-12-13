@@ -45,6 +45,14 @@ enum ClaudeHostTests {
         check("Conductor session → Claude Code", ClaudeHost.pillName(hostApp: "com.conductor.app") == "Claude Code")
         check("Maestri session → Claude Code", ClaudeHost.pillName(hostApp: "com.evercraftlabs.Maestro") == "Claude Code")
 
+        print("ClaudeHost.phoneName")
+        check("Terminal session reads Claude Code on the iPhone, as in the notch",
+              ClaudeHost.phoneName(pillId: "integration_claude", hostApp: "com.apple.Terminal", otherwise: "VS Code") == "Claude Code")
+        check("editor session stays VS Code",
+              ClaudeHost.phoneName(pillId: "integration_claude", hostApp: nil, otherwise: "VS Code") == "VS Code")
+        check("another pill keeps its own name",
+              ClaudeHost.phoneName(pillId: "integration_codex", hostApp: "com.apple.Terminal", otherwise: "Codex") == "Codex")
+
         print("ClaudeHost.terminalCardsEnabled")
         UserDefaults.standard.removeObject(forKey: ClaudeHost.terminalCardsKey)
         check("off by default", ClaudeHost.terminalCardsEnabled == false)

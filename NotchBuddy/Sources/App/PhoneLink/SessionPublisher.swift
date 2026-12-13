@@ -192,7 +192,7 @@ struct SessionSnapshot: Equatable {
             let payload = question.map(QuestionPayload.init(ask:))
             result[task.id] = SessionSnapshot(
                 pillId: task.id,
-                name: task.name,
+                name: ClaudeHost.phoneName(pillId: task.id, hostApp: task.hostApp, otherwise: task.name),
                 color: task.color,
                 state: task.state.rawValue,
                 stepIndex: task.stepIndex,
