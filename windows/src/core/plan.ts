@@ -161,7 +161,8 @@ export function ageLabel(updatedAt: number, now = Date.now()): string {
 /** "in 1 h 20" / "in 5 min" for the 5-hour window, "Mon 9:00" for the week. */
 export function resetLabel(w: PlanWindow, weekly: boolean, now = Date.now()): string {
   const secs = (w.resetsAt - now) / 1000;
-  if (secs <= 0) return PLAN_TEXT.resetting;
+  // Hours after the reset the numbers are simply old, not "resetting" (#1334).
+  if (secs <= 0) return secs > -10 * 60 ? PLAN_TEXT.resetting : PLAN_TEXT.none;
   if (weekly) {
     const d = new Date(w.resetsAt);
     return `${weekdayShort(d.getDay())} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
