@@ -55,27 +55,49 @@ fn node() -> Option<PathBuf> {
     if let Some(p) = platform::find_on_path("node") {
         return Some(p);
     }
+    node_candidates(cfg!(windows), |v| std::env::var_os(v).map(PathBuf::from), &home())
+        .into_iter()
+        .find(|p| p.is_file())
+}
+
+/// Where Node's installers put it, in order. Pure, so it can be tested.
+/// fnm only edits PATH inside a shell, so an app started from the Start menu
+/// never sees its Node: its `default` alias is looked up here instead.
+fn node_candidates(
+    windows: bool,
+    var: impl Fn(&str) -> Option<PathBuf>,
+    home: &Path,
+) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
-    if cfg!(windows) {
-        for var in ["ProgramFiles", "ProgramW6432", "LOCALAPPDATA"] {
-            if let Some(base) = std::env::var_os(var).map(PathBuf::from) {
+    if windows {
+        for name in ["ProgramFiles", "ProgramW6432", "LOCALAPPDATA"] {
+            if let Some(base) = var(name) {
                 candidates.push(base.join("nodejs").join("node.exe"));
                 candidates.push(base.join("Programs").join("nodejs").join("node.exe"));
             }
         }
-        if let Some(link) = std::env::var_os("NVM_SYMLINK").map(PathBuf::from) {
+        if let Some(link) = var("NVM_SYMLINK") {
             candidates.push(link.join("node.exe"));
         }
-        if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        if let Some(local) = var("LOCALAPPDATA") {
             candidates.push(local.join("Volta").join("bin").join("node.exe"));
+        }
+        let fnm = var("FNM_DIR").or_else(|| var("APPDATA").map(|a| a.join("fnm")));
+        if let Some(fnm) = fnm {
+            candidates.push(fnm.join("aliases").join("default").join("node.exe"));
         }
     } else {
         for dir in ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin"] {
             candidates.push(PathBuf::from(dir).join("node"));
         }
-        candidates.push(home().join(".volta").join("bin").join("node"));
+        candidates.push(home.join(".volta").join("bin").join("node"));
+        let fnm = var("FNM_DIR")
+            .or_else(|| var("XDG_DATA_HOME").map(|d| d.join("fnm")))
+            .unwrap_or_else(|| home.join(".local").join("share").join("fnm"));
+        candidates.push(fnm.join("aliases").join("default").join("bin").join("node"));
+        candidates.push(home.join(".fnm").join("aliases").join("default").join("bin").join("node"));
     }
-    candidates.into_iter().find(|p| p.is_file())
+    candidates
 }
 
 /// npm next to Node (npm.cmd on Windows), or on PATH.
@@ -305,6 +327,27 @@ pub fn start(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_node_managed_by_fnm() {
+        let env = |v: &str| match v {
+            "APPDATA" => Some(PathBuf::from("C:/Users/me/AppData/Roaming")),
+            "FNM_DIR" => None,
+            _ => None,
+        };
+        let win = node_candidates(true, env, Path::new("C:/Users/me"));
+        assert!(win.contains(&PathBuf::from("C:/Users/me/AppData/Roaming/fnm/aliases/default/node.exe")));
+        // FNM_DIR wins over the default folder.
+        let env = |v: &str| (v == "FNM_DIR").then(|| PathBuf::from("D:/fnm"));
+        let win = node_candidates(true, env, Path::new("C:/Users/me"));
+        assert!(win.contains(&PathBuf::from("D:/fnm/aliases/default/node.exe")));
+
+        let none = |_: &str| None;
+        let lin = node_candidates(false, none, Path::new("/home/me"));
+        assert!(lin.contains(&PathBuf::from("/home/me/.local/share/fnm/aliases/default/bin/node")));
+        assert!(lin.contains(&PathBuf::from("/home/me/.fnm/aliases/default/bin/node")));
+    }
     use super::*;
 
     /// The keystore refuses keys it doesn't list ("unknown key").
