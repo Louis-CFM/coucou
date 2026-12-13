@@ -128,6 +128,15 @@ test("reveal shows the compact island from hidden and hides it again after 60 s"
   assert.equal(fsm.state, "hidden");
 });
 
+test("reveal hides again after the delay Settings › Hide after sets", () => {
+  fsm.petitToHiddenDelay = 3;
+  fsm.reveal();
+  seconds(2);
+  assert.equal(fsm.state, "petit");
+  seconds(1);
+  assert.equal(fsm.state, "hidden");
+});
+
 test("reveal leaves an island that is already showing alone", () => {
   fsm.forceHome();
   fsm.reveal();
