@@ -125,6 +125,9 @@ final class BrainRunner: ObservableObject {
         if let nvm = NvmBinaryLocator.find("brain", nvmDir: "\(home)/.nvm") {
             return nvm
         }
+        if let fnm = FnmBinaryLocator.find("brain", home: home) {
+            return fnm
+        }
         let candidates = [
             "/usr/local/bin/brain",
             "/opt/homebrew/bin/brain",
