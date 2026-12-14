@@ -23,6 +23,7 @@ mod identity;
 mod integrations;
 mod calcom;
 mod island;
+mod smart_hide;
 mod launch;
 mod local_chat;
 mod log;
@@ -153,6 +154,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     spotify::sync(&app, &settings.active_integrations);
     whatsapp::sync(&settings.active_integrations);
     yandex_music::sync(&app, &settings.active_integrations);
+    smart_hide::sync(&app, settings.smart_hide);
     if shortcuts_changed {
         shortcuts::apply(&app, &settings.shortcuts);
     }
@@ -1122,6 +1124,7 @@ pub fn run() {
             mail::mail_plan_start,
             mail::mail_plan_cancel,
             save_settings,
+            smart_hide::smart_hide_status,
             set_system_languages,
             set_collapsed,
             set_island_rect,
@@ -1349,6 +1352,7 @@ pub fn run() {
             // WhatsApp (experimental): nothing runs unless it is turned on and its pill is active.
             whatsapp::start(&handle, &loaded.active_integrations);
             yandex_music::sync(&handle, &loaded.active_integrations);
+            smart_hide::sync(&handle, loaded.smart_hide);
             shortcuts::apply(&handle, &loaded.shortcuts);
             // New versions: nothing goes to GitHub until the user agrees (update.rs).
             update::start(handle.clone());

@@ -127,6 +127,10 @@ pub struct Settings {
     /// (agy_approvals.rs). Off by default; owned by the Rust side like `phone_link`, so
     /// what a webview sends back is ignored. The Mac's key is the same.
     pub agy_approvals_enabled: bool,
+    /// Settings → General → Smart hide: the island folds away while another app is
+    /// full screen or a browser is in front on its display; alerts still show
+    /// (smart_hide.rs, src/island/smarthide.ts). Off by default. Windows only.
+    pub smart_hide: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -202,6 +206,7 @@ impl Default for Settings {
             click_opens_window: false,
             closed_island: "mochi".into(),
             agy_approvals_enabled: false,
+            smart_hide: false,
         }
     }
 }
@@ -507,7 +512,8 @@ mod tests {
   "showClock": true,
   "clickOpensWindow": true,
   "closedIsland": "music",
-  "agyApprovalsEnabled": true
+  "agyApprovalsEnabled": true,
+  "smartHide": true
 }"##;
 
     fn custom() -> Value {
@@ -1043,6 +1049,7 @@ mod tests {
                 "clickOpensWindow",
                 "closedIsland",
                 "agyApprovalsEnabled",
+                "smartHide",
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
