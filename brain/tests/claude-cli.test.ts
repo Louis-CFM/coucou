@@ -44,6 +44,28 @@ describe("claudeBin", () => {
     expect(claudeBin({ HOME: home, PATH: "/nonexistent" })).toBe(path.join(bin, "claude"));
     resetClaudeBin();
   });
+
+  it("on Windows, skips an npm claude.cmd whose claude.exe is gone for the installer's claude.exe", () => {
+    const real = process.platform;
+    Object.defineProperty(process, "platform", { value: "win32" });
+    try {
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), "brain-home-"));
+      const npm = path.join(home, "npm"), bin = path.join(home, ".local", "bin");
+      fs.mkdirSync(npm, { recursive: true }); fs.mkdirSync(bin, { recursive: true });
+      const shim = path.join(npm, "claude.cmd"), exe = path.join(bin, "claude.exe");
+      fs.writeFileSync(shim, '@ECHO off\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n');
+      fs.chmodSync(shim, 0o755);
+      resetClaudeBin();
+      // only the broken shim: still named, so the error says which file
+      expect(claudeBin({ HOME: home, PATH: npm })).toBe(shim);
+      fs.writeFileSync(exe, ""); fs.chmodSync(exe, 0o755);
+      resetClaudeBin();
+      expect(claudeBin({ HOME: home, PATH: npm })).toBe(exe);
+    } finally {
+      Object.defineProperty(process, "platform", { value: real });
+      resetClaudeBin();
+    }
+  });
 });
 
 describe("commitsSince", () => {
