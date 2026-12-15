@@ -4,7 +4,7 @@
 <nav><a href="index.html" class="on">Home</a><a href="iphone.html">iPhone</a><a href="android.html">Android</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="legal.html">Legal</a></nav></header>
 <div class="hero">
 <h1>A tiny friend that lives in your notch</h1>
-<p class="meta" style="font-size:17px">Coucou watches your AI coding agents — Claude Code, Codex, Cursor, Gemini CLI, Antigravity, Hermes and more — lets you approve Claude Code and Codex requests from the notch, chat with Anthropic, Google AI or OpenAI, keeps an eye on Stripe, GitHub, Vercel, n8n and more, and follows you to your iPhone. New in 0.4 on Mac and 0.5 on Windows and Linux: Coucou becomes an app, with Flow dictation anywhere, the Notetaker for your calls and « OK Coucou » to talk to Mochi. Free and open source.</p>
+<p class="meta" style="font-size:17px">Coucou watches your AI coding agents — Claude Code, Codex, Cursor, Gemini CLI, Antigravity, Hermes and more — lets you approve Claude Code and Codex requests from the notch, chat with Anthropic, Google AI or OpenAI, keeps an eye on Stripe, GitHub, Vercel, n8n and more, and follows you to your iPhone. On the Mac, Coucou remembers your Claude sessions, and Mochis, small agents, work from that memory and on your repositories, as teams with a lead that report to you in the notch, on Telegram or on WhatsApp. Free and open source.</p>
 <a class="btn" href="https://github.com/Louis-CFM/coucou/releases/latest">Download for Mac</a><a class="btn" href="https://github.com/Louis-CFM/coucou/releases/download/windows-latest/Coucou-Windows.msi">Download for Windows</a><a class="btn ghost" href="https://github.com/Louis-CFM/coucou">View on GitHub</a>
 <div class="tip">
 <svg class="tip-mochi" viewBox="0 0 120 104" width="84" height="73" aria-hidden="true">
@@ -21,6 +21,18 @@
 <div class="tip-text"><b>Coucou is free and open source.</b><br>If it saves you time, you can buy Mochi a coffee.</div>
 <a class="btn tip-btn" href="https://buy.stripe.com/dRm6oGbfa7Kqcqs0hxes003" target="_blank" rel="noopener">☕ Buy Mochi a coffee</a>
 </div>
+<div class="tip cloud">
+<svg class="tip-mochi" viewBox="0 0 120 104" width="84" height="73" aria-hidden="true">
+<g class="cloud-puff"><path d="M70 30c0-9 7-15 15-15 7 0 12 4 14 10 7 0 12 5 12 11s-5 11-12 11H77c-6 0-11-4-11-9 0-4 2-7 4-8z" fill="#b9c8ff" opacity=".9"/></g>
+<path d="M10 52c0-14 8-21 29-21s32 5 33 19c1 15-3 29-17 32-15 3-31 3-39-3C10 74 10 64 10 52z" fill="url(#mochiBody)" stroke="#d9dbe0" stroke-width="1"/>
+<path d="M27 56q3-3 6 0M45 55q3-3 6 0" fill="none" stroke="#1b1c20" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="23" cy="64" rx="4.5" ry="2.7" fill="#f6a8be" opacity=".8"/><ellipse cx="56" cy="63" rx="4.5" ry="2.7" fill="#f6a8be" opacity=".8"/>
+<path d="M35 64q4 3 8 0" fill="none" stroke="#1b1c20" stroke-width="2" stroke-linecap="round"/>
+<text x="84" y="88" font-size="13" font-weight="700" fill="var(--dim)" font-family="-apple-system,Inter,sans-serif">z</text><text x="93" y="78" font-size="10" font-weight="700" fill="var(--dim)" font-family="-apple-system,Inter,sans-serif">z</text>
+</svg>
+<div class="tip-text"><b>Coucou Cloud: $9 a month.</b><br>Your Mochis keep working while your Mac sleeps, on your own Anthropic key.</div>
+<a class="btn tip-btn cloud-btn" href="#plans">See the plans ↓</a>
+</div>
 <div class="tip botan">
 <img class="botan-mark" src="media/botan.svg" width="54" height="54" alt="">
 <div class="tip-text"><b>New: Botan. The founders list is open.</b><br>Mochi is leaving the notch. Botan snaps onto the back of your iPhone.</div>
@@ -28,6 +40,45 @@
 </div>
 <img class="demo" src="media/demo.gif" alt="Coucou in action">
 </div>
+<h2>Memory and Mochis</h2>
+<p>New on the Mac (GitHub build): Coucou remembers your work, and small agents called Mochis put it to use.</p>
+<ul>
+<li><b>Memory:</b> Coucou remembers your Claude Code sessions and your Claude conversations. Find a past discussion in a second, fly through your projects as a galaxy, spot the tasks you keep asking Claude and turn them into skills. Claude Code reads it too, only what relates to what you ask. Everything stays on your Mac, secrets masked.</li>
+<li><b>Mochis:</b> tell a Mochi what to write and when, give it a colour and an outfit. A morning brief of what moved on your projects, a draft reply when a mail arrives, or any task you keep doing. When it’s done, it shows up in the notch.</li>
+<li><b>Nine ready-made Mochis for your repositories:</b> Night Shift fixes the issues you label at night, PR Reviewer reviews each new pull request, CI Fixer looks into a failed build, plus Issue Triage, Deps &amp; Security, Ship Log, Release Prep, Memory Gardener and Prod Watch.</li>
+<li><b>Teams with a lead:</b> group your Mochis by project. The lead reads what they did, your pull requests, issues and CI, sends the right Mochi with a precise ask and writes one report. Give it a mission in one sentence.</li>
+<li><b>On Telegram and WhatsApp:</b> your Mochis report there after each run or in one morning recap; talk to them, approve what they made, or change one in a sentence (“every day at 7:30”).</li>
+<li><b>PR Triage:</b> every Monday, your whole pull request queue ranked against your rules, the best first. What it would close waits for your click.</li>
+<li><b>Make your own in 4 steps,</b> or import a team from the community. Memory also keeps the texts you copy and every screenshot for 30 days.</li>
+<li><b>Nothing leaves without your click:</b> a Mochi works in its own copy of your repository, with no network. A draft PR, a review or a reply waits for you in the notch; you post it, or drop it.</li>
+<li><b>On your Claude subscription</b> through Claude Code, or your own Anthropic API key. Install it once: <code>npm install -g coucou-brain</code>, then <code>brain index</code>.</li>
+</ul>
+<h2 id="plans">Plans</h2>
+<p>Everything on your Mac stays free and open source. The Cloud is for when you close it.</p>
+<div class="plans">
+<div class="plan">
+<div class="plan-name">Free</div>
+<div class="plan-price">$0 <span>for good</span></div>
+<p>Everything on your Mac: the notch, your agents, Flow, Memory and the Mochis, on the Claude subscription you already have.</p>
+<p class="plan-ai">The AI runs on your Mac, through your own Claude Code.</p>
+</div>
+<div class="plan cloud">
+<div class="plan-name">Coucou Cloud</div>
+<div class="plan-price">$9 <span>/ month</span></div>
+<p>Up to 9 Mochis keep working while your Mac sleeps: PR reviews, issue replies, night fixes, CI, dependencies, Ship Log, Prod Watch.</p>
+<p class="plan-ai">The AI runs on your own Anthropic key: you pay Anthropic directly, nothing on top.</p>
+</div>
+</div>
+<h3>How the Cloud works</h3>
+<ol>
+<li>In Coucou, <b>Mochis → Cloud</b>: sign in with GitHub, with a code shown in Coucou.</li>
+<li>Give your Anthropic key. The Cloud checks it, then keeps it encrypted.</li>
+<li>Install the Coucou Cloud app on the repositories your Mochis may work on, and only those.</li>
+<li>Subscribe on Stripe, in your browser: Coucou never sees your card. Then move a Mochi to the Cloud with its switch.</li>
+</ol>
+<p>What a Mochi made still waits for your click: a review, a reply, or a draft PR on a branch of its own, never on your main branch. Your memory and your mails never leave your Mac. Cancel in one click. Solo, Pro and Max, with the AI included and no key to set up, are coming.</p>
+<p style="text-align:center"><a class="btn" href="coucou://plans">Open the plans in Coucou</a><a class="btn ghost" href="https://github.com/Louis-CFM/coucou/releases/latest">Download for Mac</a></p>
+<p class="meta" style="text-align:center">The button opens the Plans page of Coucou 0.10 or later, on your Mac (GitHub build). You can also click <b>Plans</b> next to Coucou’s name in its window.</p>
 <h2>Dictation, notes and your voice</h2>
 <p>Coucou now has its own window, on the Mac, Windows and Linux, with everything it does in one place.</p>
 <img src="media/hub-dictation.png" style="width:100%;max-width:720px;border-radius:14px;display:block;margin:16px auto" alt="The Coucou window: dictation history, words dictated and the Notetaker">

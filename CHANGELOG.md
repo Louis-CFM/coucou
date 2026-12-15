@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **The memory no longer spends your Claude limit in the background** *(Memory, Windows and Linux)* — Coucou used to read your whole history of Claude Code sessions on its own, with no limit and no question, as soon as the memory was set up. Now the background run does nothing at the default depth (Search only); choosing Live digest or Full backfill asks first, saying that it uses your own Claude account. It then reads at most 20 sessions a day (`dailyLimit`), only one run at a time, and stops after three failures in a row or when Claude says a limit is reached, in more of the ways Claude says it. The Memory page shows *Summing up 3 of 20 conversations…* with a Stop button, and turning the switch off or closing Coucou ends a run in progress, with the `claude` calls it started.
+- **Chat from your Android phone through your Mac** *(macOS, GitHub build)* — with its own switch, off by default: the phone talks to the model your Mac's chat uses, with the Mac's key, which never leaves it. Text only
+- **Your Android phone sees more of your Mac** *(macOS, GitHub build)* — Mochi's outfit follows the Mac's, and new switches in Settings → Android phone (all off by default) show the files an agent changed, last week's recap and the service cards you tick
+- **Start a task and search your memory from your Android phone** *(macOS, GitHub build)* — Settings → Android phone has two new switches, both off by default: the phone can start Claude Code, Codex, Cursor Agent or Antigravity in a project you worked in lately, and search your memory (it gets titles and short excerpts, never a whole conversation)
+- **Yandex Music pill** *(macOS, GitHub build)* — title and artist, a progress bar you drag to seek, play/pause and previous/next, read from the system's Now Playing (no permission, no account; no cover or volume), and Mochi dances while it plays
+- **Mochis: memory and Ship Log work again** *(Memory, Mochis)* — the hourly memory and the Mochis now find Claude Code where its installer puts it (`~/.local/bin`) even when the background task's PATH leaves it out: every session had been failing with `spawnSync claude ENOENT`, so the memory stopped growing and Ship Log had nothing to write from
+- **Ship Log and the briefs read what was merged on GitHub** — the commits of the week are read from the remote's default branch after a fetch, not only from your local copy, which is often behind
+- **A failed Mochi says why** — the error Claude Code writes in its reply is shown instead of an empty `claude a échoué (1) :`, in your language; when your Claude login has expired, Coucou says so and how to fix it (`claude`, then `/login`) (#1336)
+- **The memory keeps out brain's own sessions** *(Memory)* — the conversations brain has with Claude to digest your memory or run a Mochi are never digested themselves, even when their marker sits too far in the file: they're recognised by their temporary folder. A memory that took some in is cleaned at the next ingestion: their pages go, and so do the memories only they brought, even when a session was digested more than once (coucou-brain 0.15.8)
+- **The Telegram and WhatsApp recap no longer asks for blind taps** *(Mochis)* — the morning recap had up to eight *Open the PR* and *Post the reply* buttons that didn't say which PR or what text they'd post. It now has one button, **See what's waiting**, that sends the newest ten, each with its PR or issue, the text it would post and its own buttons; the rest are counted and wait in Coucou. `/waiting` does the same
+- **What waits for a click clears itself** *(Mochis)* — a review or a reply for a PR or an issue that was closed or merged, PRs to close that are all closed already, an older proposal for the same PR as a newer one, and anything older than a week are dropped on their own, once an hour, as if you had clicked Discard: nothing is posted. Mochis that run in the Coucou Cloud are cleaned too, and the Cloud drops them as well. `brain mochi prune` does it now and says what still waits (coucou-brain 0.15.10)
+- **Your iPhone with your Windows or Linux PC** — Botan on iPhone now pairs with Coucou on a PC, like Coucou for Android does: on the PC, Settings › Phone, turn the link on and show the pairing code, then scan it with the iPhone's Camera app. The PC's agents show up in Botan next to your Mac's, and you allow (Face ID) or deny their requests and answer their questions from the phone. It goes straight over your Wi-Fi, end to end with the PC's pinned certificate, while Botan is open; Botan finds the PC again if its address changes. The PC's settings page is now called Phone
+- **The memory finds what you did with the other AIs** *(coucou-brain 0.16.0)* — the search now reads Codex, Gemini CLI and Qwen Code sessions on your computer, and `brain import` takes a ChatGPT or DeepSeek export as well as Claude's; `brain search --source` filters on each of them
+- **The memory plugs into every AI** *(coucou-brain 0.16.0)* — `brain connect` adds the memory (its MCP server) to Claude Code (with its hooks), Claude Desktop, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Windsurf, OpenCode and VS Code. It shows the change first, and writes only with `--yes`, after a dated backup. brain also runs on Windows now: `claude.cmd` from npm works, and the Coucou app wakes the Mochis there
+
 <!-- Kept for the release that comes out with Botan, the device, and the iPhone app's 3.0 (Coucou & Botan):
 
 Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Coucou & Botan).
@@ -11,7 +28,89 @@ Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Cou
 - **Your services on the iPhone, in detail** — your Mac also writes the totals of Stripe's last 12 months (received, payments, failed, refunded, paid out), reads an older month when the iPhone asks, and sends Cal.com, n8n, Resend, Notion, Crypto and, in the GitHub build, Mail. No key ever leaves your Mac
 - **Denied stays denied** — an action you turned down on the iPhone, on Botan or in the notch shows as *Denied* in the iPhone's turn: it never ran
 - **The relay** forwards a Live Activity to the app its token belongs to (Coucou or Botan), from an allowlist
+- **Talk to your Mochis from Botan** — in Botan's chat, pills above the field pick Botan, a team (its lead) or a Mochi; **Conversations** lists them like a messaging app, with a badge for what waits for a tap. A Mochi's thread shows its runs, folded, and its proposals as cards (Open the PR, Post the review, Drop: only on a tap). `@` picks a Mochi, `/` its commands (/run, /last, /waiting, /pause, /wake, /team), and a sentence such as "every day at 7:30" or "pause until monday" changes it. Run, pause and wake go to the Mac only when iPhone instructions are on
 -->
+
+## 0.10.0 — December 4, 2026
+
+- **Mochi teams with a lead** *(GitHub build)* — Mochis → Team now shows your Mochis by project, each team under its name and repositories, its lead on top. A **Team Lead** reads what its Mochis did, what waits for your click and the team's pull requests, issues and CI, sends up to four of them with a precise ask, and writes one report. In a team whose lead is on, only the lead speaks: no card or message from each Mochi, and what went wrong is in its report. Give a team a mission in one sentence and the lead picks who does what, in what order; you trim the plan and run it. Make or change a team in one sheet; fold it; turning the lead on wakes the whole team. Nothing is merged, closed or posted without your click
+- **Your Mochis on Telegram and WhatsApp** *(GitHub build)* — Mochis → Telegram: paste a @BotFather token (kept in the Keychain), pair one chat with /start and a code, and your Mochis write there after each run or in one morning recap. From the chat: /mochis, /waiting, /recap, /team and a mission, /run, /last, /pause, /wake, or @Name to talk to one. "every day at 7:30" or "pause until monday" changes a Mochi in a sentence. The same works in your own WhatsApp chat, through Coucou's WhatsApp integration. A proposal only reaches GitHub on a button tap. Pick, per Mochi, where it reports: the notch, the iPhone, Telegram or WhatsApp
+- **PR Triage, a Mochi for busy repositories** *(GitHub build)* — a new ready-made Mochi that reads your whole pull request queue against your repository's CLAUDE.md, every Monday at 7:30 (or every morning): the best first, then what needs work, the duplicates and what goes against the rules, what can wait, and the weakest. PRs whose files moved since are noted. What it would close is one proposal, 15 PRs at most each with its own comment, closed only on your click. It never merges, and stays on your Mac
+- **Make your own Mochi in 4 steps** *(GitHub build)* — **New Mochi**: its job (one sentence is enough: Claude writes its name, instructions, wake-up and outfit), what wakes it (a time, GitHub, a mail, a watch, **after another Mochi**), what it may do, and its look, with a hat and a face accessory. A dry run shows what it would write before it's saved. **Hire a Mochi** lists the ready-made ones as job offers, and the creator suggests Mochis from the tasks Memory saw you redo. A Mochi can now **learn from its runs** (a notebook it reads again next time), get a personality (tone, length, language), be given your tools (GitHub, Stripe, Vercel, Resend, Cal.com, n8n, Notion, Crypto, Mail: what Coucou already shows, never a key), be duplicated, pinned, grouped by team, and **exported** to a .mochis.json file or imported from one
+- **What each Mochi got done** *(GitHub build)* — a click on a Mochi opens its sheet: next wake, runs and success over 30 days, the PRs it opened and that were merged, reviews and replies posted, and the time saved (an estimate). A fourth view, the **status board**, moves each Mochi between Asleep, At work, Waiting for your OK and Done today
+- **The community's Mochis** *(GitHub build)* — Mochis → Team → **From the community**: teams shared in Coucou's repository (Maintainer team, Night shift, Solo builder to start), read from GitHub only on your click. Imported Mochis arrive off and asking first. Share yours with a pull request: see community/mochis in the repository
+- **Memory → Copies** *(GitHub build)* — the last 30 texts you copy stay in memory (gone when Coucou quits), and **Keep** saves one on your Mac. Claude can sum a kept text up or correct it, the way Flow cleans up dictation; the correction only replaces it on your click. Passwords copied from a password manager are left out
+- **Memory → Screenshots** *(GitHub build)* — every ⌘⇧S and ⌘⇧2 capture stays 30 days instead of the last 20, day by day: open it, drag it where you want it, copy it, show it in the Finder or put it in the Trash
+- **Plans, said plainly** *(GitHub build)* — each offer says where its AI comes from (your Mac, your Anthropic key, or included), what the credits buy in Mochi runs, and what runs in the Cloud. A link such as `coucou://plans` on the website now opens the page in Coucou
+- **Open the agent's window on a pill click** *(optional)* — Settings → General: a click on a session's pill also brings its terminal or editor forward. A pill with a request waiting stays on its card (#1108 by @rollecode, on Windows and Linux too)
+- **Claude Desktop can be the main pill**, for those who run Claude Code only from the Claude app (#1181 by @m-r-souffir)
+- **Maestri** is recognised as a Claude Code host (#1168 by @Ohualtex)
+- **The crew** — there is a hidden page somewhere in the Coucou window, for everyone who built it. Seven clicks
+- **brain 0.15.6** — `brain team plan|run|set|lead`, `brain mochi draft|try|notes|export|import|schedule|snooze|stats`. `npm install -g coucou-brain`
+
+Fixes:
+
+- **A timed-out approval stays marked on its pill** until the session moves on (#1143 by @Ohualtex)
+- **Mochi on the desktop stays above your windows** after he flies back (#1252 by @tatsuki26)
+- **An island opened by an alert folds again** after the auto-close delay (#1253 by @tatsuki26)
+- **Coucou finds brain when Node comes from nvm** with a short default alias such as `22` (#1254 by @nicolas-de-letter)
+
+## Windows and Linux 0.8.3 — December 10, 2026
+
+- **Memory › Graph no longer stays black** — the black hole is traced at 320 pixels at most and every third frame, a slow graphics card halves it, a software renderer or a lost GPU context gets the plain shadow, and anything that breaks the drawing is said over the galaxy instead of leaving it black
+- **Memory › Sources › Reading depth** — search only, live digest (Claude sums up each new conversation into memories), or full backfill (your past conversations too, a few a day): the memories and the Graph fill up from there, as on the Mac
+- **Connecting Claude Code when its settings are already right** — when the hooks are already in settings.json but the coucou-brain server isn't in Claude Code's own list, Connect says so and adds it with `claude mcp add`, instead of showing nothing to change and staying unconnected
+
+## Windows and Linux 0.8.2 — December 10, 2026
+
+- **Settings › Phone, laid out like the Mac's** — cards of settings, each with its title and what it does on the left and its switch on the right; the pairing code and its notes in their own card; the services and the chat models as orange ticks instead of the system's blue boxes. Nothing changes in what the page does
+
+## Windows and Linux 0.8.1 — December 10, 2026
+
+- **Memory › Graph** — your memory as a galaxy around a black hole (you), as on the Mac: your projects, your conversations and what was retained from them, linked. Drag to turn around it, scroll or pinch to zoom, click a project to fly into it, click a star to open its page; **Home** sums it all up, **Memories** lists and filters them
+- **Memory › Copies** — what you copy, kept at hand: the last 30 copies stay in memory only, **Keep** saves one on the PC, and Claude can sum a kept text up or correct it. What password managers mark as not to be watched (Windows) and Coucou's own pastes are left out; *Watch the clipboard* turns it off
+
+## Windows and Linux 0.8.0 — December 10, 2026
+
+- **The Coucou window, laid out like the Mac's** — the sidebar has Flow, Mail *(Windows)*, the Mochis and Memory, one section open at a time; every setting sits behind **Settings** at its foot, which slides the sidebar to the Settings menu (General, Flow, Agents, Integrations, Mail, Memory) with its way back; **Plans** shines at the top. The search field still finds any setting
+- **Memory** — search everything you did with your AIs: Claude Code, claude.ai, Codex, Gemini CLI, Qwen Code, and ChatGPT or DeepSeek exports, with a filter per source and the conversation beside the results. **Patterns** shows the topics and errors that keep coming back and what Claude created, **Usage** which memories your agents actually use. Coucou installs coucou-brain with npm on your click (and Node.js with winget when it's missing), reads your conversations once, then keeps the memory up to date every 15 minutes while it runs. Everything stays on your PC
+- **Your memory in every AI** — Memory › Sources plugs it into Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Windsurf, OpenCode and VS Code: Coucou shows the change to the AI's settings file, writes it only after your click, and keeps a dated backup. ChatGPT, DeepSeek and claude.ai come in with their data export
+- **The Mochis** — hire ready-made Mochis (PR Reviewer, Night Shift, CI Fixer, Prod Watch…), turn them on, run them now; they wake up on their own, and what they propose waits in **Results** with the text they would post: nothing is posted on GitHub without your click. **Cloud** signs in with GitHub and keeps them working while the PC sleeps, on your Anthropic key
+- **Plans** — the offers, compared, with the questions people ask before they pay; payment goes through Stripe in your browser
+- **Yandex Music pill** *(Windows)* — the same pill and card, cover included, read from the system media controls; the volume comes from the Windows mixer; **Open Yandex Music** goes through its `yandexmusic:` link, else **Get Yandex Music** opens its download page
+
+## Windows and Linux 0.7.0 — December 4, 2026
+
+- **Mochi's room** — the Mac's room comes to Windows and Linux: a page at the top of the Notch section, off by default. Mochi naps on the bed when nothing runs, sits at the desk while an agent works and runs to the door when one asks something; Deny and Allow wait under the room. The window shows your CI and deploy weather, the frames on the wall your tools (#1162 by @arnavaggarwal-dev)
+- **The Wardrobe** — Settings → Wardrobe, with big previews: 26 new skins (hats, glasses, animals, fruits, a robot, a ghost…), and your own in the skins folder, as small data files checked when they load. The glow behind Mochi can take the skin's colour (#1025 by @CODEX-cpp)
+- **Nine new outfits** — headlamp, hard hat, monocle, knight helm, deerstalker, captain hat, headset, aviator cap and straw hat
+- **Open the agent's window on a pill click** *(optional)* — Settings → General: a click on a session's pill also brings its terminal or editor forward (#1108 by @rollecode)
+- **The island on GNOME** *(Linux)* — on Ubuntu and other GNOME desktops the island sits under the top panel, its buttons answer and hovering it opens it (#1285 by @Mtheusgs)
+- **Zed on Hyprland** *(Linux)* — "Open terminal" now brings the session's window forward on Hyprland, native Wayland windows such as Zed's included. Without `code`, "Open terminal" and the diff card's ↗ open the folder or file in Zed (#1155 by @untypequicode)
+- **Type into the chat right after its shortcut** *(Linux, Wayland)* — the keyboard goes to the island when a shortcut opens it (#1109 by @rollecode)
+- **WhatsApp messages show their time** (#1031 by @ce017)
+- **NixOS module** — `programs.coucou.enable = true;`, with an optional desktop shortcut (#1115 by @DurianTheWAV)
+
+Fixes:
+
+- **The open Coucou window no longer keeps a CPU core busy** — about 100 % of a core on Linux before, 24 % focused and 10 % behind other windows now (#1149 by @Manos-G, fixes #792)
+- **Mochi always finishes shrinking into the closed island**, and no frozen second Mochi stays over the compact island on Linux
+- **The compact island's clock no longer runs under the plan pill**
+- **German says « Erlauben »**, like the Mac
+
+## 0.9.1 — December 1, 2026
+
+- **Every ready-made Mochi in the Cloud** *(GitHub build)* — Coucou Cloud no longer runs only PR Reviewer. **Issue Triage** answers each new issue, **Night Shift** takes the oldest issue labelled `mochi` at night, **CI Fixer** looks into a failed run on your main branch, **Deps & Security** and **Ship Log** run on their day, **Release Prep** runs when you click Run, and **Prod Watch** checks your sites every 15 minutes, with no AI. Schedules follow your time zone. What a Mochi made waits for your click as before: a review, a reply on the issue, or a draft PR the Cloud opens from the files it changed, on a branch of its own, never on your main branch. The sandbox only ever reads your code. Only the **Memory Gardener** stays on your Mac: it works from your memory, which never leaves it. Mochis → Cloud: move a Mochi there with its switch
+- **brain 0.9.1** — a Mochi in the Cloud no longer runs on the Mac's schedule, **Run** sends it to the Cloud, and turning it on or off reaches the Cloud. `npm install -g coucou-brain`
+
+## 0.9.0 — December 1, 2026
+
+- **A brand-new first launch** — Mochi wakes up in the notch, asks your name and sets Coucou up with you: the agents on your Mac come out as orbs around him (lit when Coucou already sees them), you see exactly which lines plugging one in adds before anything is written, and you answer a real request in the notch. Then you dress your editors' Mochis, pick the four pills on the right of the notch and paste the keys the ones that need it use (kept in the Keychain), see each feature on a page of its own with a live preview, and hire ready-made Mochis. **Back** (⌘[) returns to the page before, **Skip** skips one page and leaves nothing behind. Replay it any time: Settings → App → Onboarding *(GitHub build)*
+- **Coucou Cloud: Mochis that work while your Mac sleeps** *(GitHub build)* — Mochis → Cloud: sign in with GitHub (a code shown in Coucou), give your Anthropic key, install the Coucou Cloud app on your repositories, and move a Mochi to the Cloud. For now the Cloud runs the Mochis that review new pull requests. What it made reaches your Mac like a Mochi's own run: in the notch, in Mochis → Results, and on GitHub only after your click (or right away for an Autonomous Mochi). The AI runs on your own Anthropic key: you pay Anthropic directly, and the Cloud is $9 a month, paid on Stripe in your browser (Coucou never sees your card), cancel any time. A Mochi only runs on repositories where you installed the app, with a token limited to that repository. Everything on your Mac stays free and open source
+- **Plans** *(GitHub build)* — the **Plans** button next to Coucou's name opens a page with the offers side by side, a table to compare them and answers to the usual questions. Solo, Pro and Max, with the AI included and no key to set up, are coming
+- **Settings in one place** — the sidebar keeps what Coucou does (Flow, Mail, Mochis, Memory), and every setting moves behind one **Settings** button at its foot, grouped by what it belongs to: General, Flow, Agents (a page per agent), Integrations, Mail, Memory. The search finds every setting on its new page. Mochi's room is no longer in the window
+- **Autonomous Mochis** *(GitHub build)* — a repo Mochi can now be Autonomous (its editor → What it may do): it does what is safe and can be undone on its own — opens the draft PR, posts the review as a comment, replies on the issue — and tells you after. It never merges, pushes to main, approves or sends a mail
+- **Mochis, the details** *(GitHub build)* — each run keeps what it cost (`brain mochi usage`); a review stops after 25 turns or 20 minutes and only runs the tests of the part the PR touches; a review is written in the PR's language; your sessions are read with Sonnet, and a usage limit no longer marks them failed. `npm install -g coucou-brain` updates the brain to 0.9.0
 
 ## 0.8.0 — November 29, 2026
 

@@ -77,6 +77,7 @@ final class CloudProbe {
         TurnRecorder.shared.stop()
         #if !APPSTORE
         InstructionRunner.shared.stop()
+        MochiLink.shared.stop()
         #endif
         LiveActivityRelay.shared.stop()
         log("iPhone sync off")
@@ -100,6 +101,7 @@ final class CloudProbe {
         TurnRecorder.shared.start()
         #if !APPSTORE
         InstructionRunner.shared.startIfEnabled()
+        MochiLink.shared.start()
         #endif
         LiveActivityRelay.shared.startIfEnabled()
         // The silent database subscription, so the iPhone's requests (services) wake this Mac.
@@ -189,6 +191,7 @@ final class CloudProbe {
         #if !APPSTORE
         // An instruction from the iPhone may be waiting too: no need to wait for the poll.
         Task { await InstructionRunner.shared.checkNow() }
+        Task { await MochiLink.shared.checkNow() }
         #endif
         guard pingTask != nil else { return }   // the Pong fetch is only for the ping test
         log("push received")

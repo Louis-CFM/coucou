@@ -2,6 +2,486 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.3",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "The Graph on every PC",
+            "zh-Hans": "每台电脑都能看图谱",
+            "hi": "हर PC पर ग्राफ़",
+            "es": "El Grafo en todos los PC",
+            "ar": "الرسم على كل كمبيوتر",
+            "fr": "Le Graphe sur tous les PC",
+            "bn": "প্রতিটি PC-তে গ্রাফ",
+            "pt-BR": "O Grafo em todo PC",
+            "ru": "Граф на любом ПК",
+            "id": "Grafik di setiap PC",
+            "de": "Der Graph auf jedem PC",
+            "tr": "Her PC'de Grafik",
+            "ko": "모든 PC에서 그래프",
+            "ja": "どの PC でもグラフ"
+          },
+          "detail": {
+            "en": "The black hole adapts to the graphics card, so the galaxy shows instead of a black screen.",
+            "zh-Hans": "黑洞会适应显卡，星系正常显示，不再黑屏。",
+            "hi": "ब्लैक होल ग्राफ़िक्स कार्ड के हिसाब से ढलता है, काली स्क्रीन की जगह आकाशगंगा दिखती है।",
+            "es": "El agujero negro se adapta a la tarjeta gráfica: se ve la galaxia, no una pantalla negra.",
+            "ar": "يتكيّف الثقب الأسود مع بطاقة الرسوميات، فتظهر المجرّة بدل شاشة سوداء.",
+            "fr": "Le trou noir s'adapte à la carte graphique : la galaxie s'affiche au lieu d'un écran noir.",
+            "bn": "ব্ল্যাক হোল গ্রাফিক্স কার্ডের সাথে মানিয়ে নেয়, কালো স্ক্রিনের বদলে গ্যালাক্সি দেখা যায়।",
+            "pt-BR": "O buraco negro se adapta à placa de vídeo: aparece a galáxia, não uma tela preta.",
+            "ru": "Чёрная дыра подстраивается под видеокарту: вместо чёрного экрана видна галактика.",
+            "id": "Lubang hitam menyesuaikan kartu grafis, jadi galaksi tampil, bukan layar hitam.",
+            "de": "Das Schwarze Loch passt sich der Grafikkarte an: Statt Schwarz erscheint die Galaxie.",
+            "tr": "Kara delik ekran kartına uyum sağlar; siyah ekran yerine galaksi görünür.",
+            "ko": "블랙홀이 그래픽 카드에 맞춰져서 검은 화면 대신 은하가 보여요.",
+            "ja": "ブラックホールがグラフィックに合わせて調整され、黒い画面でなく銀河が表示されます。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Memories, not just search",
+            "zh-Hans": "不只是搜索，还有记忆",
+            "hi": "सिर्फ़ खोज नहीं, यादें भी",
+            "es": "Recuerdos, no solo búsqueda",
+            "ar": "ذكريات، لا بحث فقط",
+            "fr": "Des souvenirs, pas que de la recherche",
+            "bn": "শুধু খোঁজা নয়, স্মৃতিও",
+            "pt-BR": "Lembranças, não só busca",
+            "ru": "Воспоминания, а не только поиск",
+            "id": "Ingatan, bukan hanya pencarian",
+            "de": "Erinnerungen, nicht nur Suche",
+            "tr": "Sadece arama değil, anılar",
+            "ko": "검색만이 아닌 기억",
+            "ja": "検索だけでなく記憶も"
+          },
+          "detail": {
+            "en": "Memory › Sources › Reading depth: let Claude sum up your conversations into memories.",
+            "zh-Hans": "记忆 › 来源 › 阅读深度：让 Claude 把对话整理成记忆。",
+            "hi": "मेमोरी › स्रोत › पढ़ने की गहराई: Claude को बातचीत यादों में समेटने दो।",
+            "es": "Memoria › Fuentes › Profundidad: deja que Claude resuma tus conversaciones en recuerdos.",
+            "ar": "الذاكرة › المصادر › عمق القراءة: دع Claude يلخّص محادثاتك إلى ذكريات.",
+            "fr": "Mémoire › Sources › Profondeur : laisse Claude résumer tes conversations en souvenirs.",
+            "bn": "মেমোরি › উৎস › পড়ার গভীরতা: Claude-কে কথোপকথন স্মৃতিতে সাজাতে দাও।",
+            "pt-BR": "Memória › Fontes › Profundidade: deixe o Claude resumir suas conversas em lembranças.",
+            "ru": "Память › Источники › Глубина: Claude превратит разговоры в воспоминания.",
+            "id": "Memori › Sumber › Kedalaman: biarkan Claude merangkum percakapan jadi ingatan.",
+            "de": "Gedächtnis › Quellen › Lesetiefe: Claude fasst Gespräche zu Erinnerungen zusammen.",
+            "tr": "Hafıza › Kaynaklar › Okuma derinliği: Claude konuşmalarını anılara dönüştürsün.",
+            "ko": "메모리 › 소스 › 읽기 깊이: Claude가 대화를 기억으로 정리해요.",
+            "ja": "メモリ › ソース › 読み込みの深さ：Claude が会話を記憶にまとめます。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.2",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "A tidier Phone page",
+            "zh-Hans": "更整洁的手机页面",
+            "hi": "साफ़-सुथरा फ़ोन पेज",
+            "es": "Una página Teléfono más ordenada",
+            "ar": "صفحة الهاتف أكثر ترتيبًا",
+            "fr": "Une page Téléphone plus nette",
+            "bn": "আরও গোছানো ফোন পেজ",
+            "pt-BR": "Uma página Telefone mais organizada",
+            "ru": "Страница «Телефон» стала аккуратнее",
+            "id": "Halaman Ponsel lebih rapi",
+            "de": "Eine aufgeräumte Telefon-Seite",
+            "tr": "Daha düzenli Telefon sayfası",
+            "ko": "더 깔끔해진 휴대폰 페이지",
+            "ja": "すっきりした電話ページ"
+          },
+          "detail": {
+            "en": "Settings › Phone is laid out like the Mac's: cards, switches on the right, orange ticks.",
+            "zh-Hans": "设置 › 手机 与 Mac 一样排版：卡片、右侧开关、橙色勾选。",
+            "hi": "सेटिंग्स › फ़ोन अब Mac जैसा: कार्ड, दाईं ओर स्विच, नारंगी टिक।",
+            "es": "Ajustes › Teléfono como en el Mac: tarjetas, interruptores a la derecha, casillas naranjas.",
+            "ar": "الإعدادات › الهاتف كما على Mac: بطاقات، ومفاتيح على اليمين، وعلامات برتقالية.",
+            "fr": "Réglages › Téléphone comme sur Mac : des cartes, les interrupteurs à droite, des coches orange.",
+            "bn": "সেটিংস › ফোন এখন Mac-এর মতো: কার্ড, ডানে সুইচ, কমলা টিক।",
+            "pt-BR": "Ajustes › Telefone como no Mac: cartões, botões à direita, marcações laranja.",
+            "ru": "Настройки › Телефон как на Mac: карточки, переключатели справа, оранжевые галочки.",
+            "id": "Pengaturan › Ponsel seperti di Mac: kartu, sakelar di kanan, centang oranye.",
+            "de": "Einstellungen › Telefon wie auf dem Mac: Karten, Schalter rechts, orange Haken.",
+            "tr": "Ayarlar › Telefon Mac'teki gibi: kartlar, sağda anahtarlar, turuncu işaretler.",
+            "ko": "설정 › 휴대폰이 Mac처럼: 카드, 오른쪽 스위치, 주황색 체크.",
+            "ja": "設定 › 電話が Mac と同じに：カード、右のスイッチ、オレンジのチェック。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory as a galaxy",
+            "zh-Hans": "记忆化作星系",
+            "hi": "आकाशगंगा के रूप में मेमोरी",
+            "es": "Tu memoria, una galaxia",
+            "ar": "ذاكرتك على شكل مجرّة",
+            "fr": "Ta mémoire en galaxie",
+            "bn": "গ্যালাক্সি রূপে মেমোরি",
+            "pt-BR": "Sua memória como galáxia",
+            "ru": "Память в виде галактики",
+            "id": "Memori sebagai galaksi",
+            "de": "Dein Gedächtnis als Galaxie",
+            "tr": "Galaksi olarak hafıza",
+            "ko": "은하로 보는 메모리",
+            "ja": "銀河になったメモリ"
+          },
+          "detail": {
+            "en": "Memory › Graph: your projects, conversations and memories around a black hole. Click a star to open it.",
+            "zh-Hans": "记忆 › 图谱：你的项目、对话和记忆围绕着黑洞。点击一颗星即可打开。",
+            "hi": "मेमोरी › ग्राफ़: ब्लैक होल के चारों ओर तुम्हारे प्रोजेक्ट, बातचीत और यादें। तारे पर क्लिक करो।",
+            "es": "Memoria › Grafo: proyectos, conversaciones y recuerdos alrededor de un agujero negro.",
+            "ar": "الذاكرة › الرسم: مشاريعك ومحادثاتك وذكرياتك حول ثقب أسود. انقر نجمة لفتحها.",
+            "fr": "Mémoire › Graphe : tes projets, conversations et souvenirs autour d'un trou noir.",
+            "bn": "মেমোরি › গ্রাফ: ব্ল্যাক হোলের চারপাশে তোমার প্রজেক্ট, কথোপকথন আর স্মৃতি।",
+            "pt-BR": "Memória › Grafo: projetos, conversas e lembranças ao redor de um buraco negro.",
+            "ru": "Память › Граф: проекты, разговоры и воспоминания вокруг чёрной дыры.",
+            "id": "Memori › Grafik: proyek, percakapan, dan ingatanmu di sekitar lubang hitam.",
+            "de": "Gedächtnis › Graph: Projekte, Gespräche und Erinnerungen um ein Schwarzes Loch.",
+            "tr": "Hafıza › Grafik: projelerin, konuşmaların ve anıların bir kara deliğin çevresinde.",
+            "ko": "메모리 › 그래프: 블랙홀 주위의 프로젝트, 대화, 기억. 별을 클릭해 열어요.",
+            "ja": "メモリ › グラフ：ブラックホールを囲むプロジェクト、会話、記憶。星をクリック。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Copies",
+            "zh-Hans": "复制",
+            "hi": "कॉपी",
+            "es": "Copias",
+            "ar": "النسخ",
+            "fr": "Copies",
+            "bn": "কপি",
+            "pt-BR": "Cópias",
+            "ru": "Копии",
+            "id": "Salinan",
+            "de": "Kopien",
+            "tr": "Kopyalar",
+            "ko": "복사본",
+            "ja": "コピー"
+          },
+          "detail": {
+            "en": "What you copy, kept at hand: keep the good ones, sum them up or correct them with Claude.",
+            "zh-Hans": "你复制的内容随手可用：留下好的，用 Claude 总结或修正。",
+            "hi": "जो कॉपी करो, हाथ के पास: अच्छी रखो, Claude से सारांश या सुधार करवाओ।",
+            "es": "Lo que copias, a mano: guarda lo bueno, resúmelo o corrígelo con Claude.",
+            "ar": "ما تنسخه في متناول يدك: احتفظ بالجيد، ولخّصه أو صحّحه مع Claude.",
+            "fr": "Ce que tu copies, sous la main : garde le bon, résume-le ou corrige-le avec Claude.",
+            "bn": "যা কপি করো, হাতের কাছে: ভালোগুলো রাখো, Claude দিয়ে সারাংশ বা সংশোধন করো।",
+            "pt-BR": "O que você copia, à mão: guarde o que vale, resuma ou corrija com o Claude.",
+            "ru": "Всё скопированное под рукой: сохраняй нужное, сокращай или исправляй с Claude.",
+            "id": "Yang kamu salin, selalu siap: simpan yang bagus, ringkas atau perbaiki dengan Claude.",
+            "de": "Was du kopierst, griffbereit: Gutes behalten, mit Claude kürzen oder korrigieren.",
+            "tr": "Kopyaladıkların el altında: iyileri sakla, Claude ile özetle ya da düzelt.",
+            "ko": "복사한 글을 가까이에: 좋은 건 보관하고 Claude로 요약하거나 고쳐요.",
+            "ja": "コピーを手元に：良いものを残し、Claude で要約や校正を。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.0",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The Coucou window, like on the Mac",
+            "zh-Hans": "Coucou 窗口，和 Mac 上一样",
+            "hi": "Coucou विंडो, Mac जैसी",
+            "es": "La ventana de Coucou, como en el Mac",
+            "ar": "نافذة Coucou، كما على Mac",
+            "fr": "La fenêtre Coucou, comme sur Mac",
+            "bn": "Coucou উইন্ডো, Mac-এর মতো",
+            "pt-BR": "A janela do Coucou, como no Mac",
+            "ru": "Окно Coucou, как на Mac",
+            "id": "Jendela Coucou, seperti di Mac",
+            "de": "Das Coucou-Fenster wie auf dem Mac",
+            "tr": "Mac'teki gibi Coucou penceresi",
+            "ko": "Mac과 같은 Coucou 창",
+            "ja": "Mac と同じ Coucou ウィンドウ"
+          },
+          "detail": {
+            "en": "Flow, the Mochis and Memory in the sidebar; every setting behind Settings, and the plans up top.",
+            "zh-Hans": "侧边栏里有 Flow、Mochi 和记忆；所有设置都在“设置”里，方案在顶部。",
+            "hi": "साइडबार में Flow, Mochi और मेमोरी; हर सेटिंग Settings में, और प्लान ऊपर।",
+            "es": "Flow, los Mochis y la Memoria en la barra lateral; los ajustes en Ajustes y los planes arriba.",
+            "ar": "Flow والـ Mochi والذاكرة في الشريط الجانبي؛ كل الإعدادات في الإعدادات، والخطط في الأعلى.",
+            "fr": "Flow, les Mochis et la Mémoire dans la barre latérale ; tous les réglages dans Réglages, les offres en haut.",
+            "bn": "সাইডবারে Flow, Mochi আর মেমোরি; সব সেটিং Settings-এ, আর প্ল্যান উপরে।",
+            "pt-BR": "Flow, os Mochis e a Memória na barra lateral; os ajustes em Ajustes e os planos no topo.",
+            "ru": "Flow, Mochi и Память в боковой панели; все настройки в «Настройках», тарифы наверху.",
+            "id": "Flow, para Mochi, dan Memori di bilah samping; semua pengaturan di Pengaturan, paket di atas.",
+            "de": "Flow, die Mochis und das Gedächtnis in der Seitenleiste; alle Einstellungen unter Einstellungen.",
+            "tr": "Kenar çubuğunda Flow, Mochi'ler ve Hafıza; tüm ayarlar Ayarlar'da, planlar en üstte.",
+            "ko": "사이드바에 Flow, Mochi, 메모리. 모든 설정은 설정 안에, 플랜은 맨 위에.",
+            "ja": "サイドバーに Flow、Mochi、メモリ。設定はすべて「設定」に、プランは上に。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory",
+            "zh-Hans": "记忆",
+            "hi": "मेमोरी",
+            "es": "Memoria",
+            "ar": "الذاكرة",
+            "fr": "La Mémoire",
+            "bn": "মেমোরি",
+            "pt-BR": "Memória",
+            "ru": "Память",
+            "id": "Memori",
+            "de": "Gedächtnis",
+            "tr": "Hafıza",
+            "ko": "메모리",
+            "ja": "メモリ"
+          },
+          "detail": {
+            "en": "Search all you did with Claude, Codex, Gemini, ChatGPT and the others. It stays on your PC.",
+            "zh-Hans": "搜索你与 Claude、Codex、Gemini、ChatGPT 等做过的一切。它留在你的电脑上。",
+            "hi": "Claude, Codex, Gemini, ChatGPT और बाकी के साथ किया सब खोजो। यह तुम्हारे PC पर रहता है।",
+            "es": "Busca todo lo que hiciste con Claude, Codex, Gemini, ChatGPT y los demás. Se queda en tu PC.",
+            "ar": "ابحث في كل ما فعلته مع Claude وCodex وGemini وChatGPT وغيرها. يبقى على الكمبيوتر.",
+            "fr": "Cherche tout ce que tu as fait avec Claude, Codex, Gemini, ChatGPT et les autres. Ça reste sur ton PC.",
+            "bn": "Claude, Codex, Gemini, ChatGPT আর অন্যদের সাথে যা করেছ সব খোঁজো। সব তোমার PC-তে থাকে।",
+            "pt-BR": "Pesquise tudo o que fez com Claude, Codex, Gemini, ChatGPT e os outros. Fica no seu PC.",
+            "ru": "Ищи всё, что делал с Claude, Codex, Gemini, ChatGPT и другими. Всё остаётся на твоём ПК.",
+            "id": "Cari semua yang kamu lakukan dengan Claude, Codex, Gemini, ChatGPT, dan lainnya. Tetap di PC-mu.",
+            "de": "Durchsuche alles, was du mit Claude, Codex, Gemini, ChatGPT & Co. gemacht hast. Bleibt auf dem PC.",
+            "tr": "Claude, Codex, Gemini, ChatGPT ve diğerleriyle yaptığın her şeyi ara. PC'nde kalır.",
+            "ko": "Claude, Codex, Gemini, ChatGPT 등과 한 모든 일을 검색해요. PC에만 남아요.",
+            "ja": "Claude、Codex、Gemini、ChatGPT などでやったことをすべて検索。PC の中だけに残ります。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "The Mochis",
+            "zh-Hans": "Mochi 们",
+            "hi": "Mochi",
+            "es": "Los Mochis",
+            "ar": "الـ Mochi",
+            "fr": "Les Mochis",
+            "bn": "Mochi-রা",
+            "pt-BR": "Os Mochis",
+            "ru": "Mochi",
+            "id": "Para Mochi",
+            "de": "Die Mochis",
+            "tr": "Mochi'ler",
+            "ko": "Mochi",
+            "ja": "Mochi たち"
+          },
+          "detail": {
+            "en": "Small agents that wake up on their own and report to you. Nothing is posted without your click.",
+            "zh-Hans": "会自己醒来并向你汇报的小代理。没有你的点击，什么都不会发布。",
+            "hi": "छोटे एजेंट जो खुद जागते हैं और तुम्हें बताते हैं। तुम्हारे क्लिक के बिना कुछ पोस्ट नहीं होता।",
+            "es": "Pequeños agentes que despiertan solos y te informan. Nada se publica sin tu clic.",
+            "ar": "وكلاء صغار يستيقظون من تلقاء أنفسهم ويخبرونك. لا يُنشر شيء دون نقرتك.",
+            "fr": "De petits agents qui se réveillent seuls et te font leur rapport. Rien n'est publié sans ton clic.",
+            "bn": "ছোট এজেন্ট যারা নিজে জেগে ওঠে আর তোমাকে জানায়। তোমার ক্লিক ছাড়া কিছুই পোস্ট হয় না।",
+            "pt-BR": "Pequenos agentes que acordam sozinhos e te avisam. Nada é publicado sem o seu clique.",
+            "ru": "Маленькие агенты сами просыпаются и отчитываются. Без твоего клика ничего не публикуется.",
+            "id": "Agen kecil yang bangun sendiri dan melapor padamu. Tak ada yang diposting tanpa klikmu.",
+            "de": "Kleine Agenten, die von selbst aufwachen und dir berichten. Ohne deinen Klick wird nichts gepostet.",
+            "tr": "Kendi kendine uyanıp sana rapor veren küçük ajanlar. Tıklaman olmadan hiçbir şey paylaşılmaz.",
+            "ko": "스스로 깨어나 보고하는 작은 에이전트. 클릭 없이는 아무것도 올리지 않아요.",
+            "ja": "自分で起きて報告する小さなエージェント。クリックなしに何も投稿しません。"
+          }
+        },
+        {
+          "icon": "puzzle",
+          "title": {
+            "en": "Your memory in every AI",
+            "zh-Hans": "你的记忆接入每个 AI",
+            "hi": "हर AI में तुम्हारी मेमोरी",
+            "es": "Tu memoria en cada IA",
+            "ar": "ذاكرتك في كل ذكاء اصطناعي",
+            "fr": "Ta mémoire dans chaque IA",
+            "bn": "প্রতিটি AI-তে তোমার মেমোরি",
+            "pt-BR": "Sua memória em cada IA",
+            "ru": "Твоя память в каждом ИИ",
+            "id": "Memorimu di setiap AI",
+            "de": "Dein Gedächtnis in jeder KI",
+            "tr": "Hafızan her yapay zekâda",
+            "ko": "모든 AI에 내 메모리",
+            "ja": "すべての AI にメモリを"
+          },
+          "detail": {
+            "en": "Memory › Sources plugs it into Claude Code, Codex, Cursor, Gemini, Antigravity and more.",
+            "zh-Hans": "记忆 › 来源：把它接入 Claude Code、Codex、Cursor、Gemini、Antigravity 等。",
+            "hi": "मेमोरी › स्रोत इसे Claude Code, Codex, Cursor, Gemini, Antigravity आदि से जोड़ता है।",
+            "es": "Memoria › Fuentes la conecta a Claude Code, Codex, Cursor, Gemini, Antigravity y más.",
+            "ar": "الذاكرة › المصادر تربطها بـ Claude Code وCodex وCursor وGemini وAntigravity وغيرها.",
+            "fr": "Mémoire › Sources la branche à Claude Code, Codex, Cursor, Gemini, Antigravity et d'autres.",
+            "bn": "মেমোরি › উৎস এটাকে Claude Code, Codex, Cursor, Gemini, Antigravity-তে যুক্ত করে।",
+            "pt-BR": "Memória › Fontes a conecta ao Claude Code, Codex, Cursor, Gemini, Antigravity e outros.",
+            "ru": "Память › Источники подключает её к Claude Code, Codex, Cursor, Gemini, Antigravity и др.",
+            "id": "Memori › Sumber menghubungkannya ke Claude Code, Codex, Cursor, Gemini, Antigravity, dll.",
+            "de": "Gedächtnis › Quellen verbindet es mit Claude Code, Codex, Cursor, Gemini, Antigravity u. a.",
+            "tr": "Hafıza › Kaynaklar onu Claude Code, Codex, Cursor, Gemini, Antigravity ve fazlasına bağlar.",
+            "ko": "메모리 › 소스에서 Claude Code, Codex, Cursor, Gemini, Antigravity 등에 연결해요.",
+            "ja": "メモリ › ソースで Claude Code、Codex、Cursor、Gemini、Antigravity などにつなげます。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.7.0",
+      "items": [
+        {
+          "icon": "heart",
+          "title": {
+            "en": "Mochi's room",
+            "zh-Hans": "Mochi 的房间",
+            "hi": "Mochi का कमरा",
+            "es": "La habitación de Mochi",
+            "ar": "غرفة Mochi",
+            "fr": "La chambre de Mochi",
+            "bn": "Mochi-র ঘর",
+            "pt-BR": "O quarto do Mochi",
+            "ru": "Комната Mochi",
+            "id": "Kamar Mochi",
+            "de": "Mochis Zimmer",
+            "tr": "Mochi'nin odası",
+            "ko": "Mochi의 방",
+            "ja": "Mochiの部屋"
+          },
+          "detail": {
+            "en": "He naps, codes, and runs to the door when an agent asks. Your CI weather is in the window.",
+            "zh-Hans": "它会睡觉、写代码，代理提问时跑到门口。窗外是你的 CI 天气。",
+            "hi": "वह सोता है, कोड करता है, और एजेंट के पूछने पर दरवाज़े तक दौड़ता है। खिड़की में CI का मौसम।",
+            "es": "Duerme, programa y corre a la puerta cuando un agente pregunta. El clima de tu CI, en la ventana.",
+            "ar": "ينام ويبرمج ويركض إلى الباب حين يسأل وكيل. طقس CI في النافذة.",
+            "fr": "Il fait la sieste, code, et court à la porte quand un agent demande. Ta météo CI est à la fenêtre.",
+            "bn": "সে ঘুমায়, কোড করে, এজেন্ট কিছু চাইলে দরজায় দৌড়ায়। জানালায় আপনার CI-এর আবহাওয়া।",
+            "pt-BR": "Ele cochila, programa e corre até a porta quando um agente pergunta. O clima do CI na janela.",
+            "ru": "Он спит, кодит и бежит к двери, когда агент спрашивает. Погода твоего CI — за окном.",
+            "id": "Ia tidur, ngoding, dan lari ke pintu saat agen bertanya. Cuaca CI-mu ada di jendela.",
+            "de": "Er schläft, codet und rennt zur Tür, wenn ein Agent fragt. Dein CI-Wetter im Fenster.",
+            "tr": "Uyur, kod yazar, bir ajan sorunca kapıya koşar. CI havan pencerede.",
+            "ko": "낮잠 자고 코딩하다가 에이전트가 물으면 문으로 달려가요. 창밖은 CI 날씨.",
+            "ja": "昼寝してコードを書き、エージェントが聞くとドアへ。窓にはCIの天気。"
+          }
+        },
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The Wardrobe: 26 skins",
+            "zh-Hans": "衣橱：26 款皮肤",
+            "hi": "वॉर्डरोब: 26 स्किन",
+            "es": "El armario: 26 skins",
+            "ar": "خزانة الملابس: 26 مظهرًا",
+            "fr": "La garde-robe : 26 skins",
+            "bn": "ওয়ার্ডরোব: ২৬টি স্কিন",
+            "pt-BR": "O guarda-roupa: 26 skins",
+            "ru": "Гардероб: 26 скинов",
+            "id": "Lemari: 26 skin",
+            "de": "Die Garderobe: 26 Skins",
+            "tr": "Gardırop: 26 kostüm",
+            "ko": "옷장: 스킨 26종",
+            "ja": "ワードローブ：26のスキン"
+          },
+          "detail": {
+            "en": "Hats, animals, a robot, a ghost, and your own skins, with big previews in Settings.",
+            "zh-Hans": "帽子、动物、机器人、幽灵，还有你自己的皮肤，在设置里大图预览。",
+            "hi": "टोपियाँ, जानवर, एक रोबोट, एक भूत, और आपकी अपनी स्किन, सेटिंग्स में बड़े प्रीव्यू के साथ।",
+            "es": "Sombreros, animales, un robot, un fantasma y tus propios skins, en grande en Ajustes.",
+            "ar": "قبعات وحيوانات وروبوت وشبح ومظاهرك الخاصة، بمعاينات كبيرة في الإعدادات.",
+            "fr": "Chapeaux, animaux, un robot, un fantôme, et tes propres skins, en grand dans les Réglages.",
+            "bn": "টুপি, প্রাণী, রোবট, ভূত আর আপনার নিজের স্কিন, সেটিংসে বড় প্রিভিউ সহ।",
+            "pt-BR": "Chapéus, animais, um robô, um fantasma e suas próprias skins, em destaque nos Ajustes.",
+            "ru": "Шляпы, животные, робот, призрак и твои скины — с большими превью в настройках.",
+            "id": "Topi, hewan, robot, hantu, dan skin buatanmu, dengan pratinjau besar di Pengaturan.",
+            "de": "Hüte, Tiere, ein Roboter, ein Geist und eigene Skins, groß in den Einstellungen.",
+            "tr": "Şapkalar, hayvanlar, bir robot, bir hayalet ve kendi kostümlerin, Ayarlar'da büyük önizlemeyle.",
+            "ko": "모자, 동물, 로봇, 유령, 직접 만든 스킨까지 설정에서 크게 미리 보기.",
+            "ja": "帽子、動物、ロボット、おばけ、自作スキンも。設定で大きくプレビュー。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "A lighter Coucou window",
+            "zh-Hans": "更轻的 Coucou 窗口",
+            "hi": "हल्की Coucou विंडो",
+            "es": "Una ventana de Coucou más ligera",
+            "ar": "نافذة Coucou أخف",
+            "fr": "Une fenêtre Coucou plus légère",
+            "bn": "হালকা Coucou উইন্ডো",
+            "pt-BR": "Uma janela do Coucou mais leve",
+            "ru": "Окно Coucou стало легче",
+            "id": "Jendela Coucou lebih ringan",
+            "de": "Ein leichteres Coucou-Fenster",
+            "tr": "Daha hafif bir Coucou penceresi",
+            "ko": "더 가벼워진 Coucou 창",
+            "ja": "Coucouのウィンドウが軽く"
+          },
+          "detail": {
+            "en": "Open, it no longer keeps a CPU core busy: about 10 % behind other windows.",
+            "zh-Hans": "打开时不再占满一个 CPU 核心：在其他窗口后面约 10 %。",
+            "hi": "खुली होने पर अब एक CPU कोर नहीं घेरती: दूसरी विंडो के पीछे लगभग 10 %।",
+            "es": "Abierta, ya no ocupa un núcleo entero: cerca del 10 % detrás de otras ventanas.",
+            "ar": "لم تعد تشغل نواة معالج كاملة: نحو 10 % خلف النوافذ الأخرى.",
+            "fr": "Ouverte, elle n'occupe plus tout un cœur du CPU : environ 10 % derrière les autres fenêtres.",
+            "bn": "খোলা অবস্থায় আর পুরো একটি CPU কোর আটকে রাখে না: অন্য উইন্ডোর পেছনে প্রায় ১০ %।",
+            "pt-BR": "Aberta, ela não ocupa mais um núcleo inteiro: cerca de 10 % atrás de outras janelas.",
+            "ru": "Открытое окно больше не грузит ядро CPU: около 10 % за другими окнами.",
+            "id": "Saat terbuka, tak lagi menyita satu inti CPU: sekitar 10 % di balik jendela lain.",
+            "de": "Offen belegt es keinen CPU-Kern mehr: etwa 10 % hinter anderen Fenstern.",
+            "tr": "Açıkken artık bir CPU çekirdeğini meşgul etmiyor: diğer pencerelerin arkasında yaklaşık %10.",
+            "ko": "열어 두어도 CPU 코어 하나를 잡아먹지 않아요. 다른 창 뒤에선 약 10 %.",
+            "ja": "開いていてもCPUコアを占有しません。他のウィンドウの裏では約10 %。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "A pill click opens the agent's window",
+            "zh-Hans": "点击药丸打开代理窗口",
+            "hi": "पिल पर क्लिक से एजेंट की विंडो खुलती है",
+            "es": "Un clic en la píldora abre el agente",
+            "ar": "نقرة على الحبة تفتح نافذة الوكيل",
+            "fr": "Un clic sur une pastille ouvre l'agent",
+            "bn": "পিলে ক্লিক করলে এজেন্টের উইন্ডো খোলে",
+            "pt-BR": "Um clique na pílula abre o agente",
+            "ru": "Клик по пилюле открывает окно агента",
+            "id": "Klik pil membuka jendela agen",
+            "de": "Ein Klick auf die Pille öffnet den Agenten",
+            "tr": "Hapa tıklamak ajanın penceresini açar",
+            "ko": "알약을 클릭하면 에이전트 창이 열려요",
+            "ja": "ピルのクリックでエージェントの画面へ"
+          },
+          "detail": {
+            "en": "Settings → General: one click brings the session's terminal or editor forward.",
+            "zh-Hans": "设置 → 通用：一次点击即可把会话的终端或编辑器调到前面。",
+            "hi": "सेटिंग्स → सामान्य: एक क्लिक से सेशन का टर्मिनल या एडिटर सामने आता है।",
+            "es": "Ajustes → General: un clic trae al frente la terminal o el editor de la sesión.",
+            "ar": "الإعدادات ← عام: نقرة واحدة تُظهر طرفية الجلسة أو محررها في المقدمة.",
+            "fr": "Réglages → Général : un clic amène devant le terminal ou l'éditeur de la session.",
+            "bn": "সেটিংস → সাধারণ: এক ক্লিকে সেশনের টার্মিনাল বা এডিটর সামনে আসে।",
+            "pt-BR": "Ajustes → Geral: um clique traz para a frente o terminal ou editor da sessão.",
+            "ru": "Настройки → Основные: один клик выводит терминал или редактор сессии вперёд.",
+            "id": "Pengaturan → Umum: sekali klik membawa terminal atau editor sesi ke depan.",
+            "de": "Einstellungen → Allgemein: Ein Klick holt Terminal oder Editor der Sitzung nach vorn.",
+            "tr": "Ayarlar → Genel: tek tıkla oturumun terminali ya da editörü öne gelir.",
+            "ko": "설정 → 일반: 한 번 클릭으로 세션의 터미널이나 편집기를 앞으로.",
+            "ja": "設定 → 一般：1クリックでセッションのターミナルやエディタを前面に。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0",
       "items": [
         {

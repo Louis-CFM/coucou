@@ -63,6 +63,10 @@ struct ApprovalInfo: Sendable {
     var queueCount: Int = 1
     /// Project of the session that asks (several sessions can share one pill).
     var projectName: String = ""
+
+    /// A card nobody waits behind: the demo's, or the onboarding's « try it ». Never relayed to
+    /// the iPhone, Android or Botan.
+    var isPretend: Bool { sessionId == "demo_session" || sessionId == "onboarding_session" }
 }
 
 // MARK: - Pill badge (shown on pill edge when non-focused task has an alert)

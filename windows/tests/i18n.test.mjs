@@ -124,7 +124,7 @@ test("the picker offers the Mac's languages, Arabic reads right to left", () => 
 
 test("German translates both tables, fills placeholders and falls back to English", () => {
   inLanguage("de", () => {
-    assert.equal(t("Allow"), "Zulassen");
+    assert.equal(t("Allow"), "Erlauben");
     assert.equal(t("Deny"), "Ablehnen");
     assert.equal(t("Open the chat"), "Chat öffnen");
     assert.equal(t("Uploading {name}", { name: "Grüße.pdf" }), "Grüße.pdf wird hochgeladen");

@@ -5,11 +5,11 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { BrainConfig } from "../src/config.js";
 import {
-  addPreset, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
-  presetList, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, type RepoRunner,
+  addPreset, appendRun, applyMochiProposal, discardMochiProposal, isDue, loadMochi, mochiStatuses, nextSlot, parseSchedule,
+  presetList, pruneProposals, readRuns, runDue, runMochi, runWatches, saveMochi, setEnabled, slotToday, usageSummary, type RepoRunner,
 } from "../src/mochis.js";
 import {
-  applyProposal, checkRepo, githubRepo, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
+  applyProposal, checkRepo, githubRepo, prDiff, realSh, turnLimit, looksLikeReport, withoutNotes, nextItem, readSeen, replyPart, repoPrompt, runInRepo, toolFlags, type Sh, type ShResult,
 } from "../src/agents.js";
 import { PRESETS } from "../src/presets.js";
 
@@ -43,9 +43,9 @@ function fakeSh(answers: Record<string, string | ShResult>) {
 }
 
 describe("ready-made Mochis", () => {
-  it("nine presets, each with its own outfit and instructions in both languages", () => {
-    expect(PRESETS).toHaveLength(9);
-    expect(new Set(PRESETS.map(p => p.outfit)).size).toBe(9);
+  it("eleven presets, each with its own outfit and instructions in both languages", () => {
+    expect(PRESETS).toHaveLength(11);
+    expect(new Set(PRESETS.map(p => p.outfit)).size).toBe(11);
     for (const p of PRESETS) {
       expect(p.instructions.fr.length).toBeGreaterThan(60);
       expect(p.instructions.en.length).toBeGreaterThan(60);
@@ -119,6 +119,32 @@ describe("repo Mochis", () => {
     const { sh, calls } = fakeSh({});
     expect(discardMochiProposal(config, m.id, r.t, sh).state).toBe("discarded");
     expect(calls[0]!.args).toEqual(["branch", "-D", "mochi/release-prep/y"]);
+  });
+
+  it("an autonomous Mochi posts on its own and says so; when it can't, the click is still there", () => {
+    const m = addPreset(config, "issue-triage", { repo });
+    saveMochi(config, { id: m.id, name: m.name, instructions: "x", level: "autonome" });
+    expect(loadMochi(config, m.id)!.level).toBe("autonome");
+    const proposal = { type: "issue-comment" as const, issue: 4, body: "Thanks!" };
+    const ok = fakeSh({ "gh issue comment": "https://github.com/me/app/issues/4#issuecomment-1\n" });
+    const r = runMochi(config, m.id, { item: { type: "issue", key: "issue#4", number: 4, title: "Bug" }, repoRun: runner("## Reply to post\nThanks!", proposal), sh: ok.sh, now: at("2026-11-30T10:00:00") });
+    expect(r.auto).toEqual({ state: "applied", url: "https://github.com/me/app/issues/4#issuecomment-1" });
+    expect(readRuns(config, m.id).at(-1)!.auto?.state).toBe("applied");
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toEqual([]);
+
+    const bad = fakeSh({ "gh issue comment": { status: 1, stdout: "", stderr: "HTTP 403" } });
+    const r2 = runMochi(config, m.id, { item: { type: "issue", key: "issue#5", number: 5, title: "Other" }, repoRun: runner("## Reply to post\nThanks!", { ...proposal, issue: 5 }), sh: bad.sh, now: at("2026-11-30T11:00:00") });
+    expect(r2.auto).toMatchObject({ state: "failed", error: expect.stringContaining("403") });
+    // it waits for the click instead
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting.map(w => w.t)).toEqual([r2.t]);
+    expect(applyMochiProposal(config, m.id, r2.t, ok.sh).state).toBe("applied");
+  });
+
+  it("only a repo Mochi can be autonomous; a mail Mochi only drafts", () => {
+    const brief = saveMochi(config, { name: "Brief", instructions: "x", level: "autonome" });
+    expect(brief.level).toBe("demander");
+    const mail = saveMochi(config, { name: "Mail", instructions: "x", kind: "mail", level: "autonome" });
+    expect(mail.level).toBe("brouillon");
   });
 
   it("GitHub Mochis first note what exists, then take only what is new", () => {
@@ -216,6 +242,7 @@ describe("repo Mochis", () => {
     expect(fr).toContain("langue du dépôt");
     expect(fr).toMatch(/Notes pour moi.*s'écrit en français/);
     expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/Notes pour moi.*s'écrit en anglais/);
+    expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/langue des fichiers modifiés ne compte pas/);
     // whatever the language of the reply, the notes are never posted
     expect(replyPart("## Reply to post\nThanks, fixed in 0.8.\n\n## Notes pour moi\nbug UI")).toBe("Thanks, fixed in 0.8.");
   });
@@ -259,6 +286,81 @@ describe("repo Mochis", () => {
     const { sh, calls } = fakeSh({ "gh pr create": "https://github.com/me/app/pull/8\n" });
     applyProposal(repo, { type: "pr", branch: "mochi/night-shift/x", base: "main", title: "brain: version", body: pr }, sh);
     expect(calls.find(c => c.cmd === "gh")!.input).not.toContain("Notes pour moi");
+  });
+
+  it("a PR's diff goes in the prompt, without lockfiles, so the reviewer starts from it", () => {
+    const g = (cwd: string, ...args: string[]) => realSh("git", args, { cwd });
+    const origin = fs.mkdtempSync(path.join(os.tmpdir(), "origin"));
+    g(origin, "init", "-q", "-b", "main");
+    g(origin, "config", "user.email", "t@t"); g(origin, "config", "user.name", "t");
+    fs.writeFileSync(path.join(origin, "app.ts"), "export const a = 1;\n");
+    g(origin, "add", "-A"); g(origin, "commit", "-qm", "base");
+    const clone = fs.mkdtempSync(path.join(os.tmpdir(), "clone"));
+    g(clone, "clone", "-q", origin, ".");
+    g(clone, "config", "user.email", "t@t"); g(clone, "config", "user.name", "t");
+    g(clone, "checkout", "-qb", "feature");
+    fs.writeFileSync(path.join(clone, "app.ts"), "export const a = 2;\n");
+    fs.writeFileSync(path.join(clone, "package-lock.json"), JSON.stringify({ big: "x".repeat(5000) }));
+    g(clone, "add", "-A"); g(clone, "commit", "-qm", "pr");
+
+    const d = prDiff(realSh, clone, "main");
+    expect(d).toContain("-export const a = 1;");
+    expect(d).toContain("+export const a = 2;");
+    expect(d).toContain("package-lock.json"); // in the list of files…
+    expect(d).not.toContain("x".repeat(100)); // …but not in the diff
+    expect(prDiff(realSh, origin, "nope")).toBe("");
+
+    const item = { type: "pr" as const, key: "pr#3@a", number: 3, title: "Bump", body: "" };
+    const prompt = repoPrompt(config, { instructions: "Review", item, diff: d });
+    expect(prompt).toMatch(/# Le diff de la PR[\s\S]*\+export const a = 2;/);
+    expect(repoPrompt(config, { instructions: "Review", item })).not.toContain("# Le diff de la PR");
+  });
+
+  it("a review stops after 25 turns and still gives its report, with tests limited to what the PR touches", () => {
+    const item = { type: "pr" as const, key: "pr#1148@a", number: 1148, title: "Android", body: "" };
+    const calls: string[][] = [];
+    const answers = [
+      { status: 1, stdout: JSON.stringify({ subtype: "error_max_turns", is_error: true, session_id: "s9", total_cost_usd: 0.3, num_turns: 25 }) },
+      { status: 0, stdout: JSON.stringify({ result: "## Summary\nNo JDK here, read the code.\n## Problems\nNone.", session_id: "s9", total_cost_usd: 0.02, num_turns: 1 }) },
+    ];
+    const sh: Sh = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (cmd !== "claude") return { status: 0, stdout: "", stderr: "" };
+      return { ...answers.shift()!, stderr: "" };
+    };
+    const out = runInRepo({ config, id: "pr-reviewer", name: "PR Reviewer", repo, instructions: "Review", tools: "read", model: "sonnet",
+      item, stamp: "s", system: "", env: {}, sh });
+    expect(out.proposal).toEqual({ type: "review", pr: 1148, body: "## Summary\nNo JDK here, read the code.\n## Problems\nNone." });
+    expect(out.usage!.costUsd).toBeCloseTo(0.32);
+    const [first, again] = calls.filter(c => c[0] === "claude");
+    expect(first![first!.indexOf("--max-turns") + 1]).toBe("25");
+    expect(again![again!.indexOf("--max-turns") + 1]).toBe("3");
+    expect(again![again!.indexOf("--resume") + 1]).toBe("s9");
+    expect(turnLimit("write")).toBeGreaterThan(turnLimit("read"));
+    expect(repoPrompt(config, { instructions: "Review", item })).toMatch(/# Les tests[\s\S]*une seule fois[\s\S]*sans rien installer/);
+    expect(repoPrompt(config, { instructions: "Fix", item: { type: "issue", key: "issue#1", number: 1, title: "Bug", body: "" } })).not.toContain("# Les tests");
+  });
+
+  it("a run keeps what it cost, summed over its questions to Claude Code", () => {
+    const item = { type: "pr" as const, key: "pr#7@a", number: 7, title: "Fix", body: "" };
+    const answers = [
+      { result: "Tests finished in the background.", session_id: "s1", total_cost_usd: 0.4, num_turns: 18,
+        usage: { input_tokens: 900, cache_creation_input_tokens: 60000, cache_read_input_tokens: 700000, output_tokens: 9000 } },
+      { result: "## Summary\nGood.", session_id: "s1", total_cost_usd: 0.05, num_turns: 1,
+        usage: { input_tokens: 100, cache_creation_input_tokens: 2000, cache_read_input_tokens: 80000, output_tokens: 600 } },
+    ];
+    const sh: Sh = (cmd) => cmd === "claude" ? { status: 0, stderr: "", stdout: JSON.stringify(answers.shift()) } : { status: 0, stdout: "", stderr: "" };
+    const out = runInRepo({ config, id: "pr-reviewer", name: "PR Reviewer", repo, instructions: "Review", tools: "read", model: "sonnet",
+      item, stamp: "s", system: "", env: {}, sh });
+    expect(out.usage).toEqual({ costUsd: 0.45, input: 1000, cacheWrite: 62000, cacheRead: 780000, output: 9600, turns: 19 });
+
+    // stored with the run, and summed per Mochi
+    const m = addPreset(config, "pr-reviewer", { repo });
+    runMochi(config, m.id, { item, repoRun: () => ({ summary: "## Summary\nok", proposal: null, usage: out.usage }), now: at("2026-11-30T10:00:00") });
+    expect(readRuns(config, m.id).at(-1)!.usage!.costUsd).toBeCloseTo(0.45);
+    const sum = usageSummary(config, 30, at("2026-11-30T12:00:00")).find(x => x.id === m.id)!;
+    expect(sum).toMatchObject({ runs: 1, priced: 1, totalUsd: 0.45 });
+    expect(sum.avgUsd).toBeCloseTo(0.45);
   });
 
   it("works with no network tools at all", () => {
@@ -305,5 +407,60 @@ describe("Ship Log", () => {
     runMochi(config, m.id, { llm: p => { prompts.push(p); return "Title: x"; } });
     expect(prompts[0]).toContain("Add the memory graph");
     expect(saveMochi(config, { id: m.id, name: m.name, instructions: "x" }).repo).toBe(repo);
+  });
+});
+
+describe("proposals nobody will click", () => {
+  const runner = (proposal: ReturnType<RepoRunner>["proposal"]): RepoRunner => () => ({ summary: "## Review\nok", proposal });
+  const review = (pr: number) => ({ type: "review" as const, pr, body: `## Review of #${pr}` });
+
+  it("drops reviews of closed PRs, older duplicates and week-old ones; keeps the rest", () => {
+    const m = addPreset(config, "pr-reviewer", { repo });
+    const at = (d: string) => new Date(d);
+    const old = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(5)), now: at("2026-11-20T10:00:00Z"), item: { type: "pr", key: "pr#5", number: 5, title: "five" } });
+    const closed = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(6)), now: at("2026-12-08T10:00:00Z"), item: { type: "pr", key: "pr#6", number: 6, title: "six" } });
+    const first = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(7)), now: at("2026-12-08T11:00:00Z"), item: { type: "pr", key: "pr#7", number: 7, title: "seven" } });
+    const again = runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(7)), now: at("2026-12-08T12:00:00Z"), item: { type: "pr", key: "pr#7b", number: 7, title: "seven" } });
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting).toHaveLength(4);
+
+    const { sh } = fakeSh({
+      "gh pr list": JSON.stringify([{ number: 5 }, { number: 7 }]),
+      "gh issue list": "[]",
+    });
+    const res = pruneProposals(config, m.id, { sh, now: at("2026-12-09T08:00:00Z") })!;
+    expect(res).toMatchObject({ dropped: 3, github: true, reasons: { old: 1, closed: 1, duplicate: 1 } });
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting.map(w => w.t)).toEqual([again.t]);
+    expect([old.t, closed.t, first.t].every(t => !mochiStatuses(config).find(x => x.id === m.id)!.waiting.some(w => w.t === t))).toBe(true);
+  });
+
+  it("asks GitHub once an hour; without GitHub only age and duplicates count", () => {
+    const m = addPreset(config, "pr-reviewer", { repo });
+    runMochi(config, m.id, { trigger: "manual", repoRun: runner(review(9)), now: new Date("2026-12-08T10:00:00Z"), item: { type: "pr", key: "pr#9", number: 9, title: "nine" } });
+    const down = fakeSh({ "gh pr list": { status: 1, stdout: "", stderr: "offline" } });
+    expect(pruneProposals(config, m.id, { sh: down.sh, now: new Date("2026-12-09T08:00:00Z") })).toMatchObject({ dropped: 0, github: false });
+    const later = fakeSh({ "gh pr list": "[]", "gh issue list": "[]" });
+    expect(pruneProposals(config, m.id, { sh: later.sh, now: new Date("2026-12-09T08:30:00Z") })!.dropped).toBe(0);
+    expect(later.calls.filter(c => c.cmd === "gh")).toHaveLength(0);
+    // forced (`brain mochi prune`): asks now, and PR #9 is closed
+    expect(pruneProposals(config, m.id, { sh: later.sh, now: new Date("2026-12-09T08:30:00Z"), force: true })!.reasons).toEqual({ closed: 1 });
+  });
+
+  it("cleans a Mochi that runs in the Cloud too, and says which Cloud runs to drop", () => {
+    const m = addPreset(config, "pr-reviewer", { repo });
+    appendRun(config, m.id, { t: "2026-11-01T10:00:00.000Z", trigger: "github", status: "ok", ms: 1, cloud: "run_old", proposal: review(3) });
+    appendRun(config, m.id, { t: "2026-12-08T10:00:00.000Z", trigger: "github", status: "ok", ms: 1, cloud: "run_new", proposal: review(4) });
+    const { sh, calls } = fakeSh({ "gh pr list": JSON.stringify([{ number: 3 }, { number: 4 }]), "gh issue list": "[]" });
+    const res = pruneProposals(config, m.id, { sh, now: new Date("2026-12-09T08:00:00Z"), force: true })!;
+    expect(res).toMatchObject({ waiting: 2, dropped: 1, kept: 1, cloudRuns: ["run_old"], reasons: { old: 1 } });
+    // no local branch to delete for a Cloud run
+    expect(calls.some(c => c.cmd === "git" && c.args[0] === "branch")).toBe(false);
+    expect(mochiStatuses(config).find(x => x.id === m.id)!.waiting.map(w => w.t)).toEqual(["2026-12-08T10:00:00.000Z"]);
+  });
+
+  it("a Mochi with nothing waiting doesn't ask GitHub", () => {
+    const m = addPreset(config, "deps-security", { repo });
+    const { sh, calls } = fakeSh({});
+    expect(pruneProposals(config, m.id, { sh, force: true })).toMatchObject({ waiting: 0, dropped: 0, kept: 0 });
+    expect(calls).toHaveLength(0);
   });
 });

@@ -40,6 +40,9 @@ struct SessionItem: Identifiable, Codable, Equatable {
     let cwd: String
     let updatedAt: Date
     let macName: String
+    /// From a Windows or Linux PC over the Wi-Fi (PCLink), not from the Mac through iCloud.
+    /// Optional: sessions cached by an earlier version have none.
+    var pc: Bool? = nil
 
     init(record: CKRecord) {
         id = record["pillId"] as? String ?? record.recordID.recordName
@@ -72,6 +75,7 @@ private struct ZoneCache: Codable {
     var services: [String: ServiceSnapshot] = [:]
     var serviceDetails: [String: ServiceDetail] = [:]
     var turns: [String: TurnSnapshot] = [:]
+    var macMochis: MacMochis? = nil
 
     private static var fileURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -121,7 +125,17 @@ final class PhoneLink {
     /// The first look at iCloud is over (whatever came of it): the intro can end.
     var firstSyncDone = false
     var pings: [PingItem] = []
-    var sessions: [SessionItem] = []
+    /// The Mac's sessions, from iCloud.
+    var macSessions: [SessionItem] = []
+    /// Every session the app shows: the Mac's, and those of a paired PC (PCLink) unless the demo is on.
+    /// Setting it sets the Mac's (the demo and iCloud do); the PC's stay the PC's.
+    var sessions: [SessionItem] {
+        get {
+            let pc = isDemo ? [] : PCLink.shared.sessions
+            return pc.isEmpty ? macSessions : (macSessions + pc).sorted { $0.updatedAt > $1.updatedAt }
+        }
+        set { macSessions = newValue.filter { $0.pc != true } }
+    }
     /// Service Mochi (GitHub, Stripe…) the Mac publishes, by pill ID.
     var services: [String: ServiceSnapshot] = [:]
     /// A service up close (figures, lists, actions), fetched by the Mac when its screen opens.
@@ -139,6 +153,8 @@ final class PhoneLink {
     var macAgents: MacAgents?
     /// How the tasks started here ended, by task id.
     var taskResults: [String: TaskResult] = [:]
+    /// The Mac's Mochis, for Botan's chat (published while the iPhone link is on).
+    var macMochis: MacMochis?
     /// Sample data instead of the Mac's (Demo): nothing is sent to iCloud, saved or notified.
     var isDemo = false
     /// The real state, kept aside while the demo shows.
@@ -161,10 +177,11 @@ final class PhoneLink {
             return
         }
         changeToken = token
-        sessions = cache.sessions
+        macSessions = cache.sessions
         services = cache.services
         serviceDetails = cache.serviceDetails
         turns = cache.turns
+        macMochis = cache.macMochis
         firstFetchDone = true
         status = .ready
         firstSyncDone = true
@@ -200,12 +217,21 @@ final class PhoneLink {
         _ = await fetchChanges()
         // The demo started while iCloud answered: its sample data stays out of everything else.
         guard !isDemo else { return }
+        await fetchMochisIfMissing()
         BotanBridge.shared.sessionsChanged()
         LiveActivityLink.shared.sessionsChanged(sessions)
         sharePendingApprovals()
         recordJournal()
         await notifyNewApprovals()
         await postEvents()
+    }
+
+    /// The Mac's Mochis, read straight from their record when none came through the changes
+    /// (an older build of this app saw them first and moved past them).
+    private func fetchMochisIfMissing() async {
+        guard macMochis == nil else { return }
+        let id = CKRecord.ID(recordName: MacMochis.recordName, zoneID: Self.zoneID)
+        if let record = try? await database.record(for: id) { _ = add(record) }
     }
 
     /// Called on a CloudKit push (and on Botan's heartbeat). Returns true when new records arrived.
@@ -304,8 +330,11 @@ final class PhoneLink {
                 for deletion in changes.deletions where deletion.recordType == MacAgents.recordType {
                     macAgents = nil
                 }
+                for deletion in changes.deletions where deletion.recordType == MacMochis.recordType {
+                    macMochis = nil
+                }
                 for deletion in changes.deletions where deletion.recordType == "Session" {
-                    sessions.removeAll { "session-\($0.id)" == deletion.recordID.recordName }
+                    macSessions.removeAll { "session-\($0.id)" == deletion.recordID.recordName }
                     pageGotNew = true
                 }
                 for deletion in changes.deletions where deletion.recordType == TurnSnapshot.recordType {
@@ -336,10 +365,11 @@ final class PhoneLink {
                 }
                 ZoneCache(
                     tokenData: tokenData,
-                    sessions: sessions,
+                    sessions: macSessions,
                     services: services,
                     serviceDetails: serviceDetails,
-                    turns: turns
+                    turns: turns,
+                    macMochis: macMochis
                 ).save()
             }
         } catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {
@@ -366,14 +396,31 @@ final class PhoneLink {
     private func resetZoneCache() {
         changeToken = nil
         ZoneCache.clear()
-        sessions = []
+        macSessions = []
         services = [:]
         serviceDetails = [:]
         turns = [:]
+        macMochis = nil
         firstFetchDone = false
     }
 
     private func add(_ record: CKRecord) -> Bool {
+        if record.recordType == MacMochis.recordType {
+            if let payload = record.encryptedValues["payload"] as? String,
+               let mochis = try? JSONDecoder().decode(MacMochis.self, from: Data(payload.utf8)) {
+                // what a Mochi did since the last time: it writes first (a notification with its name)
+                if let before = macMochis, firstFetchDone {
+                    for m in mochis.mochis {
+                        let seen = before.mochis.first { $0.id == m.id }?.runs.first?.t ?? .distantPast
+                        if let run = m.runs.first, run.t > seen {
+                            Task { await MochiThreads.notify(m, run: run) }
+                        }
+                    }
+                }
+                macMochis = mochis
+            }
+            return false
+        }
         if record.recordType == MacAgents.recordType {
             if let payload = record.encryptedValues["payload"] as? String,
                let agents = try? JSONDecoder().decode(MacAgents.self, from: Data(payload.utf8)) {
@@ -416,9 +463,9 @@ final class PhoneLink {
             // Services used to come as sessions; they have their own records now.
             guard PillCatalog.isSession(item.id) else { return false }
             if let event = AgentNotifier.event(for: item) { events.append(event) }
-            sessions.removeAll { $0.id == item.id }
-            sessions.append(item)
-            sessions.sort { $0.updatedAt > $1.updatedAt }
+            macSessions.removeAll { $0.id == item.id }
+            macSessions.append(item)
+            macSessions.sort { $0.updatedAt > $1.updatedAt }
             return true
         }
         guard record.recordType == "Ping",
@@ -559,6 +606,11 @@ final class PhoneLink {
     /// only if it is still the same question and the picks are among its choices.
     func answer(fingerprint: String, pillId: String, selections: [[String]]) async -> Bool {
         if isDemo { return await Demo.answer(fingerprint: fingerprint, pillId: pillId, selections: selections, link: self) }
+        if PCLink.shared.owns(fingerprint) {
+            let sent = await PCLink.shared.answer(fingerprint: fingerprint, selections: selections)
+            if !sent { lastPong = PCLink.shared.problem }
+            return sent
+        }
         let record = CKRecord(recordType: "Answer",
                               recordID: CKRecord.ID(recordName: "answer-\(UUID().uuidString)", zoneID: Self.zoneID))
         record["fingerprint"] = fingerprint
@@ -649,6 +701,27 @@ final class PhoneLink {
         }
     }
 
+    /// A Mochi of the Mac: run it, turn it on or off, open its PR / post its review, or drop it.
+    func sendMochiCommand(_ action: MochiCommandAction, mochi: String, proposal t: String? = nil, value: String? = nil) async -> Bool {
+        guard !isDemo else { return true }
+        let record = CKRecord(recordType: MochiCommand.recordType,
+                              recordID: CKRecord.ID(recordName: "mochi-command-\(UUID().uuidString)", zoneID: Self.zoneID))
+        record["mochiId"] = mochi
+        record["action"] = action.rawValue
+        if let t { record["t"] = t }
+        // a time, a date, a mission or the Mochis of a plan: encrypted like the rest
+        if let value { record.encryptedValues["value"] = value }
+        record["createdAt"] = Date()
+        record["deviceName"] = UIDevice.current.name
+        do {
+            _ = try await database.save(record)
+            return true
+        } catch {
+            lastPong = "Mochi command failed: \(error.localizedDescription)"
+            return false
+        }
+    }
+
     /// A new task for the agent of your choice, in one of the folders the Mac published.
     /// Returns the task id, or nil when iCloud refused it.
     func sendTask(_ text: String, agent: PhoneAgent, project: MacAgents.Project,
@@ -694,6 +767,15 @@ final class PhoneLink {
         if isDemo {
             return await Demo.decide(decision, fingerprint: fingerprint, pillId: pillId, summary: summary, link: self)
         }
+        // A request of the PC goes back over the Wi-Fi.
+        if PCLink.shared.owns(fingerprint) {
+            guard PCLink.shared.decide(decision, fingerprint: fingerprint) else {
+                lastPong = PCLink.shared.problem
+                return false
+            }
+            logDecision(decision, pillId: pillId, summary: summary)
+            return true
+        }
         let record = CKRecord(recordType: "Decision",
                               recordID: CKRecord.ID(recordName: "decision-\(UUID().uuidString)", zoneID: Self.zoneID))
         record["fingerprint"] = fingerprint
@@ -703,17 +785,30 @@ final class PhoneLink {
         record["deviceName"] = UIDevice.current.name
         do {
             _ = try await database.save(record)
-            history.insert(DecisionLog(decision: decision, pillId: pillId, summary: summary, date: .now), at: 0)
-            history = Array(history.prefix(50))
-            DecisionLog.save(history)
-            recordJournal()
-            // A few decisions sent from the phone: a good moment to ask for a review (ReviewPolicy).
-            if ReviewPolicy.note(needed: ReviewPolicy.phoneMoments) { askForAppReview = true }
+            logDecision(decision, pillId: pillId, summary: summary)
             return true
         } catch {
             lastPong = "Decision failed: \(error.localizedDescription)"
             return false
         }
+    }
+
+    private func logDecision(_ decision: Decision, pillId: String, summary: String) {
+        history.insert(DecisionLog(decision: decision, pillId: pillId, summary: summary, date: .now), at: 0)
+        history = Array(history.prefix(50))
+        DecisionLog.save(history)
+        recordJournal()
+        // A few decisions sent from the phone: a good moment to ask for a review (ReviewPolicy).
+        if ReviewPolicy.note(needed: ReviewPolicy.phoneMoments) { askForAppReview = true }
+    }
+
+    /// The PC's sessions changed (PCLink): what follows the sessions follows them too.
+    func pcSessionsChanged() {
+        guard !isDemo else { return }
+        BotanBridge.shared.sessionsChanged()
+        LiveActivityLink.shared.sessionsChanged(sessions)
+        sharePendingApprovals()
+        updateWidgets()
     }
 
     /// Allow from the Live Activity or a notification, without opening the app

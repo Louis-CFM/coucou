@@ -1,0 +1,109 @@
+{
+  "teams": [
+    {
+      "file": "maintainer-team.mochis.json",
+      "name": "Maintainer team",
+      "description": {
+        "en": "For a repository that gets more PRs than you can read: a lead that sends the right Mochi, PR Triage every Monday, reviews, issue answers, CI fixes, release notes and a weekly dependency check.",
+        "fr": "Pour un dépôt qui reçoit plus de PR que tu ne peux en lire : un chef qui envoie le bon Mochi, PR Triage chaque lundi, des relectures, des réponses aux issues, la CI réparée, les notes de version et les dépendances vérifiées chaque semaine."
+      },
+      "author": "Louis-CFM",
+      "tags": [
+        "github",
+        "open source",
+        "team"
+      ],
+      "mochis": 8,
+      "faces": [
+        {
+          "color": "#FF7A1A",
+          "outfit": "crown"
+        },
+        {
+          "color": "#F7B32B",
+          "outfit": "roundGlasses"
+        },
+        {
+          "color": "#A78BFA",
+          "outfit": "monocle"
+        },
+        {
+          "color": "#22D3EE",
+          "outfit": "deerstalker"
+        },
+        {
+          "color": "#3B82F6",
+          "outfit": "hardHat"
+        },
+        {
+          "color": "#FB923C",
+          "outfit": "aviator"
+        }
+      ],
+      "needsRepo": true
+    },
+    {
+      "file": "night-shift-team.mochis.json",
+      "name": "Night shift",
+      "description": {
+        "en": "While you sleep: an issue labelled \"mochi\" becomes a draft PR, a red CI gets a fix, and Monday's dependency check. One morning report from the lead.",
+        "fr": "Pendant que tu dors : une issue marquée « mochi » devient une PR en brouillon, une CI rouge est réparée, et les dépendances sont vérifiées le lundi. Un seul compte rendu du chef le matin."
+      },
+      "author": "Louis-CFM",
+      "tags": [
+        "github",
+        "night",
+        "team"
+      ],
+      "mochis": 4,
+      "faces": [
+        {
+          "color": "#FF7A1A",
+          "outfit": "crown"
+        },
+        {
+          "color": "#6366F1",
+          "outfit": "headlamp"
+        },
+        {
+          "color": "#3B82F6",
+          "outfit": "hardHat"
+        },
+        {
+          "color": "#F59E0B",
+          "outfit": "knightHelm"
+        }
+      ],
+      "needsRepo": true
+    },
+    {
+      "file": "solo-builder.mochis.json",
+      "name": "Solo builder",
+      "description": {
+        "en": "For one person and many projects: a morning brief, a Friday wrap-up and a gardener for your memory. No repository needed.",
+        "fr": "Pour une personne et beaucoup de projets : un brief le matin, un bilan le vendredi et un jardinier pour ta mémoire. Aucun dépôt nécessaire."
+      },
+      "author": "Louis-CFM",
+      "tags": [
+        "memory",
+        "solo"
+      ],
+      "mochis": 3,
+      "faces": [
+        {
+          "color": "#C4B5FD",
+          "outfit": "gardenHat"
+        },
+        {
+          "color": "#FACC15",
+          "outfit": "beanie"
+        },
+        {
+          "color": "#F472B6",
+          "outfit": "partyHat"
+        }
+      ],
+      "needsRepo": false
+    }
+  ]
+}

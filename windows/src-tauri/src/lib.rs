@@ -4,6 +4,8 @@ mod agent_hooks;
 mod agents;
 mod agy_approvals;
 mod agy_rules;
+mod brain;
+mod clips;
 mod chat;
 mod claude;
 mod claude_code;
@@ -44,6 +46,7 @@ mod spotify;
 mod tray;
 mod update;
 mod voice;
+mod yandex_music;
 #[cfg(windows)]
 mod webview_drop;
 mod webview_memory;
@@ -79,6 +82,8 @@ pub struct BootInfo {
     /// False where the OS has no global cursor (Wayland): the page then reports
     /// the cursor from its own mouse events.
     cursor_poll: bool,
+    /// GNOME's top panel height (logical px), 0 elsewhere: see island::top_panel.
+    top_panel: f64,
 }
 
 #[tauri::command]
@@ -89,12 +94,14 @@ fn boot(app: AppHandle, shared: State<Shared>) -> BootInfo {
     settings.hooks_installed = hooks_status.installed;
     settings.plan_relay_installed = hooks_status.plan_relay_installed;
     let screen = island::screen_info(&app, &settings.screen);
+    let top_panel = island::top_panel(&app, &settings.screen);
     BootInfo {
         settings,
         screen,
         version: env!("CARGO_PKG_VERSION").to_string(),
         hook_path: settings::hook_exe_path().to_string_lossy().to_string(),
         cursor_poll: platform::CURSOR_POLL,
+        top_panel,
     }
 }
 
@@ -110,6 +117,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         settings.desktop_mochi = current.desktop_mochi.clone();
         // Same for the phone link: only its own commands turn it on or off.
         settings.phone_link = current.phone_link;
+        settings.brain_wake = current.brain_wake;
         settings.phone_chat = current.phone_chat;
         settings.phone_details = current.phone_details;
         settings.phone_answers = current.phone_answers;
@@ -144,6 +152,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     integrations::settings_saved(&app, &settings.active_integrations);
     spotify::sync(&app, &settings.active_integrations);
     whatsapp::sync(&settings.active_integrations);
+    yandex_music::sync(&app, &settings.active_integrations);
     if shortcuts_changed {
         shortcuts::apply(&app, &settings.shortcuts);
     }
@@ -212,6 +221,14 @@ fn focus_window(app: AppHandle, focused: bool) {
     }
 }
 
+/// A keyboard shortcut opened the island: it keeps the keyboard until it folds.
+#[tauri::command]
+fn grab_keyboard(app: AppHandle) {
+    let Some(win) = island::window(&app) else { return };
+    platform::grab_keyboard(&win);
+    let _ = win.set_focus();
+}
+
 #[tauri::command]
 fn reposition(app: AppHandle, shared: State<Shared>) {
     let pref = shared.settings.lock().unwrap().screen.clone();
@@ -244,6 +261,37 @@ fn fit_zoom(app: AppHandle, dpr: f64) -> bool {
 #[tauri::command]
 fn list_monitors(app: AppHandle) -> Vec<island::MonitorChoice> {
     island::monitor_choices(&app)
+}
+
+/// The user's own skins: every `*.json` in <config>/skins, as text for the page to
+/// check. The folder is made on first use, so there is somewhere to drop a file.
+/// Capped, so a stray folder of thousands of files costs nothing.
+#[tauri::command]
+fn user_skins() -> Vec<String> {
+    let dir = settings::config_dir().join("skins");
+    let _ = std::fs::create_dir_all(&dir);
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+        .collect();
+    files.sort();
+    files
+        .into_iter()
+        .take(64)
+        .filter(|p| std::fs::metadata(p).map(|m| m.len() <= 64 * 1024).unwrap_or(false))
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .collect()
+}
+
+/// Opens the user's skins folder in the file manager.
+#[tauri::command]
+fn open_skins_folder() {
+    let dir = settings::config_dir().join("skins");
+    let _ = std::fs::create_dir_all(&dir);
+    platform::reveal_folder(&dir.to_string_lossy());
 }
 
 #[tauri::command]
@@ -295,8 +343,23 @@ fn open_gitea_url(url: String) {
     }
 }
 
-/// "Open terminal" opens the working folder in VS Code when `code` is on PATH,
-/// and falls back to the file manager otherwise.
+/// The editor "Open terminal" and the diff card's ↗ hand a folder or a file to:
+/// `code` when it is on PATH, else Zed. Zed's launcher is `zeditor` on NixOS,
+/// Arch and most packages, and `zed` from its own installer, which puts it in
+/// the user's home. A bare `zed` elsewhere is not taken: ZFS ships a daemon of
+/// that name.
+fn editor_launcher() -> Option<std::path::PathBuf> {
+    platform::find_on_path("code")
+        .or_else(|| platform::find_on_path("zeditor"))
+        .or_else(|| platform::find_on_path("zed").filter(|p| zed_is_the_users_own(p, &platform::home_dir())))
+}
+
+fn zed_is_the_users_own(launcher: &std::path::Path, home: &std::path::Path) -> bool {
+    launcher.starts_with(home)
+}
+
+/// "Open terminal" opens the working folder in VS Code (or Zed) when `code` (or
+/// `zeditor`) is on PATH, and falls back to the file manager otherwise.
 #[tauri::command]
 fn open_in_vscode(path: Option<String>) -> bool {
     // No shell anywhere near this. The path is a project folder chosen by
@@ -313,7 +376,7 @@ fn open_in_vscode(path: Option<String>) -> bool {
             return false;
         }
     }
-    if let Some(code) = platform::find_on_path("code") {
+    if let Some(code) = editor_launcher() {
         let mut cmd = Command::new(code);
         if let Some(p) = path.as_deref() {
             cmd.arg(p);
@@ -375,13 +438,13 @@ fn diff_file(path: &str) -> Option<&std::path::Path> {
     (p.is_absolute() && p.is_file()).then_some(p)
 }
 
-/// The diff card's ↗: opens the edited file in VS Code when `code` is on PATH,
+/// The diff card's ↗: opens the edited file in VS Code (or Zed) when `code` is on PATH,
 /// otherwise shows its folder. The file itself is never opened by its type —
 /// xdg-open or Explorer would run a script that Claude just wrote.
 #[tauri::command]
 fn open_file_in_vscode(path: String) -> bool {
     let Some(file) = diff_file(&path) else { return false };
-    if let Some(code) = platform::find_on_path("code") {
+    if let Some(code) = editor_launcher() {
         let mut cmd = Command::new(code);
         cmd.arg(file);
         if platform::no_console(&mut cmd).spawn().is_ok() {
@@ -615,6 +678,127 @@ fn ingest_file(path: String) -> Result<DroppedFile, String> {
 #[tauri::command]
 fn secret_present(key: String) -> bool {
     secrets::present(&key)
+}
+
+/// coucou-brain (brain.rs): installed or not, and what it needs.
+#[tauri::command]
+async fn brain_status() -> brain::Status {
+    tauri::async_runtime::spawn_blocking(brain::status).await.unwrap_or_default()
+}
+
+/// Installs or updates coucou-brain with npm, on the user's click.
+#[tauri::command]
+async fn brain_install(app: AppHandle) -> Result<brain::Status, String> {
+    let st = brain::install().await?;
+    brain::start(app);
+    Ok(st)
+}
+
+/// Runs `brain <args>` and returns its stdout (JSON for `--json` commands).
+#[tauri::command]
+async fn brain_run(args: Vec<String>, stdin: Option<String>) -> Result<String, String> {
+    brain::run(args, stdin).await
+}
+
+/// Memory → Copies (clips.rs): what the page shows.
+#[tauri::command]
+fn clips_view() -> clips::View {
+    clips::view()
+}
+
+#[tauri::command]
+fn clips_set_watch(on: bool) -> Result<(), String> {
+    clips::set_watching(on)
+}
+
+#[tauri::command]
+fn clips_keep(id: String) {
+    clips::keep(&id);
+}
+
+/// Keeps what's on the clipboard now; false when it holds no text.
+#[tauri::command]
+fn clips_keep_now() -> bool {
+    clips::keep_clipboard()
+}
+
+#[tauri::command]
+fn clips_remove(id: String) {
+    clips::remove(&id);
+}
+
+#[tauri::command]
+fn clips_copy(text: String) -> bool {
+    clips::copy(&text)
+}
+
+/// Claude sums a kept text up ("summary") or corrects it ("correction").
+#[tauri::command]
+async fn clips_rework(id: String, kind: String) -> Result<(), String> {
+    clips::rework(id, kind).await
+}
+
+#[tauri::command]
+fn clips_apply_correction(id: String) {
+    clips::apply_correction(&id);
+}
+
+#[tauri::command]
+fn clips_drop_correction(id: String) {
+    clips::drop_correction(&id);
+}
+
+/// A Mochi's result (Markdown in the memory folder).
+#[tauri::command]
+fn brain_read(path: String) -> Result<String, String> {
+    brain::read(&path)
+}
+
+/// Keeps (or forgets, when empty) the Mochis' API key or the Cloud token in the keystore.
+#[tauri::command]
+fn brain_set_secret(which: String, value: String) -> Result<(), String> {
+    brain::set_secret(&which, &value)
+}
+
+/// The Stop button: ends the digest running now (the switch stays as it is).
+#[tauri::command]
+fn brain_stop_digest() -> usize {
+    brain::stop_all()
+}
+
+/// Coucou wakes brain or not (Memory's settings).
+#[tauri::command]
+fn brain_set_wake(app: AppHandle, shared: State<Shared>, on: bool) -> Result<(), String> {
+    let settings = {
+        let mut current = shared.settings.lock().unwrap();
+        current.brain_wake = on;
+        current.clone()
+    };
+    settings::save(&settings).map_err(|e| e.to_string())?;
+    if on {
+        brain::start(app);
+    } else {
+        // The switch also ends a digest already running.
+        brain::stop_all();
+    }
+    Ok(())
+}
+
+/// Node.js is missing: winget installs it (its own window asks the user), else its download page.
+#[tauri::command]
+fn brain_get_node() {
+    #[cfg(windows)]
+    {
+        if platform::find_on_path("winget").is_some() {
+            let spawned = std::process::Command::new("cmd")
+                .args(["/C", "start", "Node.js", "winget", "install", "--id", "OpenJS.NodeJS.LTS", "-e", "--source", "winget"])
+                .spawn();
+            if spawned.is_ok() {
+                return;
+            }
+        }
+    }
+    platform::open_url("https://nodejs.org/en/download");
 }
 
 /// Whether Claude can answer: an API key, or else the user's own Claude Code.
@@ -907,6 +1091,22 @@ pub fn run() {
         .manage(recap::load())
         .invoke_handler(tauri::generate_handler![
             boot,
+            brain_status,
+            brain_install,
+            brain_run,
+            brain_set_secret,
+            brain_set_wake,
+            brain_get_node,
+            brain_read,
+            clips_view,
+            clips_set_watch,
+            clips_keep,
+            clips_keep_now,
+            clips_remove,
+            clips_copy,
+            clips_rework,
+            clips_apply_correction,
+            clips_drop_correction,
             mail::mail_refresh,
             mail::mail_more,
             mail::mail_search,
@@ -926,6 +1126,7 @@ pub fn run() {
             set_collapsed,
             set_island_rect,
             focus_window,
+            grab_keyboard,
             reposition,
             fit_zoom,
             hub_shown,
@@ -966,6 +1167,7 @@ pub fn run() {
             local_set_key,
             chat_reset,
             ingest_file,
+            brain_stop_digest,
             secret_present,
             claude_ready,
             subscription_status,
@@ -976,6 +1178,8 @@ pub fn run() {
             github_refresh,
             open_n8n,
             open_settings_window,
+            user_skins,
+            open_skins_folder,
             set_paused,
             shortcuts_status,
             shortcuts_suspend,
@@ -1049,6 +1253,10 @@ pub fn run() {
             whatsapp::whatsapp_save_gateway,
             whatsapp::whatsapp_test,
             whatsapp::whatsapp_install,
+            yandex_music::yandex_music_refresh,
+            yandex_music::yandex_music_control,
+            yandex_music::yandex_music_open,
+            yandex_music::yandex_music_installed,
             flow::flow_status,
             flow::flow_set_prefs,
             flow::flow_history,
@@ -1133,11 +1341,14 @@ pub fn run() {
             hooks::ensure_hook_exe(&handle);
             pipe::start(handle.clone());
             phone_link::start_if_enabled(&handle);
+            brain::start(handle.clone());
+            clips::start(handle.clone());
             integrations::start(handle.clone());
             mail::start(handle.clone());
             spotify::sync(&handle, &loaded.active_integrations);
             // WhatsApp (experimental): nothing runs unless it is turned on and its pill is active.
             whatsapp::start(&handle, &loaded.active_integrations);
+            yandex_music::sync(&handle, &loaded.active_integrations);
             shortcuts::apply(&handle, &loaded.shortcuts);
             // New versions: nothing goes to GitHub until the user agrees (update.rs).
             update::start(handle.clone());
@@ -1158,6 +1369,8 @@ pub fn run() {
             // Withdraw the phone link's announcement on the local network before the process ends.
             if let tauri::RunEvent::Exit = event {
                 phone_link::stop_on_exit(app);
+                // A digest started by Coucou ends with it: it spends the user's Claude limit.
+                brain::stop_all();
                 notes::shutdown(app);
                 // GOWA started by Coucou stops with it; the conversations were only in memory.
                 whatsapp::shutdown();
@@ -1167,7 +1380,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{diff_file, is_forge_instance_url};
+    use super::{diff_file, is_forge_instance_url, zed_is_the_users_own};
 
     #[test]
     fn forge_links_stay_on_the_configured_instance() {
@@ -1184,6 +1397,15 @@ mod tests {
             &reqwest::Url::parse("https://evil.example/team/me/project").unwrap(),
             &instance,
         ));
+    }
+
+    #[test]
+    fn a_bare_zed_is_only_taken_from_the_users_own_folders() {
+        let home = std::path::Path::new("/home/me");
+        assert!(zed_is_the_users_own(std::path::Path::new("/home/me/.local/bin/zed"), home));
+        // ZFS ships a daemon called zed.
+        assert!(!zed_is_the_users_own(std::path::Path::new("/run/current-system/sw/bin/zed"), home));
+        assert!(!zed_is_the_users_own(std::path::Path::new("/home/mellow/bin/zed"), home));
     }
 
     #[test]

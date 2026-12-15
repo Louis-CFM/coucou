@@ -24,6 +24,17 @@ brain mochi add pr-reviewer --repo ~/code/my-app
 brain mochi enable pr-reviewer on
 brain mochi list
 ```
+
+Since 0.9, **Coucou Cloud** runs the ready-made Mochis while your Mac sleeps — all but the Memory Gardener, whose memory
+stays on your Mac ($9 a month, on your own Anthropic key). Set it up in Coucou → Mochis → Cloud, or here:
+
+```bash
+brain cloud login
+brain cloud key
+brain cloud add pr-reviewer
+brain cloud add night-shift
+brain cloud status
+```
 Your settings live in `~/CoucouBrain/.state/config.json`, so an update keeps them. MIT license.
 
 ---
@@ -105,6 +116,35 @@ brain correct "texte de la correction"
 brain reset
 ```
 
+## Coucou Cloud
+
+Les Mochis qui relisent les nouvelles PR peuvent tourner dans Coucou Cloud
+(`cloud/` à la racine du dépôt), Mac éteint, sur Claude Managed Agents, avec ta
+propre clé API Anthropic.
+
+```bash
+# Essayer un Mochi une fois sur Managed Agents, sans le Cloud et sans rien poster
+brain cloud try pr-reviewer --pr 1148
+
+# Se connecter au Cloud avec GitHub (code à taper sur github.com)
+brain cloud login --url https://coucou-cloud.<toi>.workers.dev --client-id <client id de l'app GitHub>
+
+# Envoyer au Cloud la clé API rangée par « brain mochi key » (vérifiée, puis chiffrée)
+brain cloud key
+
+# Faire tourner un Mochi dans le Cloud : le Mac arrête de surveiller GitHub pour lui
+brain cloud add pr-reviewer
+brain cloud remove pr-reviewer
+
+# Les runs du Cloud, et ce qui attend un clic
+brain cloud runs
+brain cloud post <runId>
+brain cloud discard <runId>
+```
+
+Le jeton du Cloud est rangé dans le Trousseau (« Coucou Cloud »). Sur le disque,
+il n'y a que l'adresse du Cloud et le client id, dans `.state/cloud/config.json`.
+
 ## Configuration
 
 `brain.config.json` (commité, valeurs par défaut publiques) :
@@ -116,6 +156,7 @@ brain reset
   "repoPaths": ["~/Developer"],
   "additionalRepoPaths": ["~/Documents/Projets"],
   "mergeModel": "opus",
+  "digestModel": "sonnet",
   "maxChunkTokens": 100000,
   "language": "fr",
   "repoAliases": {}
@@ -129,6 +170,12 @@ brain reset
   "mergeModel": "sonnet"
 }
 ```
+
+`digestModel` est le modèle qui lit chaque session pour écrire sa fiche (`brain ingest`) : Sonnet par défaut, parce que c'est l'appel le plus fréquent. `mergeModel` sert aux brouillons de skills et de Mochis, plus rares. Quand Claude refuse pour une limite (quota atteint, rate limit, prompt trop long), `brain ingest` s'arrête là sans relancer et sans marquer les sessions en échec : elles repassent au prochain run.
+
+## Ingestion en arrière-plan
+
+Quand une app lance `brain ingest --background` à intervalle régulier (Coucou sur Windows et Linux, toutes les heures), chaque session lue dépense la limite Claude de l'utilisateur. Alors : rien ne tourne tant que `depth` est `search` (le défaut) ; en `live`, seules les sessions des 7 derniers jours sont lues ; en `live` comme en `full`, au plus `dailyLimit` sessions par jour (20 par défaut, `0` coupe tout) ; jamais deux ingests à la fois (`.state/ingest.lock`) ; arrêt après 3 échecs de suite ; les dépôts ne sont pas lus. L'avancement est dans `.state/ingest-progress.json` et `brain status --json` (`digest`, `digestedToday`) pour que l'app l'affiche et puisse l'arrêter. Un `brain ingest` tapé à la main reste le choix de l'utilisateur : sans limite, mais avec le verrou.
 
 ## Cache et re-ingestion
 

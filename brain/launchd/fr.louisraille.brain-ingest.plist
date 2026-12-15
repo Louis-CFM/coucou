@@ -21,7 +21,7 @@
     <key>HOME</key>
     <string>/Users/louis</string>
     <key>PATH</key>
-    <string>/opt/homebrew/opt/node@22/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <string>/opt/homebrew/opt/node@22/bin:/Users/louis/.local/bin:/Users/louis/.claude/local:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>COUCOU_BRAIN_INTERNAL</key>
     <string>1</string>
   </dict>

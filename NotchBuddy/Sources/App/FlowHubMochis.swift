@@ -57,6 +57,8 @@ struct HubMochiSpec: Hashable {
     var start: CGFloat = 0.5
     /// Draws its outfit (mini Mochis don't, except the Mochis agents).
     var wearsOutfit = false
+    /// A Mochis agent's face accessory, worn with its hat
+    var accessory: Outfit = .none
 }
 
 /// The Mochis of a scene, moved frame by frame.
@@ -79,6 +81,7 @@ final class HubMochiTroupe: ObservableObject {
             e.miniWearsOutfit = spec.wearsOutfit
             e.bodyColor = cgColorFromHex(spec.color)
             if spec.outfit != .none { e.setOutfit(spec.outfit, animated: false) }
+            e.accessory = spec.accessory
             if spec.state != .idle { e.setState(spec.state, force: true) }
             engine = e
             x = spec.start
@@ -232,6 +235,8 @@ struct HubLiveMochi: View {
     var outfit: Outfit = .none
     /// Draws the outfit (the Mochis agents); elsewhere a mini Mochi stays bare.
     var wearsOutfit = false
+    /// A Mochis agent's face accessory, worn with its hat
+    var accessory: Outfit = .none
 
     var body: some View {
         let w = size / 0.68
@@ -239,12 +244,20 @@ struct HubLiveMochi: View {
         // room above the head for a hat; the Mochi stays where it was
         let h = dressed ? w * 1.5 : w
         HubMochiScene(cast: [HubMochiSpec(color: color, size: w, outfit: outfit, state: state, roams: false,
-                                          wearsOutfit: wearsOutfit)])
+                                          wearsOutfit: wearsOutfit, accessory: accessory)])
             // the scene keeps its cast, so a new colour, outfit or state makes a new scene
-            .id("\(color)|\(outfit.rawValue)|\(state.rawValue)")
+            .id("\(color)|\(outfit.rawValue)|\(accessory.rawValue)|\(state.rawValue)")
             .frame(width: w, height: h)
             .offset(y: -(h - w) / 2)
             .frame(width: size, height: size * 0.75)
+    }
+}
+
+extension HubLiveMochi {
+    /// A Mochis agent, dressed as brain keeps its outfit ("captainHat+sunglasses").
+    init(color: String, size: CGFloat, state: BotState = .idle, look: String) {
+        let parts = Outfit.mochiParts(look)
+        self.init(color: color, size: size, state: state, outfit: parts.head, wearsOutfit: true, accessory: parts.face)
     }
 }
 
@@ -271,13 +284,27 @@ struct HubHeroTheme {
             return .init(color: Color(hex: "#A78BFA"), cast: [m("#A78BFA", 60, 0.2, outfit: .roundGlasses), m("#F5F6F8", 48, 0.8, outfit: .beanie)])
         case .snippets:
             return .init(color: Color(hex: "#F7B32B"), cast: [m("#F7B32B", 56, 0.15, state: .working), m("#FB923C", 46, 0.6), m("#F5F6F8", 40, 0.95)])
+        case .captures:
+            return .init(color: Color(hex: "#22D3EE"), cast: [m("#22D3EE", 58, 0.2, outfit: .sunglasses), m("#F5F6F8", 46, 0.7, state: .working), m("#FB923C", 40, 1)])
+        case .clips:
+            return .init(color: Color(hex: "#F7B32B"), cast: [m("#F7B32B", 58, 0.2, outfit: .roundGlasses), m("#F5F6F8", 46, 0.7), m("#A78BFA", 40, 1, outfit: .beanie)])
         case .styles:
             return .init(color: Color(hex: "#F472B6"), cast: [m("#F472B6", 60, 0.25, outfit: .sunglasses), m("#F5F6F8", 48, 0.7, outfit: .bow), m("#22D3EE", 42, 1, outfit: .partyHat)])
         case .settings:
             return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 56, 0.3), m("#8E939C", 46, 0.95, state: .sleeping, roams: false)])
-        case .room:
-            return .init(color: Color(hex: "#A78BFA"), cast: [m("#F5F6F8", 58, 0.2, state: .sleeping, roams: false),
-                                                               m("#A78BFA", 46, 0.6), m("#34D399", 40, 0.95)])
+        case .app:
+            return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 56, 0.3, outfit: .roundGlasses), m("#FB923C", 44, 0.85)])
+        case .privacy:
+            return .init(color: Color(hex: "#34D399"), cast: [m("#34D399", 56, 0.25, outfit: .sunglasses), m("#F5F6F8", 44, 0.8, state: .sleeping, roams: false)])
+        case .devices:
+            return .init(color: Color(hex: "#60A5FA"), cast: [m("#60A5FA", 54, 0.2), m("#F5F6F8", 46, 0.65, outfit: .beanie), m("#34D399", 38, 1)])
+        case .notetakerSettings:
+            return .init(color: Color(hex: "#3B9EFF"), cast: [m("#3B9EFF", 56, 0.2, outfit: .roundGlasses), m("#F5F6F8", 46, 0.8)])
+        case .agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
+             .agentMuse, .agentOpenCode, .agentAmp, .agentHermes:
+            // the agent's own Mochi, at work, with a white one watching
+            let c = page.agentColor ?? "#3B9EFF"
+            return .init(color: Color(hex: c), cast: [m(c, 58, 0.2, state: .working, roams: false), m("#F5F6F8", 44, 0.8)])
         case .general:
             return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 60, 0.4, outfit: .scarf), m("#FB923C", 46, 0.85)])
         case .pills:
@@ -327,6 +354,18 @@ struct HubHeroTheme {
                 m("#22D3EE", 46, 0.7),
                 m("#F5F6F8", 40, 1, outfit: .scarf)
             ])
+        case .mochisCloud:
+            return .init(color: Color(hex: "#60A5FA"), cast: [
+                m("#60A5FA", 58, 0.25, outfit: .roundGlasses, state: .working),
+                m("#F5F6F8", 46, 0.65, state: .sleeping, roams: false),
+                m("#22D3EE", 40, 1)
+            ])
+        case .mochisTelegram:
+            return .init(color: Color(hex: "#2AABEE"), cast: [
+                m("#2AABEE", 58, 0.2, outfit: .captainHat, state: .working),
+                m("#F5F6F8", 46, 0.6),
+                m("#F7B32B", 40, 0.95, outfit: .beanie)
+            ])
         case .mochisTeam:
             return .init(color: Color(hex: "#A78BFA"), cast: [
                 m("#22D3EE", 58, 0.2, outfit: .roundGlasses, state: .working),
@@ -339,6 +378,20 @@ struct HubHeroTheme {
                 m("#22D3EE", 56, 0.2, state: .working),
                 m("#34D399", 46, 0.6, outfit: .roundGlasses),
                 m("#F7B32B", 40, 0.95)
+            ])
+        case .crew:
+            return .init(color: Color(hex: "#F472B6"), cast: [
+                m("#FF7A1A", 58, 0.15, outfit: .crown, state: .working),
+                m("#3B9EFF", 48, 0.4, outfit: .partyHat),
+                m("#34D399", 46, 0.62, outfit: .captainHat),
+                m("#F472B6", 44, 0.85, outfit: .bow),
+                m("#FACC15", 40, 1, outfit: .headset)
+            ])
+        case .plans:
+            return .init(color: Color(hex: "#A78BFA"), cast: [
+                m("#60A5FA", 56, 0.2, outfit: .crown, state: .working),
+                m("#F472B6", 46, 0.6, outfit: .captainHat),
+                m("#34D399", 40, 0.9)
             ])
         case .memorySettings:
             return .init(color: Color(hex: "#22D3EE"), cast: [

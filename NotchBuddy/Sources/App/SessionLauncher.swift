@@ -67,11 +67,25 @@ final class SessionLauncher: ObservableObject {
     @discardableResult
     func launch(prompt: String) -> Bool {
         guard let folder, FileManager.default.fileExists(atPath: folder) else { return false }
+        return open(LaunchScript.script(prompt: prompt, folder: folder), folder: folder, agent: "claude")
+    }
+
+    /// A task from the Android phone. `folder` is one of `projects`; the card's own choice is left alone.
+    func launchFromPhone(folder: String, prompt: String, agent: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory), isDirectory.boolValue,
+              let script = LaunchScript.phoneScript(prompt: prompt, folder: folder, agent: agent) else { return false }
+        return open(script, folder: folder, agent: agent)
+    }
+
+    /// Writes the script and hands it to the terminal.
+    private func open(_ text: String, folder: String, agent: String) -> Bool {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("CoucouLaunch", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let script = dir.appendingPathComponent("Claude Code \(UUID().uuidString.prefix(8)).command")
+        let title = agent == "claude" ? "Claude Code" : agent
+        let script = dir.appendingPathComponent("\(title) \(UUID().uuidString.prefix(8)).command")
         do {
-            try LaunchScript.script(prompt: prompt, folder: folder).write(to: script, atomically: true, encoding: .utf8)
+            try text.write(to: script, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
         } catch {
             appendAppLog("nb.log", "[Launch] couldn't write the script: \(error)")
@@ -91,7 +105,7 @@ final class SessionLauncher: ObservableObject {
             config.arguments = args.map { $0 == "%s" ? script.path : $0 }
             NSWorkspace.shared.openApplication(at: app, configuration: config)
         }
-        appendAppLog("nb.log", "[Launch] Claude Code in \(Self.name(of: folder)) with \(terminal)")
+        appendAppLog("nb.log", "[Launch] \(title) in \(Self.name(of: folder)) with \(terminal)")
         return true
     }
 }

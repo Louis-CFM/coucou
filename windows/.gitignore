@@ -1,4 +1,6 @@
 node_modules/
+# a link named node_modules (a worktree sharing its packages) is no folder: ignored too
+node_modules
 dist/
 target/
 release/

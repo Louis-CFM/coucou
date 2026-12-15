@@ -74,13 +74,15 @@ struct BotCanvasView: View {
                     let active = AppState.shared.activeIntegrations
                     let music = AppState.shared.musicPlaying && active.contains("integration_music")
                     let spotify = SpotifyController.shared.isPlaying && active.contains(SpotifyController.pillId)
-                    guard music || spotify else { return false }
+                    let yandex = YandexMusicController.shared.isPlaying && active.contains(YandexMusicController.pillId)
+                    guard music || spotify || yandex else { return false }
                     let allowed: Set<BotState> = [.idle, .working, .thinking, .searching, .finished]
                     guard allowed.contains(state.effectiveState) else { return false }
                     if state.mode == .compact { return true }
                     guard state.mode == .expanded && state.view == .overview else { return false }
                     return (music && state.focusId == "integration_music")
                         || (spotify && state.focusId == SpotifyController.pillId)
+                        || (yandex && state.focusId == YandexMusicController.pillId)
                     #else
                     return false
                     #endif
@@ -90,16 +92,26 @@ struct BotCanvasView: View {
                 let isFocusMain = state.focusId == state.mainPillId || state.focusId == nil
                 let showOutfit = isFocusMain || state.mode != .expanded || isWardrobe
                 var outfit = showOutfit ? state.resolvedOutfit : .none
+                // Open on a pill whose Mochi you dressed: Mochi wears that pill's outfit.
+                if state.mode == .expanded, !isFocusMain, !isWardrobe, let task = state.focusTask {
+                    let own = state.pillOutfit(for: task.pill)
+                    if own != .none { outfit = own }
+                }
                 engine.agentLook = false
+                var accessory = Outfit.none
                 #if !APPSTORE
-                // A Mochi finished: in its card, Mochi wears that Mochi's skin (colour and outfit).
-                // One setOutfit per frame: two different ones would restart the fade every frame.
+                // A Mochi finished: in its card, Mochi wears that Mochi's skin (colour and outfit,
+                // its hat and its face accessory). One setOutfit per frame: two different ones
+                // would restart the fade every frame.
                 if state.mode == .expanded, state.view == .mochi, let skin = MochiCenter.shared.finished {
                     engine.bodyColor = cgColorFromHex(skin.color)
                     engine.agentLook = true
-                    outfit = Outfit(rawValue: skin.outfit) ?? .none
+                    let parts = Outfit.mochiParts(skin.outfit)
+                    outfit = parts.head
+                    accessory = parts.face
                 }
                 #endif
+                engine.accessory = accessory
                 engine.setOutfit(outfit, animated: state.view != .wardrobe)
 
                 #if !APPSTORE
@@ -277,10 +289,20 @@ struct MiniBotCanvasView: View {
             Canvas { context, size in
                 _ = frame
                 engine.setDancing(isDancing)
+                // the outfit you gave this pill's Mochi in Settings › Active pills (none: bare, as always)
+                let outfit = AppState.shared.pillOutfit(for: task.pill)
+                if outfit != .none { engine.miniWearsOutfit = true }
+                engine.setOutfit(outfit, animated: true)
                 MochiFrameClock.advance(engine, fps: MochiFrameClock.miniFPS)
                 var ctx = context
                 engine.applyDance(&ctx, size: size)
-                engine.draw(context: ctx, size: size)
+                if engine.miniWearsOutfit && engine.outfit != .none {
+                    engine.drawOutfitBehind(context: ctx, size: size)
+                    engine.draw(context: ctx, size: size)
+                    engine.drawOutfitFront(context: ctx, size: size)
+                } else {
+                    engine.draw(context: ctx, size: size)
+                }
             }
         }
         .onChange(of: task.state) { _, newState in

@@ -8,6 +8,8 @@ import SwiftUI
 struct MochiLive: View {
     let state: BotState
     var bodyHex: String = "#FFFFFF"
+    /// A Mochi agent's outfit (Botan's chat); none for the others
+    var outfit: Outfit = .none
     /// A cap for small, numerous Mochi (list rows); nil = the screen's rate.
     var fps: Double? = nil
 
@@ -27,12 +29,20 @@ struct MochiLive: View {
         .onAppear {
             engine.isMini = true
             engine.bodyColor = cgColorFromHex(bodyHex)
+            if outfit != .none {
+                engine.miniWearsOutfit = true
+                engine.setOutfit(outfit, animated: false)
+            }
             engine.setState(state, force: true)
             visible = true
         }
         .onDisappear { visible = false }
         .onChange(of: state) { _, newState in engine.setState(newState) }
         .onChange(of: bodyHex) { _, hex in engine.bodyColor = cgColorFromHex(hex) }
+        .onChange(of: outfit) { _, o in
+            engine.miniWearsOutfit = o != .none
+            engine.setOutfit(o)
+        }
         .accessibilityHidden(true)
     }
 }

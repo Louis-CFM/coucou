@@ -9,5 +9,5 @@ trap 'rm -rf "$TEST_DIR"' EXIT
 LINK=NotchBuddy/Sources/App/AndroidLink
 swiftc -swift-version 6 -strict-concurrency=complete \
     $LINK/AndroidLinkProtocol.swift $LINK/AndroidLinkAdmission.swift $LINK/AndroidLinkHub.swift \
-    $LINK/AndroidLinkIdentity.swift tests/AndroidLinkTests.swift -o "$TEST_DIR/android-link-tests"
+    $LINK/AndroidLinkIdentity.swift $LINK/AndroidLinkChat.swift tests/AndroidLinkTests.swift -o "$TEST_DIR/android-link-tests"
 "$TEST_DIR/android-link-tests"

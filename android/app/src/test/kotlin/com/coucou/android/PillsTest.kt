@@ -8,6 +8,8 @@ import org.junit.Test
 
 /** Pill IDs are contract values: this fails if the catalog drifts from windows/src/core/pills.ts. */
 class PillsTest {
+    private val desktopOnlyPillIds = setOf("integration_music", "integration_yandex_music")
+
     private data class Ref(val id: String, val name: String, val color: String, val category: String)
 
     private fun reference(): List<Ref> {
@@ -22,8 +24,8 @@ class PillsTest {
         }.toList()
     }
 
-    @Test fun catalogMatchesDesktopExceptAppleMusic() {
-        val expected = reference().filter { it.id != "integration_music" }
+    @Test fun catalogMatchesDesktopExceptDesktopOnlyPills() {
+        val expected = reference().filterNot { it.id in desktopOnlyPillIds }
         assertTrue("parsed too few pills from pills.ts", expected.size >= 20)
         assertEquals(expected.map { it.id }, Pills.catalog.map { it.id })
         for ((ref, mine) in expected.zip(Pills.catalog)) {

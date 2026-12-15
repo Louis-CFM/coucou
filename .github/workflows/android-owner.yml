@@ -1,0 +1,30 @@
+# Android belongs to Rhytam (@Rhytam23): every pull request that touches android/ tags him once,
+# so he can check it before it is merged. Nothing is checked out or run from the pull request.
+name: Android owner
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+    paths:
+      - 'android/**'
+
+permissions:
+  pull-requests: write
+
+jobs:
+  tag:
+    if: github.event.pull_request.user.login != 'Rhytam23'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag Rhytam
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          marker='<!-- android-owner -->'
+          if gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[].body' | grep -qF "$marker"; then
+            echo "Already tagged."; exit 0
+          fi
+          gh api "repos/$REPO/issues/$PR/comments" -f body="$marker
+          @Rhytam23 this pull request touches Android. It waits for your OK before it is merged."

@@ -11,7 +11,7 @@ import SwiftUI
 /// fix it". When you let go, the image and your words are pasted together where you type.
 ///
 /// The selection is macOS's own (screencapture -i): drag a zone, Space for a window, Esc to
-/// cancel. The image stays on the Mac (in the temporary folder); it only goes to Claude when you
+/// cancel. The image stays on the Mac (in Memory → Screenshots, 30 days); it only goes to Claude when you
 /// paste it there or ask Claude about it.
 @MainActor
 final class ScreenCapture: ObservableObject {
@@ -26,9 +26,8 @@ final class ScreenCapture: ObservableObject {
     private var running = false
     private var annotation: NSWindow? = nil
 
-    private static var folder: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("CoucouCaptures", isDirectory: true)
-    }
+    /// The history's folder: every capture stays 30 days (Memory → Screenshots).
+    private static var folder: URL { CaptureHistory.folder }
 
     private init() {}
 
@@ -110,16 +109,9 @@ final class ScreenCapture: ObservableObject {
         }
     }
 
-    /// Keeps the last 20 captures.
+    /// The history keeps it, and lets the old ones go (never the one on the island).
     private func prune() {
-        let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: [.creationDateKey]) else { return }
-        let sorted = files.sorted {
-            let a = (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-            let b = (try? $1.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-            return a > b
-        }
-        for old in sorted.dropFirst(20) where old != url { try? fm.removeItem(at: old) }
+        CaptureHistory.shared.added(keeping: Set([url].compactMap { $0 }))
     }
 
     // MARK: - The island's buttons
@@ -223,6 +215,7 @@ final class ScreenCapture: ObservableObject {
         }
         _ = target?.activate()
         show(file, result)
+        prune()
     }
 }
 

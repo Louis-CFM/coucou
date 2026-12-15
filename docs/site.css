@@ -35,3 +35,15 @@ footer{color:var(--dim);font-size:13px;margin-top:56px;border-top:1px solid var(
 .tip.botan{margin-top:10px}.botan-mark{flex:none;margin:0 6px}.botan-btn{background:#ff5a24;border-color:#ff5a24;color:#fff}
 @media (max-width:560px){.tip{flex-wrap:wrap;justify-content:center;text-align:center}.tip-text{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){.tip-mochi .steam path{animation:none;opacity:.6}}
+.tip.cloud{margin-top:10px}.cloud-btn{background:var(--accent);color:#fff}
+.tip-mochi .cloud-puff{animation:drift 5s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(-4px)}}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.plan{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.plan.cloud{border-color:var(--accent)}
+.plan-name{font-weight:700;font-size:15px;color:var(--dim)}
+.plan.cloud .plan-name{color:var(--accent)}
+.plan-price{font-size:30px;font-weight:800;line-height:1.2;margin:2px 0 8px}.plan-price span{font-size:14px;font-weight:500;color:var(--dim)}
+.plan p{margin:6px 0;font-size:15px}.plan .plan-ai{font-size:13px;color:var(--dim)}
+@media (max-width:560px){.plans{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.tip-mochi .cloud-puff{animation:none}}

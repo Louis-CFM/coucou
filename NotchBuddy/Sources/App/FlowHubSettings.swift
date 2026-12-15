@@ -2,19 +2,22 @@
 import AppKit
 import SwiftUI
 
-/// Coucou Flow → Settings: the key, the permission, the recognition and the history.
+/// Settings › Flow: the dictation (the key, the AI, the permission, the recognition), the
+/// Notetaker, and the privacy of the history.
 struct HubSettingsPage: View {
+    enum Part { case dictation, notetaker, privacy }
+    var part: Part = .dictation
+
     @ObservedObject private var flow = FlowDictation.shared
     @ObservedObject private var store = FlowStore.shared
     @AppStorage("dictationLanguage") private var language = MacDictation.automatic
     @State private var confirmClear = false
-    @State private var showInDock = FlowHubController.showInDock
-    @State private var openAtLaunch = FlowHubController.openAtLaunch
     @AppStorage("flowMuteMac") private var muteMac = true   // SystemMute.enabledKey
     @State private var editingShortcut = false
 
     var body: some View {
-        HubPageScaffold(title: String(localized: "hub.page.settings")) {
+        HubPageScaffold(title: title) {
+            if part == .dictation {
             HubLabel(String(localized: "hub.settings.keys"))
                 .settingsHeading("flow.keys")
             HubCard {
@@ -142,7 +145,9 @@ struct HubSettingsPage: View {
                 HubRecognitionSettings(language: $language)
             }
                 .settingsAnchor("flow.recognition", cornerRadius: 14)
+            }
 
+            if part == .notetaker {
             HubLabel(String(localized: "hub.page.notes"))
                 .settingsHeading("flow.summary")
             HubCard {
@@ -158,24 +163,9 @@ struct HubSettingsPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
                 .settingsAnchor("flow.summary", cornerRadius: 14)
-
-            HubLabel(String(localized: "hub.settings.app"))
-                .settingsHeading("flow.app")
-            HubCard {
-                HubRow(title: String(localized: "hub.settings.dock"), detail: String(localized: "hub.settings.dock-detail")) {
-                    Toggle("", isOn: Binding(get: { showInDock }, set: { showInDock = $0; FlowHubController.showInDock = $0 }))
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                }
-                HubDivider()
-                HubRow(title: String(localized: "hub.settings.open-at-launch")) {
-                    Toggle("", isOn: Binding(get: { openAtLaunch }, set: { openAtLaunch = $0; FlowHubController.openAtLaunch = $0 }))
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                }
             }
-                .settingsAnchor("flow.app", cornerRadius: 14)
 
+            if part == .privacy {
             HubLabel(String(localized: "hub.settings.privacy"))
                 .settingsHeading("flow.privacy")
             HubCard {
@@ -203,12 +193,49 @@ struct HubSettingsPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
                 .settingsAnchor("flow.privacy", cornerRadius: 14)
+            }
         }
         .onAppear { flow.recheckTrust() }
         .alert(String(localized: "hub.settings.clear-all-confirm"), isPresented: $confirmClear) {
             Button(String(localized: "hub.settings.clear-all"), role: .destructive) { store.clearEverything() }
             Button(String(localized: "hub.cancel"), role: .cancel) {}
         }
+    }
+
+    private var title: String {
+        switch part {
+        case .dictation: return String(localized: "hub.page.dictation")
+        case .notetaker: return String(localized: "hub.page.notes")
+        case .privacy:   return String(localized: "hub.settings.privacy")
+        }
+    }
+}
+
+/// Settings › App: Coucou's window (the Dock, opening at launch) and the onboarding.
+struct HubAppCard: View {
+    @State private var showInDock = FlowHubController.showInDock
+    @State private var openAtLaunch = FlowHubController.openAtLaunch
+
+    var body: some View {
+        HubCard {
+            HubRow(title: String(localized: "hub.settings.dock"), detail: String(localized: "hub.settings.dock-detail")) {
+                Toggle("", isOn: Binding(get: { showInDock }, set: { showInDock = $0; FlowHubController.showInDock = $0 }))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+            }
+            HubDivider()
+            HubRow(title: String(localized: "hub.settings.open-at-launch")) {
+                Toggle("", isOn: Binding(get: { openAtLaunch }, set: { openAtLaunch = $0; FlowHubController.openAtLaunch = $0 }))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+            }
+            HubDivider()
+            HubRow(title: String(localized: "hub.settings.onboarding"), detail: String(localized: "hub.settings.onboarding-detail")) {
+                Button(String(localized: "hub.settings.onboarding-button")) { OnboardingCenter.shared.show() }
+                    .buttonStyle(HubButtonStyle())
+            }
+        }
+            .settingsAnchor("flow.app", cornerRadius: 14)
     }
 }
 
