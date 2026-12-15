@@ -187,11 +187,14 @@ enum ServiceSnapshots {
         switch pillId {
         case "integration_stripe":
             let paid = s.stripePayments.filter { $0.isSuccess && isToday($0.createdAt) }
+            let failed = s.stripePayments.filter { $0.status == "failed" && isToday($0.createdAt) }.count
             guard let currency = paid.first?.currency ?? s.stripePayments.first?.currency else { return [] }
             let total = paid.filter { $0.currency == currency }.reduce(0) { $0 + $1.amount }
-            let value = (Double(total) / 100).formatted(.currency(code: currency.uppercased()))
-            return [DetailStat(label: paid.count == 1 ? "1 payment" : "\(paid.count) payments", value: value,
-                               tone: total > 0 ? .ok : .idle)]
+            // With failures, the figure says what came in and how many failed: "€0.00 · collected · 3 failed",
+            // never "0 payments" above a list of payments.
+            let label = failed > 0 ? "collected · \(failed) failed" : (paid.count == 1 ? "1 payment" : "\(paid.count) payments")
+            return [DetailStat(label: label, value: stripeMoney(total, currency),
+                               tone: failed > 0 ? .error : total > 0 ? .ok : .idle)]
         case "integration_vercel":
             let deploys = s.vercelDeployments.filter { isToday($0.createdAt) }
             let failed = deploys.filter { $0.state == "ERROR" }.count
@@ -253,6 +256,12 @@ enum ServiceSnapshots {
 
     nonisolated static func cryptoPrice(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(value >= 100 ? 0 : value >= 1 ? 2 : 4)))
+    }
+
+    /// Every Stripe amount the iPhone shows, in one format (the Mac's currency style), so the
+    /// day's figure and the payment rows never disagree on how money is written.
+    nonisolated static func stripeMoney(_ cents: Int, _ code: String) -> String {
+        (Double(cents) / 100).formatted(.currency(code: code.uppercased()))
     }
 
     nonisolated static func cryptoChange(_ percent: Double) -> String {
@@ -373,9 +382,7 @@ enum ServiceSnapshots {
         }
         guard s.stripeLoaded else { return nil }
         let currency = s.stripeCurrency.uppercased()
-        func money(_ cents: Int, _ code: String) -> String {
-            String(format: "%.2f %@", Double(cents) / 100, code.uppercased())
-        }
+        func money(_ cents: Int, _ code: String) -> String { stripeMoney(cents, code) }
         let latest = s.stripePayments.first
         let overall: ServiceTone
         let reason: String
