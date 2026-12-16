@@ -95,6 +95,9 @@ windows = { version = "0.61", features = [
 ] }
 # The clipboard for Flow dictation, kept out of the clipboard history. MIT/Apache-2.0.
 arboard = { version = "3.6", default-features = false }
+# Memory → Copies: the clipboard's sequence number and the formats password managers set to stay
+# unwatched. The version arboard already uses, so nothing new is compiled.
+clipboard-win = { version = "5.3.1", features = ["std"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Secret Service (GNOME Keyring, KWallet) over D-Bus, encrypted in transit.

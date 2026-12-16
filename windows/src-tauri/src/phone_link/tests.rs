@@ -17,7 +17,7 @@ use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use tokio_rustls::rustls::{ClientConfig, DigitallySignedStruct, Error, SignatureScheme};
 use tokio_rustls::TlsConnector;
 
-use super::hub::{hex, ApprovalIn, Host, Hub, SessionIn};
+use super::hub::{hex, ApprovalIn, Host, Hub, MemoryItem, SessionIn};
 use super::pairing::{self, tests::MemStore};
 use super::server::{self, MAX_LINE};
 
@@ -28,13 +28,36 @@ fn block_on<F: Future>(f: F) -> F::Output {
 }
 
 #[derive(Default)]
-struct Recorder(Mutex<Vec<(String, bool)>>, Mutex<Vec<(String, Value)>>, Mutex<Vec<(u64, String, u64)>>, Mutex<Vec<(String, String)>>);
+struct Recorder(Mutex<Vec<(String, bool)>>, Mutex<Vec<(String, Value)>>, Mutex<Vec<(u64, String, u64)>>, Mutex<Vec<(String, String)>>, Mutex<Vec<String>>, Mutex<Vec<String>>);
 impl Host for Recorder {
     /// Stands in for the island's launcher: records the folder and the prompt it was handed. A folder named
     /// "…/broken" does not open, as when no terminal starts.
-    fn launch(&self, folder: &str, prompt: &str) -> bool {
+    fn launch(&self, folder: &str, prompt: &str, agent: &str) -> bool {
         self.3.lock().unwrap().push((folder.to_string(), prompt.to_string()));
+        self.4.lock().unwrap().push(agent.to_string());
         !folder.ends_with("broken")
+    }
+    /// Offers what the hub must tidy: a duplicate, an unknown id, no claude.
+    fn agents(&self) -> Vec<&'static str> {
+        vec!["antigravity", "codex", "codex", "gemini", "antigravity"]
+    }
+    /// Stands in for the memory: records the query and answers by it. "boom" fails, "gone" is not available, "many" is
+    /// far more than a phone may get, "weird" has items that must be dropped or cleaned, anything else is two items.
+    fn memory_search(&self, query: &str) -> Result<Vec<MemoryItem>, &'static str> {
+        self.5.lock().unwrap().push(query.to_string());
+        let item = |n: usize| MemoryItem { title: format!("Session {n}"), snippet: format!("what was said in {n}"), date: "2026-12-01".into(), source: "code".into() };
+        match query {
+            "boom" => Err("failed"),
+            "gone" => Err("unavailable"),
+            "many" => Ok((0..30).map(|n| MemoryItem { title: format!("{}\n{n}", "t".repeat(500)), snippet: "x".repeat(1000), ..item(n) }).collect()),
+            "weird" => Ok(vec![
+                MemoryItem { source: "../etc".into(), ..item(1) },
+                MemoryItem { date: "yesterday".into(), snippet: "a\u{0}b\n\n  c\u{1b}[31m".into(), ..item(2) },
+                MemoryItem { title: String::new(), snippet: "   ".into(), ..item(3) },
+                MemoryItem { source: "claude".into(), date: "2026-11-30T10:00:00Z".into(), ..item(4) },
+            ]),
+            _ => Ok(vec![item(1), item(2)]),
+        }
     }
     fn get_diff(&self, sub_id: u64, pill_id: &str, file_id: u64) {
         self.2.lock().unwrap().push((sub_id, pill_id.to_string(), file_id));
@@ -1984,6 +2007,11 @@ mod launch {
             let (on, _) = rig(true).await;
             let (_c, welcome) = phone(&on, Some(json!(["launch"]))).await;
             assert_eq!(welcome["caps"], json!(["launch"]));
+            // The picker is announced only to a phone that asks for it along with `launch`.
+            let (_c, welcome) = phone(&on, Some(json!(["launch", "launchAgents"]))).await;
+            assert_eq!(welcome["caps"], json!(["launch", "launchAgents"]));
+            let (_c, welcome) = phone(&on, Some(json!(["launchAgents"]))).await;
+            assert!(welcome.get("caps").is_none());
             let (_c, welcome) = phone(&on, None).await;
             assert!(welcome.get("caps").is_none(), "a phone that did not ask is offered nothing");
             let (off, _) = rig(false).await;
@@ -2007,7 +2035,8 @@ mod launch {
                 let id = p["id"].as_str().unwrap();
                 assert!(id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit()), "{id}");
             }
-            let text = line.to_string();
+            // Only the projects are checked: `agents` holds ids like "codex" that are not paths.
+            let text = line["projects"].to_string();
             for secret in ["someone", "/home", "Users", "code", "Sites", "C:"] {
                 assert!(!text.contains(secret), "{secret} left the computer: {text}");
             }
@@ -2031,6 +2060,77 @@ mod launch {
             c.send(ask("a2", &list[1]["id"], "line one\nline two")).await;
             assert_eq!(c.expect("launchResult").await["ok"], true);
             assert_eq!(launched(&rig)[1], (SITE.to_string(), "line one line two".to_string()));
+        });
+    }
+
+    #[test]
+    fn the_projects_message_lists_the_agents_this_computer_can_start() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (_c, _) = ready(&rig).await;
+            let mut c = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+            c.send(json!({ "type": "hello", "v": 1, "token": TOKEN, "device": "p", "caps": ["launch"] })).await;
+            c.expect("welcome").await;
+            let line = c.expect("projects").await;
+            // The recorder host offers codex and a duplicate, an unknown id and no claude: claude comes first anyway.
+            assert_eq!(line["agents"], json!(["claude", "codex", "antigravity"]));
+            assert_eq!(line["projects"].as_array().unwrap().len(), 2, "the projects are still there");
+        });
+    }
+
+    fn agents_launched(rig: &Rig) -> Vec<String> {
+        rig.host.4.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_phone_that_names_no_agent_gets_claude_code() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, list) = ready(&rig).await;
+            c.send(ask("g1", &list[0]["id"], "do it")).await;
+            assert_eq!(c.expect("launchResult").await["ok"], true);
+            let mut explicit_null = ask("g2", &list[0]["id"], "do it");
+            explicit_null["agent"] = Value::Null;
+            c.send(explicit_null).await;
+            assert_eq!(c.expect("launchResult").await["ok"], true);
+            assert_eq!(agents_launched(&rig), vec!["claude", "claude"]);
+        });
+    }
+
+    #[test]
+    fn a_phone_can_start_a_task_with_any_of_the_four_agents() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, list) = ready(&rig).await;
+            for (i, agent) in ["claude", "codex", "cursor", "antigravity"].iter().enumerate() {
+                let mut m = ask(&format!("h{i}"), &list[0]["id"], "do it");
+                m["agent"] = json!(agent);
+                c.send(m).await;
+                assert_eq!(c.expect("launchResult").await["ok"], true, "{agent}");
+            }
+            assert_eq!(agents_launched(&rig), vec!["claude", "codex", "cursor", "antigravity"]);
+        });
+    }
+
+    #[test]
+    fn an_unknown_agent_is_refused_and_nothing_starts() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, list) = ready(&rig).await;
+            let tries = [json!("gemini"), json!("Codex"), json!(""), json!("cursor-agent"), json!("agy"), json!("claude; rm -rf /"), json!("../codex"), json!(7), json!(true), json!(["codex"]), json!({"a": 1})];
+            for (i, agent) in tries.iter().enumerate() {
+                let mut m = ask(&format!("u{i}"), &list[0]["id"], "do it");
+                m["agent"] = agent.clone();
+                c.send(m).await;
+                let r = c.expect("launchResult").await;
+                assert_eq!((r["ok"].clone(), r["reason"].clone()), (json!(false), json!("unknown_agent")), "{agent}");
+            }
+            assert!(launched(&rig).is_empty(), "no terminal opened for an agent we do not know");
+            // A refused agent does not use up the phone's launches.
+            let mut ok = ask("u-ok", &list[0]["id"], "do it");
+            ok["agent"] = json!("codex");
+            c.send(ok).await;
+            assert_eq!(c.expect("launchResult").await["ok"], true);
         });
     }
 
@@ -2204,8 +2304,8 @@ mod launch {
         // mod.rs: the phone's request ends in launch::launch_from_phone, the island's own launcher in the standard
         // permission mode (launch.rs tests the mode). No second launcher, no Command, no shell here.
         let source = include_str!("mod.rs").replace("\r\n", "\n");
-        let body = source.split("fn launch(&self, folder: &str, prompt: &str) -> bool {").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(body.contains("crate::launch::launch_from_phone(folder, prompt)"), "{body}");
+        let body = source.split("fn launch(&self, folder: &str, prompt: &str, agent: &str) -> bool {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(body.contains("crate::launch::launch_from_phone(folder, prompt, agent)"), "{body}");
         assert!(!body.contains("launch_session"), "never the island's own mode: {body}");
         assert!(!body.contains("{prompt") && !body.contains("prompt)\")"), "the prompt is not logged: {body}");
         for file in [source.as_str(), include_str!("hub.rs"), include_str!("server.rs")] {
@@ -2252,4 +2352,217 @@ fn every_command_that_changes_something_checks_the_calling_window() {
         );
     }
     assert!(seen >= 28, "the test must see the commands (saw {seen})");
+}
+
+// ── Searching the memory from the phone (cap `memory`) ──
+
+mod memory_tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use super::*;
+    use crate::phone_link::hub::{MAX_MEMORY_ITEMS, MAX_MEMORY_QUERY_CHARS, MAX_MEMORY_SNIPPET_CHARS, MEMORY_SEARCHES_PER_MINUTE};
+    use crate::phone_link::server::Features;
+
+    struct Switch(AtomicBool);
+    impl Features for Switch {
+        fn details(&self) -> bool {
+            false
+        }
+        fn memory(&self) -> bool {
+            self.0.load(Ordering::SeqCst)
+        }
+    }
+
+    async fn rig(on: bool) -> (Rig, Arc<Switch>) {
+        let switch = Arc::new(Switch(AtomicBool::new(on)));
+        (Rig::start_full(None, switch.clone()).await, switch)
+    }
+
+    async fn phone(rig: &Rig, caps: Option<Value>) -> (Client, Value) {
+        let mut c = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+        let mut hello = json!({ "type": "hello", "v": 1, "token": TOKEN, "device": "Test phone" });
+        if let Some(caps) = caps {
+            hello["caps"] = caps;
+        }
+        c.send(hello).await;
+        let welcome = c.expect("welcome").await;
+        (c, welcome)
+    }
+
+    fn asked(rig: &Rig) -> Vec<String> {
+        rig.host.5.lock().unwrap().clone()
+    }
+
+    fn search(id: &str, query: &str) -> Value {
+        json!({ "type": "memorySearch", "id": id, "query": query })
+    }
+
+    #[test]
+    fn memory_is_offered_only_while_the_switch_is_on_and_the_phone_asked() {
+        block_on(async {
+            let (on, _) = rig(true).await;
+            let (_c, welcome) = phone(&on, Some(json!(["memory"]))).await;
+            assert_eq!(welcome["caps"], json!(["memory"]));
+            let (_c, welcome) = phone(&on, None).await;
+            assert!(welcome.get("caps").is_none(), "a phone that did not ask is offered nothing");
+            let (off, _) = rig(false).await;
+            let (_c, welcome) = phone(&off, Some(json!(["memory"]))).await;
+            assert!(welcome.get("caps").is_none(), "off by default, never advertised: {welcome}");
+            // No features at all (how the link behaved before capabilities): nothing either.
+            let none = Rig::start().await;
+            let (_c, welcome) = phone(&none, Some(json!(["memory"]))).await;
+            assert!(welcome.get("caps").is_none());
+        });
+    }
+
+    #[test]
+    fn a_search_is_answered_with_titles_dates_and_short_snippets_only() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, _) = phone(&rig, Some(json!(["memory"]))).await;
+            c.expect("sessions").await;
+            c.send(search("m1", "login bug")).await;
+            let r = c.expect("memoryResults").await;
+            assert_eq!(r["id"], "m1");
+            assert_eq!(r["ok"], true);
+            assert!(r.get("error").is_none());
+            let items = r["items"].as_array().unwrap();
+            assert_eq!(items.len(), 2);
+            assert_eq!(items[0], json!({ "title": "Session 1", "snippet": "what was said in 1", "date": "2026-12-01", "source": "code" }));
+            for i in items {
+                assert_eq!(i.as_object().unwrap().len(), 4, "title, snippet, date and source, nothing else: {i}");
+            }
+            assert_eq!(asked(&rig), vec!["login bug"]);
+        });
+    }
+
+    #[test]
+    fn what_is_sent_is_cut_and_cleaned_never_a_whole_conversation() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, _) = phone(&rig, Some(json!(["memory"]))).await;
+            c.expect("sessions").await;
+            c.send(search("m1", "many")).await;
+            let items = c.expect("memoryResults").await["items"].as_array().unwrap().clone();
+            assert_eq!(items.len(), MAX_MEMORY_ITEMS, "at most 20 of the 30");
+            for i in &items {
+                assert_eq!(i["snippet"].as_str().unwrap().chars().count(), MAX_MEMORY_SNIPPET_CHARS);
+                assert!(i["title"].as_str().unwrap().chars().count() <= 120 && !i["title"].as_str().unwrap().contains('\n'));
+            }
+            c.send(search("m2", "weird")).await;
+            let items = c.expect("memoryResults").await["items"].as_array().unwrap().clone();
+            // The one with a source that is not a session or a conversation, and the empty one, are gone.
+            assert_eq!(items.len(), 2, "{items:?}");
+            assert_eq!(items[0]["snippet"], "a b c [31m");
+            assert_eq!(items[0]["date"], "", "a date that is not a date is not passed on");
+            assert_eq!(items[1]["source"], "claude");
+            assert_eq!(items[1]["date"], "2026-11-30");
+        });
+    }
+
+    #[test]
+    fn a_query_must_say_something_and_fit() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, _) = phone(&rig, Some(json!(["memory"]))).await;
+            c.expect("sessions").await;
+            for (i, q) in ["", "   \n\t", &"é".repeat(MAX_MEMORY_QUERY_CHARS + 1)].iter().enumerate() {
+                c.send(search(&format!("q{i}"), q)).await;
+                let r = c.expect("memoryResults").await;
+                assert_eq!((r["ok"].clone(), r["error"].clone(), r["items"].clone()), (json!(false), json!("bad_query"), json!([])));
+            }
+            c.send(json!({ "type": "memorySearch", "id": "q3" })).await;
+            assert_eq!(c.expect("memoryResults").await["error"], "bad_query");
+            c.send(json!({ "type": "memorySearch", "id": "q4", "query": 7 })).await;
+            assert_eq!(c.expect("memoryResults").await["error"], "bad_query");
+            assert!(asked(&rig).is_empty(), "nothing was searched");
+            c.send(search("q5", &"é".repeat(MAX_MEMORY_QUERY_CHARS))).await;
+            assert_eq!(c.expect("memoryResults").await["ok"], true);
+        });
+    }
+
+    #[test]
+    fn the_switch_is_read_again_for_every_search() {
+        block_on(async {
+            let (rig, switch) = rig(true).await;
+            let (mut c, _) = phone(&rig, Some(json!(["memory"]))).await;
+            c.expect("sessions").await;
+            switch.0.store(false, Ordering::SeqCst);
+            c.send(search("m1", "login")).await;
+            let r = c.expect("memoryResults").await;
+            assert_eq!((r["ok"].clone(), r["error"].clone()), (json!(false), json!("off")));
+            assert!(asked(&rig).is_empty(), "the memory is not touched while the switch is off");
+            switch.0.store(true, Ordering::SeqCst);
+            c.send(search("m2", "login")).await;
+            assert_eq!(c.expect("memoryResults").await["ok"], true);
+        });
+    }
+
+    #[test]
+    fn searches_are_rate_limited_for_all_phones_together() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut a, _) = phone(&rig, Some(json!(["memory"]))).await;
+            let (mut b, _) = phone(&rig, Some(json!(["memory"]))).await;
+            a.expect("sessions").await;
+            b.expect("sessions").await;
+            for n in 0..MEMORY_SEARCHES_PER_MINUTE {
+                a.send(search(&format!("r{n}"), "login")).await;
+                assert_eq!(a.expect("memoryResults").await["ok"], true, "{n}");
+            }
+            a.send(search("over", "login")).await;
+            assert_eq!(a.expect("memoryResults").await["error"], "rate");
+            b.send(search("other", "login")).await;
+            assert_eq!(b.expect("memoryResults").await["error"], "rate", "the second phone shares the limit");
+            assert_eq!(asked(&rig).len(), MEMORY_SEARCHES_PER_MINUTE);
+        });
+    }
+
+    #[test]
+    fn a_search_that_cannot_run_says_why() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut c, _) = phone(&rig, Some(json!(["memory"]))).await;
+            c.expect("sessions").await;
+            c.send(search("m1", "gone")).await;
+            let r = c.expect("memoryResults").await;
+            assert_eq!((r["ok"].clone(), r["error"].clone(), r["items"].clone()), (json!(false), json!("unavailable"), json!([])));
+            c.send(search("m2", "boom")).await;
+            assert_eq!(c.expect("memoryResults").await["error"], "failed");
+            // A failed search does not leave the memory busy.
+            c.send(search("m3", "login")).await;
+            assert_eq!(c.expect("memoryResults").await["ok"], true);
+        });
+    }
+
+    #[test]
+    fn a_phone_without_the_capability_is_not_heard_and_not_answered() {
+        block_on(async {
+            let (rig, _) = rig(true).await;
+            let (mut plain, _) = phone(&rig, None).await;
+            plain.expect("sessions").await;
+            plain.send(search("x1", "login")).await;
+            plain.send(json!({ "type": "ping" })).await;
+            assert_eq!(plain.recv().await.unwrap()["type"], "pong", "no memoryResults before the pong");
+            assert!(asked(&rig).is_empty());
+            // An id that cannot be echoed is not answered either.
+            let (mut c, _) = phone(&rig, Some(json!(["memory"]))).await;
+            c.expect("sessions").await;
+            c.send(search("", "login")).await;
+            c.send(search("has space", "login")).await;
+            c.send(json!({ "type": "ping" })).await;
+            assert_eq!(c.recv().await.unwrap()["type"], "pong");
+            assert!(asked(&rig).is_empty());
+        });
+    }
+
+    #[test]
+    fn the_app_hands_a_search_to_the_memory_module_and_logs_nothing_of_it() {
+        let source = include_str!("mod.rs").replace("\r\n", "\n");
+        let body = source.split("fn memory_search(&self, query: &str)").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(body.contains("crate::phone_memory::search(query)"), "{body}");
+        assert!(!body.contains("{query") && !body.contains("query)\")"), "the question is not logged: {body}");
+        let features = source.split("fn memory(&self) -> bool {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(features.contains("phone_memory"), "the switch is read: {features}");
+    }
 }
