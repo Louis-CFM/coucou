@@ -227,12 +227,12 @@ Windows and Linux are released together, under the `windows-v*` and `linux-v*` t
 | Windows & Linux | Date | Highlights |
 |---------|------|------------|
 | 0.8.4 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.4) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.4) | Dec 15, 2026 | The memory no longer spends your Claude limit unasked, Connect for Claude Code on Windows, a readable Graph |
-| 0.8.3 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.3) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.3) | Dec 10, 2026 | The Graph shows on every graphics card, Memory's reading depth, Connect for Claude Code fixed |
+| 0.8.3 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.3) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.4) | Dec 10, 2026 | The Graph shows on every graphics card, Memory's reading depth, Connect for Claude Code fixed |
 | 0.8.2 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.2) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.2) | Dec 10, 2026 | Settings › Phone laid out like the Mac's |
 | 0.8.1 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.1) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.1) | Dec 10, 2026 | Memory › Graph, your memory as a galaxy, and Memory › Copies, what you copy kept at hand |
 | 0.8.0 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.0) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.0) | Dec 10, 2026 | The Coucou window laid out like the Mac's, Memory (search everything you did with Claude, Codex, Gemini, ChatGPT…), your memory plugged into every AI, the Mochis and their Cloud, the plans, the Yandex Music pill on Windows |
 | 0.7.0 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.7.0) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.7.0) | Dec 4, 2026 | Mochi's room, the Wardrobe with 26 skins, nine new outfits, the island on GNOME, Zed on Hyprland, a pill click opens the agent's window, a window that no longer keeps a CPU core busy |
-| 0.6.0 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.6.0) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.6.0) | Nov 21, 2026 | Start a Claude Code session from the island or from your Android phone, drop a file on a session, approve Antigravity and OpenCode, Botan founders list |
+| 0.6.0 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.6.0) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.4) | Nov 21, 2026 | Start a Claude Code session from the island or from your Android phone, drop a file on a session, approve Antigravity and OpenCode, Botan founders list |
 | 0.5.9 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.5.9) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.5.9) | Nov 3, 2026 | The island never disappears (Mochi or the time when closed), ✕ to fold it, dictation keeps your language, your own dictation key, silence while you speak |
 | 0.5.8 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.5.8) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.5.8) | Oct 31, 2026 | 14 fixes and features by @Ohualtex: permission requests queue, Claude Desktop cards and pill, plan usage in the compact island, Flow pill in a corner |
 | 0.5.7 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.5.7) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.5.7) | Oct 31, 2026 | Mail with classic Outlook on Windows: search, filters, automatic sorting, mail plans from the chat; search the settings |
@@ -328,7 +328,7 @@ rest of the differences.
 
 ### Linux
 
-**Coucou for Linux 0.6.0** is out (x86_64): [AppImage](https://github.com/Louis-CFM/coucou/releases/download/linux-v0.6.0/Coucou-Linux-0.6.0-x86_64.AppImage) · [.deb](https://github.com/Louis-CFM/coucou/releases/download/linux-v0.6.0/Coucou-Linux-0.6.0-amd64.deb) · [.rpm](https://github.com/Louis-CFM/coucou/releases/download/linux-v0.6.0/Coucou-Linux-0.6.0-x86_64.rpm) · [all files and checksums](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.6.0). The newest AppImage is always at [`linux-latest`](https://github.com/Louis-CFM/coucou/releases/download/linux-latest/Coucou-Linux-x86_64.AppImage).
+**Coucou for Linux 0.8.4** is out (x86_64): [AppImage](https://github.com/Louis-CFM/coucou/releases/download/linux-v0.8.4/Coucou-Linux-0.8.4-x86_64.AppImage) · [.deb](https://github.com/Louis-CFM/coucou/releases/download/linux-v0.8.4/Coucou-Linux-0.8.4-amd64.deb) · [.rpm](https://github.com/Louis-CFM/coucou/releases/download/linux-v0.8.4/Coucou-Linux-0.8.4-x86_64.rpm) · [all files and checksums](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.4). The newest AppImage is always at [`linux-latest`](https://github.com/Louis-CFM/coucou/releases/download/linux-latest/Coucou-Linux-x86_64.AppImage).
 
 - **AppImage** (any distribution): `chmod +x Coucou-Linux-*.AppImage`, then run it.
 - **Debian / Ubuntu**: `sudo apt install ./Coucou-Linux-*.deb`
@@ -391,7 +391,7 @@ nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "co
 environment.systemPackages = [ pkgs.coucou ];
 ```
 
-**Update** with `nix flake update coucou`, then rebuild. The input follows `main`; to stay on releases, point it at a tag instead, like `github:Louis-CFM/coucou/linux-v0.6.0` (from the first release that has the flake). Coucou's own update card only links to the release page on Linux, so it never touches your system.
+**Update** with `nix flake update coucou`, then rebuild. The input follows `main`; to stay on releases, point it at a tag instead, like `github:Louis-CFM/coucou/linux-v0.8.4` (from the first release that has the flake). Coucou's own update card only links to the release page on Linux, so it never touches your system.
 
 **Good to know**
 

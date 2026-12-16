@@ -93,3 +93,11 @@ export function today(): string {
 export function shortId(uuid: string): string {
   return uuid.replace(/-/g, "").slice(0, 8);
 }
+
+/** A project's name from the folder Claude Code ran in (the `cwd` of its session file):
+ *  exact for folder names with dashes, and for Windows paths.
+ *  "/a/my-app" → "my-app"; a Windows path ending in \my-app gives "my-app" too.
+ */
+export function projectNameFromCwd(cwd: string): string {
+  return cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "";
+}

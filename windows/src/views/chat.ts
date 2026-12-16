@@ -288,8 +288,10 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
       log.querySelector(".typing")?.parentElement?.remove();
       log.append(h("div", { class: "chat-row" }, live));
     }
+    // Follow the answer only while the reader is at the bottom (#1163).
+    const atBottom = nearBottom(log);
     renderMarkdown(live, splitPlan(text).prose);
-    log.scrollTop = log.scrollHeight;
+    if (atBottom) log.scrollTop = log.scrollHeight;
   });
 
   async function submit() {
@@ -365,10 +367,14 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
       const count = State.chatHistory.length + (thinking ? 0.5 : 0);
       if (count !== renderedCount && !live) {
         renderedCount = count;
+        const keepAt = log.scrollTop;
+        const atBottom = nearBottom(log);
         clear(log);
         for (const m of State.chatHistory) log.append(bubble(m));
         if (thinking) log.append(typingDots());
-        log.scrollTop = log.scrollHeight;
+        // A reader scrolled up stays where they were; sending a message jumps down.
+        const sentNow = State.chatHistory.at(-1)?.role === "user";
+        log.scrollTop = atBottom || sentNow ? log.scrollHeight : keepAt;
       }
 
       // Leaving the chat folds the picker away.
@@ -383,4 +389,9 @@ export function buildPrompt(onHeightChange: () => void): ViewHost {
       input.select();
     },
   };
+}
+
+/** True when the log is scrolled to (or within a line of) its end. */
+function nearBottom(log: HTMLElement): boolean {
+  return log.scrollHeight - log.scrollTop - log.clientHeight < 24;
 }
