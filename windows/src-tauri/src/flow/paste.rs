@@ -19,7 +19,31 @@ fn with_clipboard<T>(f: impl FnOnce(&mut Clipboard) -> T) -> Option<T> {
     slot.as_mut().map(f)
 }
 
+/// The last texts Coucou put on the clipboard itself (a dictation, what it gave back after,
+/// a copy from Memory → Copies): the Copies watcher leaves them out.
+static OWN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn note_own(text: &str) {
+    let mut own = OWN.lock().unwrap();
+    own.retain(|t| t != text);
+    own.push(text.to_string());
+    if own.len() > 4 {
+        own.remove(0);
+    }
+}
+
+/// Coucou put this text on the clipboard itself.
+pub fn is_own(text: &str) -> bool {
+    OWN.lock().unwrap().iter().any(|t| t == text)
+}
+
+/// The clipboard's text, if it holds some.
+pub fn read_text() -> Option<String> {
+    with_clipboard(|c| c.get_text().ok()).flatten()
+}
+
 fn set_text(clipboard: &mut Clipboard, text: &str) -> Result<(), arboard::Error> {
+    note_own(text);
     #[cfg(windows)]
     {
         use arboard::SetExtWindows;
@@ -65,6 +89,7 @@ pub fn paste(text: &str, shift: bool) -> Outcome {
         with_clipboard(|c| {
             // Something else was copied meanwhile: leave it.
             if c.get_text().ok().as_deref() == Some(ours.as_str()) {
+                note_own(&previous);
                 let _ = c.set_text(previous);
             }
         });

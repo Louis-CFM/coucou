@@ -2,7 +2,20 @@ import Foundation
 
 @main
 enum SessionLaunchTests {
+    /// A task from the Android phone: the permission mode, and the prompt handed over as text.
+    static func phoneTasks() {
+        func script(_ prompt: String, _ agent: String = "claude") -> String? {
+            LaunchScript.phoneScript(prompt: prompt, folder: "/p", agent: agent)
+        }
+        precondition(script("hi")!.contains("command claude --permission-mode default"), "claude asks for permissions")
+        precondition(script("hi", "codex")!.contains("command codex"), "codex")
+        precondition(script("hi", "gemini") == nil, "an unknown agent starts nothing")
+        precondition(script("  - fix this")!.contains("COUCOU_PROMPT='Task: - fix this'"), "a list item stays text")
+        precondition(script("it's $(rm -rf /)")!.contains("COUCOU_PROMPT='it'\\''s $(rm -rf /)'"), "stays inside the quotes")
+    }
+
     static func main() {
+        phoneTasks()
         precondition(LaunchScript.quote("it's") == "'it'\\''s'", "single quote escaped")
         let s = LaunchScript.script(prompt: "fix the \"login\" bug; rm -rf / && echo $HOME `id`", folder: "/Users/me/My Project's")
         precondition(s.hasPrefix("#!/bin/sh\nrm -f \"$0\"\n"), "removes itself first")

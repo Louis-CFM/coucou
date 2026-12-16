@@ -18,7 +18,7 @@ export type PageId =
   | "room" | "general" | "wardrobe" | "pills" | "agents" | "chat" | "voice" | "integrations" | "phone" | "shortcuts"
   | "mailOverview" | "mailRules" | "mailBanned" | "mailVIP"
   | "mochisTeam" | "mochisResults" | "mochisCloud"
-  | "memorySearch" | "memoryRecurrences" | "memoryUsage" | "memorySettings"
+  | "memorySearch" | "memoryGraph" | "memoryRecurrences" | "clips" | "memoryUsage" | "memorySettings"
   | "plans";
 
 interface PageDef {
@@ -51,7 +51,9 @@ export const MOCHI_PAGES: PageDef[] = [
 /** The memory: what you did with your AIs, searchable, and given back to them. */
 export const MEMORY_PAGES: PageDef[] = [
   { id: "memorySearch", icon: "search", title: () => t("Search") },
+  { id: "memoryGraph", icon: "graph", title: () => t("Graph") },
   { id: "memoryRecurrences", icon: "repeat", title: () => t("Patterns") },
+  { id: "clips", icon: "copy", title: () => t("Copies") },
   { id: "memoryUsage", icon: "chart", title: () => t("Usage") },
 ];
 

@@ -11,6 +11,37 @@ import { t } from "../i18n/i18n";
 type Toggle = (on: boolean, onChange: (v: boolean) => void) => HTMLElement;
 
 /**
+ * One setting as the Coucou window draws them (hub/ui.ts row): its title and what it does on the left, its
+ * control on the right, what went wrong under it.
+ */
+function settingRow(title: string, detail: string | null, control: HTMLElement | null, note?: HTMLElement, below?: HTMLElement): HTMLElement {
+  const text = h("div", { class: "text" }, h("div", { class: "title", text: title }));
+  if (detail) text.append(h("div", { class: "detail", text: detail }));
+  const row = h("div", { class: "hub-row phone-row" }, text);
+  if (control) row.append(control);
+  const box = h("div", { class: "phone-setting" }, row);
+  if (note) box.append(note);
+  if (below) box.append(below);
+  return box;
+}
+
+/** A card of settings, separated by thin lines, under its small title. */
+function group(title: string | null, ...items: HTMLElement[]): HTMLElement[] {
+  const card = h("div", { class: "hub-card phone-card" });
+  items.forEach((item, i) => {
+    if (i) card.append(h("div", { class: "hub-divider" }));
+    card.append(item);
+  });
+  return title ? [h("div", { class: "hub-label phone-label", text: title }), card] : [card];
+}
+
+/** A tick in the app's orange, with its name. */
+function tick(name: string, box: HTMLInputElement): HTMLElement {
+  box.classList.add("phone-tick");
+  return h("label", { class: "phone-chip" }, box, h("span", { text: name }));
+}
+
+/**
  * The relay block ("Away from home Wi-Fi") is asked for from the computer, which says whether to show it (it does, since
  * Coucou for Android 0.7.0: the relay deploys in one click, docs/RELAY_DEPLOY.md). Off by default, like the rest.
  */
@@ -59,32 +90,34 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
     note.textContent = "";
     if (status?.error) showError(status.error);
     if (!status?.running) return;
-    const show = h("button", { text: t("Show pairing code") });
+    const show = h("button", { class: "hub-btn primary small", text: t("Show pairing code") });
     show.addEventListener("click", () => void reveal(status, false));
     const address = status.host ? `${status.host}:${status.port}` : `:${status.port}`;
     clients.textContent = t("Phones connected: {count}", { count: status.clients });
+    const pairing = settingRow(t("Phones connected: {count}", { count: status.clients }), t("The phone connects to {address}", { address }), show, undefined,
+      h("div", { class: "phone-notes" },
+        pairingBox,
+        h("div", { class: "hub-note", text: t("If Windows asks about the firewall, allow Coucou on private networks. The phone and this computer must be on the same Wi-Fi.") }),
+        h("div", { class: "hub-note", text: t("Your phone finds this computer again by itself when the network changes. It is announced on your local network only while this switch is on. Some hotspots and guest networks block this.") })));
+    clients = pairing.querySelector(".title") as HTMLElement;
     detail.append(
-      h("div", { class: "row" }, show),
-      pairingBox,
-      clients,
-      h("div", { class: "hint", text: t("The phone connects to {address}", { address }) }),
-      h("div", { class: "hint", text: t("If Windows asks about the firewall, allow Coucou on private networks. The phone and this computer must be on the same Wi-Fi.") }),
-      h("div", { class: "hint", text: t("Your phone finds this computer again by itself when the network changes. It is announced on your local network only while this switch is on. Some hotspots and guest networks block this.") }),
+      ...group(null, pairing),
       relaySlot(makeToggle, () => void refreshPairing()),
-      detailsBlock(makeToggle),
-      answersBlock(makeToggle),
-      diffsBlock(makeToggle),
-      usageBlock(makeToggle),
-      recapBlock(makeToggle),
-      launchBlock(makeToggle),
-      memoryBlock(makeToggle),
-      servicesBlock(),
-      chatBlock(makeToggle, settings),
+      ...group(null,
+        detailsBlock(makeToggle),
+        answersBlock(makeToggle),
+        diffsBlock(makeToggle),
+        usageBlock(makeToggle),
+        recapBlock(makeToggle),
+        launchBlock(makeToggle),
+        memoryBlock(makeToggle)),
+      ...group(null, servicesBlock()),
+      ...group(null, chatBlock(makeToggle, settings)),
     );
   };
 
   /** Kept up to date while the window is open and the link is on; nothing runs otherwise. */
-  const clients = h("div", { class: "hint" });
+  let clients: HTMLElement = h("div", { class: "hint" });
   const watch = window.setInterval(() => {
     if (!section.isConnected) return window.clearInterval(watch);
     if (document.visibilityState !== "visible" || !clients.isConnected) return;
@@ -111,12 +144,10 @@ export function phoneSection(on: boolean, makeToggle: Toggle, settings: Settings
 
   const section = h(
     "section",
-    {},
-    h("h2", {}, h("span", { text: t("Phone") })),
-    h("div", { class: "hint", text: t("Send your agents' sessions to Botan on iPhone or to Coucou for Android, and answer permission requests from the phone. Off by default; it only listens on your local network.") }),
-    h("div", { class: "hint", text: t("Allow on the phone asks for the fingerprint or the screen lock. Deny does not.") }),
-    h("div", { class: "row" }, h("label", { text: t("Phone link") }), switchEl),
-    note,
+    { class: "phone-page" },
+    ...group(null, settingRow(t("Phone link"),
+      `${t("Send your agents' sessions to Botan on iPhone or to Coucou for Android, and answer permission requests from the phone. Off by default; it only listens on your local network.")} ${t("Allow on the phone asks for the fingerprint or the screen lock. Deny does not.")}`,
+      switchEl, note)),
     detail,
   );
   return section;
@@ -236,13 +267,7 @@ function detailsBlock(makeToggle: Toggle): HTMLElement {
     switchEl.classList.toggle("on", status.enabled);
     switchEl.setAttribute("aria-pressed", String(status.enabled));
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Show session details on the phone") }), switchEl),
-    h("div", { class: "hint", text: t("Sends the last steps (as shown on the island, so they can include commands), the final line, the project's folder name and the colour. Never a path.") }),
-    note,
-  );
+  return settingRow(t("Show session details on the phone"), t("Sends the last steps (as shown on the island, so they can include commands), the final line, the project's folder name and the colour. Never a path."), switchEl, note);
 }
 
 /**
@@ -268,13 +293,7 @@ function answersBlock(makeToggle: Toggle): HTMLElement {
     switchEl.classList.toggle("on", status.enabled);
     switchEl.setAttribute("aria-pressed", String(status.enabled));
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Let the phone answer Claude Code's questions") }), switchEl),
-    h("div", { class: "hint", text: t("The phone shows each question with its options. Every answer is confirmed with the phone's fingerprint or screen lock.") }),
-    note,
-  );
+  return settingRow(t("Let the phone answer Claude Code's questions"), t("The phone shows each question with its options. Every answer is confirmed with the phone's fingerprint or screen lock."), switchEl, note);
 }
 
 /** The service pills the phone may show, with the names the pills carry (brand names, not translated). */
@@ -305,21 +324,16 @@ function servicesBlock(): HTMLElement {
         }
       })();
     });
-    return { id, box, row: h("div", { class: "row" }, h("label", {}, box, h("span", { text: ` ${name}` }))) };
+    return { id, box, row: tick(name, box) };
   });
   void Bridge.phoneServicesStatus().then((status) => {
     if (!status) return;
     ticked = status.services;
     for (const b of boxes) b.box.checked = ticked.includes(b.id);
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Show these services on the phone") })),
-    h("div", { class: "hint", text: t("Each tick lets your paired phone see that service's card: a headline and up to three short lines, read-only. Nothing is shown until you tick it. No addresses, subjects, links or keys are ever sent.") }),
-    ...boxes.map((b) => b.row),
-    note,
-  );
+  return settingRow(t("Show these services on the phone"),
+    t("Each tick lets your paired phone see that service's card: a headline and up to three short lines, read-only. Nothing is shown until you tick it. No addresses, subjects, links or keys are ever sent."),
+    null, note, h("div", { class: "phone-chips" }, ...boxes.map((b) => b.row)));
 }
 
 /**
@@ -345,13 +359,7 @@ function usageBlock(makeToggle: Toggle): HTMLElement {
     switchEl.classList.toggle("on", status.enabled);
     switchEl.setAttribute("aria-pressed", String(status.enabled));
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Show my plan usage on the phone") }), switchEl),
-    h("div", { class: "hint", text: t("The phone shows how much of your Claude and Codex plans is used and when they reset: the same percentages as the pills here, nothing else.") }),
-    note,
-  );
+  return settingRow(t("Show my plan usage on the phone"), t("The phone shows how much of your Claude and Codex plans is used and when they reset: the same percentages as the pills here, nothing else."), switchEl, note);
 }
 
 /**
@@ -378,13 +386,7 @@ function recapBlock(makeToggle: Toggle): HTMLElement {
     switchEl.classList.toggle("on", status.enabled);
     switchEl.setAttribute("aria-pressed", String(status.enabled));
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Show my weekly recap on the phone") }), switchEl),
-    h("div", { class: "hint", text: t("The phone shows last week's recap: time coding, sessions, files, lines, commands, permissions and the agent you used most. Counts only. The project's name is added only if you also show session details.") }),
-    note,
-  );
+  return settingRow(t("Show my weekly recap on the phone"), t("The phone shows last week's recap: time coding, sessions, files, lines, commands, permissions and the agent you used most. Counts only. The project's name is added only if you also show session details."), switchEl, note);
 }
 
 /**
@@ -411,13 +413,7 @@ function launchBlock(makeToggle: Toggle): HTMLElement {
     switchEl.classList.toggle("on", status.enabled);
     switchEl.setAttribute("aria-pressed", String(status.enabled));
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Let the phone start Claude Code sessions") }), switchEl),
-    h("div", { class: "hint", text: t("From the phone you pick one of your recent projects and say what Claude should do; your terminal opens here with Claude Code, as from the island. The phone sees the projects' folder names only and asks for your fingerprint or screen lock each time.") }),
-    note,
-  );
+  return settingRow(t("Let the phone start Claude Code sessions"), t("From the phone you pick one of your recent projects and say what Claude should do; your terminal opens here with Claude Code, as from the island. The phone sees the projects' folder names only and asks for your fingerprint or screen lock each time."), switchEl, note);
 }
 
 /**
@@ -444,13 +440,7 @@ function memoryBlock(makeToggle: Toggle): HTMLElement {
     switchEl.classList.toggle("on", status.enabled);
     switchEl.setAttribute("aria-pressed", String(status.enabled));
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Let my phone search my memory") }), switchEl),
-    h("div", { class: "hint", text: t("The phone sends a search and gets back titles and short excerpts, never a whole conversation.") }),
-    note,
-  );
+  return settingRow(t("Let my phone search my memory"), t("The phone sends a search and gets back titles and short excerpts, never a whole conversation."), switchEl, note);
 }
 
 /**
@@ -476,13 +466,7 @@ function diffsBlock(makeToggle: Toggle): HTMLElement {
     switchEl.classList.toggle("on", status.enabled);
     switchEl.setAttribute("aria-pressed", String(status.enabled));
   });
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Show the files an agent changed on the phone") }), switchEl),
-    h("div", { class: "hint", text: t("The phone lists the files each agent changed and, when you tap one, shows what changed in it (200 lines at most, long lines cut). File names and lines go only to your paired phone, over the pinned encrypted link, and only when it asks.") }),
-    note,
-  );
+  return settingRow(t("Show the files an agent changed on the phone"), t("The phone lists the files each agent changed and, when you tap one, shows what changed in it (200 lines at most, long lines cut). File names and lines go only to your paired phone, over the pinned encrypted link, and only when it asks."), switchEl, note);
 }
 
 /**
@@ -506,9 +490,9 @@ function chatBlock(makeToggle: Toggle, settings: Settings): HTMLElement {
 
   /** One provider: a button that asks it for its models (only now), then a tick box per model. */
   const providerRow = (p: ProviderDef): HTMLElement => {
-    const list = h("div", {});
-    const button = h("button", { text: t("Choose models") });
-    const head = h("div", { class: "row" }, h("label", { text: p.name }), button);
+    const list = h("div", { class: "phone-chips" });
+    const button = h("button", { class: "hub-btn small", text: t("Choose models") });
+    const head = h("div", { class: "hub-row phone-row" }, h("div", { class: "text" }, h("div", { class: "title", text: p.name })), button);
     const show = (models: string[]) => {
       list.replaceChildren(
         ...[...new Set([...models, ...modelsOf(allowed, p.id)])].map((model) => {
@@ -516,7 +500,7 @@ function chatBlock(makeToggle: Toggle, settings: Settings): HTMLElement {
           const box = h("input", { type: "checkbox" }) as HTMLInputElement;
           box.checked = allowed.includes(id);
           box.addEventListener("change", () => void save(toggleModel(allowed, id, box.checked)));
-          return h("div", { class: "row" }, h("label", {}, box, h("span", { text: ` ${model}` })));
+          return tick(model, box);
         }),
       );
     };
@@ -537,7 +521,7 @@ function chatBlock(makeToggle: Toggle, settings: Settings): HTMLElement {
     const hasKey: Record<string, boolean> = {};
     for (const p of usableProvidersCandidates()) hasKey[p.id] = (await Bridge.keyReady(p.key!)) ?? false;
     const providers = usableProviders(settings, hasKey);
-    body.append(h("div", { class: "hint", text: t("Models the phone may use") }));
+    body.append(h("div", { class: "hub-label phone-label", text: t("Models the phone may use") }));
     if (providers.length === 0) body.append(h("div", { class: "hint", text: t("No provider is ready: add an API key or connect a local model first.") }));
     for (const p of providers) body.append(providerRow(p));
     emptyNote.hidden = allowed.length > 0;
@@ -565,14 +549,7 @@ function chatBlock(makeToggle: Toggle, settings: Settings): HTMLElement {
     void draw(status);
   });
 
-  return h(
-    "div",
-    {},
-    h("div", { class: "row" }, h("label", { text: t("Let the phone chat with my AI providers") }), switchEl),
-    h("div", { class: "hint", text: t("Chat uses the API keys saved on this computer. The phone never sees them, and each message may cost money.") }),
-    note,
-    body,
-  );
+  return settingRow(t("Let the phone chat with my AI providers"), t("Chat uses the API keys saved on this computer. The phone never sees them, and each message may cost money."), switchEl, note, body);
 }
 
 function usableProvidersCandidates(): ProviderDef[] {
@@ -597,10 +574,10 @@ function pairingRows(pairing: PhoneLinkPairing, again: () => void): HTMLElement[
   const qr = h("div", { class: "qr" });
   qr.innerHTML = pairing.qrSvg;
 
-  const link = h("input", { type: "text", readonly: "true", value: pairing.link, style: "width:100%" }) as HTMLInputElement;
+  const link = h("input", { class: "hub-input", type: "text", readonly: "true", value: pairing.link, style: "flex:1;min-width:0" }) as HTMLInputElement;
   link.addEventListener("focus", () => link.select());
 
-  const copy = h("button", { text: t("Copy link") });
+  const copy = h("button", { class: "hub-btn small", text: t("Copy link") });
   const copied = copyLinkHint();
   copy.addEventListener("click", () => {
     void navigator.clipboard?.writeText(pairing.link).then(() => {
@@ -610,15 +587,15 @@ function pairingRows(pairing: PhoneLinkPairing, again: () => void): HTMLElement[
     });
   });
 
-  const repair = h("button", { text: t("Pair again") });
+  const repair = h("button", { class: "hub-btn small", text: t("Pair again") });
   repair.addEventListener("click", again);
 
   return [
     h("div", { class: "hint", text: t("On iPhone, scan this code with the Camera app. In Coucou for Android, scan it with the camera or paste the link.") }),
     qr,
-    h("div", { class: "row" }, link, copy),
+    h("div", { class: "phone-inline" }, link, copy),
     copied,
     ...(pairing.relay ? [h("div", { class: "hint", text: t("This code also carries the access key and the end-to-end key for the relay {host}. Pair again makes a new key and a new room.", { host: pairing.relay }) })] : []),
-    h("div", { class: "row" }, repair, h("span", { class: "hint", text: t("The phone that was paired is disconnected and needs the new code.") })),
+    h("div", { class: "phone-inline" }, repair, h("span", { class: "hub-note", text: t("The phone that was paired is disconnected and needs the new code.") })),
   ];
 }

@@ -5,6 +5,7 @@ mod agents;
 mod agy_approvals;
 mod agy_rules;
 mod brain;
+mod clips;
 mod chat;
 mod claude;
 mod claude_code;
@@ -701,6 +702,54 @@ async fn brain_run(args: Vec<String>, stdin: Option<String>) -> Result<String, S
     brain::run(args, stdin).await
 }
 
+/// Memory → Copies (clips.rs): what the page shows.
+#[tauri::command]
+fn clips_view() -> clips::View {
+    clips::view()
+}
+
+#[tauri::command]
+fn clips_set_watch(on: bool) -> Result<(), String> {
+    clips::set_watching(on)
+}
+
+#[tauri::command]
+fn clips_keep(id: String) {
+    clips::keep(&id);
+}
+
+/// Keeps what's on the clipboard now; false when it holds no text.
+#[tauri::command]
+fn clips_keep_now() -> bool {
+    clips::keep_clipboard()
+}
+
+#[tauri::command]
+fn clips_remove(id: String) {
+    clips::remove(&id);
+}
+
+#[tauri::command]
+fn clips_copy(text: String) -> bool {
+    clips::copy(&text)
+}
+
+/// Claude sums a kept text up ("summary") or corrects it ("correction").
+#[tauri::command]
+async fn clips_rework(id: String, kind: String) -> Result<(), String> {
+    clips::rework(id, kind).await
+}
+
+#[tauri::command]
+fn clips_apply_correction(id: String) {
+    clips::apply_correction(&id);
+}
+
+#[tauri::command]
+fn clips_drop_correction(id: String) {
+    clips::drop_correction(&id);
+}
+
 /// A Mochi's result (Markdown in the memory folder).
 #[tauri::command]
 fn brain_read(path: String) -> Result<String, String> {
@@ -711,6 +760,12 @@ fn brain_read(path: String) -> Result<String, String> {
 #[tauri::command]
 fn brain_set_secret(which: String, value: String) -> Result<(), String> {
     brain::set_secret(&which, &value)
+}
+
+/// The Stop button: ends the digest running now (the switch stays as it is).
+#[tauri::command]
+fn brain_stop_digest() -> usize {
+    brain::stop_all()
 }
 
 /// Coucou wakes brain or not (Memory's settings).
@@ -724,6 +779,9 @@ fn brain_set_wake(app: AppHandle, shared: State<Shared>, on: bool) -> Result<(),
     settings::save(&settings).map_err(|e| e.to_string())?;
     if on {
         brain::start(app);
+    } else {
+        // The switch also ends a digest already running.
+        brain::stop_all();
     }
     Ok(())
 }
@@ -1042,6 +1100,15 @@ pub fn run() {
             brain_set_wake,
             brain_get_node,
             brain_read,
+            clips_view,
+            clips_set_watch,
+            clips_keep,
+            clips_keep_now,
+            clips_remove,
+            clips_copy,
+            clips_rework,
+            clips_apply_correction,
+            clips_drop_correction,
             mail::mail_refresh,
             mail::mail_more,
             mail::mail_search,
@@ -1102,6 +1169,7 @@ pub fn run() {
             local_set_key,
             chat_reset,
             ingest_file,
+            brain_stop_digest,
             secret_present,
             claude_ready,
             subscription_status,
@@ -1278,6 +1346,7 @@ pub fn run() {
             pipe::start(handle.clone());
             phone_link::start_if_enabled(&handle);
             brain::start(handle.clone());
+            clips::start(handle.clone());
             integrations::start(handle.clone());
             mail::start(handle.clone());
             spotify::sync(&handle, &loaded.active_integrations);
@@ -1304,6 +1373,8 @@ pub fn run() {
             // Withdraw the phone link's announcement on the local network before the process ends.
             if let tauri::RunEvent::Exit = event {
                 phone_link::stop_on_exit(app);
+                // A digest started by Coucou ends with it: it spends the user's Claude limit.
+                brain::stop_all();
                 notes::shutdown(app);
                 // GOWA started by Coucou stops with it; the conversations were only in memory.
                 whatsapp::shutdown();

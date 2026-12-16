@@ -499,6 +499,7 @@ export const THEMES: Record<string, Theme> = {
   mochisCloud: { color: "#60A5FA", cast: [m("#60A5FA", 58, 0.25), m("#F5F6F8", 46, 0.7, { state: "sleeping", roams: false }), m("#A78BFA", 40, 1)] },
   memorySearch: { color: "#A78BFA", cast: [m("#A78BFA", 60, 0.25, { outfit: "roundGlasses", state: "thinking" }), m("#F5F6F8", 46, 0.8)] },
   memoryRecurrences: { color: "#22D3EE", cast: [m("#22D3EE", 56, 0.2), m("#A78BFA", 48, 0.55), m("#22D3EE", 40, 0.9)] },
+  clips: { color: "#F7B32B", cast: [m("#F7B32B", 56, 0.25, { state: "working" }), m("#F5F6F8", 46, 0.8, { outfit: "beanie" })] },
   memoryUsage: { color: "#34D399", cast: [m("#34D399", 58, 0.3, { state: "working" }), m("#F5F6F8", 46, 0.85)] },
   memorySettings: { color: "#8E939C", cast: [m("#A78BFA", 54, 0.3), m("#8E939C", 46, 0.9, { state: "sleeping", roams: false })] },
   plans: {

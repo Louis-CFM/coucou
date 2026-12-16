@@ -2,6 +2,306 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.4",
+      "items": [
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Your Claude limit stays yours",
+            "zh-Hans": "你的 Claude 额度只归你用",
+            "hi": "आपकी Claude सीमा आपकी ही रहती है",
+            "es": "Tu límite de Claude es tuyo",
+            "ar": "حدّ Claude يبقى لك",
+            "fr": "Ta limite Claude reste à toi",
+            "bn": "আপনার Claude সীমা আপনারই থাকে",
+            "pt-BR": "Seu limite do Claude é seu",
+            "ru": "Ваш лимит Claude — только ваш",
+            "id": "Batas Claude tetap milikmu",
+            "de": "Dein Claude-Limit bleibt deins",
+            "tr": "Claude limitin sende kalır",
+            "ko": "Claude 한도는 내 것",
+            "ja": "Claude の上限はあなたのもの"
+          },
+          "detail": {
+            "en": "The memory no longer reads your sessions on its own: Live or Full asks first, 20 a day at most.",
+            "zh-Hans": "记忆不再自行读取你的会话：实时或完整模式会先询问，每天最多 20 个。",
+            "hi": "मेमोरी अब ख़ुद आपके सेशन नहीं पढ़ती: Live या Full पहले पूछता है, दिन में ज़्यादा से ज़्यादा 20।",
+            "es": "La memoria ya no lee tus sesiones sola: Live o Full preguntan antes, 20 al día como máximo.",
+            "ar": "لم تعد الذاكرة تقرأ جلساتك وحدها: Live أو Full يسألان أولًا، 20 في اليوم كحدّ أقصى.",
+            "fr": "La mémoire ne lit plus tes sessions toute seule : Live ou Full demande d'abord, 20 par jour au plus.",
+            "bn": "মেমরি আর নিজে থেকে আপনার সেশন পড়ে না: Live বা Full আগে জিজ্ঞেস করে, দিনে সর্বোচ্চ ২০টি।",
+            "pt-BR": "A memória não lê mais suas sessões sozinha: Live ou Full perguntam antes, no máximo 20 por dia.",
+            "ru": "Память больше не читает сессии сама: Live или Full сначала спросят, не больше 20 в день.",
+            "id": "Memori tak lagi membaca sesimu sendiri: Live atau Full bertanya dulu, maksimal 20 sehari.",
+            "de": "Das Gedächtnis liest deine Sitzungen nicht mehr von selbst: Live oder Full fragt erst, höchstens 20 am Tag.",
+            "tr": "Hafıza oturumlarını artık kendi kendine okumaz: Live veya Full önce sorar, günde en fazla 20.",
+            "ko": "메모리가 더 이상 세션을 혼자 읽지 않아요. Live나 Full은 먼저 묻고, 하루 최대 20개예요.",
+            "ja": "メモリーが勝手にセッションを読むことはもうありません。Live か Full は先に確認し、1 日最大 20 件。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "Claude Code connects",
+            "zh-Hans": "Claude Code 可以连接了",
+            "hi": "Claude Code जुड़ जाता है",
+            "es": "Claude Code se conecta",
+            "ar": "Claude Code يتصل الآن",
+            "fr": "Claude Code se connecte",
+            "bn": "Claude Code যুক্ত হয়",
+            "pt-BR": "O Claude Code conecta",
+            "ru": "Claude Code подключается",
+            "id": "Claude Code tersambung",
+            "de": "Claude Code verbindet sich",
+            "tr": "Claude Code bağlanıyor",
+            "ko": "Claude Code 연결 완료",
+            "ja": "Claude Code がつながる"
+          },
+          "detail": {
+            "en": "Connect works when Claude Code was installed with npm, without the spawn EINVAL error.",
+            "zh-Hans": "用 npm 安装的 Claude Code 也能连接，不再出现 spawn EINVAL 错误。",
+            "hi": "npm से इंस्टॉल किए Claude Code के साथ भी Connect काम करता है, spawn EINVAL एरर के बिना।",
+            "es": "Conectar funciona con Claude Code instalado con npm, sin el error spawn EINVAL.",
+            "ar": "يعمل الاتصال مع Claude Code المثبّت عبر npm، دون خطأ spawn EINVAL.",
+            "fr": "Connecter marche avec Claude Code installé par npm, sans l'erreur spawn EINVAL.",
+            "bn": "npm দিয়ে ইনস্টল করা Claude Code-এও Connect কাজ করে, spawn EINVAL ত্রুটি ছাড়া।",
+            "pt-BR": "Conectar funciona com o Claude Code instalado pelo npm, sem o erro spawn EINVAL.",
+            "ru": "Подключение работает с Claude Code из npm, без ошибки spawn EINVAL.",
+            "id": "Connect berfungsi untuk Claude Code yang dipasang lewat npm, tanpa galat spawn EINVAL.",
+            "de": "Verbinden klappt mit per npm installiertem Claude Code, ohne den Fehler spawn EINVAL.",
+            "tr": "npm ile kurulan Claude Code'da da Bağlan çalışır, spawn EINVAL hatası olmadan.",
+            "ko": "npm으로 설치한 Claude Code도 spawn EINVAL 오류 없이 연결돼요.",
+            "ja": "npm で入れた Claude Code でも、spawn EINVAL エラーなしで接続できます。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "A clearer Graph",
+            "zh-Hans": "更清晰的图谱",
+            "hi": "साफ़ ग्राफ़",
+            "es": "Un Grafo más claro",
+            "ar": "رسم أوضح",
+            "fr": "Un Graphe plus lisible",
+            "bn": "আরও স্পষ্ট গ্রাফ",
+            "pt-BR": "Um Grafo mais claro",
+            "ru": "Граф стал понятнее",
+            "id": "Grafik lebih jelas",
+            "de": "Ein klarerer Graph",
+            "tr": "Daha net bir Grafik",
+            "ko": "더 선명한 그래프",
+            "ja": "見やすくなったグラフ"
+          },
+          "detail": {
+            "en": "Stars spread over the galaxy, bigger, with each project's name, even with a young memory.",
+            "zh-Hans": "即使记忆还少，星星也会铺满星系，更大，并显示每个项目的名字。",
+            "hi": "नई मेमोरी में भी तारे पूरी आकाशगंगा में फैलते हैं, बड़े, हर प्रोजेक्ट के नाम के साथ।",
+            "es": "Las estrellas se reparten por la galaxia, más grandes y con el nombre de cada proyecto.",
+            "ar": "تنتشر النجوم في المجرّة، أكبر حجمًا ومع اسم كل مشروع، حتى مع ذاكرة صغيرة.",
+            "fr": "Les étoiles occupent toute la galaxie, plus grosses, avec le nom de chaque projet.",
+            "bn": "নতুন মেমরিতেও তারারা পুরো গ্যালাক্সিতে ছড়ায়, বড় হয়ে, প্রতিটি প্রজেক্টের নাম সহ।",
+            "pt-BR": "As estrelas se espalham pela galáxia, maiores e com o nome de cada projeto.",
+            "ru": "Звёзды занимают всю галактику, они крупнее и с названием каждого проекта.",
+            "id": "Bintang tersebar di seluruh galaksi, lebih besar, dengan nama tiap proyek.",
+            "de": "Die Sterne verteilen sich über die Galaxie, größer, mit dem Namen jedes Projekts.",
+            "tr": "Yıldızlar galaksiye yayılır, daha büyük ve her projenin adıyla.",
+            "ko": "메모리가 적어도 별이 은하 전체에 퍼지고, 더 크게, 프로젝트 이름과 함께 보여요.",
+            "ja": "メモリーが少なくても、星は銀河全体に広がり、大きく、各プロジェクト名付きで表示。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.3",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "The Graph on every PC",
+            "zh-Hans": "每台电脑都能看图谱",
+            "hi": "हर PC पर ग्राफ़",
+            "es": "El Grafo en todos los PC",
+            "ar": "الرسم على كل كمبيوتر",
+            "fr": "Le Graphe sur tous les PC",
+            "bn": "প্রতিটি PC-তে গ্রাফ",
+            "pt-BR": "O Grafo em todo PC",
+            "ru": "Граф на любом ПК",
+            "id": "Grafik di setiap PC",
+            "de": "Der Graph auf jedem PC",
+            "tr": "Her PC'de Grafik",
+            "ko": "모든 PC에서 그래프",
+            "ja": "どの PC でもグラフ"
+          },
+          "detail": {
+            "en": "The black hole adapts to the graphics card, so the galaxy shows instead of a black screen.",
+            "zh-Hans": "黑洞会适应显卡，星系正常显示，不再黑屏。",
+            "hi": "ब्लैक होल ग्राफ़िक्स कार्ड के हिसाब से ढलता है, काली स्क्रीन की जगह आकाशगंगा दिखती है।",
+            "es": "El agujero negro se adapta a la tarjeta gráfica: se ve la galaxia, no una pantalla negra.",
+            "ar": "يتكيّف الثقب الأسود مع بطاقة الرسوميات، فتظهر المجرّة بدل شاشة سوداء.",
+            "fr": "Le trou noir s'adapte à la carte graphique : la galaxie s'affiche au lieu d'un écran noir.",
+            "bn": "ব্ল্যাক হোল গ্রাফিক্স কার্ডের সাথে মানিয়ে নেয়, কালো স্ক্রিনের বদলে গ্যালাক্সি দেখা যায়।",
+            "pt-BR": "O buraco negro se adapta à placa de vídeo: aparece a galáxia, não uma tela preta.",
+            "ru": "Чёрная дыра подстраивается под видеокарту: вместо чёрного экрана видна галактика.",
+            "id": "Lubang hitam menyesuaikan kartu grafis, jadi galaksi tampil, bukan layar hitam.",
+            "de": "Das Schwarze Loch passt sich der Grafikkarte an: Statt Schwarz erscheint die Galaxie.",
+            "tr": "Kara delik ekran kartına uyum sağlar; siyah ekran yerine galaksi görünür.",
+            "ko": "블랙홀이 그래픽 카드에 맞춰져서 검은 화면 대신 은하가 보여요.",
+            "ja": "ブラックホールがグラフィックに合わせて調整され、黒い画面でなく銀河が表示されます。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Memories, not just search",
+            "zh-Hans": "不只是搜索，还有记忆",
+            "hi": "सिर्फ़ खोज नहीं, यादें भी",
+            "es": "Recuerdos, no solo búsqueda",
+            "ar": "ذكريات، لا بحث فقط",
+            "fr": "Des souvenirs, pas que de la recherche",
+            "bn": "শুধু খোঁজা নয়, স্মৃতিও",
+            "pt-BR": "Lembranças, não só busca",
+            "ru": "Воспоминания, а не только поиск",
+            "id": "Ingatan, bukan hanya pencarian",
+            "de": "Erinnerungen, nicht nur Suche",
+            "tr": "Sadece arama değil, anılar",
+            "ko": "검색만이 아닌 기억",
+            "ja": "検索だけでなく記憶も"
+          },
+          "detail": {
+            "en": "Memory › Sources › Reading depth: let Claude sum up your conversations into memories.",
+            "zh-Hans": "记忆 › 来源 › 阅读深度：让 Claude 把对话整理成记忆。",
+            "hi": "मेमोरी › स्रोत › पढ़ने की गहराई: Claude को बातचीत यादों में समेटने दो।",
+            "es": "Memoria › Fuentes › Profundidad: deja que Claude resuma tus conversaciones en recuerdos.",
+            "ar": "الذاكرة › المصادر › عمق القراءة: دع Claude يلخّص محادثاتك إلى ذكريات.",
+            "fr": "Mémoire › Sources › Profondeur : laisse Claude résumer tes conversations en souvenirs.",
+            "bn": "মেমোরি › উৎস › পড়ার গভীরতা: Claude-কে কথোপকথন স্মৃতিতে সাজাতে দাও।",
+            "pt-BR": "Memória › Fontes › Profundidade: deixe o Claude resumir suas conversas em lembranças.",
+            "ru": "Память › Источники › Глубина: Claude превратит разговоры в воспоминания.",
+            "id": "Memori › Sumber › Kedalaman: biarkan Claude merangkum percakapan jadi ingatan.",
+            "de": "Gedächtnis › Quellen › Lesetiefe: Claude fasst Gespräche zu Erinnerungen zusammen.",
+            "tr": "Hafıza › Kaynaklar › Okuma derinliği: Claude konuşmalarını anılara dönüştürsün.",
+            "ko": "메모리 › 소스 › 읽기 깊이: Claude가 대화를 기억으로 정리해요.",
+            "ja": "メモリ › ソース › 読み込みの深さ：Claude が会話を記憶にまとめます。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.2",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "A tidier Phone page",
+            "zh-Hans": "更整洁的手机页面",
+            "hi": "साफ़-सुथरा फ़ोन पेज",
+            "es": "Una página Teléfono más ordenada",
+            "ar": "صفحة الهاتف أكثر ترتيبًا",
+            "fr": "Une page Téléphone plus nette",
+            "bn": "আরও গোছানো ফোন পেজ",
+            "pt-BR": "Uma página Telefone mais organizada",
+            "ru": "Страница «Телефон» стала аккуратнее",
+            "id": "Halaman Ponsel lebih rapi",
+            "de": "Eine aufgeräumte Telefon-Seite",
+            "tr": "Daha düzenli Telefon sayfası",
+            "ko": "더 깔끔해진 휴대폰 페이지",
+            "ja": "すっきりした電話ページ"
+          },
+          "detail": {
+            "en": "Settings › Phone is laid out like the Mac's: cards, switches on the right, orange ticks.",
+            "zh-Hans": "设置 › 手机 与 Mac 一样排版：卡片、右侧开关、橙色勾选。",
+            "hi": "सेटिंग्स › फ़ोन अब Mac जैसा: कार्ड, दाईं ओर स्विच, नारंगी टिक।",
+            "es": "Ajustes › Teléfono como en el Mac: tarjetas, interruptores a la derecha, casillas naranjas.",
+            "ar": "الإعدادات › الهاتف كما على Mac: بطاقات، ومفاتيح على اليمين، وعلامات برتقالية.",
+            "fr": "Réglages › Téléphone comme sur Mac : des cartes, les interrupteurs à droite, des coches orange.",
+            "bn": "সেটিংস › ফোন এখন Mac-এর মতো: কার্ড, ডানে সুইচ, কমলা টিক।",
+            "pt-BR": "Ajustes › Telefone como no Mac: cartões, botões à direita, marcações laranja.",
+            "ru": "Настройки › Телефон как на Mac: карточки, переключатели справа, оранжевые галочки.",
+            "id": "Pengaturan › Ponsel seperti di Mac: kartu, sakelar di kanan, centang oranye.",
+            "de": "Einstellungen › Telefon wie auf dem Mac: Karten, Schalter rechts, orange Haken.",
+            "tr": "Ayarlar › Telefon Mac'teki gibi: kartlar, sağda anahtarlar, turuncu işaretler.",
+            "ko": "설정 › 휴대폰이 Mac처럼: 카드, 오른쪽 스위치, 주황색 체크.",
+            "ja": "設定 › 電話が Mac と同じに：カード、右のスイッチ、オレンジのチェック。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory as a galaxy",
+            "zh-Hans": "记忆化作星系",
+            "hi": "आकाशगंगा के रूप में मेमोरी",
+            "es": "Tu memoria, una galaxia",
+            "ar": "ذاكرتك على شكل مجرّة",
+            "fr": "Ta mémoire en galaxie",
+            "bn": "গ্যালাক্সি রূপে মেমোরি",
+            "pt-BR": "Sua memória como galáxia",
+            "ru": "Память в виде галактики",
+            "id": "Memori sebagai galaksi",
+            "de": "Dein Gedächtnis als Galaxie",
+            "tr": "Galaksi olarak hafıza",
+            "ko": "은하로 보는 메모리",
+            "ja": "銀河になったメモリ"
+          },
+          "detail": {
+            "en": "Memory › Graph: your projects, conversations and memories around a black hole. Click a star to open it.",
+            "zh-Hans": "记忆 › 图谱：你的项目、对话和记忆围绕着黑洞。点击一颗星即可打开。",
+            "hi": "मेमोरी › ग्राफ़: ब्लैक होल के चारों ओर तुम्हारे प्रोजेक्ट, बातचीत और यादें। तारे पर क्लिक करो।",
+            "es": "Memoria › Grafo: proyectos, conversaciones y recuerdos alrededor de un agujero negro.",
+            "ar": "الذاكرة › الرسم: مشاريعك ومحادثاتك وذكرياتك حول ثقب أسود. انقر نجمة لفتحها.",
+            "fr": "Mémoire › Graphe : tes projets, conversations et souvenirs autour d'un trou noir.",
+            "bn": "মেমোরি › গ্রাফ: ব্ল্যাক হোলের চারপাশে তোমার প্রজেক্ট, কথোপকথন আর স্মৃতি।",
+            "pt-BR": "Memória › Grafo: projetos, conversas e lembranças ao redor de um buraco negro.",
+            "ru": "Память › Граф: проекты, разговоры и воспоминания вокруг чёрной дыры.",
+            "id": "Memori › Grafik: proyek, percakapan, dan ingatanmu di sekitar lubang hitam.",
+            "de": "Gedächtnis › Graph: Projekte, Gespräche und Erinnerungen um ein Schwarzes Loch.",
+            "tr": "Hafıza › Grafik: projelerin, konuşmaların ve anıların bir kara deliğin çevresinde.",
+            "ko": "메모리 › 그래프: 블랙홀 주위의 프로젝트, 대화, 기억. 별을 클릭해 열어요.",
+            "ja": "メモリ › グラフ：ブラックホールを囲むプロジェクト、会話、記憶。星をクリック。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Copies",
+            "zh-Hans": "复制",
+            "hi": "कॉपी",
+            "es": "Copias",
+            "ar": "النسخ",
+            "fr": "Copies",
+            "bn": "কপি",
+            "pt-BR": "Cópias",
+            "ru": "Копии",
+            "id": "Salinan",
+            "de": "Kopien",
+            "tr": "Kopyalar",
+            "ko": "복사본",
+            "ja": "コピー"
+          },
+          "detail": {
+            "en": "What you copy, kept at hand: keep the good ones, sum them up or correct them with Claude.",
+            "zh-Hans": "你复制的内容随手可用：留下好的，用 Claude 总结或修正。",
+            "hi": "जो कॉपी करो, हाथ के पास: अच्छी रखो, Claude से सारांश या सुधार करवाओ।",
+            "es": "Lo que copias, a mano: guarda lo bueno, resúmelo o corrígelo con Claude.",
+            "ar": "ما تنسخه في متناول يدك: احتفظ بالجيد، ولخّصه أو صحّحه مع Claude.",
+            "fr": "Ce que tu copies, sous la main : garde le bon, résume-le ou corrige-le avec Claude.",
+            "bn": "যা কপি করো, হাতের কাছে: ভালোগুলো রাখো, Claude দিয়ে সারাংশ বা সংশোধন করো।",
+            "pt-BR": "O que você copia, à mão: guarde o que vale, resuma ou corrija com o Claude.",
+            "ru": "Всё скопированное под рукой: сохраняй нужное, сокращай или исправляй с Claude.",
+            "id": "Yang kamu salin, selalu siap: simpan yang bagus, ringkas atau perbaiki dengan Claude.",
+            "de": "Was du kopierst, griffbereit: Gutes behalten, mit Claude kürzen oder korrigieren.",
+            "tr": "Kopyaladıkların el altında: iyileri sakla, Claude ile özetle ya da düzelt.",
+            "ko": "복사한 글을 가까이에: 좋은 건 보관하고 Claude로 요약하거나 고쳐요.",
+            "ja": "コピーを手元に：良いものを残し、Claude で要約や校正を。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.8.0",
       "items": [
         {

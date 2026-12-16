@@ -26,6 +26,22 @@ protocol AndroidLinkFeatures: AnyObject, Sendable {
     func details() -> Bool
     func answers() -> Bool
     func usage() -> Bool
+    func launch() -> Bool
+    func memory() -> Bool
+    func diffs() -> Bool
+    func recap() -> Bool
+    /// The ids of the services the user ticked.
+    func services() -> [String]
+    func chat() -> Bool
+}
+
+extension AndroidLinkFeatures {
+    func launch() -> Bool { false }
+    func memory() -> Bool { false }
+    func diffs() -> Bool { false }
+    func recap() -> Bool { false }
+    func services() -> [String] { [] }
+    func chat() -> Bool { false }
 }
 
 final class AndroidLinkServer: @unchecked Sendable {
@@ -38,6 +54,8 @@ final class AndroidLinkServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "fr.louisraille.NotchBuddy.androidlink", qos: .utility)
     private let hub: AndroidLinkHub
     private let features: AndroidLinkFeatures
+    /// nil: this server has no chat (the tests).
+    var chat: AndroidLinkChat?
     private let admission = AndroidLinkAdmission()
     private let name: String
     private var token: String
@@ -255,7 +273,11 @@ final class AndroidLinkConnection: @unchecked Sendable {
         ended = true
         helloTimer?.cancel(); helloTimer = nil
         idleTimer?.cancel(); idleTimer = nil
-        if let id = subscription { server.hubRef.unsubscribe(id); subscription = nil }
+        if let id = subscription {
+            server.chat?.cancelConnection(id)
+            server.hubRef.unsubscribe(id)
+            subscription = nil
+        }
         ticket.release()
         onEnd?()
     }
@@ -315,6 +337,34 @@ final class AndroidLinkConnection: @unchecked Sendable {
             if askedAnswers {
                 _ = server.hubRef.answer(fingerprint: fingerprint, picks: picks, now: AndroidLinkProtocol.nowMs())
             }
+        case .launch(let id, let project, let prompt, let agent):
+            // The switch is read again for every message; the hub checks the rest and always answers.
+            if let sub = subscription {
+                server.hubRef.launch(sub: sub, id: id, project: project, prompt: prompt, agent: agent,
+                                     enabled: server.featuresRef.launch(), now: AndroidLinkProtocol.nowMs())
+            }
+        case .memorySearch(let id, let query):
+            if let sub = subscription {
+                server.hubRef.memorySearch(sub: sub, id: id, query: query,
+                                           enabled: server.featuresRef.memory(), now: AndroidLinkProtocol.nowMs())
+            }
+        case .getDiff(let pillId, let fileId):
+            if let sub = subscription, server.featuresRef.diffs() {
+                server.hubRef.getDiff(sub: sub, pillId: pillId, fileId: fileId, now: AndroidLinkProtocol.nowMs())
+            }
+        case .chatModels:
+            if askedChat, let sub = subscription, let chat = server.chat {
+                chat.models(conn: sub, enabled: server.featuresRef.chat(), send: chatSender)
+            }
+        case .chatReset:
+            if askedChat, let sub = subscription { server.chat?.reset(conn: sub, send: chatSender) }
+        case .chatCancel(let id):
+            if askedChat, let sub = subscription { server.chat?.cancel(conn: sub, id: id, send: chatSender) }
+        case .chatSend(let id, let model, let text):
+            if askedChat, let sub = subscription {
+                server.chat?.ask(conn: sub, id: id, model: model, text: text, enabled: server.featuresRef.chat(),
+                                 now: AndroidLinkProtocol.nowMs(), send: chatSender)
+            }
         case .bye:
             cancel()
             return false
@@ -325,6 +375,11 @@ final class AndroidLinkConnection: @unchecked Sendable {
     }
 
     private var askedAnswers = false
+    private var askedChat = false
+
+    private var chatSender: AndroidLinkChat.Send {
+        { [weak self] line in self?.sendLine(line) }
+    }
 
     private func hello(token sent: String, version: Int?, asked: Set<String>) -> Bool {
         let good = version == AndroidLinkProtocol.version && AndroidLinkProtocol.constantEq(sent, server.currentToken)
@@ -345,8 +400,17 @@ final class AndroidLinkConnection: @unchecked Sendable {
         let features = server.featuresRef
         let caps = AndroidLinkCaps(details: asked.contains("details") && features.details(),
                                    answers: asked.contains("answers") && features.answers(),
-                                   usage: asked.contains("usage") && features.usage())
+                                   usage: asked.contains("usage") && features.usage(),
+                                   launch: asked.contains("launch") && features.launch(),
+                                   launchAgents: asked.contains("launchAgents") && asked.contains("launch") && features.launch(),
+                                   memory: asked.contains("memory") && features.memory(),
+                                   prefs: asked.contains("prefs"),
+                                   diffs: asked.contains("diffs") && features.diffs(),
+                                   recap: asked.contains("recap") && features.recap(),
+                                   services: asked.contains("services") ? features.services() : [],
+                                   chat: asked.contains("chat") && server.chat != nil && features.chat())
         askedAnswers = caps.answers
+        askedChat = caps.chat
         var welcome: [String: Any] = ["type": "welcome", "v": AndroidLinkProtocol.version, "desktop": server.computerName, "os": "macos"]
         if !caps.offered.isEmpty { welcome["caps"] = caps.offered }
         sendLine(AndroidLinkProtocol.json(welcome))
