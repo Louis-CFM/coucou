@@ -226,6 +226,7 @@ Windows and Linux are released together, under the `windows-v*` and `linux-v*` t
 
 | Windows & Linux | Date | Highlights |
 |---------|------|------------|
+| 0.8.4 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.4) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.4) | Dec 15, 2026 | The memory no longer spends your Claude limit unasked, Connect for Claude Code on Windows, a readable Graph |
 | 0.8.3 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.3) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.3) | Dec 10, 2026 | The Graph shows on every graphics card, Memory's reading depth, Connect for Claude Code fixed |
 | 0.8.2 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.2) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.2) | Dec 10, 2026 | Settings › Phone laid out like the Mac's |
 | 0.8.1 · [Windows](https://github.com/Louis-CFM/coucou/releases/tag/windows-v0.8.1) · [Linux](https://github.com/Louis-CFM/coucou/releases/tag/linux-v0.8.1) | Dec 10, 2026 | Memory › Graph, your memory as a galaxy, and Memory › Copies, what you copy kept at hand |
