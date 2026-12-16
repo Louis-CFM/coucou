@@ -220,7 +220,7 @@ class CustomThemeTest {
 
     @Test fun aFileIsReadOnlyIfItIsSmallUtf8Text() {
         assertEquals(midnight, CustomTheme.readLimited(ByteArrayInputStream(midnight.toByteArray())))
-        assertEquals("{}", CustomTheme.readLimited(ByteArrayInputStream("﻿{}".toByteArray())))
+        assertEquals("{}", CustomTheme.readLimited(ByteArrayInputStream("\uFEFF{}".toByteArray())))
         assertNull("too big", CustomTheme.readLimited(ByteArrayInputStream(ByteArray(CustomTheme.MAX_BYTES + 1) { 'a'.code.toByte() })))
         assertNotNull("exactly the limit", CustomTheme.readLimited(ByteArrayInputStream(ByteArray(CustomTheme.MAX_BYTES) { 'a'.code.toByte() })))
         assertNull("not UTF-8", CustomTheme.readLimited(ByteArrayInputStream(byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00, 0x7B))))

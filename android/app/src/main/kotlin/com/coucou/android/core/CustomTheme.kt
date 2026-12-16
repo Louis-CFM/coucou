@@ -123,7 +123,7 @@ object CustomTheme {
             if (total > MAX_BYTES) break
         }
         if (total > MAX_BYTES) null
-        else Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(buf.toByteArray())).toString().removePrefix("﻿")
+        else Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(buf.toByteArray())).toString().removePrefix("\uFEFF")
     } catch (e: Exception) {
         null
     }
