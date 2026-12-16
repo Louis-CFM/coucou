@@ -114,4 +114,18 @@ describe("npm's claude.cmd on Windows", () => {
     write(shim, "@echo off\r\nclaude.exe %*\r\n");
     expect(cmdShimTarget(shim)).toBeNull();
   });
+
+  it("finds Claude Code 2.1's native claude.exe, from the shim or the package's bin", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brain-shim-test-"));
+    const pkg = path.join(dir, "node_modules", "@anthropic-ai", "claude-code");
+    const exe = path.join(pkg, "bin", "claude.exe");
+    write(exe, "");
+    const shim = path.join(dir, "claude.cmd");
+    write(shim, '@ECHO off\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n');
+    expect(cmdShimTarget(shim)).toBe(exe);
+    // a shim that names nothing readable: the package says where its program is
+    write(shim, "@echo off\r\ncall something %*\r\n");
+    write(path.join(pkg, "package.json"), JSON.stringify({ bin: { claude: "bin/claude.exe" } }));
+    expect(cmdShimTarget(shim)).toBe(exe);
+  });
 });

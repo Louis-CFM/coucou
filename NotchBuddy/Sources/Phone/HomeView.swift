@@ -552,10 +552,22 @@ struct NotchHeader: View {
         case .failed: return "Can't reach iCloud"
         default: break
         }
-        return sessions.summary ?? (sessions.isEmpty ? "Nothing yet" : "All quiet")
+        if let summary = sessions.summary { return summary }
+        // Something failed in a service (a payment, a deploy, a run): the header says so, not "All quiet".
+        let failing = failingServices
+        if let first = failing.first {
+            return failing.count == 1 ? "\(first.name) needs a look" : "\(failing.count) things need a look"
+        }
+        return sessions.isEmpty ? "Nothing yet" : "All quiet"
+    }
+
+    /// The services in error, worst first (the same ones as "Needs a look").
+    private var failingServices: [ServiceSnapshot] {
+        AttentionCard.flagged(link).filter { $0.tone == .error }
     }
 
     private var detail: String? {
+        if sessions.summary == nil, let first = failingServices.first { return first.reason }
         guard let lead = sessions.sortedByUrgency().first else { return nil }
         return "\(lead.title) · \(lead.statusText)"
     }

@@ -65,6 +65,10 @@ const BH_Q = 7.5;
 const F = 1500;
 const HOME_ZOOM = 1 / 1.5;
 const MAX_AGE = 400;
+/** brain packs a small memory (a few dozen points) in a thin ring just outside HOLE_CLEAR: below
+ * this radius the app spreads it over the whole disc, out to SPARSE_R. */
+const SPARSE_UNDER = 420;
+const SPARSE_R = 560;
 
 class Scene {
   nodes: Star[] = [];
@@ -74,6 +78,9 @@ class Scene {
   nodeEdges: number[][] = [];
   edgeLong: boolean[] = [];
   rOut = 600;
+  /** Points drawn bigger, and projects named sooner, when the memory is still small. */
+  dot = 1;
+  labelMin = LABEL_MIN;
 
   constructor(g: GraphResponse) {
     const gIdx = new Map<string, number>();
@@ -108,10 +115,6 @@ class Scene {
       });
       n.g = best;
     }
-    for (const n of this.nodes) if (n.kind !== "projet") {
-      this.groups[n.g].count++;
-      this.groups[n.g].reach = Math.max(this.groups[n.g].reach, Math.hypot(n.x, n.y));
-    }
     const seen = new Set<number>();
     for (const e of g.edges) {
       const a = this.index.get(e.from), b = this.index.get(e.to);
@@ -127,10 +130,61 @@ class Scene {
       const c = n.adj.find((j) => this.nodes[j].kind === "conv");
       if (c !== undefined) n.parent = c;
     }
+    this.spread();
+    for (const n of this.nodes) if (n.kind !== "projet") {
+      this.groups[n.g].count++;
+      this.groups[n.g].reach = Math.max(this.groups[n.g].reach, Math.hypot(n.x, n.y));
+    }
+    const count = this.nodes.filter((n) => n.kind !== "projet").length;
+    this.dot = Math.max(1, Math.min(2.6, Math.sqrt(400 / Math.max(1, count))));
+    this.labelMin = count < 400 ? 3 : LABEL_MIN;
     this.rOut = Math.max(600, ...this.nodes.map((n) => Math.hypot(n.x, n.y)));
     this.edgeLong = this.edges.map(([a, b]) => Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].y - this.nodes[b].y) > 0.22 * this.rOut);
     this.nodeEdges = this.nodes.map(() => []);
     this.edges.forEach(([a, b], k) => { this.nodeEdges[a].push(k); this.nodeEdges[b].push(k); });
+  }
+
+  /**
+   * A small memory fills the disc instead of hugging the black hole. Each point keeps its angle (so
+   * each project keeps its territory); its distance becomes a mix of its rank outward and a stable
+   * random draw, spread evenly in area from HOLE_CLEAR to SPARSE_R. Remembered elements stay
+   * around their conversation, at their distance from it scaled up. Each project's core goes to
+   * the middle of its points.
+   */
+  private spread() {
+    const nodes = this.nodes;
+    const rMax = Math.max(0, ...nodes.map((n) => Math.hypot(n.x, n.y)));
+    if (!nodes.length || rMax >= SPARSE_UNDER) return;
+    const old = nodes.map((n) => ({ x: n.x, y: n.y }));
+    const free = nodes.map((_, i) => i).filter((i) => nodes[i].kind !== "projet" && nodes[i].parent < 0);
+    const byR = [...free].sort((a, b) => Math.hypot(old[a].x, old[a].y) - Math.hypot(old[b].x, old[b].y));
+    const lo = HOLE_CLEAR * HOLE_CLEAR, hi = SPARSE_R * SPARSE_R;
+    byR.forEach((i, k) => {
+      const n = nodes[i], o = old[i];
+      const rank = byR.length > 1 ? k / (byR.length - 1) : 0.5;
+      const u = 0.55 * rank + 0.45 * ((hash(n.id) % 1000) / 1000);
+      const r = Math.sqrt(lo + (0.06 + 0.94 * u) * (hi - lo));
+      const a = o.x || o.y ? Math.atan2(o.y, o.x) : (hash(n.id) % 6283) / 1000;
+      n.x = Math.cos(a) * r; n.y = Math.sin(a) * r;
+    });
+    const grow = (SPARSE_R - HOLE_CLEAR) / Math.max(30, rMax - HOLE_CLEAR);
+    nodes.forEach((n, i) => {
+      if (n.kind === "projet" || n.parent < 0) return;
+      const p = nodes[n.parent], dx = old[i].x - old[n.parent].x, dy = old[i].y - old[n.parent].y;
+      const d = Math.hypot(dx, dy) || 1, to = Math.min(70, Math.max(14, d * Math.min(4, grow)));
+      const a = dx || dy ? Math.atan2(dy, dx) : (hash(n.id) % 6283) / 1000;
+      n.x = p.x + Math.cos(a) * to; n.y = p.y + Math.sin(a) * to;
+    });
+    this.groups.forEach((g, gi) => {
+      if (g.hub < 0) return;
+      let sx = 0, sy = 0, k = 0;
+      for (const n of nodes) if (n.kind !== "projet" && n.g === gi) { sx += n.x; sy += n.y; k++; }
+      if (!k) return;
+      const hub = nodes[g.hub], r = Math.hypot(sx / k, sy / k), min = HOLE_CLEAR * 1.4;
+      // the middle of a territory that wraps round the hole can fall into it: keep the core outside
+      const a = r > 1 ? Math.atan2(sy, sx) : (hash(hub.id) % 6283) / 1000;
+      hub.x = Math.cos(a) * Math.max(min, r); hub.y = Math.sin(a) * Math.max(min, r);
+    });
   }
 }
 
@@ -369,6 +423,8 @@ class Galaxy {
   private readonly WARP = [0, 0, 1];
   private bh: BlackHoleGL | null | undefined;
   private frames = 0;
+  /** Frames drawn to the end, for the check above. */
+  private drawn = 0;
   private timed = 0;
   /** What broke the drawing, shown over the galaxy instead of a black screen. */
   private readonly broken = h("div", { class: "galaxy-broken" });
@@ -456,25 +512,41 @@ class Galaxy {
     this.wire();
     this.resize();
     new ResizeObserver(() => this.resize()).observe(this.box);
-    animate(this.cv, () => {
-      try {
-        this.frame(performance.now());
-      } catch (err) {
-        // Say it rather than leave a black screen; and without the shader, in case it was the cause.
-        console.error("[coucou] galaxy", err);
-        this.bh = null;
-        if (!this.broken.isConnected) this.box.append(this.broken);
-        this.broken.textContent = t("That didn't work: {0}", { 0: (err as Error)?.message ?? String(err) });
-      }
-    });
+    animate(this.cv, () => this.safeFrame());
+    // A first picture without waiting for the window's loop, then a check: still nothing drawn
+    // after 3 seconds, the page says what it sees instead of staying black.
+    window.setTimeout(() => { if (this.cv.isConnected && this.drawn === 0) this.safeFrame(); }, 150);
+    window.setTimeout(() => {
+      if (!this.cv.isConnected || (this.drawn > 0 && this.W > 1 && this.H > 1)) return;
+      const r = this.cv.getBoundingClientRect();
+      this.say(`frames ${this.drawn}, canvas ${this.W}×${this.H}, box ${Math.round(r.width)}×${Math.round(r.height)}, stars ${s.nodes.length}, links ${s.edges.length}, webgl ${this.bh ? "on" : this.bh === null ? "off" : "?"}`);
+    }, 3000);
+  }
+
+  private safeFrame() {
+    try {
+      this.frame(performance.now());
+      this.drawn++;
+    } catch (err) {
+      // Say it rather than leave a black screen; and without the shader, in case it was the cause.
+      console.error("[coucou] galaxy", err);
+      this.bh = null;
+      this.say(t("That didn't work: {0}", { 0: (err as Error)?.stack?.split("\n").slice(0, 3).join(" ← ") ?? String(err) }));
+    }
+  }
+
+  private say(text: string) {
+    if (!this.broken.isConnected) this.box.append(this.broken);
+    this.broken.textContent = text;
   }
 
   // ── Camera ──
 
   private resize() {
     this.DPR = Math.min(2, window.devicePixelRatio || 1);
-    this.W = Math.max(1, this.cv.clientWidth * this.DPR);
-    this.H = Math.max(1, this.cv.clientHeight * this.DPR);
+    const r = this.box.getBoundingClientRect();
+    this.W = Math.max(1, Math.round(r.width * this.DPR));
+    this.H = Math.max(1, Math.round(r.height * this.DPR));
     this.cv.width = this.W;
     this.cv.height = this.H;
   }
@@ -532,7 +604,7 @@ class Galaxy {
   // ── Drawing ──
 
   private frame(now: number) {
-    if (this.W <= 1) this.resize();
+    if (this.W <= 1 || this.H <= 1 || this.cv.width !== this.W) this.resize();
     const dt = Math.min(50, now - this.last);
     this.last = now;
     const { nodes, edges, groups, edgeLong } = this.s;
@@ -677,7 +749,7 @@ class Galaxy {
     };
     taken.push([bh.bx - bh.R * 4, bh.by - bh.R * 2.4, bh.R * 8, bh.R * 4.8]);
     if (this.inGroup < 0 || cam.zoom < 2.2) {
-      [...groups.keys()].filter((gi) => groups[gi].count >= LABEL_MIN && groups[gi].hub >= 0)
+      [...groups.keys()].filter((gi) => groups[gi].count >= this.s.labelMin && groups[gi].hub >= 0)
         .sort((a, b) => groups[b].count - groups[a].count).forEach((gi) => {
           const g = groups[gi], i = g.hub;
           if (!vis[i]) return;
@@ -784,8 +856,8 @@ class Galaxy {
       else if (this.inGroup >= 0 && n.g !== this.inGroup) a *= 0.3;
       if (i === this.sel || i === this.hover) a = 1;
       a *= this.WA[i];
-      if (n.kind === "projet" && groups[n.g].count >= LABEL_MIN) {
-        const r = (1.0 + 0.09 * Math.sqrt(groups[n.g].count)) * DPR * zf;
+      if (n.kind === "projet" && groups[n.g].count >= this.s.labelMin) {
+        const r = (1.0 + 0.09 * Math.sqrt(groups[n.g].count)) * DPR * zf * this.s.dot;
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         const g2 = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
@@ -798,7 +870,15 @@ class Galaxy {
         ctx.restore();
         continue;
       }
-      const r = (n.kind === "conv" || n.kind === "personne" ? 0.8 + Math.min(0.8, deg * 0.08) : 0.7) * DPR * zf;
+      const r = (n.kind === "conv" || n.kind === "personne" ? 0.8 + Math.min(0.8, deg * 0.08) : 0.7) * DPR * zf * this.s.dot;
+      if (this.s.dot > 1.2) {
+        // a small memory: each point gets a soft halo, so a few dozen stars still read as stars
+        const g3 = ctx.createRadialGradient(x, y, 0, x, y, r * 5);
+        g3.addColorStop(0, `rgba(236,238,243,${0.22 * a})`);
+        g3.addColorStop(1, "rgba(236,238,243,0)");
+        ctx.fillStyle = g3;
+        ctx.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+      }
       ctx.fillStyle = n.kind === "personne" ? `rgba(255,220,180,${a})` : `rgba(236,238,243,${a})`;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
       if (i === this.sel) {

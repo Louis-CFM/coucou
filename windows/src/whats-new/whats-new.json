@@ -2,6 +2,116 @@
   "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.8.4",
+      "items": [
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Your Claude limit stays yours",
+            "zh-Hans": "你的 Claude 额度只归你用",
+            "hi": "आपकी Claude सीमा आपकी ही रहती है",
+            "es": "Tu límite de Claude es tuyo",
+            "ar": "حدّ Claude يبقى لك",
+            "fr": "Ta limite Claude reste à toi",
+            "bn": "আপনার Claude সীমা আপনারই থাকে",
+            "pt-BR": "Seu limite do Claude é seu",
+            "ru": "Ваш лимит Claude — только ваш",
+            "id": "Batas Claude tetap milikmu",
+            "de": "Dein Claude-Limit bleibt deins",
+            "tr": "Claude limitin sende kalır",
+            "ko": "Claude 한도는 내 것",
+            "ja": "Claude の上限はあなたのもの"
+          },
+          "detail": {
+            "en": "The memory no longer reads your sessions on its own: Live or Full asks first, 20 a day at most.",
+            "zh-Hans": "记忆不再自行读取你的会话：实时或完整模式会先询问，每天最多 20 个。",
+            "hi": "मेमोरी अब ख़ुद आपके सेशन नहीं पढ़ती: Live या Full पहले पूछता है, दिन में ज़्यादा से ज़्यादा 20।",
+            "es": "La memoria ya no lee tus sesiones sola: Live o Full preguntan antes, 20 al día como máximo.",
+            "ar": "لم تعد الذاكرة تقرأ جلساتك وحدها: Live أو Full يسألان أولًا، 20 في اليوم كحدّ أقصى.",
+            "fr": "La mémoire ne lit plus tes sessions toute seule : Live ou Full demande d'abord, 20 par jour au plus.",
+            "bn": "মেমরি আর নিজে থেকে আপনার সেশন পড়ে না: Live বা Full আগে জিজ্ঞেস করে, দিনে সর্বোচ্চ ২০টি।",
+            "pt-BR": "A memória não lê mais suas sessões sozinha: Live ou Full perguntam antes, no máximo 20 por dia.",
+            "ru": "Память больше не читает сессии сама: Live или Full сначала спросят, не больше 20 в день.",
+            "id": "Memori tak lagi membaca sesimu sendiri: Live atau Full bertanya dulu, maksimal 20 sehari.",
+            "de": "Das Gedächtnis liest deine Sitzungen nicht mehr von selbst: Live oder Full fragt erst, höchstens 20 am Tag.",
+            "tr": "Hafıza oturumlarını artık kendi kendine okumaz: Live veya Full önce sorar, günde en fazla 20.",
+            "ko": "메모리가 더 이상 세션을 혼자 읽지 않아요. Live나 Full은 먼저 묻고, 하루 최대 20개예요.",
+            "ja": "メモリーが勝手にセッションを読むことはもうありません。Live か Full は先に確認し、1 日最大 20 件。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "Claude Code connects",
+            "zh-Hans": "Claude Code 可以连接了",
+            "hi": "Claude Code जुड़ जाता है",
+            "es": "Claude Code se conecta",
+            "ar": "Claude Code يتصل الآن",
+            "fr": "Claude Code se connecte",
+            "bn": "Claude Code যুক্ত হয়",
+            "pt-BR": "O Claude Code conecta",
+            "ru": "Claude Code подключается",
+            "id": "Claude Code tersambung",
+            "de": "Claude Code verbindet sich",
+            "tr": "Claude Code bağlanıyor",
+            "ko": "Claude Code 연결 완료",
+            "ja": "Claude Code がつながる"
+          },
+          "detail": {
+            "en": "Connect works when Claude Code was installed with npm, without the spawn EINVAL error.",
+            "zh-Hans": "用 npm 安装的 Claude Code 也能连接，不再出现 spawn EINVAL 错误。",
+            "hi": "npm से इंस्टॉल किए Claude Code के साथ भी Connect काम करता है, spawn EINVAL एरर के बिना।",
+            "es": "Conectar funciona con Claude Code instalado con npm, sin el error spawn EINVAL.",
+            "ar": "يعمل الاتصال مع Claude Code المثبّت عبر npm، دون خطأ spawn EINVAL.",
+            "fr": "Connecter marche avec Claude Code installé par npm, sans l'erreur spawn EINVAL.",
+            "bn": "npm দিয়ে ইনস্টল করা Claude Code-এও Connect কাজ করে, spawn EINVAL ত্রুটি ছাড়া।",
+            "pt-BR": "Conectar funciona com o Claude Code instalado pelo npm, sem o erro spawn EINVAL.",
+            "ru": "Подключение работает с Claude Code из npm, без ошибки spawn EINVAL.",
+            "id": "Connect berfungsi untuk Claude Code yang dipasang lewat npm, tanpa galat spawn EINVAL.",
+            "de": "Verbinden klappt mit per npm installiertem Claude Code, ohne den Fehler spawn EINVAL.",
+            "tr": "npm ile kurulan Claude Code'da da Bağlan çalışır, spawn EINVAL hatası olmadan.",
+            "ko": "npm으로 설치한 Claude Code도 spawn EINVAL 오류 없이 연결돼요.",
+            "ja": "npm で入れた Claude Code でも、spawn EINVAL エラーなしで接続できます。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "A clearer Graph",
+            "zh-Hans": "更清晰的图谱",
+            "hi": "साफ़ ग्राफ़",
+            "es": "Un Grafo más claro",
+            "ar": "رسم أوضح",
+            "fr": "Un Graphe plus lisible",
+            "bn": "আরও স্পষ্ট গ্রাফ",
+            "pt-BR": "Um Grafo mais claro",
+            "ru": "Граф стал понятнее",
+            "id": "Grafik lebih jelas",
+            "de": "Ein klarerer Graph",
+            "tr": "Daha net bir Grafik",
+            "ko": "더 선명한 그래프",
+            "ja": "見やすくなったグラフ"
+          },
+          "detail": {
+            "en": "Stars spread over the galaxy, bigger, with each project's name, even with a young memory.",
+            "zh-Hans": "即使记忆还少，星星也会铺满星系，更大，并显示每个项目的名字。",
+            "hi": "नई मेमोरी में भी तारे पूरी आकाशगंगा में फैलते हैं, बड़े, हर प्रोजेक्ट के नाम के साथ।",
+            "es": "Las estrellas se reparten por la galaxia, más grandes y con el nombre de cada proyecto.",
+            "ar": "تنتشر النجوم في المجرّة، أكبر حجمًا ومع اسم كل مشروع، حتى مع ذاكرة صغيرة.",
+            "fr": "Les étoiles occupent toute la galaxie, plus grosses, avec le nom de chaque projet.",
+            "bn": "নতুন মেমরিতেও তারারা পুরো গ্যালাক্সিতে ছড়ায়, বড় হয়ে, প্রতিটি প্রজেক্টের নাম সহ।",
+            "pt-BR": "As estrelas se espalham pela galáxia, maiores e com o nome de cada projeto.",
+            "ru": "Звёзды занимают всю галактику, они крупнее и с названием каждого проекта.",
+            "id": "Bintang tersebar di seluruh galaksi, lebih besar, dengan nama tiap proyek.",
+            "de": "Die Sterne verteilen sich über die Galaxie, größer, mit dem Namen jedes Projekts.",
+            "tr": "Yıldızlar galaksiye yayılır, daha büyük ve her projenin adıyla.",
+            "ko": "메모리가 적어도 별이 은하 전체에 퍼지고, 더 크게, 프로젝트 이름과 함께 보여요.",
+            "ja": "メモリーが少なくても、星は銀河全体に広がり、大きく、各プロジェクト名付きで表示。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.8.3",
       "items": [
         {

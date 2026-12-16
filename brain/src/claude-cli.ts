@@ -20,12 +20,24 @@ export function claudeBin(env: NodeJS.ProcessEnv = process.env): string {
     path.join(home, ".local", "bin"), path.join(home, ".claude", "local"),
     "/opt/homebrew/bin", "/usr/local/bin",
   ];
-  const names = process.platform === "win32" ? ["claude.exe", "claude.cmd", "claude"] : ["claude"];
-  for (const dir of dirs) for (const name of names) {
+  // On Windows a real claude.exe anywhere wins over npm's claude.cmd, and a claude.cmd only counts
+  // when the program it points to is there: an npm copy left half installed (its bin\claude.exe gone)
+  // used to hide the claude.exe of Claude Code's own installer in ~/.local/bin, and every start
+  // failed with `spawnSync …\claude.cmd EINVAL`.
+  const win = process.platform === "win32";
+  const names = win ? ["claude.exe", "claude.cmd"] : ["claude"];
+  let fallback: string | null = null;
+  for (const name of names) for (const dir of dirs) {
     const p = path.join(dir, name);
-    try { if (fs.statSync(p).isFile()) { fs.accessSync(p, fs.constants.X_OK); found.set(key, p); return p; } } catch { /* next */ }
+    try {
+      if (!fs.statSync(p).isFile()) continue;
+      fs.accessSync(p, fs.constants.X_OK);
+      if (win && /\.cmd$/i.test(p) && !cmdShimTarget(p)) { fallback ??= p; continue; }
+      found.set(key, p);
+      return p;
+    } catch { /* next */ }
   }
-  return "claude";
+  return fallback ?? "claude";
 }
 
 /**
@@ -36,18 +48,35 @@ export function claudeBin(env: NodeJS.ProcessEnv = process.env): string {
 export function claudeCommand(env: NodeJS.ProcessEnv = process.env): { cmd: string; args: string[] } {
   const bin = claudeBin(env);
   if (!/\.(cmd|bat)$/i.test(bin)) return { cmd: bin, args: [] };
-  const script = cmdShimTarget(bin);
-  return script ? { cmd: process.execPath, args: [script] } : { cmd: bin, args: [] };
+  const target = cmdShimTarget(bin);
+  if (!target) return { cmd: bin, args: [] };
+  // Claude Code 2.1 ships a native claude.exe behind the shim; older ones a cli.js for Node.
+  return /\.exe$/i.test(target) ? { cmd: target, args: [] } : { cmd: process.execPath, args: [target] };
 }
 
-/** The script an npm `.cmd` shim runs ("%dp0%\node_modules\…\cli.js"), or null. */
+/**
+ * What an npm `.cmd` shim runs ("%dp0%\node_modules\…\cli.js" or "…\bin\claude.exe"), or null.
+ * When the shim says nothing readable, the package's own `bin` (node_modules/@anthropic-ai/claude-code).
+ */
 export function cmdShimTarget(shim: string): string | null {
   let text: string;
   try { text = fs.readFileSync(shim, "utf8"); } catch { return null; }
-  const m = text.match(/"%(?:~)?dp0%?\\?([^"]+?\.(?:c|m)?js)"/i);
-  if (!m) return null;
-  const script = path.join(path.dirname(shim), m[1]!.replace(/\\/g, path.sep));
-  return fs.existsSync(script) ? script : null;
+  const dir = path.dirname(shim);
+  const m = text.match(/"%(?:~)?dp0%?\\?([^"]+?\.(?:c|m)?js|[^"]+?\.exe)"/i);
+  if (m) {
+    const target = path.join(dir, m[1]!.replace(/\\/g, path.sep));
+    if (fs.existsSync(target)) return target;
+  }
+  try {
+    const pkgDir = path.join(dir, "node_modules", "@anthropic-ai", "claude-code");
+    const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { bin?: string | Record<string, string> };
+    const rel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.claude;
+    if (rel) {
+      const target = path.join(pkgDir, rel);
+      if (fs.existsSync(target)) return target;
+    }
+  } catch { /* no package */ }
+  return null;
 }
 
 /** For tests: forget the path found. */
