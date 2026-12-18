@@ -4,7 +4,7 @@ package com.coucou.android.core
 enum class Tab { HOME, CHAT, SETTINGS }
 
 /** Every screen of the app. Tabs are the roots; the rest are one level down. */
-enum class Screen { HOME, CHAT, SETTINGS, HISTORY, GALLERY, WARDROBE, DIAGNOSTICS, LICENCES, SESSION, SCAN }
+enum class Screen { HOME, CHAT, SETTINGS, ROOM, HISTORY, GALLERY, WARDROBE, DIAGNOSTICS, LICENCES, SESSION, SCAN }
 
 /**
  * Where the user is and where Back goes. Pure, so every rule is a unit test:
@@ -26,7 +26,7 @@ object Nav {
     fun tabOf(screen: Screen): Tab? = when (screen) {
         Screen.HOME -> Tab.HOME
         Screen.CHAT -> Tab.CHAT
-        Screen.SETTINGS, Screen.HISTORY, Screen.GALLERY, Screen.WARDROBE, Screen.DIAGNOSTICS, Screen.LICENCES -> Tab.SETTINGS
+        Screen.SETTINGS, Screen.ROOM, Screen.HISTORY, Screen.GALLERY, Screen.WARDROBE, Screen.DIAGNOSTICS, Screen.LICENCES -> Tab.SETTINGS
         Screen.SESSION, Screen.SCAN -> null
     }
 
@@ -37,6 +37,6 @@ object Nav {
     fun back(screen: Screen): Screen? = when (screen) {
         Screen.HOME -> null
         Screen.CHAT, Screen.SETTINGS, Screen.SESSION, Screen.SCAN -> Screen.HOME
-        Screen.HISTORY, Screen.GALLERY, Screen.WARDROBE, Screen.DIAGNOSTICS, Screen.LICENCES -> Screen.SETTINGS
+        Screen.ROOM, Screen.HISTORY, Screen.GALLERY, Screen.WARDROBE, Screen.DIAGNOSTICS, Screen.LICENCES -> Screen.SETTINGS
     }
 }

@@ -131,7 +131,17 @@ class Ctx2D(private val gfx: Gfx) {
     fun quadraticCurveTo(cx: Double, cy: Double, x: Double, y: Double) = current.quadraticCurveTo(cx, cy, x, y)
     fun bezierCurveTo(c1x: Double, c1y: Double, c2x: Double, c2y: Double, x: Double, y: Double) = current.bezierCurveTo(c1x, c1y, c2x, c2y, x, y)
     fun arcTo(x1: Double, y1: Double, x2: Double, y2: Double, r: Double) = current.arcTo(x1, y1, x2, y2, r)
-    fun arc(x: Double, y: Double, r: Double, a0: Double, a1: Double) = current.arc(x, y, r, a0, a1)
+    fun arc(x: Double, y: Double, r: Double, a0: Double, a1: Double, anticlockwise: Boolean = false) {
+        if (!anticlockwise) {
+            current.arc(x, y, r, a0, a1)
+            return
+        }
+        // Reverse sweep from a0 down to a1 (used by skin dome shapes).
+        var span = a1 - a0
+        while (span > 0) span -= 2 * PI
+        current.arc(x, y, r, a0, a0 + span)
+    }
+    fun rect(x: Double, y: Double, w: Double, h: Double) = current.rect(x, y, w, h)
     fun ellipse(x: Double, y: Double, rx: Double, ry: Double, rot: Double, a0: Double, a1: Double) = current.ellipse(x, y, rx, ry, rot, a0, a1)
     fun closePath() = current.closePath()
 
@@ -141,6 +151,7 @@ class Ctx2D(private val gfx: Gfx) {
         if (dash != null && dash.isNotEmpty()) gfx.strokeDashed(path, strokeStyle, lineWidth, lineCap, lineJoin, dash)
         else gfx.stroke(path, strokeStyle, lineWidth, lineCap, lineJoin)
     }
+    fun clip(evenOdd: Boolean = false) = gfx.clip(current, evenOdd)
     fun clip(path: Path2D, evenOdd: Boolean = false) = gfx.clip(path, evenOdd)
     fun fillRect(x: Double, y: Double, w: Double, h: Double) = gfx.fill(Path2D().also { it.rect(x, y, w, h) }, fillStyle)
 

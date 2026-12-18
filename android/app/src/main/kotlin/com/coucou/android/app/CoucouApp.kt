@@ -14,6 +14,7 @@ class CoucouApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.coucou.android.mochi.outfit.Skins.init(assets)
         // The words of the pure rules follow the app's language like every other text.
         Texts.source = AppLanguage.texts(this)
     }

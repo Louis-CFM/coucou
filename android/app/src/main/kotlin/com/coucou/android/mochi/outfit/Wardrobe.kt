@@ -19,8 +19,16 @@ object Wardrobe {
     /** The phone's own choice when it does not pick an outfit itself: wear what the computer says. */
     const val FOLLOW = "computer"
 
-    /** A phone-local choice read from the preferences: "computer", "auto" or an outfit; anything else follows the computer. */
-    fun parseLocal(raw: String?): String = if (raw != null && (raw == FOLLOW || raw in SELECTIONS)) raw else FOLLOW
+    /** Every outfit selection including bundled skins (`skin:*`) in wardrobe display order. */
+    fun allSelections(): List<String> = SELECTIONS + Skins.skinSelections()
+
+    /** A phone-local choice read from the preferences: "computer", "auto", a built-in outfit, or a known skin; anything else follows the computer. */
+    fun parseLocal(raw: String?): String =
+        if (raw != null && (raw == FOLLOW || raw in SELECTIONS || Skins.isSkinSelection(raw))) raw else FOLLOW
+
+    /** True if [raw] is either a built-in wardrobe selection or a syntactically valid `skin:<id>` string. */
+    fun isProtocolValid(raw: String?): Boolean =
+        raw != null && (raw in SELECTIONS || Skins.isSkinSyntax(raw))
 
     /** What is worn, as a selection: the phone's own choice, or the computer's when the phone follows it. */
     fun choose(local: String, computer: String): String = if (local == FOLLOW) parse(computer) else parseLocal(local)
@@ -34,10 +42,13 @@ object Wardrobe {
         "deerstalker" to "Deerstalker", "captainHat" to "Captain hat", "headset" to "Headset", "aviator" to "Aviator cap", "gardenHat" to "Straw hat",
     )
 
-    /** A stored value, or one received from the computer, to a selection; anything unknown means "auto" (like the Mac). */
-    fun parse(raw: String?): String = if (raw != null && raw in SELECTIONS) raw else DEFAULT
+    /** A stored value, or one received from the computer, to a selection; anything unknown (including a missing skin) means "auto". */
+    fun parse(raw: String?): String =
+        if (raw != null && (raw in SELECTIONS || Skins.isSkinSelection(raw))) raw else DEFAULT
 
     fun outfitOf(id: String): Outfit = Outfit.entries.firstOrNull { it.id == id } ?: Outfit.NONE
+
+    fun skinLabel(selection: String, languageTag: String = ""): String = Skins.labelFor(selection, languageTag)
 
     /** Easter Sunday of [year] (Meeus/Jones/Butcher) as month 1..12 and day. */
     fun easterDate(year: Int): Pair<Int, Int> {
@@ -74,6 +85,13 @@ object Wardrobe {
         return Outfit.NONE
     }
 
-    /** "auto" means the season's outfit; anything else is worn as chosen. */
+    /** "auto" means the season's outfit; anything else is worn as chosen ([Outfit] for built-ins, `NONE` for skins). */
     fun resolve(selection: String, date: LocalDate): Outfit = if (selection == AUTO) seasonal(date) else outfitOf(selection)
+
+    /** Resolves "auto" to seasonal built-in ID, keeps valid `skin:<id>`, or returns built-in ID / "none". */
+    fun resolveSelection(selection: String, date: LocalDate = LocalDate.now()): String = when {
+        selection == AUTO -> seasonal(date).id
+        Skins.isSkinSelection(selection) -> selection
+        else -> outfitOf(selection).id
+    }
 }

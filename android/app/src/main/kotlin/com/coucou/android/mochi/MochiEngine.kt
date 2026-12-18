@@ -1,6 +1,9 @@
 package com.coucou.android.mochi
 
 import com.coucou.android.mochi.outfit.Outfit
+import com.coucou.android.mochi.outfit.SkinOutfits
+import com.coucou.android.mochi.outfit.Skins
+import com.coucou.android.mochi.outfit.Wardrobe
 import com.coucou.android.core.Ease
 import com.coucou.android.core.EaseFn
 import kotlin.math.PI
@@ -58,12 +61,14 @@ class MochiEngine(
     var sx = 1.0; var sy = 1.0; var oy = 0.0; var ox = 0.0
     var tint = 0.0; var morph = 0.0; var hands = 0.0; var blush = 0.0; var es = 1.0; var badgeS = 0.0
 
-    // Outfit (the main Mochi only: minis never wear one). `outfit` is what is drawn; it changes only once the previous one has left.
+    // Outfit (the main Mochi only: minis never wear one). `outfitId` holds either a built-in outfit ID or `"skin:<id>"`.
     var outfit: Outfit = Outfit.NONE
+        private set
+    var outfitId: String = Outfit.NONE.id
         private set
     /** 0 = gone, 1 = fully on. */
     var outfitPresence = 0.0
-    private var outfitTarget: Outfit = Outfit.NONE
+    private var outfitTargetId: String = Outfit.NONE.id
 
     // Spring lag of the soft parts (pompoms, hat tips, scarf end), -1..1.
     var physDx = 0.0
@@ -367,21 +372,32 @@ class MochiEngine(
      * Dresses Mochi. Animated: the old outfit leaves (180 ms), the new one drops in (350 ms) and Mochi does a
      * little squash (BotEngine.setOutfit on the Mac, setOutfit in windows/src/mochi/engine.ts).
      */
-    fun setOutfit(next: Outfit, animated: Boolean = true) {
-        if (next == outfitTarget) return
-        outfitTarget = next
+    fun setOutfit(next: Outfit, animated: Boolean = true) = setOutfit(next.id, animated)
+
+    fun setOutfit(selection: String, animated: Boolean = true) {
+        val nextId = when {
+            selection == Outfit.NONE.id -> Outfit.NONE.id
+            Skins.isSkinSelection(selection) -> selection
+            else -> Wardrobe.outfitOf(selection).id
+        }
+        if (nextId == outfitTargetId) return
+        outfitTargetId = nextId
         tweens.remove(Prop.OUTFIT_PRESENCE)
         locks.remove(Prop.OUTFIT_PRESENCE)
+        val applyId = { id: String ->
+            outfitId = id
+            outfit = Wardrobe.outfitOf(id)
+        }
         val enter = {
-            outfit = next
+            applyId(nextId)
             anim(Prop.OUTFIT_PRESENCE, keys(Triple(1.0, 350.0, Ease.inOut))) { squash() }
         }
         if (!animated) {
-            outfit = next
-            outfitPresence = if (next != Outfit.NONE) 1.0 else 0.0
-        } else if (next == Outfit.NONE) {
-            anim(Prop.OUTFIT_PRESENCE, keys(Triple(0.0, 180.0, Ease.inOut))) { outfit = Outfit.NONE }
-        } else if (outfit == Outfit.NONE) {
+            applyId(nextId)
+            outfitPresence = if (nextId != Outfit.NONE.id) 1.0 else 0.0
+        } else if (nextId == Outfit.NONE.id) {
+            anim(Prop.OUTFIT_PRESENCE, keys(Triple(0.0, 180.0, Ease.inOut))) { applyId(Outfit.NONE.id) }
+        } else if (outfitId == Outfit.NONE.id) {
             outfitPresence = 0.0
             enter()
         } else {
@@ -390,7 +406,7 @@ class MochiEngine(
     }
 
     /** Wearing something visible: the body then turns as one piece when it rolls. */
-    val rigidRoll: Boolean get() = !isMini && outfit != Outfit.NONE && outfitPresence > 0.05
+    val rigidRoll: Boolean get() = !isMini && outfitId != Outfit.NONE.id && outfitPresence > 0.05
 
     /**
      * Reduce motion (Settings): no idle animation at all, so nothing moves until the state changes: no breathing, bouncing or scanning,
@@ -406,7 +422,7 @@ class MochiEngine(
             abs(tgSy - sy) > 0.002 || abs(tgSx - sx) > 0.002 || abs(tgEs - es) > 0.002 ||
             slotH > 0.001 || abs(slotHVel) > 0.001 ||
             abs(col.r - colT.r) > 0.003 || abs(col.g - colT.g) > 0.003 || abs(col.b - colT.b) > 0.003 ||
-            (outfit != Outfit.NONE && (abs(physVx) > 0.01 || abs(physVy) > 0.01))
+            (outfitId != Outfit.NONE.id && (abs(physVx) > 0.01 || abs(physVy) > 0.01))
 
     // ── Tweens ──────────────────────────────────────────────────────────────────
 
@@ -471,7 +487,7 @@ class MochiEngine(
         }
 
         tgYaw = ty
-        tgPitch = tp
+        tgPitch = tp * SkinOutfits.lookRange(outfitId)
         tgTilt = cfg.tilt
 
         if (n > waveStart && n < waveUntil) {
