@@ -29,4 +29,31 @@ object HomeText {
 
     /** How many agents are busy (working, thinking or searching), for "2 running". */
     fun running(sessions: List<SessionInfo>): Int = sessions.count { it.state in BUSY }
+
+    /**
+     * Reconciles any lagging desktop "OK Coucou" busy session pill when the authoritative
+     * [VoiceTaskItem] has reached a terminal state ([VoicePhase.isTerminal]).
+     */
+    fun reconcileVoiceSession(
+        sessions: List<SessionInfo>,
+        task: VoiceTaskItem?,
+        maxSkewMs: Long? = null,
+    ): List<SessionInfo> {
+        if (task == null || !task.phase.isTerminal) return sessions
+        val targetState = when (task.phase) {
+            VoicePhase.FAILED -> BotState.ERROR
+            VoicePhase.CANCELLED -> BotState.IDLE
+            else -> BotState.FINISHED
+        }
+        return sessions.map { s ->
+            val isVoicePill = s.pillId == "agent_coucou-voice" || s.pillId == "coucou-voice"
+            val isBusy = s.state in BUSY || s.state == BotState.APPROVAL
+            val withinSkew = maxSkewMs == null || s.updatedAtMs <= task.atMs + maxSkewMs
+            if (isVoicePill && isBusy && withinSkew) {
+                s.copy(state = targetState, statusText = task.statusLine.ifBlank { s.statusText })
+            } else {
+                s
+            }
+        }
+    }
 }

@@ -1,7 +1,11 @@
 package com.coucou.android.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,19 +17,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coucou.android.R
 import com.coucou.android.core.Decision
@@ -37,6 +45,8 @@ import com.coucou.android.core.Pills
 import com.coucou.android.core.SpokenLabels
 import com.coucou.android.core.Spacing
 import com.coucou.android.core.TypeScale
+import com.coucou.android.core.VoiceProviderId
+import com.coucou.android.core.VoiceProviderStatus
 import com.coucou.android.link.SessionInfo
 import com.coucou.android.mochi.BotState
 import com.coucou.android.mochi.MochiConst
@@ -141,6 +151,170 @@ fun HeroCard(
                             stringResource(R.string.session_details), onDetails, onDark = true,
                             icon = { CoucouIcon(IconKind.CHEVRON, tint = white, size = 18.dp) },
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Remote Voice Control + Assistant Provider selector card shown on Home. */
+@Composable
+fun VoiceCommandCard(
+    activeProvider: String,
+    providers: List<VoiceProviderStatus>,
+    connected: Boolean,
+    voicePhaseText: String?,
+    onSelectProvider: (String) -> Unit,
+    onSpeak: () -> Unit,
+    onChat: () -> Unit,
+    onNewSession: (() -> Unit)? = null,
+) {
+    val t = tokens()
+    val providerIds = listOf(VoiceProviderId.LOCAL.id, VoiceProviderId.CLAUDE.id, VoiceProviderId.CODEX.id)
+    val selectedStatus = providers.firstOrNull { it.id == activeProvider }
+    val modelLine = when {
+        !connected -> stringResource(R.string.provider_offline_hint)
+        selectedStatus != null && selectedStatus.model.isNotBlank() -> "${selectedStatus.label} · ${selectedStatus.model}"
+        selectedStatus != null -> "${selectedStatus.label} · ${selectedStatus.state}"
+        else -> stringResource(R.string.provider_title)
+    }
+
+    Panel {
+        Column(
+            modifier = Modifier.padding(Spacing.INSIDE.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.provider_title),
+                    style = TypeScale.SECONDARY.style(t.textDim.c()).copy(fontWeight = FontWeight.SemiBold),
+                )
+                if (selectedStatus != null && connected) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        StateDot(if (selectedStatus.ready) StatusColors.online else t.warning.c())
+                        Text(
+                            stringResource(if (selectedStatus.ready) R.string.provider_ready else R.string.provider_needs_setup),
+                            style = TypeScale.LABEL.style(t.textDim.c()),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (connected) 1f else 0.6f)
+                    .clip(CircleShape)
+                    .background(t.panel2.c())
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (id in providerIds) {
+                    val isSelected = activeProvider == id
+                    val info = providers.firstOrNull { it.id == id }
+                    val title = when (id) {
+                        VoiceProviderId.CLAUDE.id -> stringResource(R.string.provider_claude)
+                        VoiceProviderId.CODEX.id -> stringResource(R.string.provider_codex)
+                        else -> stringResource(R.string.provider_local)
+                    }
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = Spacing.MIN_TOUCH.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) t.panel.c() else Color.Transparent)
+                            .clickable(enabled = connected, role = Role.RadioButton) { onSelectProvider(id) }
+                            .semantics { selected = isSelected }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (info != null && connected) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (info.ready) StatusColors.online else t.textFaint.c()),
+                            )
+                        }
+                        Text(
+                            title,
+                            style = TypeScale.LABEL.style(if (isSelected) t.text.c() else t.textDim.c()).copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            Text(
+                voicePhaseText ?: modelLine,
+                style = TypeScale.SECONDARY.style(t.textDim.c()),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            RowDivider()
+
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stackActions = maxWidth < 330.dp || LocalDensity.current.fontScale >= 1.15f
+                val speakButton: @Composable (Modifier) -> Unit = { mod ->
+                    PillButton(
+                        text = stringResource(R.string.home_voice_cta),
+                        onClick = onSpeak,
+                        modifier = mod,
+                        kind = PillKind.ACCENT,
+                        enabled = connected,
+                        icon = { CoucouIcon(IconKind.MIC, tint = t.onAccent.c(), size = 18.dp) },
+                    )
+                }
+                val chatButton: @Composable (Modifier, Dp) -> Unit = { mod, pad ->
+                    PillButton(
+                        text = stringResource(R.string.home_chat_cta),
+                        onClick = onChat,
+                        modifier = mod,
+                        kind = PillKind.SECONDARY,
+                        sidePadding = pad,
+                        icon = { CoucouIcon(IconKind.CHAT, tint = t.text.c(), size = 18.dp) },
+                    )
+                }
+                val newSessionButton: @Composable (Modifier) -> Unit = { mod ->
+                    PillButton(
+                        text = stringResource(R.string.launch_title),
+                        onClick = onNewSession ?: {},
+                        modifier = mod,
+                        kind = PillKind.SECONDARY,
+                        icon = { CoucouIcon(IconKind.PLUS, tint = t.text.c(), size = 17.dp) },
+                    )
+                }
+
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (stackActions) {
+                        speakButton(Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            chatButton(Modifier.weight(1f), 14.dp)
+                            if (onNewSession != null) newSessionButton(Modifier.weight(1f))
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            speakButton(Modifier.weight(1f))
+                            chatButton(Modifier, 14.dp)
+                        }
+                        if (onNewSession != null) newSessionButton(Modifier.fillMaxWidth())
                     }
                 }
             }

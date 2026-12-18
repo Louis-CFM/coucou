@@ -68,6 +68,11 @@ import com.coucou.android.core.QuietHours
 import com.coucou.android.core.ThemeChoice
 import com.coucou.android.core.ThemePolicy
 import com.coucou.android.core.VibrationChoice
+import com.coucou.android.core.AutoSilenceTimeout
+import com.coucou.android.core.VoiceAudioBackend
+import com.coucou.android.core.VoiceCaptureMode
+import com.coucou.android.core.VoiceExecutionMode
+import com.coucou.android.core.VoiceProviderId
 import com.coucou.android.core.RelayLineKind
 import com.coucou.android.core.RelayStatus
 import com.coucou.android.link.LinkState
@@ -253,6 +258,84 @@ fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit
         }
 
         if (model.batteryHintVisible) item { BatteryCard(model) }
+
+        item { SectionHeading(stringResource(R.string.settings_section_voice)) }
+        item {
+            Panel {
+                if (model.mode == Mode.PAIRED) {
+                    ChoiceRow(
+                        stringResource(R.string.provider_title),
+                        listOf(
+                            VoiceProviderId.LOCAL.id to stringResource(R.string.provider_local),
+                            VoiceProviderId.CLAUDE.id to stringResource(R.string.provider_claude),
+                            VoiceProviderId.CODEX.id to stringResource(R.string.provider_codex),
+                        ),
+                        model.activeVoiceProvider,
+                    ) { model.setVoiceProvider(it) }
+                    RowDivider(startIndent = 16.dp)
+                    ChoiceRow(
+                        stringResource(R.string.voice_exec_mode_label),
+                        listOf(
+                            VoiceExecutionMode.ASK to stringResource(R.string.voice_exec_ask),
+                            VoiceExecutionMode.ACTION to stringResource(R.string.voice_exec_action),
+                            VoiceExecutionMode.AUTONOMOUS to stringResource(R.string.voice_exec_autonomous),
+                        ),
+                        VoiceExecutionMode.parse(model.activeExecutionMode),
+                    ) { model.setVoiceExecutionMode(it) }
+                    RowDivider(startIndent = 16.dp)
+                    SettingSwitch(
+                        stringResource(R.string.voice_full_pc_title),
+                        if (model.desktopFullPcEnabled) {
+                            stringResource(R.string.voice_full_pc_active, model.desktopFullPcDuration)
+                        } else {
+                            stringResource(R.string.voice_full_pc_hint)
+                        },
+                        model.desktopFullPcEnabled,
+                    ) { model.setDesktopFullPcAccess(it) }
+                    RowDivider(startIndent = 16.dp)
+                }
+                ChoiceRow(
+                    stringResource(R.string.settings_voice_capture),
+                    listOf(
+                        VoiceCaptureMode.MANUAL to stringResource(R.string.voice_mode_manual),
+                        VoiceCaptureMode.AUTO to stringResource(R.string.voice_mode_auto),
+                        VoiceCaptureMode.PUSH_TO_TALK to stringResource(R.string.voice_mode_hold),
+                    ),
+                    s.voiceCaptureMode,
+                ) { model.updateSettings(s.copy(voiceCaptureMode = it)) }
+                RowDivider(startIndent = 16.dp)
+                ChoiceRow(
+                    stringResource(R.string.settings_voice_silence),
+                    listOf(
+                        AutoSilenceTimeout.SHORT_1800.ms to "1.8s",
+                        AutoSilenceTimeout.BALANCED_3000.ms to "3.0s",
+                        AutoSilenceTimeout.LONG_5000.ms to "5.0s",
+                    ),
+                    s.voiceSilenceTimeoutMs,
+                ) { model.updateSettings(s.copy(voiceSilenceTimeoutMs = it)) }
+                RowDivider(startIndent = 16.dp)
+                ChoiceRow(
+                    stringResource(R.string.settings_voice_audio_backend),
+                    listOf(
+                        VoiceAudioBackend.LIVE_STT to stringResource(R.string.voice_backend_live),
+                        VoiceAudioBackend.PARAKEET_WAV to stringResource(R.string.voice_backend_parakeet),
+                    ),
+                    s.voiceAudioBackend,
+                ) { model.updateSettings(s.copy(voiceAudioBackend = it)) }
+                RowDivider(startIndent = 16.dp)
+                SettingSwitch(
+                    stringResource(R.string.settings_voice_auto_submit),
+                    stringResource(R.string.settings_voice_auto_submit_hint),
+                    s.voiceAutoSubmit,
+                ) { model.updateSettings(s.copy(voiceAutoSubmit = it)) }
+                RowDivider(startIndent = 16.dp)
+                SettingSwitch(
+                    stringResource(R.string.settings_speak_responses),
+                    stringResource(R.string.settings_speak_responses_hint),
+                    s.speakVoiceReplies,
+                ) { model.updateSettings(s.copy(speakVoiceReplies = it)) }
+            }
+        }
 
         item { SectionHeading(stringResource(R.string.settings_section_display)) }
         item {

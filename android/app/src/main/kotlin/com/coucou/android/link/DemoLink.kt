@@ -36,6 +36,8 @@ class DemoLink(
         running = true
         listener.onState(LinkState.CONNECTED)
         listener.onWelcome("Demo", "demo")
+        listener.onCaps(setOf(Protocol.CAP_VOICE, Protocol.CAP_DETAILS, Protocol.CAP_CHAT, Protocol.CAP_PREFS))
+        voiceProviders()
         if (autoRun) thread = Thread({
             try {
                 while (running) { step(); Thread.sleep(stepDelayMs) }
@@ -89,6 +91,68 @@ class DemoLink(
     override fun decide(fingerprint: String, allow: Boolean): Boolean {
         val r = approvals.claim(fingerprint) ?: return false
         listener.onApprovalResolved(r.fingerprint)
+        return true
+    }
+
+    private var demoProvider = "claude"
+    private var demoMode = "action"
+    private var demoFullPcEnabled = false
+
+    override fun voiceProviders(): Boolean {
+        listener.onVoiceProviders(
+            active = demoProvider,
+            providers = listOf(
+                com.coucou.android.core.VoiceProviderStatus("local", "Local AI", true, "ready", "qwen3:8b", false),
+                com.coucou.android.core.VoiceProviderStatus("claude", "Claude", true, "ready", "claude-sonnet-4-5", true),
+                com.coucou.android.core.VoiceProviderStatus("codex", "Codex", true, "ready", "codex-cli", true),
+            ),
+            executionMode = demoMode,
+            fullPcEnabled = demoFullPcEnabled,
+            fullPcDuration = "session",
+        )
+        return true
+    }
+
+    override fun voiceSetProvider(provider: String): Boolean {
+        demoProvider = provider
+        return voiceProviders()
+    }
+
+    override fun voiceSetMode(mode: String): Boolean {
+        demoMode = mode
+        return voiceProviders()
+    }
+
+    override fun voiceSetFullPcAccess(enabled: Boolean, durationMode: String): Boolean {
+        demoFullPcEnabled = enabled
+        return voiceProviders()
+    }
+
+    override fun voiceRun(id: String, text: String, provider: String?, speakReply: Boolean, mode: String?): Boolean {
+        val active = provider ?: demoProvider
+        val activeMode = mode ?: demoMode
+        val promptPreview = if (text.contains("prompt", ignoreCase = true) || text.contains("antigravity", ignoreCase = true)) {
+            "Implement the requested changes with modular helpers, strict types, and passing unit tests."
+        } else {
+            null
+        }
+        listener.onVoiceTaskUpdate(
+            ServerMsg.VoiceTaskUpdate(
+                id = id,
+                provider = active,
+                mode = activeMode,
+                state = "completed",
+                acted = true,
+                spokenText = "Demo mode: verified execution preview for your request.",
+                displayText = "Executed in Demo preview using $active ($activeMode).",
+                generatedPrompt = promptPreview,
+                steps = listOf("completed · Analyzed instruction", "completed · Verified target outcome"),
+                planSteps = listOf(
+                    com.coucou.android.core.PlanStepItem("s1", "Analyze instruction", "core", "completed"),
+                    com.coucou.android.core.PlanStepItem("s2", "Verify target outcome", "core", "completed"),
+                ),
+            ),
+        )
         return true
     }
 }

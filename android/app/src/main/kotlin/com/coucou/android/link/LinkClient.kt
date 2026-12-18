@@ -60,6 +60,21 @@ interface LinkListener {
     fun onChatDelta(id: String, text: String) {}
     fun onChatDone(id: String, text: String?) {}
     fun onChatError(id: String, reason: String, message: String) {}
+    fun onVoiceProviders(active: String, providers: List<com.coucou.android.core.VoiceProviderStatus>) {}
+    fun onVoiceProviders(active: String, providers: List<com.coucou.android.core.VoiceProviderStatus>, executionMode: String) {
+        onVoiceProviders(active, providers)
+    }
+    fun onVoiceProviders(
+        active: String,
+        providers: List<com.coucou.android.core.VoiceProviderStatus>,
+        executionMode: String,
+        fullPcEnabled: Boolean,
+        fullPcDuration: String,
+    ) {
+        onVoiceProviders(active, providers, executionMode)
+    }
+    fun onVoiceTaskUpdate(update: ServerMsg.VoiceTaskUpdate) {}
+    fun onVoiceTranscriptResult(result: ServerMsg.VoiceTranscriptResult) {}
 }
 
 /** What the UI talks to: the real [LinkClient] or the offline [DemoLink]. */
@@ -95,6 +110,18 @@ interface DesktopLink {
     fun chatSend(id: String, model: String, text: String): Boolean = false
     fun chatCancel(id: String) {}
     fun chatReset() {}
+    /** Voice command execution over pinned TLS desktop link (`cap = voice`). */
+    fun voiceProviders(): Boolean = false
+    fun voiceSetProvider(provider: String): Boolean = false
+    fun voiceSetMode(mode: String): Boolean = false
+    fun voiceSetFullPcAccess(enabled: Boolean, durationMode: String = "session"): Boolean = false
+    fun voiceRun(id: String, text: String, provider: String?, speakReply: Boolean, mode: String? = null): Boolean = false
+    fun voicePause(id: String): Boolean = false
+    fun voiceResume(id: String): Boolean = false
+    fun voiceEmergencyStop(id: String): Boolean = false
+    fun voiceSync(): Boolean = false
+    fun voiceTranscribeChunks(id: String, b64Chunks: List<String>): Boolean = false
+    fun voiceCancel(id: String): Boolean = false
 }
 
 /** Opens the (TLS) connection to the desktop. Swappable so tests can use plain sockets. */
@@ -159,6 +186,8 @@ class LinkClient(
     @Volatile private var relayOffered = false
     /** The computer offered `launch` on this connection. */
     @Volatile private var launchOffered = false
+    /** The computer offered `voice` on this connection. */
+    @Volatile private var voiceOffered = false
     @Volatile private var socket: Socket? = null
     /** When the last line arrived (the clock of [clockMs]); a liveness check compares it with the moment it asked. */
     @Volatile private var lastInboundMs = 0L
@@ -171,6 +200,34 @@ class LinkClient(
     private val wake = java.util.concurrent.Semaphore(0)
     /** Android forbids network I/O on the main thread, and the UI calls decide() and stop(): writes happen here. */
     @Volatile private var writer: ExecutorService? = null
+
+    override fun voiceProviders(): Boolean = voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceProviders)
+    override fun voiceSetProvider(provider: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSetProvider(provider))
+    override fun voiceSetMode(mode: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSetMode(mode))
+    override fun voiceSetFullPcAccess(enabled: Boolean, durationMode: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSetFullPcAccess(enabled, durationMode))
+    override fun voiceRun(id: String, text: String, provider: String?, speakReply: Boolean, mode: String?): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceRun(id, text, provider, speakReply, mode))
+    override fun voicePause(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoicePause(id))
+    override fun voiceResume(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceResume(id))
+    override fun voiceEmergencyStop(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceEmergencyStop(id))
+    override fun voiceSync(): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceSync)
+    override fun voiceTranscribeChunks(id: String, b64Chunks: List<String>): Boolean {
+        if (!voiceOffered || Protocol.CAP_VOICE !in caps || b64Chunks.isEmpty()) return false
+        if (!queue(ClientMsg.VoiceTranscribeStart(id))) return false
+        for (chunk in b64Chunks) {
+            if (!queue(ClientMsg.VoiceTranscribeChunk(id, chunk))) return false
+        }
+        return queue(ClientMsg.VoiceTranscribeFinish(id))
+    }
+    override fun voiceCancel(id: String): Boolean =
+        voiceOffered && Protocol.CAP_VOICE in caps && queue(ClientMsg.VoiceCancel(id))
 
     @Synchronized override fun start() {
         if (running) return
@@ -314,6 +371,7 @@ class LinkClient(
                 servicesOffered = false
                 relayOffered = false
                 launchOffered = false
+                voiceOffered = false
                 runCatching { socket?.close() }
                 socket = null
                 approvals.clear()
@@ -362,11 +420,16 @@ class LinkClient(
                     servicesOffered = Protocol.CAP_SERVICES in msg.caps
                     relayOffered = Protocol.CAP_RELAY in msg.caps
                     launchOffered = Protocol.CAP_LAUNCH in msg.caps
+                    voiceOffered = Protocol.CAP_VOICE in msg.caps
                     listener.onState(LinkState.CONNECTED)
                     listener.onWelcome(msg.desktopName, msg.os)
                     listener.onCaps(msg.caps)
                     // Told what it may use right away, so the Chat screen has its list when it opens.
                     if (Protocol.CAP_CHAT in msg.caps && Protocol.CAP_CHAT in caps) queue(ClientMsg.ChatModels)
+                    if (voiceOffered && Protocol.CAP_VOICE in caps) {
+                        queue(ClientMsg.VoiceProviders)
+                        queue(ClientMsg.VoiceSync)
+                    }
                 }
                 is ServerMsg.Sessions -> listener.onSessions(msg.sessions)
                 is ServerMsg.Approval -> { approvals.add(msg.request); listener.onApproval(msg.request) }
@@ -389,6 +452,9 @@ class LinkClient(
                 is ServerMsg.ChatDelta -> listener.onChatDelta(msg.id, msg.text)
                 is ServerMsg.ChatDone -> listener.onChatDone(msg.id, msg.text)
                 is ServerMsg.ChatError -> listener.onChatError(msg.id, msg.reason, msg.message)
+                is ServerMsg.VoiceProviders -> if (voiceOffered && Protocol.CAP_VOICE in caps) listener.onVoiceProviders(msg.active, msg.providers, msg.executionMode, msg.fullPcEnabled, msg.fullPcDuration)
+                is ServerMsg.VoiceTaskUpdate -> if (voiceOffered && Protocol.CAP_VOICE in caps) listener.onVoiceTaskUpdate(msg)
+                is ServerMsg.VoiceTranscriptResult -> if (voiceOffered && Protocol.CAP_VOICE in caps) listener.onVoiceTranscriptResult(msg)
                 is ServerMsg.Error -> { listener.onError(msg.code, msg.message); if (msg.code == "auth") { fatal = true; return } }
             }
         }
