@@ -82,4 +82,30 @@ class ProtocolTest {
         assertEquals(ServerMsg.ApprovalResolved(fp), Wire.decodeServer("""{"type":"approvalResolved","fingerprint":"$fp"}"""))
         assertEquals(ServerMsg.Welcome(1, "PC", "windows"), Wire.decodeServer("""{"type":"welcome","v":1,"desktop":"PC","os":"windows"}"""))
     }
+
+    @Test fun encodesAndDecodesCoudropMessages() {
+        val accept = Wire.encode(ClientMsg.DropAccept("tx-123", protocolVersion = 2))
+        assertTrue(accept.contains(""""type":"dropAccept"""") && accept.contains(""""transferId":"tx-123""""))
+
+        val reject = Wire.encode(ClientMsg.DropReject("tx-123", "no disk"))
+        assertTrue(reject.contains(""""type":"dropReject"""") && reject.contains(""""reason":"no disk""""))
+
+        val prog = Wire.encode(ClientMsg.DropProgress("tx-123", 512, 1024))
+        assertTrue(prog.contains(""""type":"dropProgress"""") && prog.contains(""""bytesReceived":512"""))
+
+        val done = Wire.encode(ClientMsg.DropDone("tx-123", "abc123sha"))
+        assertTrue(done.contains(""""type":"dropDone"""") && done.contains(""""sha256":"abc123sha""""))
+
+        val cancel = Wire.encode(ClientMsg.DropCancel("tx-123"))
+        assertTrue(cancel.contains(""""type":"dropCancel""""))
+
+        val offer = Wire.decodeServer(
+            """{"type":"dropOffer","transferId":"tx-9","name":"report.pdf","size":2048,"sha256":"$fp","mimeType":"application/pdf","protocolVersion":2,"dataPort":47822,"token":"tok9"}""",
+        ) as ServerMsg.DropOffer
+        assertEquals("tx-9", offer.transferId)
+        assertEquals("report.pdf", offer.name)
+        assertEquals(2048L, offer.size)
+        assertEquals(2, offer.protocolVersion)
+        assertEquals(47822, offer.dataPort)
+    }
 }

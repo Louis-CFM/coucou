@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -29,13 +30,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.coucou.android.R
+import com.coucou.android.core.IconKind
 import com.coucou.android.core.MotionPolicy
 import com.coucou.android.core.MotionState
 import com.coucou.android.core.Radii
@@ -68,6 +74,64 @@ fun reducedMotion(): Boolean {
 /** A step of the type scale as a Compose style. */
 fun TypeStep.style(color: Color = Color.Unspecified) =
     TextStyle(fontSize = sizeSp.sp, lineHeight = lineSp.sp, fontWeight = FontWeight(weight), color = color)
+
+/** Tabular numerals helper for live transfer counters and durations. */
+fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/** Top header bar used by new CouDrop root and detail screens. */
+@Composable
+fun CoucouTopBar(
+    title: String,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val t = tokens()
+    if (onBack == null) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = Spacing.INSIDE.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = TypeScale.TITLE.style(t.text.c()).copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, style = TypeScale.SECONDARY.style(t.textDim.c()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            trailing?.invoke()
+        }
+        return
+    }
+    val backLabel = stringResource(R.string.action_back)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier.sizeIn(minWidth = Spacing.MIN_TOUCH.dp, minHeight = Spacing.MIN_TOUCH.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = backLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            CoucouIcon(IconKind.BACK, tint = t.text.c(), size = 22.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = TypeScale.TITLE.style(t.text.c()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, style = TypeScale.SECONDARY.style(t.textDim.c()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        trailing?.invoke()
+    }
+}
 
 /**
  * The island panel: `panel` colour, a thin border, radius 20. With [wash], a soft glow of that colour
@@ -188,8 +252,8 @@ fun ListRow(
 
 /** The thin line between two rows of one panel. */
 @Composable
-fun RowDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(tokens().line.c()))
+fun RowDivider(startIndent: Dp = 0.dp) {
+    Box(Modifier.fillMaxWidth().padding(start = startIndent).height(1.dp).background(tokens().line.c()))
 }
 
 /** The coloured dot of an agent or a connection. */

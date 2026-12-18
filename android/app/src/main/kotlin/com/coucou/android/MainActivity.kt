@@ -175,6 +175,9 @@ class MainActivity : ComponentActivity() {
                         val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                         val barVisible = Nav.barVisible(screen, keyboardOpen)
                         BackHandler(enabled = Nav.back(screen) != null) { Nav.back(screen)?.let { screen = it } }
+                        LaunchedEffect(model.coudropOpenVersion) {
+                            if (model.takeCoudropOpen()) screen = Screen.COUDROP
+                        }
                         // Chat keeps its message box above the bar; Home and Settings scroll under it (their own bottom padding).
                         Box(Modifier.fillMaxSize().padding(bottom = if (barVisible && screen == Screen.CHAT) BarClearance else 0.dp)) {
                         when (screen) {
@@ -184,12 +187,14 @@ class MainActivity : ComponentActivity() {
                                 onText = { text -> model.requestPairing(text).also { if (it) screen = Screen.HOME } },
                             )
                             Screen.CHAT -> ChatScreen(model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS })
+                            Screen.COUDROP -> com.coucou.android.ui.coudrop.CoudropScreen(model, onBack = null)
                             Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
                             Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
                             Screen.SETTINGS -> SettingsScreen(
                                 model, onHistory = { screen = Screen.HISTORY },
                                 onGallery = { screen = Screen.GALLERY }, onWardrobe = { screen = Screen.WARDROBE }, onOverlay = ::setOverlay,
                                 onDiagnostics = { screen = Screen.DIAGNOSTICS }, onLicences = { screen = Screen.LICENCES },
+                                onCoudrop = { screen = Screen.COUDROP },
                             )
                             Screen.LICENCES -> LicencesScreen(onBack = { screen = Screen.SETTINGS })
                             Screen.WARDROBE -> WardrobeScreen(model, onBack = { screen = Screen.SETTINGS })
@@ -290,6 +295,7 @@ class MainActivity : ComponentActivity() {
         model.launch.takeScreen()?.let { screen = it.screen }
         // Text shared to Coucou from another app (ShareActivity, which only keeps cleaned text): it waits in the model for the chat box.
         if (model.shareDraft.pending()) screen = Screen.CHAT
+        if (model.takeCoudropOpen()) screen = Screen.COUDROP
         val launch = model.launch.take() ?: return
         val fp = launch.fingerprint
         if (launch.allow) {

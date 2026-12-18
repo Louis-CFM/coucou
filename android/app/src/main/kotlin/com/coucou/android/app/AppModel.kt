@@ -84,8 +84,28 @@ class AppModel(private val context: Context) : LinkListener {
         shareVersion++
     }
 
+    /** Marks CouDrop to open in-process after a share-sheet file handoff (no untrusted intent extras). */
+    var coudropOpenVersion by mutableStateOf(0); private set
+    private var pendingCoudropOpen = false
+
+    fun offerCoudropOpen() {
+        pendingCoudropOpen = true
+        coudropOpenVersion++
+    }
+
+    fun takeCoudropOpen(): Boolean {
+        if (!pendingCoudropOpen) return false
+        pendingCoudropOpen = false
+        return true
+    }
+
     /** Agent tasks finished today, for the Today widget. Kept on this phone only (see [TodayStore]). */
     private val todayCounter = com.coucou.android.core.TodayCounter(TodayStore(context))
+    val coudropManager = com.coucou.android.drop.CoudropManager(
+        context = context,
+        linkProvider = { link },
+    )
+    val fileReceiver get() = coudropManager.receiver
 
     var mode by mutableStateOf(Mode.NONE); private set
     var linkState by mutableStateOf(LinkState.DISCONNECTED); private set
@@ -792,6 +812,7 @@ class AppModel(private val context: Context) : LinkListener {
         currentPairing = null
         link?.stop()
         link = null
+        coudropManager.cancelAllActive()
         mode = Mode.NONE
         linkState = LinkState.DISCONNECTED
         desktopName = null
@@ -852,6 +873,7 @@ class AppModel(private val context: Context) : LinkListener {
             if (state == LinkState.CONNECTED) {
                 health = health.recovered()
                 screenWasOff = power?.isInteractive == false // the screen is off right now: this link starts its life asleep
+                coudropManager.onLinkConnected()
             }
             if (state == LinkState.CONNECTED) finder.connected() // found it (or never lost it): stop looking
             // A card for a request we can no longer answer would only produce "no longer pending".
@@ -1065,6 +1087,44 @@ class AppModel(private val context: Context) : LinkListener {
             this.message = if (code == "auth") context.getString(R.string.msg_rejected)
             else "${context.getString(R.string.msg_link_error)}: $message"
         }
+    }
+
+    override fun onDropOffer(offer: com.coucou.android.link.ServerMsg.DropOffer) {
+        fileReceiver.onOffer(offer)
+    }
+
+    override fun onDropChunk(chunk: com.coucou.android.link.ServerMsg.DropChunk) {
+        fileReceiver.onChunk(chunk)
+    }
+
+    override fun onDropCancel(cancel: com.coucou.android.link.ServerMsg.DropCancel) {
+        coudropManager.onRemoteCancel(cancel.transferId, cancel.reason, cancel.origin)
+    }
+
+    override fun onDropPause(transferId: String, origin: String) {
+        coudropManager.onRemotePause(transferId, origin)
+    }
+
+    override fun onDropResume(transferId: String, origin: String, offset: Long) {
+        coudropManager.onRemoteResume(transferId, origin, offset)
+    }
+
+    override fun onDropAccept(accept: com.coucou.android.link.ServerMsg.DropAccept) {
+        coudropManager.onAccept(accept)
+    }
+
+    override fun onDropAccept(transferId: String) {
+        coudropManager.onAccept(com.coucou.android.link.ServerMsg.DropAccept(transferId))
+    }
+
+    override fun onDropReject(transferId: String, reason: String) {
+        coudropManager.onReject(transferId, reason)
+    }
+
+    override fun onDropProgress(transferId: String, bytes: Long, total: Long) {}
+
+    override fun onDropDone(transferId: String, sha256: String) {
+        coudropManager.onDone(transferId, sha256)
     }
 
     private companion object {

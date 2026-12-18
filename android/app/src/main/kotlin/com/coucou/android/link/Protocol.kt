@@ -18,8 +18,10 @@ object Protocol {
     /** One message never exceeds this; a longer line is a protocol error. */
     const val MAX_LINE_BYTES = 64 * 1024
     /** Optional features this app understands; the desktop offers back the ones it has switched on. */
-    val CAPABILITIES = listOf("chat", "details", "answers", "prefs", "diffs", "usage", "recap", "services", "relay", "launch")
+    val CAPABILITIES = listOf("chat", "details", "answers", "prefs", "diffs", "usage", "recap", "services", "relay", "drop", "launch")
     const val CAP_CHAT = "chat"
+    /** Peer-to-peer encrypted file transfers over pinned HTTPS (CouDrop). */
+    const val CAP_DROP = "drop"
     /** Steps, last line, project folder name and colour of each session. */
     const val CAP_DETAILS = "details"
     /** Answering the questions Claude Code asks, from the phone (each answer confirmed with the screen lock). */
@@ -179,6 +181,58 @@ sealed interface ServerMsg {
     data class ChatDone(val id: String, val text: String?) : ServerMsg
     /** [reason] is a fixed code (off, busy, rate, auth...); [message] a fixed sentence written by the computer. */
     data class ChatError(val id: String, val reason: String, val message: String) : ServerMsg
+    /** CouDrop: file offer from desktop. */
+    data class DropOffer(
+        val transferId: String,
+        val name: String,
+        val size: Long,
+        val sha256: String,
+        val mimeType: String = "application/octet-stream",
+        val protocolVersion: Int = 1,
+        val dataPort: Int = 0,
+        val token: String = "",
+        val batchId: String = "",
+        val batchIndex: Int = 0,
+        val batchTotal: Int = 0,
+    ) : ServerMsg
+    /** CouDrop: file chunk data (base64) for V1 fallback. */
+    data class DropChunk(
+        val transferId: String,
+        val index: Int,
+        val total: Int,
+        val data: String,
+    ) : ServerMsg
+    /** CouDrop: cancel transfer. */
+    data class DropCancel(
+        val transferId: String,
+        val reason: String = "cancelled",
+        val origin: String = "windows",
+    ) : ServerMsg
+    /** CouDrop: pause transfer. */
+    data class DropPause(
+        val transferId: String,
+        val origin: String = "windows",
+    ) : ServerMsg
+    /** CouDrop: resume transfer. */
+    data class DropResume(
+        val transferId: String,
+        val origin: String = "windows",
+        val offset: Long = 0L,
+    ) : ServerMsg
+    /** CouDrop: desktop accepted the phone's file offer. */
+    data class DropAccept(
+        val transferId: String,
+        val protocolVersion: Int = 1,
+        val dataPort: Int = 0,
+        val token: String = "",
+        val offset: Long = 0L,
+    ) : ServerMsg
+    /** CouDrop: desktop rejected the phone's file offer. */
+    data class DropReject(val transferId: String, val reason: String) : ServerMsg
+    /** CouDrop: desktop reports transfer progress. */
+    data class DropProgress(val transferId: String, val bytes: Long, val total: Long) : ServerMsg
+    /** CouDrop: desktop verified transfer with SHA-256. */
+    data class DropDone(val transferId: String, val sha256: String) : ServerMsg
     data class Error(val code: String, val message: String) : ServerMsg
 }
 
@@ -199,6 +253,47 @@ sealed interface ClientMsg {
     data object ChatReset : ClientMsg
     /** Start a Claude Code session in [project] (an id of the computer's list, never a path) with [prompt]. */
     data class Launch(val id: String, val project: String, val prompt: String) : ClientMsg
+    /** CouDrop: phone accepted the file offer. */
+    data class DropAccept(
+        val transferId: String,
+        val protocolVersion: Int = 1,
+        val dataPort: Int = 0,
+        val token: String = "",
+        val offset: Long = 0L,
+    ) : ClientMsg
+    /** CouDrop: phone rejected the file offer. */
+    data class DropReject(val transferId: String, val reason: String) : ClientMsg
+    /** CouDrop: transfer progress. */
+    data class DropProgress(val transferId: String, val bytes: Long, val total: Long) : ClientMsg
+    /** CouDrop: transfer complete and verified with SHA-256. */
+    data class DropDone(val transferId: String, val sha256: String) : ClientMsg
+    /** CouDrop: transfer cancelled by phone. */
+    data class DropCancel(val transferId: String, val reason: String = "cancelled", val origin: String = "android") : ClientMsg
+    /** CouDrop: transfer paused by phone. */
+    data class DropPause(val transferId: String, val origin: String = "android") : ClientMsg
+    /** CouDrop: transfer resumed by phone. */
+    data class DropResume(val transferId: String, val origin: String = "android", val offset: Long = 0L) : ClientMsg
+    /** CouDrop: file offer from phone to desktop. */
+    data class DropOffer(
+        val transferId: String,
+        val name: String,
+        val size: Long,
+        val sha256: String,
+        val mimeType: String = "application/octet-stream",
+        val protocolVersion: Int = 1,
+        val dataPort: Int = 0,
+        val token: String = "",
+        val batchId: String = "",
+        val batchIndex: Int = 0,
+        val batchTotal: Int = 0,
+    ) : ClientMsg
+    /** CouDrop: file chunk data (base64) from phone to desktop. */
+    data class DropChunk(
+        val transferId: String,
+        val index: Int,
+        val total: Int,
+        val data: String,
+    ) : ClientMsg
 }
 
 object Wire {
@@ -222,6 +317,35 @@ object Wire {
             is ClientMsg.ChatCancel -> o.put("type", "chatCancel").put("id", m.id)
             ClientMsg.ChatReset -> o.put("type", "chatReset")
             is ClientMsg.Launch -> o.put("type", "launch").put("id", m.id).put("project", m.project).put("prompt", m.prompt)
+            is ClientMsg.DropAccept -> {
+                o.put("type", "dropAccept").put("transferId", m.transferId)
+                if (m.protocolVersion > 1) {
+                    o.put("protocolVersion", m.protocolVersion)
+                    if (m.dataPort > 0) o.put("dataPort", m.dataPort)
+                    if (m.token.isNotEmpty()) o.put("token", m.token)
+                    if (m.offset > 0L) o.put("offset", m.offset)
+                }
+            }
+            is ClientMsg.DropReject -> o.put("type", "dropReject").put("transferId", m.transferId).put("reason", m.reason)
+            is ClientMsg.DropProgress -> o.put("type", "dropProgress").put("transferId", m.transferId).put("bytes", m.bytes).put("bytesReceived", m.bytes).put("total", m.total)
+            is ClientMsg.DropDone -> o.put("type", "dropDone").put("transferId", m.transferId).put("sha256", m.sha256)
+            is ClientMsg.DropCancel -> o.put("type", "dropCancel").put("transferId", m.transferId).put("reason", m.reason).put("origin", m.origin)
+            is ClientMsg.DropPause -> o.put("type", "dropPause").put("transferId", m.transferId).put("origin", m.origin)
+            is ClientMsg.DropResume -> o.put("type", "dropResume").put("transferId", m.transferId).put("origin", m.origin).put("offset", m.offset)
+            is ClientMsg.DropOffer -> {
+                o.put("type", "dropOffer").put("transferId", m.transferId).put("name", m.name).put("size", m.size).put("sha256", m.sha256).put("mimeType", m.mimeType)
+                if (m.protocolVersion > 1) {
+                    o.put("protocolVersion", m.protocolVersion)
+                    if (m.dataPort > 0) o.put("dataPort", m.dataPort)
+                    if (m.token.isNotEmpty()) o.put("token", m.token)
+                }
+                if (m.batchId.isNotEmpty()) {
+                    o.put("batchId", m.batchId)
+                    if (m.batchIndex > 0) o.put("batchIndex", m.batchIndex)
+                    if (m.batchTotal > 0) o.put("batchTotal", m.batchTotal)
+                }
+            }
+            is ClientMsg.DropChunk -> o.put("type", "dropChunk").put("transferId", m.transferId).put("index", m.index).put("total", m.total).put("data", m.data)
         }
         return o.toString()
     }
@@ -260,6 +384,49 @@ object Wire {
                 "chatDelta" -> ServerMsg.ChatDelta(chatId(o), o.getString("text"))
                 "chatDone" -> ServerMsg.ChatDone(chatId(o), if (o.has("text")) o.getString("text") else null)
                 "chatError" -> ServerMsg.ChatError(chatId(o), o.optString("reason", "internal"), o.optString("message", ""))
+                "dropOffer" -> ServerMsg.DropOffer(
+                    transferId = o.getString("transferId"),
+                    name = o.getString("name"),
+                    size = o.getLong("size"),
+                    sha256 = o.optString("sha256", ""),
+                    mimeType = o.optString("mimeType", "application/octet-stream"),
+                    protocolVersion = o.optInt("protocolVersion", 1),
+                    dataPort = o.optInt("dataPort", 0),
+                    token = o.optString("token", ""),
+                    batchId = o.optString("batchId", ""),
+                    batchIndex = o.optInt("batchIndex", 0),
+                    batchTotal = o.optInt("batchTotal", 0),
+                )
+                "dropChunk" -> ServerMsg.DropChunk(
+                    transferId = o.getString("transferId"),
+                    index = o.getInt("index"),
+                    total = o.getInt("total"),
+                    data = o.getString("data"),
+                )
+                "dropCancel" -> ServerMsg.DropCancel(
+                    transferId = o.getString("transferId"),
+                    reason = o.optString("reason", "cancelled"),
+                    origin = o.optString("origin", "windows"),
+                )
+                "dropPause" -> ServerMsg.DropPause(
+                    transferId = o.getString("transferId"),
+                    origin = o.optString("origin", "windows"),
+                )
+                "dropResume" -> ServerMsg.DropResume(
+                    transferId = o.getString("transferId"),
+                    origin = o.optString("origin", "windows"),
+                    offset = o.optLong("offset", 0L),
+                )
+                "dropAccept" -> ServerMsg.DropAccept(
+                    transferId = o.getString("transferId"),
+                    protocolVersion = o.optInt("protocolVersion", 1),
+                    dataPort = o.optInt("dataPort", 0),
+                    token = o.optString("token", ""),
+                    offset = o.optLong("offset", 0L),
+                )
+                "dropReject" -> ServerMsg.DropReject(o.getString("transferId"), o.optString("reason", "rejected"))
+                "dropProgress" -> ServerMsg.DropProgress(o.getString("transferId"), o.getLong("bytes"), o.getLong("total"))
+                "dropDone" -> ServerMsg.DropDone(o.getString("transferId"), o.getString("sha256"))
                 "error" -> ServerMsg.Error(o.optString("code", ""), o.optString("message", ""))
                 else -> null
             }
@@ -474,6 +641,12 @@ object Wire {
 
     /** The id the phone makes for a chat message and the computer echoes: 1 to 64 of letters, digits, - and _. */
     fun isChatId(s: String) = s.isNotEmpty() && s.length <= 64 && s.all { it.isLetterOrDigit() && it.code < 128 || it == '-' || it == '_' }
+
+    /** Strict identifier validation for CouDrop transferId values so path/query injection is impossible. */
+    fun isValidTransferId(s: String): Boolean =
+        s.isNotEmpty() && s.length <= 128 &&
+            s.all { (it.isLetterOrDigit() && it.code < 128) || it == '.' || it == '_' || it == '-' } &&
+            !s.contains("..")
 
     fun isFingerprint(s: String) = s.length == 64 && s.all { it in '0'..'9' || it in 'a'..'f' }
 }
