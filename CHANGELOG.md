@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Mochis that watch Instagram, X or YouTube work again** — brain 0.16.1 forgot those three services, so a Mochi given them read nothing and said the data was missing (coucou-brain 0.16.2). A team lead with no repository also writes its one message again, without an empty « Sent » part
+
 - **Chat from your Android phone through your Mac** *(macOS, GitHub build)* — with its own switch, off by default: the phone talks to the model your Mac's chat uses, with the Mac's key, which never leaves it. Text only
 - **Your Android phone sees more of your Mac** *(macOS, GitHub build)* — Mochi's outfit follows the Mac's, and new switches in Settings → Android phone (all off by default) show the files an agent changed, last week's recap and the service cards you tick
 - **Start a task and search your memory from your Android phone** *(macOS, GitHub build)* — Settings → Android phone has two new switches, both off by default: the phone can start Claude Code, Codex, Cursor Agent or Antigravity in a project you worked in lately, and search your memory (it gets titles and short excerpts, never a whole conversation)
