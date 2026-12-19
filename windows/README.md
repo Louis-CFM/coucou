@@ -182,6 +182,8 @@ never blocked or slowed down by Coucou.** If nobody answers a permission request
 in time, Coucou stays quiet and Claude Code asks in the terminal as usual.
 
 It works from any terminal — Windows Terminal, PowerShell, VS Code, Git Bash.
+The relay links the Visual C++ runtime statically, so a PC without the
+Visual C++ Redistributable runs it just the same.
 
 ### Plan usage
 
