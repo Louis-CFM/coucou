@@ -77,6 +77,10 @@ extension IslandPlacement {
 struct IslandContainer: View {
     @ObservedObject var state: AppState
     @ObservedObject private var demoEngine = DemoEngine.shared
+    #if !APPSTORE
+    @ObservedObject private var musicController = MusicController.shared
+    @ObservedObject private var spotifyController = SpotifyController.shared
+    #endif
     @State private var islandWidth:  CGFloat = IslandConst.notchWidth
     @State private var islandHeight: CGFloat = IslandConst.notchHeight
     @State private var cornerRadius: CGFloat = IslandConst.roundedCorner
@@ -220,13 +224,31 @@ struct IslandContainer: View {
             Group {
                 // In a corner the tile holds Mochi alone: no room for the mini Mochis.
                 if state.mode == .compact && !state.islandPlacement.isCorner {
+                    #if !APPSTORE
+                    if let nowPlaying = CompactNowPlaying.activeTrack {
+                        let wing = max(80, (islandWidth - state.notchWidth) / 2)
+                        CompactNowPlayingView(track: nowPlaying, wingWidth: wing, height: islandHeight)
+                            .id(nowPlaying.id)
+                            .position(x: islandWidth - wing / 2, y: islandHeight / 2)
+                            .transition(.opacity)
+                    } else {
+                        CompactMiniGrid(state: state)
+                            .scaleEffect(IslandRestingLayout(width: islandWidth, height: islandHeight).miniGridScale)
+                            .position(x: islandWidth - 40, y: islandHeight / 2)
+                            .transition(.opacity)
+                    }
+                    #else
                     CompactMiniGrid(state: state)
                         .scaleEffect(IslandRestingLayout(width: islandWidth, height: islandHeight).miniGridScale)
                         .position(x: islandWidth - 40, y: islandHeight / 2)
                         .transition(.opacity)
+                    #endif
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: state.mode == .compact)
+            #if !APPSTORE
+            .animation(.easeInOut(duration: 0.22), value: CompactNowPlaying.activeTrack?.id)
+            #endif
         }
         .frame(width: islandWidth, height: islandHeight, alignment: .topLeading)
         .onChange(of: state.mode) { oldMode, newMode in
@@ -296,6 +318,15 @@ struct IslandContainer: View {
             // The notch ↔ a corner: flat or rounded top, a round tile at rest.
             cornerRadius = islandCorner(state.mode)
             islandTopRadius = state.islandPlacement.isCorner ? cornerRadius : 0
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .compactNowPlayingChanged)) { _ in
+            guard state.mode == .compact, !state.islandPlacement.isCorner else { return }
+            let (w, _) = islandSize(mode: .compact, view: state.view,
+                                    progress: state.uploadProgress,
+                                    nw: state.notchWidth, nh: state.notchHeight)
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                islandWidth = w
+            }
         }
     }
 
