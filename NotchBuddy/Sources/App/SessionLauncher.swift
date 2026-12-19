@@ -17,6 +17,8 @@ final class SessionLauncher: ObservableObject {
     @Published private(set) var projects: [String]
     /// The folder the next session starts in.
     @Published var folder: String?
+    /// CLI agent to launch in the new session (Claude Code by default).
+    @Published var agent: LaunchScript.Agent = .claude
 
     private init() {
         let d = UserDefaults.standard
@@ -63,11 +65,12 @@ final class SessionLauncher: ObservableObject {
         return last.isEmpty ? path : last
     }
 
-    /// Opens the terminal in the project with Claude Code and the prompt. False when it couldn't.
+    /// Opens the terminal in the project with the selected CLI and prompt. False when it couldn't.
     @discardableResult
     func launch(prompt: String) -> Bool {
         guard let folder, FileManager.default.fileExists(atPath: folder) else { return false }
-        return open(LaunchScript.script(prompt: prompt, folder: folder), folder: folder, agent: "claude")
+        return open(LaunchScript.script(prompt: prompt, folder: folder, agent: agent),
+                    folder: folder, agent: agent.displayName)
     }
 
     /// A task from the Android phone. `folder` is one of `projects`; the card's own choice is left alone.
@@ -82,7 +85,7 @@ final class SessionLauncher: ObservableObject {
     private func open(_ text: String, folder: String, agent: String) -> Bool {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("CoucouLaunch", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let title = agent == "claude" ? "Claude Code" : agent
+        let title = LaunchScript.Agent(rawValue: agent)?.displayName ?? agent
         let script = dir.appendingPathComponent("\(title) \(UUID().uuidString.prefix(8)).command")
         do {
             try text.write(to: script, atomically: true, encoding: .utf8)
@@ -127,6 +130,9 @@ struct LaunchView: View {
                     Text("launch.title")
                         .font(.system(size: 14, weight: .semibold))
                     Spacer(minLength: 0)
+                    if CLILocator.shared.isInstalled(.hermes) {
+                        agentMenu
+                    }
                     projectMenu
                 }
                 HStack(spacing: 8) {
@@ -177,6 +183,33 @@ struct LaunchView: View {
         .onChange(of: state.view) { _, view in
             if view == .launch { focused = true; failed = false }
         }
+    }
+
+    private var agentMenu: some View {
+        Menu {
+            ForEach(LaunchScript.Agent.allCases, id: \.self) { choice in
+                Button {
+                    launcher.agent = choice
+                } label: {
+                    if choice == launcher.agent { Label(choice.displayName, systemImage: "checkmark") }
+                    else { Text(verbatim: choice.displayName) }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(verbatim: launcher.agent.displayName)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 8))
+            }
+            .foregroundColor(Color(hex: "#C9CDD4"))
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Color.white.opacity(0.06))
+            .clipShape(Capsule())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
     }
 
     private var projectMenu: some View {
