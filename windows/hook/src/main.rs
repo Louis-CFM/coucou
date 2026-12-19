@@ -120,6 +120,12 @@ fn main() {
     let args = args();
     let mut raw = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut raw);
+    // Coucou's own background runs (coucou-brain digests, chat relay) are not the
+    // user's sessions: answer "no opinion" and forward nothing.
+    if std::env::var_os("COUCOU_BRAIN_INTERNAL").is_some() || is_internal_prompt(&raw) {
+        print(reply::stdout(&args.agent, normalize::event(&args.event), None, None));
+        std::process::exit(0);
+    }
     let env = |key: &str| std::env::var(key).ok();
     let cwd = std::env::current_dir().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
 
@@ -203,6 +209,20 @@ fn print(line: Option<String>) {
         let _ = writeln!(out, "{line}");
         let _ = out.flush();
     }
+}
+
+/// A prompt coucou-brain wrote for itself: it opens with this marker. Catches
+/// its runs even when the variable did not reach the hook.
+fn is_internal_prompt(raw: &[u8]) -> bool {
+    let raw = raw.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(raw);
+    serde_json::from_slice::<Value>(raw)
+        .ok()
+        .and_then(|v| {
+            v.get("prompt")
+                .and_then(Value::as_str)
+                .map(|p| p.trim_start().starts_with("<!-- coucou-brain-internal -->"))
+        })
+        .unwrap_or(false)
 }
 
 /// The payload to forward, from the raw stdin bytes. `env` reads an environment

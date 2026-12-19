@@ -66,6 +66,8 @@ pub async fn ask(request: &Request<'_>) -> Result<String, String> {
     cmd.args(args(request))
         .current_dir(&workdir)
         .env_remove("CLAUDECODE")
+        // Coucou's own run: the hook relay skips it, so it never shows as a session.
+        .env("COUCOU_BRAIN_INTERNAL", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
