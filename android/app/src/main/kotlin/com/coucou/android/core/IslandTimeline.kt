@@ -14,10 +14,10 @@ data class IslandSpec(
     /** False for a request whose command could not be shown in full: the island offers Deny only. */
     val canAllow: Boolean = true,
 ) {
-    enum class Kind { WORKING, QUESTION, APPROVAL, FINISHED, ERROR, RATELIMIT }
+    enum class Kind { WORKING, QUESTION, APPROVAL, FINISHED, ERROR, RATELIMIT, RECAP }
 
     /** Working, a question and a permission request stay until something changes. */
-    val persistent: Boolean get() = kind == Kind.WORKING || kind == Kind.QUESTION || kind == Kind.APPROVAL
+    val persistent: Boolean get() = kind == Kind.WORKING || kind == Kind.QUESTION || kind == Kind.APPROVAL || kind == Kind.RECAP
 }
 
 /**
@@ -48,6 +48,15 @@ class IslandTimeline(private val clockMs: () -> Double) {
 
     private fun IslandSpec.key() = Triple(kind, pillId, fingerprint)
 
+    /**
+     * What is on offer now. Something going on (working, a question, a request) comes before a flash; the year's recap is the one
+     * exception, being a greeting that waits for a quiet moment: an agent that finishes while it is up still gets its 10 seconds.
+     */
+    private fun pick(): IslandSpec? {
+        val a = active
+        return if (a != null && a.kind == IslandSpec.Kind.RECAP) flash ?: a else a ?: flash
+    }
+
     /** What to draw now (kept while retracting, so the island shrinks around its last content). */
     var current: IslandSpec? = null
         private set
@@ -66,7 +75,7 @@ class IslandTimeline(private val clockMs: () -> Double) {
     /** The user swiped the island up: it retracts now, and the same thing does not bring it back. */
     fun swipeAway() {
         if (phase != Phase.OPEN) return
-        swiped = (active ?: flash)?.key()
+        swiped = pick()?.key()
         refresh()
     }
 
@@ -94,13 +103,13 @@ class IslandTimeline(private val clockMs: () -> Double) {
     fun nextDeadline(): Double? = when (phase) {
         Phase.HIDDEN -> null
         Phase.RETRACTING -> retractUntil
-        Phase.OPEN -> if (active == null && flash != null) flashUntil else null
+        Phase.OPEN -> if (flash != null && (active == null || active?.kind == IslandSpec.Kind.RECAP)) flashUntil else null
     }
 
     private fun refresh() {
         val now = clockMs()
         if (flash != null && now >= flashUntil) flash = null
-        val candidate = active ?: flash
+        val candidate = pick()
         // Nothing going on, or something else than what was swiped: the swipe is forgotten.
         if (candidate == null || candidate.key() != swiped) swiped = null
         val shown = candidate?.takeUnless { it.key() == swiped }

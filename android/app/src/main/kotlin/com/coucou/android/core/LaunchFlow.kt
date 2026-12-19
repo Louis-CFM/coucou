@@ -18,9 +18,9 @@ enum class LaunchAvailability {
 sealed interface LaunchOutcome {
     data object Idle : LaunchOutcome
     /** Sent to the computer; its answer is awaited. [project] is the folder's name, for the sentence that follows. */
-    data class Sending(val id: String, val project: String) : LaunchOutcome
-    /** The computer opened the terminal. */
-    data class Sent(val project: String) : LaunchOutcome
+    data class Sending(val id: String, val project: String, val agent: PhoneAgent? = null) : LaunchOutcome
+    /** The computer opened the terminal ([agent] is null for Claude Code, the default). */
+    data class Sent(val project: String, val agent: PhoneAgent? = null) : LaunchOutcome
     /** The computer said no; [reason] is its word (`off`, `unknown_project`, `rate`, `failed`...). */
     data class Refused(val reason: String) : LaunchOutcome
     /** Nothing came back in time: the session may or may not have started. */
@@ -84,7 +84,7 @@ object LaunchFlow {
     /** The answer for the request that is waiting; an answer for another id changes nothing. */
     fun onResult(now: LaunchOutcome, id: String, ok: Boolean, reason: String): LaunchOutcome = when {
         now !is LaunchOutcome.Sending || now.id != id -> now
-        ok -> LaunchOutcome.Sent(now.project)
+        ok -> LaunchOutcome.Sent(now.project, now.agent)
         else -> LaunchOutcome.Refused(reason)
     }
 
@@ -93,7 +93,8 @@ object LaunchFlow {
         if (now is LaunchOutcome.Sending && (id == null || now.id == id)) LaunchOutcome.NoAnswer else now
 
     /** For the lock prompt: the project and the start of the words, so the user sees what is about to be sent. */
-    fun summary(project: LaunchProject, prompt: String): String = "${project.name}: ${clean(prompt).take(SUMMARY_MAX)}"
+    fun summary(project: LaunchProject, prompt: String, agent: PhoneAgent? = null): String =
+        (if (agent != null && agent != PhoneAgent.CLAUDE) "${agent.displayName} · " else "") + "${project.name}: ${clean(prompt).take(SUMMARY_MAX)}"
 
     const val SUMMARY_MAX = 120
 

@@ -1,6 +1,7 @@
 package com.coucou.android.mochi
 
 import com.coucou.android.mochi.outfit.Outfit
+import com.coucou.android.mochi.skin.Skin
 import com.coucou.android.core.Ease
 import com.coucou.android.core.EaseFn
 import kotlin.math.PI
@@ -64,6 +65,14 @@ class MochiEngine(
     /** 0 = gone, 1 = fully on. */
     var outfitPresence = 0.0
     private var outfitTarget: Outfit = Outfit.NONE
+
+    /** A skin worn instead of a built-in outfit (then [outfit] is NONE), with the same leave-and-enter animation. */
+    internal var skin: Skin? = null
+        private set
+    private var skinTarget: Skin? = null
+
+    /** Something is worn, a built-in outfit or a skin. */
+    private val wearing: Boolean get() = outfit != Outfit.NONE || skin != null
 
     // Spring lag of the soft parts (pompoms, hat tips, scarf end), -1..1.
     var physDx = 0.0
@@ -367,21 +376,28 @@ class MochiEngine(
      * Dresses Mochi. Animated: the old outfit leaves (180 ms), the new one drops in (350 ms) and Mochi does a
      * little squash (BotEngine.setOutfit on the Mac, setOutfit in windows/src/mochi/engine.ts).
      */
-    fun setOutfit(next: Outfit, animated: Boolean = true) {
-        if (next == outfitTarget) return
+    fun setOutfit(next: Outfit, animated: Boolean = true) = setWorn(next, null, animated)
+
+    /** Dresses Mochi in a built-in outfit, or (with a [skin]) in a skin; [next] is then NONE. */
+    internal fun setWorn(next: Outfit, skin: Skin?, animated: Boolean = true) {
+        if (next == outfitTarget && skin?.id == skinTarget?.id) return
         outfitTarget = next
+        skinTarget = skin
         tweens.remove(Prop.OUTFIT_PRESENCE)
         locks.remove(Prop.OUTFIT_PRESENCE)
+        val none = next == Outfit.NONE && skin == null
         val enter = {
             outfit = next
+            this.skin = skin
             anim(Prop.OUTFIT_PRESENCE, keys(Triple(1.0, 350.0, Ease.inOut))) { squash() }
         }
         if (!animated) {
             outfit = next
-            outfitPresence = if (next != Outfit.NONE) 1.0 else 0.0
-        } else if (next == Outfit.NONE) {
-            anim(Prop.OUTFIT_PRESENCE, keys(Triple(0.0, 180.0, Ease.inOut))) { outfit = Outfit.NONE }
-        } else if (outfit == Outfit.NONE) {
+            this.skin = skin
+            outfitPresence = if (!none) 1.0 else 0.0
+        } else if (none) {
+            anim(Prop.OUTFIT_PRESENCE, keys(Triple(0.0, 180.0, Ease.inOut))) { outfit = Outfit.NONE; this.skin = null }
+        } else if (!wearing) {
             outfitPresence = 0.0
             enter()
         } else {
@@ -390,7 +406,7 @@ class MochiEngine(
     }
 
     /** Wearing something visible: the body then turns as one piece when it rolls. */
-    val rigidRoll: Boolean get() = !isMini && outfit != Outfit.NONE && outfitPresence > 0.05
+    val rigidRoll: Boolean get() = !isMini && wearing && outfitPresence > 0.05
 
     /**
      * Reduce motion (Settings): no idle animation at all, so nothing moves until the state changes: no breathing, bouncing or scanning,
@@ -406,7 +422,7 @@ class MochiEngine(
             abs(tgSy - sy) > 0.002 || abs(tgSx - sx) > 0.002 || abs(tgEs - es) > 0.002 ||
             slotH > 0.001 || abs(slotHVel) > 0.001 ||
             abs(col.r - colT.r) > 0.003 || abs(col.g - colT.g) > 0.003 || abs(col.b - colT.b) > 0.003 ||
-            (outfit != Outfit.NONE && (abs(physVx) > 0.01 || abs(physVy) > 0.01))
+            (wearing && (abs(physVx) > 0.01 || abs(physVy) > 0.01))
 
     // ── Tweens ──────────────────────────────────────────────────────────────────
 
@@ -471,7 +487,7 @@ class MochiEngine(
         }
 
         tgYaw = ty
-        tgPitch = tp
+        tgPitch = tp * (skin?.lookRange ?: 1.0) // a skin on the face leaves the eyes less room to look up and down
         tgTilt = cfg.tilt
 
         if (n > waveStart && n < waveUntil) {

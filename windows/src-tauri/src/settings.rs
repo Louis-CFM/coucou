@@ -103,6 +103,8 @@ pub struct Settings {
     pub phone_recap: bool,
     /// Let the phone start a Claude Code session in one of the island's projects (cap `launch`). Off by default; owned by Rust like the other phone switches.
     pub phone_launch: bool,
+    /// Let the phone search the Memory (cap `memory`, read only). Off by default; owned by Rust like the other phone switches.
+    pub phone_memory: bool,
     /// The service pills whose cards the phone may see, by pill id (cap `services`). None by default; owned by Rust like the other phone switches.
     pub phone_services: Vec<String>,
     /// Reach the phone through the user's own relay when it is not on this network (phone_link/relay_client.rs).
@@ -195,6 +197,7 @@ impl Default for Settings {
             phone_usage: false,
             phone_recap: false,
             phone_launch: false,
+            phone_memory: false,
             phone_services: Vec::new(),
             phone_relay: false,
             phone_relay_url: String::new(),
@@ -501,6 +504,7 @@ mod tests {
   "phoneUsage": true,
   "phoneRecap": true,
   "phoneLaunch": true,
+  "phoneMemory": true,
   "phoneServices": ["integration_stripe"],
   "phoneRelay": true,
   "phoneRelayUrl": "wss://relay.example.workers.dev",
@@ -692,6 +696,17 @@ mod tests {
         assert!(!parse(&custom_with("phoneLaunch", None)).unwrap().phone_launch);
         assert!(parse(&custom_with("phoneLaunch", Some(serde_json::json!(true)))).unwrap().phone_launch);
         assert!(!parse(&custom_with("phoneLaunch", Some(serde_json::json!("yes")))).unwrap().phone_launch, "a wrong type does not switch it on");
+    }
+
+    #[test]
+    fn a_file_from_before_memory_keeps_the_phone_search_off() {
+        // Reading the user's Claude Code sessions, and letting a phone search them, are never on by default.
+        assert!(!Settings::default().phone_memory);
+        for (key, get) in [("phoneMemory", (|s: &Settings| s.phone_memory) as fn(&Settings) -> bool)] {
+            assert!(!get(&parse(&custom_with(key, None)).unwrap()), "{key} missing");
+            assert!(get(&parse(&custom_with(key, Some(serde_json::json!(true)))).unwrap()), "{key} true");
+            assert!(!get(&parse(&custom_with(key, Some(serde_json::json!("yes")))).unwrap()), "{key}: a wrong type does not switch it on");
+        }
     }
 
     #[test]
@@ -1036,6 +1051,7 @@ mod tests {
                 "phoneUsage",
                 "phoneRecap",
                 "phoneLaunch",
+                "phoneMemory",
                 "phoneServices",
                 "phoneRelay",
                 "phoneRelayUrl",

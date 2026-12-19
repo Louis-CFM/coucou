@@ -395,6 +395,7 @@ class IslandOverlay(
                             when (s.kind) {
                                 IslandSpec.Kind.WORKING -> WorkingStrip(s)
                                 IslandSpec.Kind.APPROVAL -> RequestCard(s)
+                                IslandSpec.Kind.RECAP -> RecapCard(s)
                                 else -> ResultCard(s)
                             }
                         }
@@ -462,6 +463,26 @@ class IslandOverlay(
                 val text = if (s.kind == IslandSpec.Kind.QUESTION) stringResource(R.string.island_answer_on_pc) else s.text
                 if (text.isNotBlank()) Text(text, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+
+    /** The year's recap: a greeting and the totals, as plain lines. A tap or a swipe up closes it for good (see AppModel.dismissYearRecap). */
+    @Composable
+    private fun RecapCard(s: IslandSpec) {
+        val engine = remember { MochiEngine(clock).apply { setState(BotState.FINISHED, force = true) } }
+        Column(
+            Modifier.fillMaxWidth().clickable { tap("the recap") { swipeAway() } }.padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MochiView(engine, Modifier.size(40.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.ny_happy), style = TypeScale.HEADLINE.style(Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.agent, style = TypeScale.SECONDARY.style(dim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            for (line in s.text.split("\n")) Text(line, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 
