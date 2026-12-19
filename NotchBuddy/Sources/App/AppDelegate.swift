@@ -52,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ClipKeeper.shared.start()
         // Mochis → Telegram: listens to the paired chat, once a bot is set up.
         TelegramLink.shared.start()
+        // Mochis → Its tools → Instagram: reads the account every 30 minutes, once a token is set.
+        InstagramFeed.shared.start()
+        // Mochis → Its tools → X, YouTube: the morning numbers file on GitHub, every 10 minutes.
+        StatsWatchFeed.shared.start()
         #if PHONE_LINK
         // Mochis → Its tools: the summary of your services the Mochis were given
         MochiServiceFeed.shared.start()

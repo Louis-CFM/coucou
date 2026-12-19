@@ -50,7 +50,13 @@ final class MochiServiceFeed {
             try? FileManager.default.removeItem(at: Self.file)
             return
         }
-        let snapshots = ServiceSnapshots.all(from: AppState.shared)
+        var snapshots = ServiceSnapshots.all(from: AppState.shared)
+        // Instagram is for the Mochis only: not in ServiceSnapshots.all, so not on the iPhone
+        if needed.contains("instagram"), let ig = InstagramFeed.shared.snapshot() { snapshots[ig.pillId] = ig }
+        // X and YouTube: the morning numbers an automation writes on GitHub (StatsWatchFeed)
+        for id in ["x", "youtube"] where needed.contains(id) {
+            if let s = StatsWatchFeed.shared.snapshot(id) { snapshots[s.pillId] = s }
+        }
         var services: [String: String] = [:]
         for id in needed {
             guard let s = snapshots["integration_\(id)"] else { continue }

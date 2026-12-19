@@ -260,7 +260,7 @@ struct MochiChannelsField: View {
 // reaches brain, nothing is sent anywhere else.
 
 enum MochiService: String, CaseIterable, Identifiable {
-    case github, stripe, vercel, resend, calcom, n8n, notion, crypto, mail
+    case github, stripe, vercel, resend, calcom, n8n, notion, crypto, mail, instagram, x, youtube
     var id: String { rawValue }
 
     var name: String {
@@ -274,6 +274,9 @@ enum MochiService: String, CaseIterable, Identifiable {
         case .notion: return "Notion"
         case .crypto: return "Crypto"
         case .mail:   return "Mail"
+        case .instagram: return "Instagram"
+        case .x:      return "X"
+        case .youtube: return "YouTube"
         }
     }
 
@@ -288,6 +291,9 @@ enum MochiService: String, CaseIterable, Identifiable {
         case .notion: return "doc.text"
         case .crypto: return "bitcoinsign.circle"
         case .mail:   return "envelope"
+        case .instagram: return "camera"
+        case .x:      return "xmark"
+        case .youtube: return "play.rectangle"
         }
     }
 
