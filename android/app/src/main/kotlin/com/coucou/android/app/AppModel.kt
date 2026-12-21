@@ -292,28 +292,40 @@ class AppModel(private val context: Context) : LinkListener {
         get() = com.coucou.android.mochi.outfit.Wardrobe.choose(settings.outfit, computerOutfit)
 
     /** What Mochi wears today ("auto" resolved with the phone's calendar). */
-    fun dress(today: java.time.LocalDate = java.time.LocalDate.now()): com.coucou.android.mochi.outfit.Outfit =
+    fun dress(today: java.time.LocalDate = nowOrPreview().toLocalDate()): com.coucou.android.mochi.outfit.Outfit =
         com.coucou.android.mochi.outfit.Wardrobe.winterOutfit(outfitSelection, today, winterShows(today))
 
     /** The day the party greeting was last shown (a day key, "" for never); kept so it shows once a day. */
     private var partySeenDay by mutableStateOf(kv.getString("party_seen", ""))
 
+    /**
+     * A date to pretend it is, for looking at the seasonal screens (winter, party) outside their days. Only a debuggable build ever sets it
+     * (MainActivity reads `previewDate` from the launch intent only then); null means the phone's own clock.
+     */
+    var previewAt: java.time.LocalDateTime? by mutableStateOf(null)
+        private set
+
+    /** Set (or with null clear) the pretend date. Nothing is saved: the next start of the app is back on the real clock. */
+    fun preview(at: java.time.LocalDateTime?) { previewAt = at }
+
+    private fun nowOrPreview(): java.time.LocalDateTime = previewAt ?: java.time.LocalDateTime.now()
+
     /** The greeting to show now on Home, or null (see [com.coucou.android.core.PartyTime.shows]). [reducedMotion] is the screen's own reading. */
-    fun partyDue(reducedMotion: Boolean, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): com.coucou.android.core.PartyTime.Kind? =
+    fun partyDue(reducedMotion: Boolean, now: java.time.LocalDateTime = nowOrPreview()): com.coucou.android.core.PartyTime.Kind? =
         com.coucou.android.core.PartyTime.shows(settings.party, reducedMotion, now, partySeenDay)
 
-    /** The greeting was shown (or tapped away): not again today. */
-    fun partyShown(today: java.time.LocalDate = java.time.LocalDate.now()) {
+    /** The greeting was shown (or tapped away): not again today. While previewing, only for this run: the real record stays as it is. */
+    fun partyShown(today: java.time.LocalDate = nowOrPreview().toLocalDate()) {
         partySeenDay = com.coucou.android.core.PartyTime.dayKey(today)
-        kv.put("party_seen", partySeenDay)
+        if (previewAt == null) kv.put("party_seen", partySeenDay)
     }
 
     /** The winter theme shows today (inside 23 December to 5 January and not turned off in Settings). */
-    fun winterShows(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
+    fun winterShows(today: java.time.LocalDate = nowOrPreview().toLocalDate()): Boolean =
         com.coucou.android.core.WinterSeason.shows(settings.winterTheme, today)
 
     /** What Mochi wears today, skins included (the engine takes it with `setWorn`). */
-    internal fun wear(today: java.time.LocalDate = java.time.LocalDate.now()): com.coucou.android.mochi.outfit.Wardrobe.Worn =
+    internal fun wear(today: java.time.LocalDate = nowOrPreview().toLocalDate()): com.coucou.android.mochi.outfit.Wardrobe.Worn =
         com.coucou.android.mochi.outfit.Wardrobe.wear(outfitSelection, today, winterShows(today))
 
     /** The phone's own list of decisions. Never sent anywhere. */
