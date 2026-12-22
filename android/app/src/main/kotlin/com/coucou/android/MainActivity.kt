@@ -206,11 +206,12 @@ class MainActivity : ComponentActivity() {
                                 onMemory = { screen = Screen.MEMORY },
                             )
                         }
-                        // Winter theme (23 Dec to 5 Jan, unless turned off): light snow and a frost tint over every screen but the camera,
+                        // Winter theme (23 Dec to 5 Jan): light snow and a frost tint over every screen but the camera,
                         // under the bar and the sheets. It takes no touches.
-                        if (screen != Screen.SCAN && model.winterShows()) com.coucou.android.ui.WinterSnow(Modifier.fillMaxSize())
+                        if (screen != Screen.SCAN && model.winterShows() && !(screen == Screen.HOME && model.partyDue(com.coucou.android.ui.reducedMotion()) != null)) com.coucou.android.ui.WinterSnow(Modifier.fillMaxSize())
                         }
-                        if (barVisible) {
+                        // While the greeting is up it is a splash over everything, the bar included.
+                        if (barVisible && !(screen == Screen.HOME && model.partyDue(com.coucou.android.ui.reducedMotion()) != null)) {
                             BottomBar(
                                 tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
                                 alert = model.approvals.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
@@ -279,13 +280,6 @@ class MainActivity : ComponentActivity() {
     private fun handle(i: Intent?) {
         i ?: return
         Log.d("CoucouLaunch", "MainActivity intent: action=${i.action} data=${i.data != null}")
-        // Only a debuggable build looks at this, to see the winter and party screens on any day:
-        //   adb shell am start -n <app id>/com.coucou.android.MainActivity --es previewDate 2026-12-24   ("2026-12-31T19:00" for a time, "off" to clear)
-        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            i.getStringExtra("previewDate")?.let { v ->
-                model.preview(runCatching { if ("T" in v) java.time.LocalDateTime.parse(v) else java.time.LocalDate.parse(v).atTime(12, 0) }.getOrNull())
-            }
-        }
         i.data?.let { uri ->
             if (uri.scheme == "coucou") {
                 // Opened from the camera app or a browser: never paired without the user's OK.
@@ -413,7 +407,7 @@ private fun Home(
     ) {
         item {
             HeroCard(
-                focus, engine, touch.modifier, pair, HomeText.running(model.sessions),
+                focus, engine, touch.modifier, pair, HomeText.running(model.sessions), winter = model.winterShows(),
                 linkDot = linkDotColor(model), linkText = linkStatusText(model),
                 onDetails = if (focus != null && HomePanel.hasDetails(focus)) ({ onSession(focus.pillId) }) else null,
                 onQuestion = if (focus != null && focus.state == BotState.QUESTION) ({ onQuestion(focus.pillId) }) else null,
@@ -491,7 +485,7 @@ private fun Home(
         item { Spacer(Modifier.height(Gutter)) }
     }
     // Party time (24 and 25 Dec; 31 Dec from 18:00 and 1 Jan; unless turned off or animations are off): a short greeting, once a day.
-    if (party != null) com.coucou.android.ui.PartyOverlay(party, onDone = { model.partyShown() })
+    if (party != null) com.coucou.android.ui.PartyOverlay(party, santa = model.santaFlies(), onDone = { model.partyShown() })
     }
     // After the list, so it draws over it.
     if (addressOpen) AddressSheet(model) { addressOpen = false }

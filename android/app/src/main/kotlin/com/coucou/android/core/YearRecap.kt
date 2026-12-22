@@ -84,8 +84,8 @@ interface YearRecapStorage {
 }
 
 /**
- * Adds to the running totals and says whether a recap is due. [today] is injectable for tests. A recap is due in January for the year
- * before, once, if anything was counted in it and it was not closed.
+ * Adds to the running totals and says whether a recap is due. [today] is injectable for tests. A recap is due from 29 December to 5 January
+ * for the year that is ending or has just ended, once, if anything was counted in it and it was not closed.
  */
 class YearRecapLedger(private val storage: YearRecapStorage, private val today: () -> LocalDate = { LocalDate.now() }) {
     private fun load() = YearRecapCodec.decode(storage.read())
@@ -121,14 +121,20 @@ class YearRecapLedger(private val storage: YearRecapStorage, private val today: 
     @Synchronized
     fun decision(allowed: Boolean) = update { if (allowed) it.copy(allowed = it.allowed + 1) else it.copy(denied = it.denied + 1) }
 
-    /** The recap to show now, or null: not January, nothing counted last year, or it was closed. */
+    /**
+     * The recap to show now, or null. It is open from 29 December to 5 January: from 29 to 31 December it is the year that is ending
+     * (counted so far), from 1 to 5 January the year that just ended. Null outside those days, when nothing was counted, or once closed
+     * (closing it in December closes it for January too: it is the same year).
+     */
     @Synchronized
     fun due(): YearTotals? {
         val date = today()
-        if (date.monthValue != 1) return null
-        val s = load()
-        val year = date.year - 1
-        return s.years[year]?.takeIf { it.total > 0 && year !in s.dismissed }
+        val year = when {
+            date.monthValue == 12 && date.dayOfMonth >= 29 -> date.year
+            date.monthValue == 1 && date.dayOfMonth <= 5 -> date.year - 1
+            else -> return null
+        }
+        return load().let { s -> s.years[year]?.takeIf { it.total > 0 && year !in s.dismissed } }
     }
 
     /** Closed for good: it never comes back for that year. */

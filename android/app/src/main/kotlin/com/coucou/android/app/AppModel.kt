@@ -93,7 +93,7 @@ class AppModel(private val context: Context) : LinkListener {
     /** The year's running totals (counts only, on this phone only; see [com.coucou.android.core.YearRecapLedger]). Starting it fixes the day counting began. */
     private val yearLedger = com.coucou.android.core.YearRecapLedger(YearRecapStore(context)).also { it.start() }
 
-    /** The year's recap to show now (January only, once, if anything was counted), or null. */
+    /** The year's recap to show now (29 December to 5 January only, once, if anything was counted), or null. */
     var yearRecap by mutableStateOf(yearLedger.due()); private set
 
     /** The recap goes on the island (the user has it on); otherwise Home shows it. */
@@ -299,8 +299,8 @@ class AppModel(private val context: Context) : LinkListener {
     private var partySeenDay by mutableStateOf(kv.getString("party_seen", ""))
 
     /**
-     * A date to pretend it is, for looking at the seasonal screens (winter, party) outside their days. Only a debuggable build ever sets it
-     * (MainActivity reads `previewDate` from the launch intent only then); null means the phone's own clock.
+     * A date to pretend it is, for looking at the seasonal screens (winter, party) outside their days. Only a debug build ever sets it
+     * (the debug-only `DatePreviewReceiver` in src/debug is the only caller); null means the phone's own clock.
      */
     var previewAt: java.time.LocalDateTime? by mutableStateOf(null)
         private set
@@ -320,9 +320,12 @@ class AppModel(private val context: Context) : LinkListener {
         if (previewAt == null) kv.put("party_seen", partySeenDay)
     }
 
-    /** The winter theme shows today (inside 23 December to 5 January and not turned off in Settings). */
+    /** Santa's sleigh flies in today's Christmas greeting (25 December only). */
+    fun santaFlies(now: java.time.LocalDate = nowOrPreview().toLocalDate()) = com.coucou.android.core.PartyTime.santaFlies(now)
+
+    /** The winter theme shows today: inside 23 December to 5 January, with no switch (reduced motion makes the snow a still picture). */
     fun winterShows(today: java.time.LocalDate = nowOrPreview().toLocalDate()): Boolean =
-        com.coucou.android.core.WinterSeason.shows(settings.winterTheme, today)
+        com.coucou.android.core.WinterSeason.shows(true, today)
 
     /** What Mochi wears today, skins included (the engine takes it with `setWorn`). */
     internal fun wear(today: java.time.LocalDate = nowOrPreview().toLocalDate()): com.coucou.android.mochi.outfit.Wardrobe.Worn =
