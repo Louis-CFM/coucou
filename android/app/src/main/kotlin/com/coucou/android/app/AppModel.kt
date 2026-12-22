@@ -96,6 +96,11 @@ class AppModel(private val context: Context) : LinkListener {
     /** The year's recap to show now (29 December to 5 January only, once, if anything was counted), or null. */
     var yearRecap by mutableStateOf(yearLedger.due()); private set
 
+    /** Made-up totals a debug build shows while it previews a day (see [preview]); never stored. Null in every other case. */
+    private var recapPreview: com.coucou.android.core.YearTotals? = null
+
+    private fun recapNow() = recapPreview ?: yearLedger.due()
+
     /** The recap goes on the island (the user has it on); otherwise Home shows it. */
     val recapOnIsland: Boolean
         get() = com.coucou.android.core.YearRecapPlan.where(yearRecap != null, overlayOn && !(settings.hideIslandInDnd && dndOn())) ==
@@ -103,7 +108,9 @@ class AppModel(private val context: Context) : LinkListener {
 
     /** Closed, in the app or on the island: it never comes back for that year. */
     fun dismissYearRecap() {
-        yearRecap?.let { yearLedger.dismiss(it.year) }
+        // A previewed card is made up: closing it must not close the real one.
+        if (recapPreview == null) yearRecap?.let { yearLedger.dismiss(it.year) }
+        recapPreview = null
         yearRecap = null
         refreshIsland()
     }
@@ -306,7 +313,11 @@ class AppModel(private val context: Context) : LinkListener {
         private set
 
     /** Set (or with null clear) the pretend date. Nothing is saved: the next start of the app is back on the real clock. */
-    fun preview(at: java.time.LocalDateTime?) { previewAt = at }
+    fun preview(at: java.time.LocalDateTime?, recap: com.coucou.android.core.YearTotals? = null) {
+        previewAt = at
+        recapPreview = recap
+        yearRecap = recapNow()
+    }
 
     private fun nowOrPreview(): java.time.LocalDateTime = previewAt ?: java.time.LocalDateTime.now()
 
@@ -573,7 +584,7 @@ class AppModel(private val context: Context) : LinkListener {
     var inForeground = false
         set(value) {
             field = value
-            yearRecap = yearLedger.due() // a new day may have begun while the process lived
+            yearRecap = recapNow() // a new day may have begun while the process lived
             if (value) {
                 overlay.hide()
                 notifier.cancelAllStatus()
@@ -678,7 +689,7 @@ class AppModel(private val context: Context) : LinkListener {
 
     /** Called at launch and by the service: reconnects to the stored desktop, if any. */
     fun resume() {
-        yearRecap = yearLedger.due()
+        yearRecap = recapNow()
         refreshIsland()
         if (mode == Mode.DEMO || link != null) return
         val p = store.loadPairing() ?: return
