@@ -199,6 +199,10 @@ export interface PhoneLinkApproval {
   pillId: string;
   tool: string;
   command: string;
+  /** True when the request must be answered locally on the computer (e.g., voice / Full PC Access). */
+  desktopOnly?: boolean;
+  /** Optional launch id linking an approval to a mobile voice launch. */
+  originId?: string;
 }
 
 /** The question Claude Code is waiting on, for a phone that may answer it (phone_link/hub.rs). */

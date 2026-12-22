@@ -190,6 +190,12 @@ pub struct ApprovalIn {
     pub pill_id: String,
     pub tool: String,
     pub command: String,
+    /// When true (or for voice/Full PC Access requests), no phone may approve or deny this request.
+    #[serde(default)]
+    pub desktop_only: bool,
+    /// Optional launch id that triggered this request; if it came from a mobile voice launch, it stays desktop-only.
+    #[serde(default)]
+    pub origin_id: Option<String>,
 }
 
 /// The values the island stores for Mochi's wardrobe ("auto" follows the seasons on the phone's own calendar).
@@ -526,6 +532,8 @@ struct Approval {
     command: String,
     /// The command was longer than [`MAX_COMMAND_CHARS`] and the phone is shown only the start.
     truncated: bool,
+    /// Must be answered locally on the computer; phones receive only a read-only notice.
+    desktop_only: bool,
     created_at: u64,
 }
 
@@ -606,6 +614,8 @@ struct Inner {
     launches: Vec<u64>,
     /// The ids of the last `launch` messages handled, so one that arrives twice starts one session.
     launch_ids: Vec<String>,
+    /// Launch ids sent with `source: "voice"` so approvals linked via `origin_id` stay desktop-only.
+    voice_launch_ids: Vec<String>,
     /// When a phone searched the memory lately (ms), all phones together.
     memory_asks: Vec<u64>,
     /// A search is running (one at a time: each one starts a program on this computer).
@@ -626,6 +636,8 @@ pub enum Outcome {
     Invalid,
     /// `allow` for a request whose command was cut to fit the phone: refused, and the request stays pending so it is answered here.
     TooLong,
+    /// A desktop-only request (voice, Full PC Access, or explicitly marked): no phone may approve or deny it.
+    DesktopOnly,
 }
 
 pub struct Hub {
@@ -696,8 +708,9 @@ impl Hub {
         }
         if let Some(a) = approval.filter(|a| !a.request_id.is_empty()) {
             let tool = clip(&a.tool, 64);
-            let truncated = a.command.chars().count() > MAX_COMMAND_CHARS;
-            let command = clip(&a.command, MAX_COMMAND_CHARS);
+            let desktop_only = is_desktop_only_approval(&a, &inner.voice_launch_ids);
+            let truncated = !desktop_only && a.command.chars().count() > MAX_COMMAND_CHARS;
+            let command = if desktop_only { String::new() } else { clip(&a.command, MAX_COMMAND_CHARS) };
             let approval = Approval {
                 fingerprint: fingerprint(&a.pill_id, &a.session_id, &tool, &command, &a.request_id),
                 request_id: a.request_id,
@@ -705,9 +718,10 @@ impl Hub {
                 tool,
                 command,
                 truncated,
+                desktop_only,
                 created_at: now,
             };
-            let line = approval_line(&approval);
+            let line = outbound_approval_line(&approval);
             inner.approval = Some(approval);
             broadcast(&mut inner, &line);
         }
@@ -730,7 +744,7 @@ impl Hub {
         let first = session_line(&inner.sessions, details, diffs);
         let _ = tx.try_send(Out::Line(first.into()));
         if let Some(a) = &inner.approval {
-            let _ = tx.try_send(Out::Line(approval_line(a).into()));
+            let _ = tx.try_send(Out::Line(outbound_approval_line(a).into()));
         }
         if answers {
             if let Some(q) = &inner.question {
@@ -813,6 +827,10 @@ impl Hub {
             let mut inner = self.inner.lock().unwrap();
             let late = match &inner.approval {
                 Some(a) if constant_eq(a.fingerprint.as_bytes(), fingerprint.as_bytes()) => {
+                    // Desktop-only requests (voice, Full PC Access, or explicitly tagged) can never be answered by any phone.
+                    if a.desktop_only {
+                        return Outcome::DesktopOnly;
+                    }
                     // A command the phone could not show in full is never allowed from the phone, whatever the phone says.
                     if allow && a.truncated {
                         return Outcome::TooLong;
@@ -846,7 +864,7 @@ pub const MAX_PROMPT_CHARS: usize = 4000;
 pub const LAUNCHES_PER_10_MIN: usize = 6;
 const LAUNCH_WINDOW_MS: u64 = 10 * 60 * 1000;
 const MAX_PATH_CHARS: usize = 1024;
-const REMEMBERED_LAUNCH_IDS: usize = 32;
+const REMEMBERED_LAUNCH_IDS: usize = 64;
 
 /// One of the island's projects. The phone is told `id` and `name` (the folder's name); `path` never leaves the computer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -887,7 +905,7 @@ fn clean_prompt(prompt: &str) -> String {
 pub const LAUNCH_AGENTS: [&str; 4] = ["claude", "codex", "cursor", "antigravity"];
 
 /// 1 to 64 characters of `[A-Za-z0-9_-]`, like a chat id.
-fn valid_launch_id(id: &str) -> bool {
+pub(crate) fn valid_launch_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
@@ -936,7 +954,26 @@ impl Hub {
     /// computer offers: the phone can never name a folder itself), `unknown_agent` (not one of [`LAUNCH_AGENTS`]), `rate`,
     /// `failed` (the terminal did not open). `agent` is what the phone sent: None when it sent none (an older phone:
     /// Claude Code), Some for anything else, so a value that is not a known id is refused and never defaulted.
+    /// Like [`launch_with_source`], for callers that pass no `source` (defaults to manual).
+    #[allow(dead_code)]
     pub fn launch(&self, sub_id: u64, id: &str, project: &str, prompt: &str, agent: Option<&str>, enabled: bool, now: u64) {
+        self.launch_with_source(sub_id, id, project, prompt, agent, None, enabled, now);
+    }
+
+    /// A phone asks for a new session with an optional `source` (`"manual"` or `"voice"`). Voice launches are recorded
+    /// so any approval linked through `ApprovalIn::origin_id` is enforced desktop-only.
+    #[allow(clippy::too_many_arguments)]
+    pub fn launch_with_source(
+        &self,
+        sub_id: u64,
+        id: &str,
+        project: &str,
+        prompt: &str,
+        agent: Option<&str>,
+        source: Option<&str>,
+        enabled: bool,
+        now: u64,
+    ) {
         if !valid_launch_id(id) {
             return; // nothing to answer to
         }
@@ -954,7 +991,9 @@ impl Hub {
                 inner.launch_ids.remove(0);
             }
             inner.launches.retain(|t| now.saturating_sub(*t) < LAUNCH_WINDOW_MS);
-            if !enabled {
+            if !valid_launch_source(source) {
+                Err("invalid")
+            } else if !enabled {
                 Err("off")
             } else if prompt.is_empty() {
                 Err("empty")
@@ -967,6 +1006,12 @@ impl Hub {
                     Err("rate")
                 } else {
                     inner.launches.push(now);
+                    if source == Some("voice") {
+                        inner.voice_launch_ids.push(id.to_string());
+                        if inner.voice_launch_ids.len() > REMEMBERED_LAUNCH_IDS {
+                            inner.voice_launch_ids.remove(0);
+                        }
+                    }
                     Ok(path)
                 }
             } else {
@@ -1285,6 +1330,9 @@ impl Hub {
             let mut inner = self.inner.lock().unwrap();
             let (late, answers) = match &inner.question {
                 Some(q) if constant_eq(q.fingerprint.as_bytes(), fingerprint.as_bytes()) => {
+                    if is_desktop_only_ids(&q.pill_id, &q.request_id) {
+                        return Outcome::DesktopOnly;
+                    }
                     let Some(answers) = build_answers(&q.items, picks) else { return Outcome::Invalid };
                     (now.saturating_sub(q.created_at) > APPROVAL_TTL_MS, answers)
                 }
@@ -1509,6 +1557,43 @@ fn is_color(c: &str) -> bool {
     c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// Optional `source` on a `launch` message: omitted (manual), `"manual"`, or `"voice"`.
+pub fn valid_launch_source(source: Option<&str>) -> bool {
+    matches!(source, None | Some("manual") | Some("voice"))
+}
+
+/// Identifies requests that belong strictly to the desktop (never approvable from any phone).
+pub fn is_desktop_only_ids(pill_id: &str, request_id: &str) -> bool {
+    pill_id.eq_ignore_ascii_case("coucou-voice") || request_id.starts_with("voice-")
+}
+
+/// Returns true when an approval must stay desktop-only and never offer phone Allow/Deny.
+pub fn is_desktop_only_approval(a: &ApprovalIn, voice_launch_ids: &[String]) -> bool {
+    a.desktop_only
+        || is_desktop_only_ids(&a.pill_id, &a.request_id)
+        || a.tool.eq_ignore_ascii_case("full_pc_access")
+        || a.origin_id.as_deref().is_some_and(|oid| voice_launch_ids.iter().any(|seen| constant_eq(seen.as_bytes(), oid.as_bytes())))
+}
+
+fn outbound_approval_line(a: &Approval) -> String {
+    if a.desktop_only {
+        approval_desktop_only_line(a)
+    } else {
+        approval_line(a)
+    }
+}
+
+fn approval_desktop_only_line(a: &Approval) -> String {
+    json!({
+        "type": "approvalDesktopOnly",
+        "pillId": a.pill_id,
+        "fingerprint": a.fingerprint,
+        "tool": a.tool,
+        "createdAt": a.created_at,
+    })
+    .to_string()
+}
+
 fn approval_line(a: &Approval) -> String {
     json!({
         "type": "approval", "pillId": a.pill_id, "fingerprint": a.fingerprint,
@@ -1576,6 +1661,8 @@ mod tests {
             pill_id: "integration_claude".into(),
             tool: "Bash".into(),
             command: command.into(),
+            desktop_only: false,
+            origin_id: None,
         }
     }
 

@@ -181,7 +181,7 @@ fn interop_server() {
                 ),
                 (Some("approval"), Some(id), Some(command)) => hub.publish(
                     vec![],
-                    Some(ApprovalIn { request_id: id.into(), session_id: "interop".into(), pill_id: "integration_claude".into(), tool: "Bash".into(), command: command.into() }),
+                    Some(ApprovalIn { request_id: id.into(), session_id: "interop".into(), pill_id: "integration_claude".into(), tool: "Bash".into(), command: command.into(), desktop_only: false, origin_id: None }),
                     server::now_ms(),
                 ),
                 (Some("clear"), _, _) => hub.publish(vec![], None, server::now_ms()),

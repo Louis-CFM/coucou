@@ -116,9 +116,20 @@ export function linkSnapshot(): LinkSnapshot {
   // Permission requests (Allow / Deny) go to every phone. A question goes only to a phone that has the `answers`
   // capability (Rust decides), as its own message: the options with their labels, nothing else of the request.
   const a = State.pendingApproval;
+  const isDesktopOnly = (info: NonNullable<typeof a>): boolean =>
+    info.pillId.toLowerCase() === "coucou-voice" ||
+    info.requestId.startsWith("voice-") ||
+    info.tool.toLowerCase() === "full_pc_access";
   const approval =
     a && !a.questions && a.requestId
-      ? { requestId: a.requestId, sessionId: a.sessionId, pillId: a.pillId, tool: a.tool, command: bareCommand(a.tool, a.command) }
+      ? {
+          requestId: a.requestId,
+          sessionId: a.sessionId,
+          pillId: a.pillId,
+          tool: a.tool,
+          command: bareCommand(a.tool, a.command),
+          ...(isDesktopOnly(a) ? { desktopOnly: true } : {}),
+        }
       : null;
   const question =
     a && a.questions && a.questions.length > 0 && a.requestId
