@@ -37,10 +37,9 @@ struct HomeView: View {
                 SearchTab(link: link)
             }
         }
-        // The demo says so, with a way out, on every tab.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if link.isDemo { DemoBar(link: link) }
-        }
+        // The demo says so, with a way out, on every tab: right above the tab bar, where
+        // Music keeps its player (iOS 26.1), at the top before.
+        .modifier(DemoPlacement(link: link))
         // A good moment (ReviewPolicy): Apple's own review request, a moment after the decision.
         .onChange(of: link.askForAppReview) { _, ask in
             guard ask else { return }
@@ -919,29 +918,81 @@ struct BotanAntenna: View {
     }
 }
 
-/// On top of every tab while the demo shows: sample data, and the way back to yours.
+/// Where the demo bar goes: the tab bar's accessory slot, above the tabs, from iOS 26.1;
+/// a floating bar at the top before.
+private struct DemoPlacement: ViewModifier {
+    let link: PhoneLink
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: link.isDemo) {
+                DemoAccessory(link: link)
+            }
+        } else {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                if link.isDemo {
+                    DemoBar(link: link, compact: false)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .glassPill(Capsule(), tint: .botan)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+        }
+    }
+}
+
+/// In the accessory slot: the whole line above the tabs, a short one beside them when they shrink.
+@available(iOS 26.0, *)
+private struct DemoAccessory: View {
+    let link: PhoneLink
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+
+    var body: some View {
+        DemoBar(link: link, compact: placement == .inline)
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+    }
+}
+
+/// While the demo shows, on every tab: it's sample data, and the way back to yours.
 struct DemoBar: View {
     let link: PhoneLink
+    var compact = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "sparkles").foregroundStyle(Color.botan)
-            Text("Demo · sample agents and services")
-                .font(.footnote.weight(.semibold))
-                .lineLimit(1)
+            Image(systemName: "sparkles")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.botan)
+                .symbolEffect(.pulse, options: .repeating)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Demo mode")
+                    .font(.subheadline.weight(.bold))
+                if !compact {
+                    Text("Sample agents, nothing is sent")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
             Spacer(minLength: 8)
-            Button("Leave") {
+            Button {
                 withAnimation { Demo.stop(link) }
                 Haptics.impact()
+            } label: {
+                Text(compact ? "Exit" : "Exit demo")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Color.botan, in: Capsule())
             }
-            .font(.footnote.weight(.semibold))
-            .tint(Color.botan)
+            .buttonStyle(PressableButtonStyle())
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .glassPill(Capsule())
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Demo mode, sample agents")
     }
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Botan on iPhone: the demo bar above the tabs** — "Demo mode · Sample agents, nothing is sent" and an orange "Exit demo" now sit right above the tab bar, where Music keeps its player (iOS 26.1 and later), instead of over the screen's title and buttons
 - **Botan on iPhone: a real first launch** — seven short pages instead of one page of text: what Botan does, Coucou on the Mac, the Mac's iPhone switches drawn as they look in Coucou's Settings, a live check that iCloud reaches your Mac (with the number of sessions found), notifications asked on their own page (no longer at the very first launch) with the Live Activities state, Botan's link for those who have one (Find my Botan, then the code its screen shows) with "I don't have a Botan", and the demo at the end. Skip goes straight to the end; Settings → "How to connect your Mac" opens it again
 - **Botan on iPhone: "Allowed" where Botan's antenna is** — after an Allow, a small green "✓ Allowed" takes the corner of Mochi's card for a moment instead of a big ringed check over the card; in a session, the check draws itself without its ring
 - **Allow from the iPhone lands in 2 s, even right after Coucou starts** *(macOS)* — the scan for answers from older Botan builds now runs beside the quick read instead of before it, and resumes where it stopped after a restart: right after a launch it had held an Allow back for more than a minute
