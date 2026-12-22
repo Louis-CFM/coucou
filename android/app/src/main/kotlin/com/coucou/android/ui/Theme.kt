@@ -66,12 +66,14 @@ object StatusColors {
  * Mochi, his colours and the state colours are the same in both.
  */
 @Composable
-fun CoucouTheme(theme: ThemeChoice = ThemeChoice.SYSTEM, dynamic: Boolean = false, content: @Composable () -> Unit) {
-    val dark = ThemePolicy.dark(theme, isSystemInDarkTheme())
+fun CoucouTheme(theme: ThemeChoice = ThemeChoice.SYSTEM, dynamic: Boolean = false, customTheme: String = "", content: @Composable () -> Unit) {
+    val custom = ThemePolicy.custom(theme, customTheme)
+    val dark = custom?.tokens?.isDark ?: ThemePolicy.dark(theme, isSystemInDarkTheme())
     val context = LocalContext.current
-    var tokens = if (dark) Tokens.DARK else Tokens.LIGHT
-    var colours = scheme(if (dark) Palette.DARK else Palette.LIGHT, tokens)
-    if (dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ThemePolicy.dynamicAvailable(Build.VERSION.SDK_INT)) {
+    var tokens = custom?.tokens ?: if (dark) Tokens.DARK else Tokens.LIGHT
+    var colours = scheme(custom?.palette ?: if (dark) Palette.DARK else Palette.LIGHT, tokens)
+    // An imported theme sets every colour itself: the phone's own colours do not apply on top of it.
+    if (custom == null && dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ThemePolicy.dynamicAvailable(Build.VERSION.SDK_INT)) {
         val cs = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         tokens = fromDynamic(tokens, cs)
         colours = cs

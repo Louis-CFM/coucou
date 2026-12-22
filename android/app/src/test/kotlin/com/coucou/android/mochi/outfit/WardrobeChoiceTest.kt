@@ -52,8 +52,9 @@ class WardrobeChoiceTest {
 
     @Test fun homeDressesTheHeroAndOnlyTheHero() {
         val main = src("MainActivity.kt")
-        assertTrue(main.contains("engine.setOutfit("))
-        assertEquals("only the hero's engine is dressed", 2, Regex("""setOutfit\(""").findAll(main).count())
+        assertTrue(main.contains("engine.setWorn("))
+        assertEquals("only the hero's engine is dressed", 1, Regex("""setWorn\(""").findAll(main).count())
+        assertEquals("and no other way of dressing it is left in the screen", 0, Regex("""setOutfit\(""").findAll(main).count())
         assertFalse(src("mochi/MochiEngine.kt").contains("isMini) outfit"))
     }
 

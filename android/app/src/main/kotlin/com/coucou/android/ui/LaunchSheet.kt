@@ -38,6 +38,7 @@ import com.coucou.android.core.IconKind
 import com.coucou.android.core.LaunchAvailability
 import com.coucou.android.core.LaunchFlow
 import com.coucou.android.core.LaunchOutcome
+import com.coucou.android.core.PhoneAgent
 import com.coucou.android.core.Spacing
 import com.coucou.android.core.Tokens
 import com.coucou.android.core.TypeScale
@@ -46,10 +47,10 @@ import com.coucou.android.link.Protocol
 
 /** The row on Home that opens the sheet: "New Claude Code session", with a chevron like the rows of Settings. */
 @Composable
-fun LaunchRow(onClick: () -> Unit) {
+fun LaunchRow(onClick: () -> Unit, anyAgent: Boolean = false) {
     Panel {
         ListRow(
-            stringResource(R.string.launch_title), hint = stringResource(R.string.launch_row_hint), onClick = onClick,
+            stringResource(if (anyAgent) R.string.launch_title_any else R.string.launch_title), hint = stringResource(R.string.launch_row_hint), onClick = onClick,
             trailing = { CoucouIcon(IconKind.CHEVRON, tint = tokens().textDim.c(), size = 20.dp) },
         )
     }
@@ -65,7 +66,7 @@ fun LaunchSheet(model: AppModel, onDismiss: () -> Unit, onSend: (LaunchProject, 
     val white = Color(tokens().heroText)
     val dim = Color(tokens().heroTextDim)
     val danger = Color(Tokens.DARK.danger)
-    val title = stringResource(R.string.launch_title)
+    val title = stringResource(if (model.launchAgentsOffered) R.string.launch_title_any else R.string.launch_title)
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
     BottomSheetHost(onDismiss, announce = title) {
@@ -75,7 +76,11 @@ fun LaunchSheet(model: AppModel, onDismiss: () -> Unit, onSend: (LaunchProject, 
         }
         val outcome = model.launchOutcome
         if (outcome is LaunchOutcome.Sent) {
-            Text(stringResource(R.string.launch_sent, outcome.project), Modifier.padding(top = 12.dp, bottom = 16.dp), style = TypeScale.BODY.style(white))
+            val other = outcome.agent?.takeIf { it != PhoneAgent.CLAUDE }
+            Text(
+                if (other != null) stringResource(R.string.launch_sent_agent, outcome.project, other.displayName) else stringResource(R.string.launch_sent, outcome.project),
+                Modifier.padding(top = 12.dp, bottom = 16.dp), style = TypeScale.BODY.style(white),
+            )
             PillButton(stringResource(R.string.question_ok), onDismiss, Modifier.fillMaxWidth(), PillKind.PRIMARY, onDark = true)
             return@BottomSheetHost
         }
@@ -102,6 +107,13 @@ fun LaunchSheet(model: AppModel, onDismiss: () -> Unit, onSend: (LaunchProject, 
         val projects = model.launchProjects
         val picked = LaunchFlow.pick(projects, chosen)
         val sending = outcome is LaunchOutcome.Sending
+        // Only when the computer offered other agents (the iPhone's four): one is picked, Claude Code being the default.
+        if (model.launchAgentsOffered && model.launchAgents.size > 1) {
+            Text(stringResource(R.string.launch_agent_choose), Modifier.padding(top = 14.dp, bottom = 8.dp), style = TypeScale.LABEL.style(dim))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (a in model.launchAgents) ProjectRow(a.displayName, selected = a == model.launchAgent, enabled = !sending) { model.launchAgent = a }
+            }
+        }
         Text(stringResource(R.string.launch_choose), Modifier.padding(top = 14.dp, bottom = 8.dp), style = TypeScale.LABEL.style(dim))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in projects) ProjectRow(p.name, selected = p.id == picked?.id, enabled = !sending) { chosen = p.id }
@@ -109,7 +121,7 @@ fun LaunchSheet(model: AppModel, onDismiss: () -> Unit, onSend: (LaunchProject, 
         OutlinedTextField(
             text, { text = it }, Modifier.fillMaxWidth().padding(top = 14.dp), enabled = !sending,
             minLines = 2, maxLines = 6, shape = RoundedCornerShape(14.dp),
-            placeholder = { Text(stringResource(R.string.launch_prompt_hint), color = Color(Tokens.DARK.textFaint)) },
+            placeholder = { Text(stringResource(if (model.launchAgentsOffered && model.launchAgent != PhoneAgent.CLAUDE) R.string.launch_prompt_hint_any else R.string.launch_prompt_hint), color = Color(Tokens.DARK.textFaint)) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = white, unfocusedTextColor = white, disabledTextColor = dim, cursorColor = white,

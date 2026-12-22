@@ -8329,6 +8329,36 @@
       "ko": "선택 사항: 키가 없으면 Mochi가 Claude Code를 통해 Claude 플랜을 사용해요. 키는 이 PC의 키 저장소에 보관돼요.",
       "ja": "任意：キーがなければ、Mochi は Claude Code 経由で Claude プランを使います。キーはこの PC のキーストアに保存されます。"
     },
+    "Let my phone search my memory": {
+      "zh-Hans": "允许手机搜索我的记忆",
+      "hi": "मेरे फ़ोन को मेरी मेमोरी खोजने दें",
+      "es": "Dejar que mi teléfono busque en mi memoria",
+      "ar": "السماح لهاتفي بالبحث في ذاكرتي",
+      "fr": "Laisser mon téléphone chercher dans ma mémoire",
+      "bn": "আমার ফোনকে আমার মেমোরিতে খুঁজতে দিন",
+      "pt-BR": "Deixar meu celular pesquisar na minha memória",
+      "ru": "Разрешить телефону искать в моей памяти",
+      "id": "Izinkan ponsel saya mencari di memori saya",
+      "de": "Mein Handy mein Gedächtnis durchsuchen lassen",
+      "tr": "Telefonumun belleğimde aramasına izin ver",
+      "ko": "내 휴대폰이 내 메모리를 검색하도록 허용",
+      "ja": "スマートフォンからメモリを検索できるようにする"
+    },
+    "The phone sends a search and gets back titles and short excerpts, never a whole conversation.": {
+      "zh-Hans": "手机发送搜索请求，只会收到标题和简短摘录，绝不会收到完整对话。",
+      "hi": "फ़ोन खोज भेजता है और केवल शीर्षक व छोटे अंश वापस पाता है, कभी पूरी बातचीत नहीं।",
+      "es": "El teléfono envía una búsqueda y recibe títulos y extractos cortos, nunca una conversación entera.",
+      "ar": "يرسل الهاتف عملية بحث ويستلم عناوين ومقتطفات قصيرة، وليس محادثة كاملة أبدًا.",
+      "fr": "Le téléphone envoie une recherche et reçoit des titres et de courts extraits, jamais une conversation entière.",
+      "bn": "ফোন একটি সার্চ পাঠায় এবং শুধু শিরোনাম ও ছোট অংশ ফেরত পায়, কখনও পুরো কথোপকথন নয়।",
+      "pt-BR": "O celular envia uma busca e recebe títulos e trechos curtos, nunca uma conversa inteira.",
+      "ru": "Телефон отправляет запрос и получает заголовки и короткие фрагменты, но никогда не весь разговор.",
+      "id": "Ponsel mengirim pencarian dan menerima judul serta kutipan singkat, tidak pernah seluruh percakapan.",
+      "de": "Das Handy sendet eine Suche und erhält Titel und kurze Auszüge, nie eine ganze Unterhaltung.",
+      "tr": "Telefon bir arama gönderir ve yalnızca başlıkları ve kısa alıntıları geri alır, hiçbir zaman tüm konuşmayı değil.",
+      "ko": "휴대폰은 검색어를 보내고 제목과 짧은 발췌만 돌려받으며, 대화 전체는 절대 받지 않습니다.",
+      "ja": "スマートフォンは検索を送り、タイトルと短い抜粋だけを受け取ります。会話全体が送られることはありません。"
+    },
     "What you copy, kept at hand. The last copies stay in memory only; the ones you keep are saved on this PC.": {
       "zh-Hans": "你复制的内容随手可用。最近的复制只在内存中；只有你保留的才会存到这台 PC。",
       "hi": "आप जो कॉपी करते हैं, हाथ के पास। हाल की कॉपी सिर्फ़ मेमोरी में रहती हैं; जो आप रखते हैं वही इस PC पर सेव होती हैं।",

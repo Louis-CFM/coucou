@@ -92,6 +92,21 @@ class LinkHealthTest {
         assertTrue("asks again after a week", show(snoozed = 10_000_000_000 - BatteryHint.SNOOZE_MS))
     }
 
+    @Test fun settingsOffersTheBatteryCardToEveryRestrictedPairedPhoneAndNotNowQuietsItForAWeek() {
+        val now = 10_000_000_000
+        fun offer(paired: Boolean = true, ignoring: Boolean = false, snoozed: Long? = null) = BatteryHint.shouldOffer(paired, ignoring, snoozed, now)
+        assertTrue("no drop is needed: a missed request leaves no trace", offer())
+        assertFalse("already unrestricted", offer(ignoring = true))
+        assertFalse("not paired", offer(paired = false))
+        assertFalse("said not now yesterday", offer(snoozed = now - 24 * 3_600_000L))
+        assertTrue("asks again after a week", offer(snoozed = now - BatteryHint.SNOOZE_MS))
+    }
+
+    @Test fun theOneTapDialogComesFirstExceptOnSamsungWhichKeepsItsTestedOrder() {
+        assertEquals(listOf(BatteryHint.Way.ALLOW_DIALOG, BatteryHint.Way.BATTERY_LIST, BatteryHint.Way.APP_DETAILS), BatteryHint.ways(samsung = false))
+        assertEquals(listOf(BatteryHint.Way.APP_DETAILS, BatteryHint.Way.BATTERY_LIST), BatteryHint.ways(samsung = true))
+    }
+
     @Test fun samsungGetsTheTwoPlacesAndOthersOne() {
         assertTrue(BatteryHint.isSamsung("samsung"))
         assertTrue(BatteryHint.isSamsung("Samsung"))

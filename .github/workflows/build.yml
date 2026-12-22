@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   build:
+    # The Mac build runs only in the main repository: a fork keeps its CI to Android.
+    if: github.repository == 'Louis-CFM/coucou'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

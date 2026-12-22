@@ -562,10 +562,12 @@ export function setQuiet(config: BrainConfig, id: string, channel: string, quiet
 
 // ── Its tools: what Coucou knows of the services it was given ─────────────────
 
-export const MOCHI_SERVICES = ["github", "stripe", "vercel", "resend", "calcom", "n8n", "notion", "crypto", "mail"];
+// instagram, x, youtube: written by Coucou builds that have those feeds (Louis's own); kept here so an
+// npm update of brain never drops them from the Mochis that use them
+export const MOCHI_SERVICES = ["github", "stripe", "vercel", "resend", "calcom", "n8n", "notion", "crypto", "mail", "instagram", "x", "youtube"];
 const SERVICE_NAMES: Record<string, string> = {
   github: "GitHub", stripe: "Stripe", vercel: "Vercel", resend: "Resend", calcom: "Cal.com",
-  n8n: "n8n", notion: "Notion", crypto: "Crypto", mail: "Mail",
+  n8n: "n8n", notion: "Notion", crypto: "Crypto", mail: "Mail", instagram: "Instagram", x: "X", youtube: "YouTube",
 };
 
 /** The file Coucou writes (MochiServiceFeed): a summary per service a Mochi was given, no key. */

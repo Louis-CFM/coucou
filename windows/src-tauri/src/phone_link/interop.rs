@@ -41,9 +41,10 @@ impl Host for Printing {
         println!("DECISION {} {request_id}", if allow { "allow" } else { "deny" });
     }
 
-    fn launch(&self, folder: &str, prompt: &str) -> bool {
+    fn launch(&self, folder: &str, prompt: &str, agent: &str) -> bool {
         // Where the app would call the island's launcher. The Kotlin test reads the folder the computer chose and the words.
         println!("LAUNCH {folder} {prompt}");
+        println!("LAUNCHAGENT {agent}");
         true
     }
 }

@@ -1,0 +1,4 @@
+# The relay's one secret: a random 43-character access key (letters, digits, - and _), made once and also pasted in Coucou's
+# Settings > Android phone > Away from home Wi-Fi. Make one with:  openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
+# This file is only the list of names Cloudflare's "Deploy" button asks for: never put a real key in a file you commit.
+ACCESS_KEY=
