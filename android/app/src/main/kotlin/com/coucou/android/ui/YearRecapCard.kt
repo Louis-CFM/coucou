@@ -3,16 +3,12 @@ package com.coucou.android.ui
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,28 +44,20 @@ fun yearRecapWords(context: Context, t: YearTotals, nameOf: (String) -> String):
 }
 
 /**
- * The year's recap inside the app, on Home, when the island is not on. A greeting, the totals, the day counting started, and one
- * Close: closed once, it never comes back for that year. TalkBack reads each stat as "label: value".
+ * The year's recap on Home: one card that opens the story ([RecapStoryScreen]) and one Close. It gives no number away, and stays for a
+ * second look until it is closed or 5 January has passed: closed once, it never comes back for that year.
  */
 @Composable
-fun YearRecapCard(totals: YearTotals, nameOf: (String) -> String, onClose: () -> Unit) {
+fun YearRecapCard(totals: YearTotals, onPlay: () -> Unit, onClose: () -> Unit) {
     val t = tokens()
-    val context = LocalContext.current
-    val words = remember(totals) { yearRecapWords(context, totals, nameOf) }
     Panel {
         Column(Modifier.fillMaxWidth().padding(Spacing.INSIDE.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(words.greeting, Modifier.semantics { heading() }, style = TypeScale.TITLE.style(t.text.c()))
-                Text(words.title, style = TypeScale.HEADLINE.style(t.textDim.c()))
+                Text(stringResource(R.string.recap_ready, totals.year), Modifier.semantics { heading() }, style = TypeScale.TITLE.style(t.text.c()))
+                Text(stringResource(R.string.ny_title, totals.year), style = TypeScale.HEADLINE.style(t.textDim.c()))
             }
-            for ((label, value) in words.rows) {
-                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label: $value" }) {
-                    Text(label, Modifier.weight(1f), style = TypeScale.BODY.style(t.textDim.c()))
-                    Text(value, style = TypeScale.BODY.style(t.text.c()))
-                }
-            }
-            Text(words.since, style = TypeScale.SECONDARY.style(t.textDim.c()))
-            PillButton(stringResource(R.string.action_close), onClose, kind = PillKind.PRIMARY)
+            PillButton(stringResource(R.string.recap_play), onPlay, Modifier.fillMaxWidth(), kind = PillKind.PRIMARY)
+            PillButton(stringResource(R.string.action_close), onClose, Modifier.fillMaxWidth())
         }
     }
 }

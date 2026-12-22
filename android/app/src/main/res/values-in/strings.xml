@@ -506,6 +506,17 @@
     <string name="ny_title">%1$d Anda bersama Coucou</string>
     <string name="ny_since">Sejak %1$s, dihitung hanya di ponsel ini</string>
     <string name="ny_finished">Tugas selesai</string>
+    <string name="recap_ready">%1$d Anda sudah siap</string>
+    <string name="recap_play">Putar tahun saya</string>
+    <string name="recap_intro">Tahun Anda bersama Mochi</string>
+    <string name="recap_finished_lead">Agen Anda menyelesaikan</string>
+    <string name="recap_you_are">Anda adalah</string>
+    <string name="recap_trusting">Si Percaya</string>
+    <string name="recap_careful">Si Hati-hati</string>
+    <string name="recap_balanced">Si Seimbang</string>
+    <string name="recap_builder">Si Santai</string>
+    <string name="recap_top_agents">Agen teratas Anda</string>
+    <string name="recap_share">Bagikan tahun saya</string>
     <string name="room_title">Kamar Mochi</string>
     <string name="room_hint">Kamar kecil di Beranda: Mochi tidur siang di kasur saat tidak ada yang berjalan, duduk di meja saat agen bekerja, dan berlari ke pintu saat ada yang bertanya sesuatu kepada Anda.</string>
     <string name="room_bed">Mochi sedang tidur siang di kasur. Tidak ada yang berjalan.</string>

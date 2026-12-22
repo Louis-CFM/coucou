@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What FileProvider may hand to another app: the recap picture in the cache, nothing else. -->
+<paths>
+    <cache-path name="recap" path="recap/" />
+</paths>

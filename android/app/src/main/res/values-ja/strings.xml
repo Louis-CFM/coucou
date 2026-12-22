@@ -506,6 +506,17 @@
     <string name="ny_title">Coucou と過ごした %1$d 年</string>
     <string name="ny_since">%1$s から、このスマホ上だけで集計</string>
     <string name="ny_finished">完了したタスク</string>
+    <string name="recap_ready">%1$d年のまとめができました</string>
+    <string name="recap_play">私の一年を見る</string>
+    <string name="recap_intro">Mochiとの一年</string>
+    <string name="recap_finished_lead">エージェントが完了したのは</string>
+    <string name="recap_you_are">あなたは</string>
+    <string name="recap_trusting">信じて任せる派</string>
+    <string name="recap_careful">慎重派</string>
+    <string name="recap_balanced">バランス派</string>
+    <string name="recap_builder">おまかせ派</string>
+    <string name="recap_top_agents">よく使ったエージェント</string>
+    <string name="recap_share">私の一年を共有</string>
     <string name="room_title">Mochi の部屋</string>
     <string name="room_hint">ホームの小さな部屋：何も動いていないときは Mochi がベッドでお昼寝し、エージェントが作業中は机に座り、エージェントがあなたに何か尋ねるとドアへ走ります。</string>
     <string name="room_bed">Mochi はベッドでお昼寝中です。何も動いていません。</string>

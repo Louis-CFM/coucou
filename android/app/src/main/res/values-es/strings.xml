@@ -506,6 +506,17 @@
     <string name="ny_title">Tu %1$d con Coucou</string>
     <string name="ny_since">Desde el %1$s, contado solo en este teléfono</string>
     <string name="ny_finished">Tareas terminadas</string>
+    <string name="recap_ready">Tu %1$d está listo</string>
+    <string name="recap_play">Ver mi año</string>
+    <string name="recap_intro">Tu año con Mochi</string>
+    <string name="recap_finished_lead">Tus agentes terminaron</string>
+    <string name="recap_you_are">Eres</string>
+    <string name="recap_trusting">Pura confianza</string>
+    <string name="recap_careful">Pura cautela</string>
+    <string name="recap_balanced">Puro equilibrio</string>
+    <string name="recap_builder">A tu aire</string>
+    <string name="recap_top_agents">Tus agentes favoritos</string>
+    <string name="recap_share">Compartir mi año</string>
     <string name="room_title">La habitación de Mochi</string>
     <string name="room_hint">Una pequeña habitación en Inicio: Mochi duerme la siesta en la cama cuando nada se ejecuta, se sienta al escritorio mientras un agente trabaja y corre a la puerta cuando uno te pregunta algo.</string>
     <string name="room_bed">Mochi duerme la siesta en la cama. No se ejecuta nada.</string>
