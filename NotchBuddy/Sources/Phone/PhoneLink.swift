@@ -611,15 +611,18 @@ final class PhoneLink {
             if !sent { lastPong = PCLink.shared.problem }
             return sent
         }
+        // Named after the question: the Mac reads this one record instead of scanning the zone.
         let record = CKRecord(recordType: "Answer",
-                              recordID: CKRecord.ID(recordName: "answer-\(UUID().uuidString)", zoneID: Self.zoneID))
+                              recordID: CKRecord.ID(recordName: PhoneReply.answerName(fingerprint), zoneID: Self.zoneID))
         record["fingerprint"] = fingerprint
         record["pillId"] = pillId
         record["answeredAt"] = Date()
         record["deviceName"] = UIDevice.current.name
         record.encryptedValues["selections"] = QuestionPayload.encodeSelections(selections)
         do {
-            _ = try await database.save(record)
+            // .allKeys: a second tap, or an earlier answer to the same question, is replaced.
+            let (saved, _) = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+            if case .failure(let error)? = saved[record.recordID] { throw error }
             return true
         } catch {
             lastPong = "Answer failed: \(error.localizedDescription)"
@@ -776,15 +779,18 @@ final class PhoneLink {
             logDecision(decision, pillId: pillId, summary: summary)
             return true
         }
+        // Named after the request: the Mac reads this one record instead of scanning the zone.
         let record = CKRecord(recordType: "Decision",
-                              recordID: CKRecord.ID(recordName: "decision-\(UUID().uuidString)", zoneID: Self.zoneID))
+                              recordID: CKRecord.ID(recordName: PhoneReply.decisionName(fingerprint), zoneID: Self.zoneID))
         record["fingerprint"] = fingerprint
         record["pillId"] = pillId
         record["decision"] = decision.rawValue
         record["decidedAt"] = Date()
         record["deviceName"] = UIDevice.current.name
         do {
-            _ = try await database.save(record)
+            // .allKeys: a second tap, or a decision left from the same command earlier, is replaced.
+            let (saved, _) = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+            if case .failure(let error)? = saved[record.recordID] { throw error }
             logDecision(decision, pillId: pillId, summary: summary)
             return true
         } catch {
