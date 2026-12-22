@@ -532,14 +532,46 @@
     "party_xmas": "Merry Christmas",
     "party_xmas_sub": "Wishing you a calm one, from Mochi.",
     "party_ny_sub": "Here's to a new year with your agents.",
-    "party_tap": "Tap to continue"
+    "party_tap": "Tap to continue",
+    "voice_dictate": "Dictate",
+    "voice_dictate_pause": "Pause",
+    "voice_dictate_resume": "Resume",
+    "voice_dictate_stop": "Done",
+    "voice_dictate_hold": "Hold to speak",
+    "voice_mode_manual": "Manual",
+    "voice_mode_auto": "Auto",
+    "voice_mode_hold": "Hold",
+    "voice_listening": "Listening…",
+    "voice_paused": "Paused",
+    "voice_mic_needed": "Microphone permission is needed to dictate.",
+    "voice_review_hint": "Review or edit your instruction before sending. No task starts until you confirm.",
+    "approval_desktop_only_title": "Waiting for approval on your computer",
+    "approval_desktop_only_body": "Approve or deny this request directly on your computer. Remote approval is disabled for it."
   },
   "plurals": {
-    "widget_n_waiting": {"one": "%1$d waiting", "other": "%1$d waiting"},
-    "glance_requests": {"one": "%1$d request to approve", "other": "%1$d requests to approve"},
-    "glance_questions": {"one": "%1$d question from an agent", "other": "%1$d questions from agents"},
-    "glance_stopped": {"one": "%1$d agent stopped", "other": "%1$d agents stopped"},
-    "glance_working_many": {"one": "%1$d agent is working", "other": "%1$d agents are working"},
-    "spoken_waiting_you": {"one": "%1$d waiting for you", "other": "%1$d waiting for you"}
+    "widget_n_waiting": {
+      "one": "%1$d waiting",
+      "other": "%1$d waiting"
+    },
+    "glance_requests": {
+      "one": "%1$d request to approve",
+      "other": "%1$d requests to approve"
+    },
+    "glance_questions": {
+      "one": "%1$d question from an agent",
+      "other": "%1$d questions from agents"
+    },
+    "glance_stopped": {
+      "one": "%1$d agent stopped",
+      "other": "%1$d agents stopped"
+    },
+    "glance_working_many": {
+      "one": "%1$d agent is working",
+      "other": "%1$d agents are working"
+    },
+    "spoken_waiting_you": {
+      "one": "%1$d waiting for you",
+      "other": "%1$d waiting for you"
+    }
   }
 }

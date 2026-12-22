@@ -531,7 +531,21 @@
     "party_xmas": "สุขสันต์วันคริสต์มาส",
     "party_xmas_sub": "ขอให้เป็นวันที่สงบสุข จาก Mochi",
     "party_ny_sub": "ขอให้ปีใหม่นี้ดีกับเอเจนต์ของคุณ",
-    "party_tap": "แตะเพื่อดำเนินการต่อ"
+    "party_tap": "แตะเพื่อดำเนินการต่อ",
+    "voice_dictate": "พูดเพื่อพิมพ์",
+    "voice_dictate_pause": "พัก",
+    "voice_dictate_resume": "ทำต่อ",
+    "voice_dictate_stop": "เสร็จสิ้น",
+    "voice_dictate_hold": "กดค้างเพื่อพูด",
+    "voice_mode_manual": "ด้วยตนเอง",
+    "voice_mode_auto": "อัตโนมัติ",
+    "voice_mode_hold": "กดค้าง",
+    "voice_listening": "กำลังฟัง…",
+    "voice_paused": "พักอยู่",
+    "voice_mic_needed": "ต้องอนุญาตไมโครโฟนเพื่อใช้การพูดเพื่อพิมพ์",
+    "voice_review_hint": "ตรวจสอบหรือแก้ไขคำสั่งก่อนส่ง งานจะไม่เริ่มจนกว่าคุณจะยืนยัน",
+    "approval_desktop_only_title": "รอการอนุมัติบนคอมพิวเตอร์ของคุณ",
+    "approval_desktop_only_body": "อนุมัติหรือปฏิเสธคำขอนี้โดยตรงบนคอมพิวเตอร์ของคุณ ปิดการอนุมัติระยะไกลสำหรับคำขอนี้"
   },
   "plurals": {
     "widget_n_waiting": {

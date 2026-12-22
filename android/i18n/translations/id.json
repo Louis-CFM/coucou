@@ -531,7 +531,21 @@
     "party_xmas": "Selamat Natal",
     "party_xmas_sub": "Semoga harimu tenang, salam dari Mochi.",
     "party_ny_sub": "Untuk tahun baru bersama agen Anda.",
-    "party_tap": "Ketuk untuk melanjutkan"
+    "party_tap": "Ketuk untuk melanjutkan",
+    "voice_dictate": "Dikte",
+    "voice_dictate_pause": "Jeda",
+    "voice_dictate_resume": "Lanjutkan",
+    "voice_dictate_stop": "Selesai",
+    "voice_dictate_hold": "Tahan untuk berbicara",
+    "voice_mode_manual": "Manual",
+    "voice_mode_auto": "Otomatis",
+    "voice_mode_hold": "Tahan",
+    "voice_listening": "Mendengarkan…",
+    "voice_paused": "Dijeda",
+    "voice_mic_needed": "Izin mikrofon diperlukan untuk dikte.",
+    "voice_review_hint": "Tinjau atau edit instruksi sebelum mengirim. Tidak ada tugas dimulai sebelum kamu mengonfirmasi.",
+    "approval_desktop_only_title": "Menunggu persetujuan di komputermu",
+    "approval_desktop_only_body": "Setujui atau tolak permintaan ini langsung di komputermu. Persetujuan jarak jauh dinonaktifkan untuk ini."
   },
   "plurals": {
     "widget_n_waiting": {

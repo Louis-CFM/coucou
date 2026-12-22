@@ -531,7 +531,21 @@
     "party_xmas": "Feliz Navidad",
     "party_xmas_sub": "Te desea un día tranquilo, Mochi.",
     "party_ny_sub": "Por un nuevo año con tus agentes.",
-    "party_tap": "Toca para continuar"
+    "party_tap": "Toca para continuar",
+    "voice_dictate": "Dictar",
+    "voice_dictate_pause": "Pausar",
+    "voice_dictate_resume": "Reanudar",
+    "voice_dictate_stop": "Listo",
+    "voice_dictate_hold": "Mantén pulsado para hablar",
+    "voice_mode_manual": "Manual",
+    "voice_mode_auto": "Auto",
+    "voice_mode_hold": "Mantener",
+    "voice_listening": "Escuchando…",
+    "voice_paused": "En pausa",
+    "voice_mic_needed": "Se necesita permiso de micrófono para dictar.",
+    "voice_review_hint": "Revisa o edita tu instrucción antes de enviarla. Ninguna tarea empieza hasta que confirmes.",
+    "approval_desktop_only_title": "Esperando aprobación en tu ordenador",
+    "approval_desktop_only_body": "Aprueba o rechaza esta solicitud directamente en tu ordenador. La aprobación remota está desactivada para ella."
   },
   "plurals": {
     "widget_n_waiting": {

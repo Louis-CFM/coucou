@@ -538,6 +538,20 @@ internal object TextIds {
         "party_xmas_sub" to R.string.party_xmas_sub,
         "party_ny_sub" to R.string.party_ny_sub,
         "party_tap" to R.string.party_tap,
+        "voice_dictate" to R.string.voice_dictate,
+        "voice_dictate_pause" to R.string.voice_dictate_pause,
+        "voice_dictate_resume" to R.string.voice_dictate_resume,
+        "voice_dictate_stop" to R.string.voice_dictate_stop,
+        "voice_dictate_hold" to R.string.voice_dictate_hold,
+        "voice_mode_manual" to R.string.voice_mode_manual,
+        "voice_mode_auto" to R.string.voice_mode_auto,
+        "voice_mode_hold" to R.string.voice_mode_hold,
+        "voice_listening" to R.string.voice_listening,
+        "voice_paused" to R.string.voice_paused,
+        "voice_mic_needed" to R.string.voice_mic_needed,
+        "voice_review_hint" to R.string.voice_review_hint,
+        "approval_desktop_only_title" to R.string.approval_desktop_only_title,
+        "approval_desktop_only_body" to R.string.approval_desktop_only_body,
     )
 
     val plurals: Map<String, Int> = mapOf(

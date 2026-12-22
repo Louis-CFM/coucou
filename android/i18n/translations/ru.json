@@ -531,7 +531,21 @@
     "party_xmas": "С Рождеством",
     "party_xmas_sub": "Спокойных праздников от Mochi.",
     "party_ny_sub": "За новый год с вашими агентами.",
-    "party_tap": "Нажмите, чтобы продолжить"
+    "party_tap": "Нажмите, чтобы продолжить",
+    "voice_dictate": "Диктовать",
+    "voice_dictate_pause": "Пауза",
+    "voice_dictate_resume": "Продолжить",
+    "voice_dictate_stop": "Готово",
+    "voice_dictate_hold": "Удерживайте, чтобы говорить",
+    "voice_mode_manual": "Вручную",
+    "voice_mode_auto": "Авто",
+    "voice_mode_hold": "Удерживание",
+    "voice_listening": "Слушаю…",
+    "voice_paused": "Пауза",
+    "voice_mic_needed": "Для диктовки требуется разрешение на микрофон.",
+    "voice_review_hint": "Проверьте или отредактируйте инструкцию перед отправкой. Задача не начнётся без подтверждения.",
+    "approval_desktop_only_title": "Ожидает подтверждения на компьютере",
+    "approval_desktop_only_body": "Подтвердите или отклоните этот запрос прямо на компьютере. Удалённое подтверждение отключено."
   },
   "plurals": {
     "widget_n_waiting": {

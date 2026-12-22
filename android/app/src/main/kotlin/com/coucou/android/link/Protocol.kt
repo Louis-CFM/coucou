@@ -165,6 +165,8 @@ sealed interface ServerMsg {
     data class Welcome(val version: Int, val desktopName: String, val os: String, val caps: Set<String> = emptySet()) : ServerMsg
     data class Sessions(val sessions: List<SessionInfo>) : ServerMsg
     data class Approval(val request: ApprovalRequest) : ServerMsg
+    /** Read-only notice that a request (e.g., voice / Full PC Access) may only be approved or denied on the computer. */
+    data class ApprovalDesktopOnly(val fingerprint: String, val pillId: String, val tool: String, val createdAtMs: Long) : ServerMsg
     data class ApprovalResolved(val fingerprint: String) : ServerMsg
     data class Question(val request: QuestionRequest) : ServerMsg
     /** What Mochi wears on the computer: "auto" or an outfit, exactly one of [com.coucou.android.mochi.outfit.Wardrobe.SELECTIONS]. */
@@ -214,8 +216,8 @@ sealed interface ClientMsg {
     data class ChatCancel(val id: String) : ClientMsg
     /** New chat: the computer forgets its side of the conversation and stops a running answer. */
     data object ChatReset : ClientMsg
-    /** Start a Claude Code session in [project] (an id of the computer's list, never a path) with [prompt]. */
-    data class Launch(val id: String, val project: String, val prompt: String, val agent: String? = null) : ClientMsg
+    /** Start a session in [project] (an id of the computer's list, never a path) with [prompt]. [source] is `"voice"` or omitted. */
+    data class Launch(val id: String, val project: String, val prompt: String, val agent: String? = null, val source: String? = null) : ClientMsg
     /** Search the computer's memory for [query] (at most [Protocol.MEMORY_QUERY_MAX] characters; the caller cleans it). */
     data class MemorySearch(val id: String, val query: String) : ClientMsg
 }
@@ -245,6 +247,8 @@ object Wire {
                 o.put("type", "launch").put("id", m.id).put("project", m.project).put("prompt", m.prompt)
                 // Claude Code is the default: omitted for it, so a computer that knows no `agent` field sees the message it always saw.
                 m.agent?.takeIf { it.isNotEmpty() && it != "claude" }?.let { o.put("agent", it) }
+                // Tag dictated instructions as "voice" only; any other value is omitted.
+                if (m.source == "voice") o.put("source", "voice")
             }
         }
         return o.toString()
@@ -267,6 +271,12 @@ object Wire {
                         createdAtMs = o.getLong("createdAt"),
                         truncated = o.optBoolean("truncated", false),
                     ),
+                )
+                "approvalDesktopOnly" -> ServerMsg.ApprovalDesktopOnly(
+                    pillId = o.getString("pillId"),
+                    fingerprint = o.getString("fingerprint").also { require(isFingerprint(it)) },
+                    tool = o.optString("tool", ""),
+                    createdAtMs = o.getLong("createdAt"),
                 )
                 "approvalResolved" -> ServerMsg.ApprovalResolved(o.getString("fingerprint"))
                 "question" -> question(o)?.let { ServerMsg.Question(it) }

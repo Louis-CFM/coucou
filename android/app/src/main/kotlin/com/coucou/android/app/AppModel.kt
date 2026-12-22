@@ -123,6 +123,8 @@ class AppModel(private val context: Context) : LinkListener {
     var desktopName by mutableStateOf<String?>(null); private set
     var sessions by mutableStateOf<List<SessionInfo>>(emptyList()); private set
     var approvals by mutableStateOf<List<ApprovalRequest>>(emptyList()); private set
+    /** Read-only notices for requests that can only be decided on the computer (never actionable here). */
+    var desktopOnlyApprovals by mutableStateOf<List<com.coucou.android.core.DesktopOnlyApproval>>(emptyList()); private set
     /** Questions Claude Code asks that this phone may answer (only with the `answers` capability); kept in memory, never written. */
     var questions by mutableStateOf<List<QuestionRequest>>(emptyList()); private set
     var message by mutableStateOf<String?>(null)
@@ -442,7 +444,7 @@ class AppModel(private val context: Context) : LinkListener {
      * Sends the request; the lock check has already happened in the UI (BiometricGate). Only a project of the computer's list and the
      * cleaned words go out. The words are not kept, not logged and not put in the history.
      */
-    fun launchSend(projectId: String, prompt: String) {
+    fun launchSend(projectId: String, prompt: String, fromVoice: Boolean = false) {
         if (launchOutcome is com.coucou.android.core.LaunchOutcome.Sending) return
         val (project, text) = com.coucou.android.core.LaunchFlow.request(launchProjects, projectId, prompt) ?: return
         val id = com.coucou.android.core.LaunchFlow.newId(launchRandom)
@@ -452,7 +454,8 @@ class AppModel(private val context: Context) : LinkListener {
             com.coucou.android.core.PhoneAgent.Choice.Refused -> { launchOutcome = com.coucou.android.core.LaunchOutcome.NotSent; return }
         }
         main.removeCallbacks(launchTimeout)
-        if (link?.launch(id, project.id, text, agent) == true) {
+        val source = if (fromVoice) "voice" else null
+        if (link?.launch(id, project.id, text, agent, source) == true) {
             launchOutcome = com.coucou.android.core.LaunchOutcome.Sending(id, project.name, launchAgent)
             main.postDelayed(launchTimeout, com.coucou.android.core.LaunchFlow.ANSWER_WAIT_MS)
         } else {
@@ -957,12 +960,14 @@ class AppModel(private val context: Context) : LinkListener {
         expiry.clear()
         approvals.forEach { notifier.cancelApproval(it.fingerprint) }
         approvals = emptyList()
+        desktopOnlyApprovals = emptyList()
         refreshIsland()
     }
 
     private fun removeApproval(fingerprint: String) {
         expiry.remove(fingerprint)?.let { main.removeCallbacks(it) }
         approvals = approvals.filter { it.fingerprint != fingerprint }
+        desktopOnlyApprovals = desktopOnlyApprovals.filter { it.fingerprint != fingerprint }
         notifier.cancelApproval(fingerprint)
         refreshIsland()
     }
@@ -1151,6 +1156,17 @@ class AppModel(private val context: Context) : LinkListener {
             val done = diffAssembler.accept(part) ?: return@post
             main.removeCallbacks(diffTimeout)
             if (diffState is com.coucou.android.core.DiffState.Loading) diffState = com.coucou.android.core.DiffState.Ready(done)
+        }
+    }
+
+    override fun onApprovalDesktopOnly(fingerprint: String, pillId: String, tool: String, createdAtMs: Long) {
+        main.post {
+            val item = com.coucou.android.core.DesktopOnlyApproval(fingerprint, pillId, tool, createdAtMs)
+            desktopOnlyApprovals = desktopOnlyApprovals.filter { it.fingerprint != fingerprint } + item
+            expiry.remove(fingerprint)?.let { main.removeCallbacks(it) }
+            val gone = Runnable { removeApproval(fingerprint) }
+            expiry[fingerprint] = gone
+            main.postDelayed(gone, com.coucou.android.link.Protocol.APPROVAL_TTL_MS)
         }
     }
 

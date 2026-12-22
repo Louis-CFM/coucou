@@ -531,7 +531,21 @@
     "party_xmas": "শুভ বড়দিন",
     "party_xmas_sub": "আপনাকে শান্ত একটি দিনের শুভেচ্ছা, Mochi-র পক্ষ থেকে।",
     "party_ny_sub": "আপনার এজেন্টদের সঙ্গে নতুন বছরের জন্য।",
-    "party_tap": "চালিয়ে যেতে ট্যাপ করুন"
+    "party_tap": "চালিয়ে যেতে ট্যাপ করুন",
+    "voice_dictate": "বলে লিখুন",
+    "voice_dictate_pause": "বিরতি",
+    "voice_dictate_resume": "চালিয়ে যান",
+    "voice_dictate_stop": "সম্পন্ন",
+    "voice_dictate_hold": "বলতে চেপে ধরুন",
+    "voice_mode_manual": "ম্যানুয়াল",
+    "voice_mode_auto": "স্বয়ংক্রিয়",
+    "voice_mode_hold": "ধরে রাখুন",
+    "voice_listening": "শোনা হচ্ছে…",
+    "voice_paused": "বিরতিতে",
+    "voice_mic_needed": "ভয়েস ইনপুটের জন্য মাইক্রোফোনের অনুমতি প্রয়োজন।",
+    "voice_review_hint": "পাঠানোর আগে নির্দেশনা পর্যালোচনা বা সম্পাদনা করুন। নিশ্চিত না করা পর্যন্ত কোনো কাজ শুরু হবে না।",
+    "approval_desktop_only_title": "আপনার কম্পিউটারে অনুমোদনের অপেক্ষায়",
+    "approval_desktop_only_body": "এই অনুরোধটি সরাসরি আপনার কম্পিউটারে অনুমোদন বা প্রত্যাখ্যান করুন। এর জন্য রিমোট অনুমোদন বন্ধ আছে।"
   },
   "plurals": {
     "widget_n_waiting": {

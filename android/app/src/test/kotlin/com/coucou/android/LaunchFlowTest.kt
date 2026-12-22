@@ -109,14 +109,14 @@ class LaunchFlowTest {
         val activity = src("MainActivity.kt")
         val send = activity.substringAfter("private fun sendLaunch(").substringBefore("\n    }\n")
         assertTrue("the lock comes first", send.contains("BiometricGate.confirm("))
-        assertTrue("and only its success sends", send.contains("onSuccess = { confirming = false; model.launchSend(project.id, prompt) }"))
+        assertTrue("and only its success sends", send.contains("onSuccess = { confirming = false; model.launchSend(project.id, prompt, fromVoice) }"))
         // The one caller of launchSend is that success branch; the sheet itself can only ask the activity.
         val callers = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }
             .flatMap { f -> Regex("""\blaunchSend\(""").findAll(f.readText()).map { f.name } }.toList()
         assertEquals(listOf("AppModel.kt", "MainActivity.kt"), callers.sorted())
         val sheet = src("ui/LaunchSheet.kt")
         assertFalse(sheet.contains("launchSend"))
-        assertTrue(sheet.contains("onSend(it, text)"))
+        assertTrue(sheet.contains("onSend(it, text, fromVoice)"))
         // No way in from outside the app: the activity reads no intent extra, and no widget or shortcut opens the sheet.
         assertFalse(src("core/LaunchScreen.kt").contains("LAUNCH_SESSION"))
     }
@@ -129,8 +129,13 @@ class LaunchFlowTest {
         val part = model.substringAfter("// ── Starting a Claude Code session on the computer").substringBefore("private fun chatLinkLost()")
         for (word in listOf("Log.", "kv.put", "prefs.edit", "recordDecision", "File(")) assertFalse("the words are not kept: $word", part.contains(word))
         assertTrue("only a project of the computer's list goes out", part.contains("LaunchFlow.request(launchProjects, projectId, prompt) ?: return"))
-        // Not dictation: no microphone and no speech recognition anywhere in the app.
-        val all = File("src/main").walkTopDown().filter { it.extension == "kt" || it.name == "AndroidManifest.xml" }.joinToString("\n") { it.readText() }
-        for (word in listOf("RECORD_AUDIO", "SpeechRecognizer", "RecognizerIntent")) assertFalse(word, all.contains(word))
+        // Voice dictation is strictly contextual inside LaunchSheet + MobileVoiceRecognizer (never auto-sends or stores audio).
+        val micFiles = File("src/main").walkTopDown()
+            .filter { it.extension == "kt" || it.name == "AndroidManifest.xml" }
+            .filter { f -> listOf("RECORD_AUDIO", "SpeechRecognizer", "RecognizerIntent").any { f.readText().contains(it) } }
+            .map { it.name }
+            .sorted()
+            .toList()
+        assertEquals(listOf("AndroidManifest.xml", "LaunchSheet.kt", "MobileVoiceRecognizer.kt"), micFiles)
     }
 }

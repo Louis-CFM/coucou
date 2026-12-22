@@ -531,7 +531,21 @@
     "party_xmas": "Frohe Weihnachten",
     "party_xmas_sub": "Ich wünsche dir ruhige Tage, von Mochi.",
     "party_ny_sub": "Auf ein neues Jahr mit deinen Agents.",
-    "party_tap": "Zum Fortfahren tippen"
+    "party_tap": "Zum Fortfahren tippen",
+    "voice_dictate": "Diktieren",
+    "voice_dictate_pause": "Pause",
+    "voice_dictate_resume": "Weiter",
+    "voice_dictate_stop": "Fertig",
+    "voice_dictate_hold": "Zum Sprechen halten",
+    "voice_mode_manual": "Manuell",
+    "voice_mode_auto": "Auto",
+    "voice_mode_hold": "Halten",
+    "voice_listening": "Hört zu…",
+    "voice_paused": "Pausiert",
+    "voice_mic_needed": "Zum Diktieren wird die Mikrofonberechtigung benötigt.",
+    "voice_review_hint": "Prüfe oder bearbeite deine Anweisung vor dem Senden. Keine Aufgabe startet ohne Bestätigung.",
+    "approval_desktop_only_title": "Wartet auf Freigabe auf deinem Computer",
+    "approval_desktop_only_body": "Gib diese Anfrage direkt auf deinem Computer frei oder lehne sie ab. Remote-Freigabe ist dafür deaktiviert."
   },
   "plurals": {
     "widget_n_waiting": {

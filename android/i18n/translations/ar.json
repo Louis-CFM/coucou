@@ -531,7 +531,21 @@
     "party_xmas": "عيد ميلاد مجيد",
     "party_xmas_sub": "أتمنى لك يومًا هادئًا، من Mochi.",
     "party_ny_sub": "في عام جديد مع وكلائك.",
-    "party_tap": "المس للمتابعة"
+    "party_tap": "المس للمتابعة",
+    "voice_dictate": "إملاء",
+    "voice_dictate_pause": "إيقاف مؤقت",
+    "voice_dictate_resume": "متابعة",
+    "voice_dictate_stop": "تم",
+    "voice_dictate_hold": "اضغط مع الاستمرار للتحدث",
+    "voice_mode_manual": "يدوي",
+    "voice_mode_auto": "تلقائي",
+    "voice_mode_hold": "ضغط",
+    "voice_listening": "جارٍ الاستماع…",
+    "voice_paused": "متوقف مؤقتًا",
+    "voice_mic_needed": "إذن الميكروفون مطلوب للإملاء.",
+    "voice_review_hint": "راجع التعليمات أو عدّلها قبل الإرسال. لن تبدأ أي مهمة حتى تؤكد.",
+    "approval_desktop_only_title": "بانتظار الموافقة على حاسوبك",
+    "approval_desktop_only_body": "وافق على هذا الطلب أو ارفضه مباشرة على حاسوبك. الموافقة عن بُعد معطّلة لهذا الطلب."
   },
   "plurals": {
     "widget_n_waiting": {

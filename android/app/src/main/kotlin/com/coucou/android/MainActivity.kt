@@ -328,13 +328,13 @@ class MainActivity : ComponentActivity() {
      * A new Claude Code session on the computer: only after the same screen-lock check as Allow. The lock prompt shows the project and
      * the start of the words; nothing about them is logged or stored.
      */
-    private fun sendLaunch(project: com.coucou.android.link.LaunchProject, prompt: String) {
+    private fun sendLaunch(project: com.coucou.android.link.LaunchProject, prompt: String, fromVoice: Boolean = false) {
         if (confirming) return
         confirming = true
         BiometricGate.confirm(
             this, getString(if (model.launchAgentsOffered) R.string.launch_confirm_title_any else R.string.launch_confirm_title),
             com.coucou.android.core.LaunchFlow.summary(project, prompt, model.launchAgent), getString(R.string.msg_need_lock),
-            onSuccess = { confirming = false; model.launchSend(project.id, prompt) },
+            onSuccess = { confirming = false; model.launchSend(project.id, prompt, fromVoice) },
             onFail = { confirming = false; if (it.isNotBlank()) model.message = it },
         )
     }
@@ -433,6 +433,19 @@ private fun Home(
         }
         model.message?.let { msg ->
             item { Box(Modifier.padding(horizontal = Gutter)) { MessagePanel(msg) { model.message = null } } }
+        }
+        // Read-only notice for desktop-only approvals (e.g., voice / Full PC Access requests): never offers Allow/Deny here.
+        if (model.desktopOnlyApprovals.isNotEmpty()) {
+            item {
+                Box(Modifier.padding(horizontal = Gutter)) {
+                    Panel {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.approval_desktop_only_title), style = TypeScale.SECONDARY.style(tokens().text.c()).copy(fontWeight = FontWeight.SemiBold))
+                            Text(stringResource(R.string.approval_desktop_only_body), style = TypeScale.LABEL.style(tokens().textDim.c()))
+                        }
+                    }
+                }
+            }
         }
 
 
