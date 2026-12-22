@@ -74,12 +74,18 @@ fun BatteryCard(model: AppModel) {
     }
 }
 
-/** Samsung's own steps start in the app's page; elsewhere the list of battery-optimised apps is the direct way. */
+/**
+ * Android's one-tap dialog first (everywhere but Samsung), then its settings screens (order in [BatteryHint.ways]). The app only
+ * asks: the user answers, and MainActivity looks at the setting again when the app comes back.
+ */
 private fun openBatterySettings(context: Context) {
-    val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-    val list = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    val order = if (BatteryHint.isSamsung(android.os.Build.MANUFACTURER)) listOf(details, list) else listOf(list, details)
-    for (intent in order) {
+    val packageUri = Uri.parse("package:${context.packageName}")
+    for (way in BatteryHint.ways(BatteryHint.isSamsung(android.os.Build.MANUFACTURER))) {
+        val intent = when (way) {
+            BatteryHint.Way.ALLOW_DIALOG -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+            BatteryHint.Way.APP_DETAILS -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+            BatteryHint.Way.BATTERY_LIST -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        }
         if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
     }
 }

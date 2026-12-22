@@ -29,6 +29,7 @@ mod log;
 mod mail;
 mod net;
 mod notes;
+mod phone_memory;
 mod openai_compat;
 mod phone_link;
 mod pipe;
@@ -125,6 +126,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         settings.phone_usage = current.phone_usage;
         settings.phone_recap = current.phone_recap;
         settings.phone_launch = current.phone_launch;
+        settings.phone_memory = current.phone_memory;
         settings.phone_services = current.phone_services.clone();
         settings.phone_relay = current.phone_relay;
         settings.phone_relay_url = current.phone_relay_url.clone();
@@ -1199,6 +1201,8 @@ pub fn run() {
             phone_link::phone_usage_set_enabled,
             phone_link::phone_recap_status,
             phone_link::phone_recap_set_enabled,
+            phone_link::phone_memory_status,
+            phone_link::phone_memory_set_enabled,
             phone_link::phone_launch_status,
             phone_link::phone_launch_set_enabled,
             phone_link::phone_link_publish_projects,

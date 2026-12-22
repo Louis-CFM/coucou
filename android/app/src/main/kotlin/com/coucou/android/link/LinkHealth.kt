@@ -86,6 +86,24 @@ object BatteryHint {
         paired && !ignoringOptimizations && health.dropsWhileScreenOff >= 1 &&
             (snoozedAtMs == null || nowMs - snoozedAtMs >= SNOOZE_MS)
 
+    /**
+     * The card in Settings: offered to every paired phone that Android still restricts, not only after a drop, because a request
+     * that cannot reach a sleeping phone is a silent failure (nothing says it was missed). "Not now" quiets it for a week.
+     */
+    fun shouldOffer(paired: Boolean, ignoringOptimizations: Boolean, snoozedAtMs: Long?, nowMs: Long): Boolean =
+        paired && !ignoringOptimizations && (snoozedAtMs == null || nowMs - snoozedAtMs >= SNOOZE_MS)
+
+    /** The screens the button can open, in the order they are tried. */
+    enum class Way { ALLOW_DIALOG, APP_DETAILS, BATTERY_LIST }
+
+    /**
+     * Android's own one-tap dialog first (it is the whole job: a Yes), except on Samsung, whose "Sleeping apps" list is a second
+     * place the dialog does not touch, so its own steps keep the order that was tested on a real phone.
+     */
+    fun ways(samsung: Boolean): List<Way> =
+        if (samsung) listOf(Way.APP_DETAILS, Way.BATTERY_LIST)
+        else listOf(Way.ALLOW_DIALOG, Way.BATTERY_LIST, Way.APP_DETAILS)
+
     /** Where to look: Samsung hides the setting in two places. */
     fun isSamsung(manufacturer: String) = manufacturer.equals("samsung", ignoreCase = true)
 

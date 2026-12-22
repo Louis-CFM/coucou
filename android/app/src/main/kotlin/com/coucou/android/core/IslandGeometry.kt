@@ -66,7 +66,7 @@ object IslandGeometry {
     /** Size for a kind of content. */
     fun sizeFor(box: IslandBox, kind: IslandSpec.Kind): Pair<Int, Int> = when (kind) {
         IslandSpec.Kind.WORKING -> box.workingW to box.workingH
-        IslandSpec.Kind.APPROVAL -> box.approvalW to box.approvalH
+        IslandSpec.Kind.APPROVAL, IslandSpec.Kind.RECAP -> box.approvalW to box.approvalH
         else -> box.cardW to box.cardH
     }
 }

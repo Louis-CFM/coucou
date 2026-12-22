@@ -83,11 +83,37 @@ pub trait Host: Send + Sync {
 
     fn answer(&self, _request_id: &str, _answers: &serde_json::Map<String, serde_json::Value>) {}
 
-    /// A phone asked for a new Claude Code session in `folder` (one of the island's projects, never a path the phone
-    /// typed) with `prompt`. The app opens the terminal with the island's own launcher (launch.rs); true if it started.
-    fn launch(&self, _folder: &str, _prompt: &str) -> bool {
+    /// A phone asked for a new session in `folder` (one of the island's projects, never a path the phone typed) with
+    /// `prompt`, for `agent`: one of [`LAUNCH_AGENTS`], already checked. The app opens the terminal with the island's
+    /// own launcher (launch.rs); true if it started.
+    fn launch(&self, _folder: &str, _prompt: &str, _agent: &str) -> bool {
         false
     }
+
+    /// The agents this computer can start from a phone, as ids of [`LAUNCH_AGENTS`]: the ones whose program is installed.
+    /// The hub keeps only known ids, each once, and puts `claude` first whatever this says.
+    fn agents(&self) -> Vec<&'static str> {
+        vec!["claude"]
+    }
+
+    /// A phone searched the Memory of this computer (`query` is clean and 1 to 200 characters). Runs the search, which
+    /// may take seconds: the hub calls it off the connection's task. The items may be longer than the phone gets: the
+    /// hub cuts them. The error is a short reason: `bad_query`, `unavailable` (Memory is off, not installed or not
+    /// indexed), `failed`.
+    fn memory_search(&self, _query: &str) -> Result<Vec<MemoryItem>, &'static str> {
+        Err("unavailable")
+    }
+}
+
+/// One answer to a memory search, as the host found it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MemoryItem {
+    pub title: String,
+    pub snippet: String,
+    /// `YYYY-MM-DD` when the host knows it.
+    pub date: String,
+    /// `code` (a Claude Code session) or `claude` (a Claude conversation).
+    pub source: String,
 }
 
 /// One file a session changed, as the island has it. Only its name (never a path) is kept.
@@ -173,6 +199,21 @@ pub const OUTFIT_CHOICES: [&str; 22] = [
     "bow", "scarf", "witchHat", "pumpkin", "santaHat", "bunnyEars",
     "headlamp", "hardHat", "monocle", "knightHelm", "deerstalker", "captainHat", "headset", "aviator", "gardenHat",
 ];
+
+/// `skin:<id>`: a skin picked on the computer, worn by the phone too. The id is 1 to 40 characters of
+/// `[A-Za-z0-9_-]`, nothing else (it is shown nowhere but handed to the phone's own skin list).
+pub const SKIN_PREFIX: &str = "skin:";
+pub const MAX_SKIN_ID_CHARS: usize = 40;
+
+pub fn is_skin_outfit(outfit: &str) -> bool {
+    let Some(id) = outfit.strip_prefix(SKIN_PREFIX) else { return false };
+    (1..=MAX_SKIN_ID_CHARS).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// A wardrobe value the phone may hear: one of [`OUTFIT_CHOICES`] or a well-formed `skin:<id>`.
+fn is_sendable_outfit(outfit: &str) -> bool {
+    OUTFIT_CHOICES.contains(&outfit) || is_skin_outfit(outfit)
+}
 
 fn clean_services(cards: Vec<ServiceIn>) -> Vec<ServiceIn> {
     let mut out: Vec<ServiceIn> = Vec::new();
@@ -524,6 +565,8 @@ struct Sub {
     diff_asks: Vec<u64>,
     /// The phone asked for `launch` and the user's switch was on when it connected.
     launch: bool,
+    /// The phone asked for `memory` and both the user's switches were on when it connected.
+    memory: bool,
 }
 
 /// What a connection may have been offered.
@@ -540,6 +583,8 @@ pub struct Caps {
     pub services: Vec<String>,
     /// Starting a Claude Code session from the phone.
     pub launch: bool,
+    /// Searching the Memory of this computer from the phone (read only).
+    pub memory: bool,
 }
 
 #[derive(Default)]
@@ -548,7 +593,7 @@ struct Inner {
     approval: Option<Approval>,
     question: Option<Question>,
     /// What Mochi wears on the computer: one of [`OUTFIT_CHOICES`]; None until the island has said.
-    outfit: Option<&'static str>,
+    outfit: Option<String>,
     /// The last `usage` line (None: the island has nothing to say).
     usage: Option<Arc<str>>,
     /// The last `recap` (None: the island has no week to show).
@@ -561,6 +606,10 @@ struct Inner {
     launches: Vec<u64>,
     /// The ids of the last `launch` messages handled, so one that arrives twice starts one session.
     launch_ids: Vec<String>,
+    /// When a phone searched the memory lately (ms), all phones together.
+    memory_asks: Vec<u64>,
+    /// A search is running (one at a time: each one starts a program on this computer).
+    memory_busy: bool,
     subs: Vec<Sub>,
     next_sub: u64,
 }
@@ -673,7 +722,7 @@ impl Hub {
 
     /// Like [`subscribe`], for a phone that may also have been offered `answers` and `prefs`.
     pub fn subscribe_with(&self, tx: mpsc::Sender<Out>, now: u64, caps: Caps) -> (u64, Arc<AtomicBool>) {
-        let Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch } = caps;
+        let Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch, memory } = caps;
         let mut inner = self.inner.lock().unwrap();
         expire(&mut inner, now);
         let id = inner.next_sub;
@@ -689,7 +738,7 @@ impl Hub {
             }
         }
         if prefs {
-            if let Some(o) = inner.outfit {
+            if let Some(o) = &inner.outfit {
                 let _ = tx.try_send(Out::Line(prefs_line(o).into()));
             }
         }
@@ -710,10 +759,10 @@ impl Hub {
         }
         if launch {
             // Always, even empty: the phone then knows there is no project to pick yet.
-            let _ = tx.try_send(Out::Line(projects_line(&inner.projects)));
+            let _ = tx.try_send(Out::Line(projects_line(&inner.projects, &agents_list(&*self.host))));
         }
         let evicted = Arc::new(AtomicBool::new(false));
-        inner.subs.push(Sub { id, tx, evicted: evicted.clone(), details, answers, prefs, diffs, usage, recap, relay, services, diff_asks: Vec::new(), launch });
+        inner.subs.push(Sub { id, tx, evicted: evicted.clone(), details, answers, prefs, diffs, usage, recap, relay, services, diff_asks: Vec::new(), launch, memory });
         (id, evicted)
     }
 
@@ -807,9 +856,15 @@ struct Project {
     path: String,
 }
 
-fn projects_line(projects: &[Project]) -> Arc<str> {
+/// `claude` always, then the host's agents that are known ids, in the phone's order, each once.
+fn agents_list(host: &dyn Host) -> Vec<&'static str> {
+    let offered = host.agents();
+    LAUNCH_AGENTS.iter().copied().filter(|a| *a == "claude" || offered.contains(a)).collect()
+}
+
+fn projects_line(projects: &[Project], agents: &[&str]) -> Arc<str> {
     let list: Vec<serde_json::Value> = projects.iter().map(|p| json!({ "id": p.id, "name": p.name })).collect();
-    json!({ "type": "projects", "projects": list }).to_string().into()
+    json!({ "type": "projects", "projects": list, "agents": agents }).to_string().into()
 }
 
 fn launch_result(id: &str, refused: Option<&str>) -> Arc<str> {
@@ -827,6 +882,9 @@ fn clean_prompt(prompt: &str) -> String {
     let spaced: String = prompt.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     spaced.trim().to_string()
 }
+
+/// The agents a phone may ask for: the iPhone's ids (PhoneAgents.swift); `claude` when the phone says nothing.
+pub const LAUNCH_AGENTS: [&str; 4] = ["claude", "codex", "cursor", "antigravity"];
 
 /// 1 to 64 characters of `[A-Za-z0-9_-]`, like a chat id.
 fn valid_launch_id(id: &str) -> bool {
@@ -859,7 +917,7 @@ impl Hub {
             return;
         }
         inner.projects = projects;
-        let line = projects_line(&inner.projects);
+        let line = projects_line(&inner.projects, &agents_list(&*self.host));
         inner.subs.retain(|s| {
             if !s.launch {
                 return true;
@@ -875,8 +933,10 @@ impl Hub {
     /// A phone asks for a new Claude Code session. Only a phone that has `launch` is heard at all; it is always
     /// answered with a `launchResult`. `enabled` is the user's switch as it is right now. Refused with a reason:
     /// `off` (the switch went off), `empty` / `too_long` (the prompt), `unknown_project` (not an id of the list this
-    /// computer offers: the phone can never name a folder itself), `rate`, `failed` (the terminal did not open).
-    pub fn launch(&self, sub_id: u64, id: &str, project: &str, prompt: &str, enabled: bool, now: u64) {
+    /// computer offers: the phone can never name a folder itself), `unknown_agent` (not one of [`LAUNCH_AGENTS`]), `rate`,
+    /// `failed` (the terminal did not open). `agent` is what the phone sent: None when it sent none (an older phone:
+    /// Claude Code), Some for anything else, so a value that is not a known id is refused and never defaulted.
+    pub fn launch(&self, sub_id: u64, id: &str, project: &str, prompt: &str, agent: Option<&str>, enabled: bool, now: u64) {
         if !valid_launch_id(id) {
             return; // nothing to answer to
         }
@@ -900,6 +960,8 @@ impl Hub {
                 Err("empty")
             } else if prompt.chars().count() > MAX_PROMPT_CHARS {
                 Err("too_long")
+            } else if !LAUNCH_AGENTS.contains(&agent.unwrap_or("claude")) {
+                Err("unknown_agent")
             } else if let Some(path) = inner.projects.iter().find(|p| constant_eq(p.id.as_bytes(), project.as_bytes())).map(|p| p.path.clone()) {
                 if inner.launches.len() >= LAUNCHES_PER_10_MIN {
                     Err("rate")
@@ -913,10 +975,113 @@ impl Hub {
         };
         // Outside the lock: the host opens the terminal.
         let refused = match verdict {
-            Ok(path) => (!self.host.launch(&path, &prompt)).then_some("failed"),
+            Ok(path) => (!self.host.launch(&path, &prompt, agent.unwrap_or("claude"))).then_some("failed"),
             Err(reason) => Some(reason),
         };
         let line = launch_result(id, refused);
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(sub) = inner.subs.iter().find(|s| s.id == sub_id) {
+            if sub.tx.try_send(Out::Line(line)).is_err() {
+                sub.evicted.store(true, Ordering::SeqCst);
+                inner.subs.retain(|s| s.id != sub_id);
+            }
+        }
+    }
+}
+
+// ── Searching the memory from the phone (cap `memory`) ──
+
+/// The longest search a phone may send, in characters.
+pub const MAX_MEMORY_QUERY_CHARS: usize = 200;
+/// The most items an answer holds.
+pub const MAX_MEMORY_ITEMS: usize = 20;
+/// A snippet is one message, cut short: never a whole conversation.
+pub const MAX_MEMORY_SNIPPET_CHARS: usize = 240;
+const MAX_MEMORY_TITLE_CHARS: usize = 120;
+/// Searches per minute, all phones together.
+pub const MEMORY_SEARCHES_PER_MINUTE: usize = 10;
+const MEMORY_WINDOW_MS: u64 = 60 * 1000;
+
+fn one_line(s: &str, max: usize) -> String {
+    let spaced: String = s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    clip(&spaced.split_whitespace().collect::<Vec<_>>().join(" "), max)
+}
+
+fn memory_items(found: Vec<MemoryItem>) -> Vec<serde_json::Value> {
+    found
+        .into_iter()
+        .filter(|i| matches!(i.source.as_str(), "code" | "claude"))
+        .map(|i| {
+            let date: String = i.date.chars().take(10).collect();
+            let date = if date.len() == 10 && date.bytes().enumerate().all(|(n, b)| if n == 4 || n == 7 { b == b'-' } else { b.is_ascii_digit() }) { date } else { String::new() };
+            json!({ "title": one_line(&i.title, MAX_MEMORY_TITLE_CHARS), "snippet": one_line(&i.snippet, MAX_MEMORY_SNIPPET_CHARS), "date": date, "source": i.source })
+        })
+        .filter(|v| !v["snippet"].as_str().unwrap_or("").is_empty() || !v["title"].as_str().unwrap_or("").is_empty())
+        .take(MAX_MEMORY_ITEMS)
+        .collect()
+}
+
+fn memory_line(id: &str, outcome: Result<Vec<serde_json::Value>, &str>) -> Arc<str> {
+    match outcome {
+        Ok(items) => json!({ "type": "memoryResults", "id": id, "ok": true, "items": items }),
+        Err(reason) => json!({ "type": "memoryResults", "id": id, "ok": false, "items": [], "error": reason }),
+    }
+    .to_string()
+    .into()
+}
+
+/// A request id: 1 to 64 printable ASCII characters, echoed back as it came.
+fn valid_request_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_graphic())
+}
+
+impl Hub {
+    /// A phone searches the Memory of this computer. Read only: the answer holds at most MAX_MEMORY_ITEMS titles with a
+    /// short snippet each, never a conversation. Only a phone that negotiated `memory` is heard; it is always answered
+    /// with a `memoryResults`. `enabled` is the user's switch as it is right now. Refused with an `error`: `off`,
+    /// `bad_query` (empty, or more than MAX_MEMORY_QUERY_CHARS), `rate`, `busy` (a search is already running),
+    /// `unavailable` and `failed` (from the host). Blocks until the host has answered: call it off the async tasks.
+    pub fn memory_search(&self, sub_id: u64, id: &str, query: &str, enabled: bool, now: u64) {
+        if !valid_request_id(id) {
+            return; // nothing to answer to
+        }
+        let query = clean_prompt(query);
+        let verdict: Result<(), &'static str> = {
+            let mut inner = self.inner.lock().unwrap();
+            if !inner.subs.iter().any(|s| s.id == sub_id && s.memory) {
+                return;
+            }
+            inner.memory_asks.retain(|t| now.saturating_sub(*t) < MEMORY_WINDOW_MS);
+            if !enabled {
+                Err("off")
+            } else if query.is_empty() || query.chars().count() > MAX_MEMORY_QUERY_CHARS {
+                Err("bad_query")
+            } else if inner.memory_asks.len() >= MEMORY_SEARCHES_PER_MINUTE {
+                Err("rate")
+            } else if inner.memory_busy {
+                Err("busy")
+            } else {
+                inner.memory_asks.push(now);
+                inner.memory_busy = true;
+                Ok(())
+            }
+        };
+        let outcome: Result<Vec<serde_json::Value>, &str> = match verdict {
+            // Outside the lock: the host starts a program.
+            Ok(()) => {
+                // Cleared even if the host panics, or no phone could ever search again.
+                struct Busy<'a>(&'a Mutex<Inner>);
+                impl Drop for Busy<'_> {
+                    fn drop(&mut self) {
+                        self.0.lock().unwrap_or_else(|e| e.into_inner()).memory_busy = false;
+                    }
+                }
+                let _busy = Busy(&self.inner);
+                self.host.memory_search(&query).map(memory_items)
+            }
+            Err(reason) => Err(reason),
+        };
+        let line = memory_line(id, outcome);
         let mut inner = self.inner.lock().unwrap();
         if let Some(sub) = inner.subs.iter().find(|s| s.id == sub_id) {
             if sub.tx.try_send(Out::Line(line)).is_err() {
@@ -1056,16 +1221,18 @@ impl Hub {
         }
     }
 
-    /// What Mochi wears on the computer ("auto" or an outfit, see [`OUTFIT_CHOICES`]); anything else is ignored.
-    /// Only phones that have `prefs` hear of it, and a new one at once.
+    /// What Mochi wears on the computer ("auto", an outfit of [`OUTFIT_CHOICES`] or a `skin:<id>`); anything else
+    /// is ignored. Only phones that have `prefs` hear of it, and a new one at once.
     pub fn publish_outfit(&self, outfit: &str) {
-        let Some(choice) = OUTFIT_CHOICES.iter().find(|c| **c == outfit) else { return };
-        let mut inner = self.inner.lock().unwrap();
-        if inner.outfit == Some(*choice) {
+        if !is_sendable_outfit(outfit) {
             return;
         }
-        inner.outfit = Some(*choice);
-        let shared: Arc<str> = prefs_line(choice).into();
+        let mut inner = self.inner.lock().unwrap();
+        if inner.outfit.as_deref() == Some(outfit) {
+            return;
+        }
+        inner.outfit = Some(outfit.to_string());
+        let shared: Arc<str> = prefs_line(outfit).into();
         inner.subs.retain(|s| {
             if !s.prefs {
                 return true;
@@ -1968,6 +2135,47 @@ mod tests {
             hub.publish_outfit(ok);
         }
         assert_eq!(drain(&mut rx).len(), OUTFIT_CHOICES.len());
+    }
+
+    #[test]
+    fn a_skin_the_user_picked_on_the_computer_is_sent_to_the_phone() {
+        let (hub, _) = hub();
+        let (tx, mut rx) = mpsc::channel(16);
+        hub.subscribe_with(tx, 1_000, Caps { prefs: true, ..Caps::default() });
+        drain(&mut rx);
+        hub.publish_outfit("skin:winter-2026_a");
+        let got = drain(&mut rx);
+        assert_eq!(got, vec![serde_json::json!({ "type": "prefs", "outfit": "skin:winter-2026_a" })]);
+        hub.publish_outfit("skin:winter-2026_a"); // the same again: nothing new
+        assert!(drain(&mut rx).is_empty());
+        // a phone that connects later hears it at once
+        let (tx2, mut rx2) = mpsc::channel(16);
+        hub.subscribe_with(tx2, 1_000, Caps { prefs: true, ..Caps::default() });
+        assert!(drain(&mut rx2).iter().any(|l| l["outfit"] == "skin:winter-2026_a"));
+        // and going back to a plain outfit works
+        hub.publish_outfit("crown");
+        assert_eq!(drain(&mut rx)[0]["outfit"], "crown");
+    }
+
+    #[test]
+    fn only_well_formed_skin_ids_are_sent() {
+        let long_ok = format!("skin:{}", "a".repeat(40));
+        let too_long = format!("skin:{}", "a".repeat(41));
+        for ok in ["skin:a", "skin:A-b_9", long_ok.as_str()] {
+            assert!(is_skin_outfit(ok), "{ok}");
+        }
+        for bad in ["skin:", "skin", "Skin:a", "skin:a b", "skin:a.b", "skin:../x", "skin:a
+b", "skin:é", "skin:a/b", " skin:a", "skin:a ", too_long.as_str(), "skin:skin:a"] {
+            assert!(!is_skin_outfit(bad), "{bad:?}");
+        }
+        let (hub, _) = hub();
+        let (tx, mut rx) = mpsc::channel(16);
+        hub.subscribe_with(tx, 1_000, Caps { prefs: true, ..Caps::default() });
+        drain(&mut rx);
+        for bad in ["skin:", too_long.as_str(), "skin:a b", "skin:\"quoted\""] {
+            hub.publish_outfit(bad);
+        }
+        assert!(drain(&mut rx).is_empty());
     }
 
     #[test]

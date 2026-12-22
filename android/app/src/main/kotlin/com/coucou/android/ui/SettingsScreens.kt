@@ -65,7 +65,11 @@ import com.coucou.android.core.HistoryDays
 import com.coucou.android.core.HomeText
 import com.coucou.android.core.MotionChoice
 import com.coucou.android.core.QuietHours
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.coucou.android.core.CustomTheme
 import com.coucou.android.core.ThemeChoice
+import com.coucou.android.core.UserSettings
 import com.coucou.android.core.ThemePolicy
 import com.coucou.android.core.VibrationChoice
 import com.coucou.android.core.RelayLineKind
@@ -164,6 +168,52 @@ private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selecte
     }
 }
 
+/**
+ * Import a theme file (a small JSON, see [CustomTheme]), switch it on or off, remove it. A file that is not a usable theme changes nothing
+ * and says why in one line. The file is read once through the system picker (no storage permission) and kept as text in the settings.
+ */
+@Composable
+private fun CustomThemeRows(s: UserSettings, update: (UserSettings) -> Unit) {
+    val context = LocalContext.current
+    val t = tokens()
+    var failed by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult // cancelled: nothing to say
+        val text = runCatching { context.contentResolver.openInputStream(uri)?.use { CustomTheme.readLimited(it) } }.getOrNull()
+        if (text != null && CustomTheme.parse(text) != null) {
+            failed = false
+            update(s.copy(theme = ThemeChoice.CUSTOM, customTheme = text))
+        } else {
+            failed = true
+        }
+    }
+    val name = CustomTheme.nameOf(s.customTheme)
+    RowDivider()
+    ListRow(
+        stringResource(R.string.settings_custom_theme), hint = stringResource(R.string.settings_custom_theme_hint),
+        onClick = { picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+        trailing = { CoucouIcon(IconKind.CHEVRON, tint = t.textDim.c(), size = 20.dp) },
+    )
+    if (failed) {
+        Text(
+            stringResource(R.string.theme_import_failed),
+            Modifier.padding(horizontal = Spacing.INSIDE.dp).padding(bottom = 12.dp),
+            style = TypeScale.SECONDARY.style(t.danger.c()),
+        )
+    }
+    if (name != null) {
+        RowDivider()
+        SettingSwitch(stringResource(R.string.theme_custom_use), name, s.theme == ThemeChoice.CUSTOM) {
+            update(s.copy(theme = if (it) ThemeChoice.CUSTOM else ThemeChoice.SYSTEM))
+        }
+        RowDivider()
+        ListRow(
+            stringResource(R.string.theme_custom_remove),
+            onClick = { update(s.copy(theme = if (s.theme == ThemeChoice.CUSTOM) ThemeChoice.SYSTEM else s.theme, customTheme = "")) },
+        )
+    }
+}
+
 /** The language of the app: the row shows the one in force; a tap opens the list (the phone's own first, then each language by its own name). */
 @Composable
 private fun LanguageRow() {
@@ -252,7 +302,7 @@ fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit
             item { RelayCard(model) }
         }
 
-        if (model.batteryHintVisible) item { BatteryCard(model) }
+        if (model.batteryOfferVisible) item { BatteryCard(model) }
 
         item { SectionHeading(stringResource(R.string.settings_section_display)) }
         item {
@@ -268,11 +318,24 @@ fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit
                     ),
                     s.theme,
                 ) { model.updateSettings(s.copy(theme = it)) }
+                CustomThemeRows(s) { model.updateSettings(it) }
                 if (ThemePolicy.dynamicAvailable(android.os.Build.VERSION.SDK_INT)) {
                     RowDivider()
                     SettingSwitch(stringResource(R.string.settings_dynamic), stringResource(R.string.settings_dynamic_hint), s.dynamicColour) {
                         model.updateSettings(s.copy(dynamicColour = it))
                     }
+                }
+                RowDivider()
+                SettingSwitch(stringResource(R.string.winter_title), stringResource(R.string.winter_hint), s.winterTheme) {
+                    model.updateSettings(s.copy(winterTheme = it))
+                }
+                RowDivider()
+                SettingSwitch(stringResource(R.string.party_title), stringResource(R.string.party_hint), s.party) {
+                    model.updateSettings(s.copy(party = it))
+                }
+                RowDivider()
+                SettingSwitch(stringResource(R.string.room_title), stringResource(R.string.room_hint), s.room) {
+                    model.updateSettings(s.copy(room = it))
                 }
                 RowDivider()
                 SettingSwitch(stringResource(R.string.overlay_title), stringResource(R.string.overlay_hint), model.overlayOn, onOverlay)

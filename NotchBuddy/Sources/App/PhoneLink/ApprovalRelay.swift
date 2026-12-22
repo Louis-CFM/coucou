@@ -10,7 +10,9 @@ import CryptoKit
 //  1. an `ApprovalRequest` record goes to iCloud; the iPhone's query subscription
 //     turns it into a notification;
 //  2. the Mac looks for a `Decision` record every 2 s — only while a request is
-//     pending, so nothing runs at rest;
+//     pending, so nothing runs at rest. It reads the one named after the request
+//     (PhoneReply); beside it, a scan of the zone's changes (resumed where it stopped,
+//     across launches) finds those of older iPhone builds;
 //  3. a decision is applied only if its fingerprint matches the request still
 //     pending (same session, tool, command and input). A late decision, or one
 //     meant for another command, is ignored. Only "allow" and "deny" exist: no
@@ -28,7 +30,25 @@ final class ApprovalRelay {
     private var cancellable: AnyCancellable?
     private var current: (fingerprint: String, since: Date)?
     private var pollTask: Task<Void, Never>?
-    private var changeToken: CKServerChangeToken?
+    /// The scan for decisions of older iPhone builds, run beside the 2 s reads (one at a time).
+    private var legacyScan: (id: UUID, task: Task<Void, Never>)?
+
+    /// Where the scan of the zone's changes stopped. Kept across launches: from scratch, the scan
+    /// reads the whole zone, which took over a minute on a busy account.
+    private var changeToken: CKServerChangeToken? {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: Self.tokenKey) else { return nil }
+            return try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data)
+        }
+        set {
+            if let newValue, let data = try? NSKeyedArchiver.archivedData(withRootObject: newValue, requiringSecureCoding: true) {
+                UserDefaults.standard.set(data, forKey: Self.tokenKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.tokenKey)
+            }
+        }
+    }
+    private static let tokenKey = "phoneLink.approvalChangeToken"
 
     /// Stable identifier of one pending request.
     nonisolated static func fingerprint(_ approval: ApprovalInfo) -> String {
@@ -63,6 +83,8 @@ final class ApprovalRelay {
         if let old = current, old.fingerprint != fingerprint {
             pollTask?.cancel()
             pollTask = nil
+            legacyScan?.task.cancel()
+            legacyScan = nil
             current = nil
             let id = requestID(old.fingerprint)
             Task { _ = try? await database.modifyRecords(saving: [], deleting: [id]) }
@@ -104,13 +126,51 @@ final class ApprovalRelay {
     /// Returns true once a matching decision was applied.
     private func checkDecisions(for fingerprint: String) async -> Bool {
         guard current?.fingerprint == fingerprint, let since = current?.since else { return true }
+        // 1. The iPhone names its decision after the request (PhoneReply): read that one record.
+        let direct = CKRecord.ID(recordName: PhoneReply.decisionName(fingerprint), zoneID: zoneID)
+        do {
+            let results = try await database.records(for: [direct], desiredKeys: ["fingerprint", "decision", "decidedAt"])
+            if case .success(let record)? = results[direct] {
+                let decidedAt = record["decidedAt"] as? Date ?? .distantPast
+                // One left from the same command earlier is stale: the iPhone overwrites it when it answers.
+                if decidedAt >= since.addingTimeInterval(-5), (record["fingerprint"] as? String) == fingerprint {
+                    // Decisions are single use.
+                    Task { _ = try? await database.modifyRecords(saving: [], deleting: [direct]) }
+                    apply(record["decision"] as? String ?? "", fingerprint: fingerprint)
+                    return true
+                }
+            }
+        } catch {
+            if Task.isCancelled || (error as? CKError)?.code == .operationCancelled { return true }
+            log("decision read failed: \(error.localizedDescription)")
+        }
+        // 2. Older iPhone builds give their decisions random names: scan the zone's changes for
+        //    them beside these reads, so a slow scan never delays the read above.
+        if legacyScan == nil {
+            let id = UUID()
+            legacyScan = (id, Task { [weak self] in
+                await self?.scanForLegacyDecisions(fingerprint: fingerprint, since: since, direct: direct)
+                if self?.legacyScan?.id == id { self?.legacyScan = nil }
+            })
+        }
+        return false
+    }
+
+    private func scanForLegacyDecisions(fingerprint: String, since: Date, direct: CKRecord.ID) async {
+        let started = Date()
+        defer {
+            let took = Date().timeIntervalSince(started)
+            if took > 8 { log("decision scan took \(Int(took)) s") }
+        }
         var found: [(CKRecord.ID, String, String)] = []   // id, fingerprint, decision
         do {
             var more = true
             while more {
-                let changes = try await database.recordZoneChanges(inZoneWith: zoneID, since: changeToken)
+                // Only the three fields read here: turns and services weigh a lot.
+                let changes = try await database.recordZoneChanges(inZoneWith: zoneID, since: changeToken,
+                                                                   desiredKeys: ["fingerprint", "decision", "decidedAt"])
                 for (id, result) in changes.modificationResultsByID {
-                    guard case .success(let mod) = result, mod.record.recordType == "Decision" else { continue }
+                    guard case .success(let mod) = result, mod.record.recordType == "Decision", id != direct else { continue }
                     let record = mod.record
                     let decidedAt = record["decidedAt"] as? Date ?? .distantPast
                     guard decidedAt >= since.addingTimeInterval(-5) else { continue }
@@ -118,27 +178,28 @@ final class ApprovalRelay {
                 }
                 changeToken = changes.changeToken
                 more = changes.moreComing
+                if Task.isCancelled { return }
             }
         } catch let error as CKError where error.code == .changeTokenExpired {
             changeToken = nil
-            return false
+            return
         } catch {
-            // The request was settled on the Mac meanwhile: its poll is cancelled, not failed.
-            if Task.isCancelled || (error as? CKError)?.code == .operationCancelled { return true }
-            log("decision check failed: \(error.localizedDescription)")
-            return false
+            // The request was settled meanwhile: the scan is cancelled, not failed.
+            if Task.isCancelled || (error as? CKError)?.code == .operationCancelled { return }
+            log("decision scan failed: \(error.localizedDescription)")
+            return
         }
-        guard !found.isEmpty else { return false }
+        guard !found.isEmpty else { return }
         // Decisions are single use.
         let ids = found.map(\.0)
         Task { _ = try? await database.modifyRecords(saving: [], deleting: ids) }
 
-        guard let match = found.first(where: { $0.1 == fingerprint }) else {
+        guard current?.fingerprint == fingerprint, let match = found.first(where: { $0.1 == fingerprint }) else {
             log("ignored \(found.count) decision(s) for another request")
-            return false
+            return
         }
+        pollTask?.cancel()
         apply(match.2, fingerprint: fingerprint)
-        return true
     }
 
     private func apply(_ decision: String, fingerprint: String) {

@@ -262,9 +262,16 @@ sent nothing about it, and its `launch` messages are an unknown type: ignored an
 
 | Direction | `type` | fields |
 |---|---|---|
-| computer to phone | `projects` | `projects[]`: `{id, name}`, at most 10, most recent first |
-| phone to computer | `launch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `project` (an `id` of the list), `prompt` (at most 4000 characters) |
+| computer to phone | `projects` | `projects[]`: `{id, name}`, at most 10, most recent first; `agents[]`: the agents this computer can start, ids among `claude`, `codex`, `cursor`, `antigravity` (the phone's order, each once, `claude` always first; the others only if their program is found on the PATH). An older phone ignores the field, an older computer omits it: then the phone offers no choice |
+| phone to computer | `launch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `project` (an `id` of the list), `prompt` (at most 4000 characters), optional `agent` |
 | computer to phone | `launchResult` | `id`, `ok`; when `ok` is false, `reason` |
+
+- **`agent`** is one of `claude`, `codex`, `cursor`, `antigravity` (the iPhone's ids, `PhoneAgents.swift`). Absent or `null` means `claude`, so
+  an older phone keeps working; anything else (another word, another case, a number, a list) is refused with `reason: "unknown_agent"` and
+  nothing starts. There is no new capability: `launch` carries it. The computer starts that program in the terminal (`claude`, `codex`,
+  `cursor-agent`, `agy`), by its own fixed name, never one the phone typed. Only Claude Code starts in the standard permission mode
+  (`--permission-mode default`); the others follow their own settings on the computer, as on the Mac. If the program is not installed the
+  terminal opens and says so; the computer does not list which agents are installed.
 
 - **The list** is the one of the island's card: the folders Claude Code sessions ran in (and a folder the user chose there). `name` is
   the **folder name only**, at most 64 characters; `id` is 16 lowercase hex characters, the start of the SHA-256 of a random value made
@@ -289,6 +296,38 @@ sent nothing about it, and its `launch` messages are an unknown type: ignored an
 - Old and new together: a computer that does not know `launch` does not offer it and ignores the message, and the phone says "Your
   computer doesn't offer this yet"; an older phone never asks, so a newer computer sends it nothing new.
 - The Mac (GitHub build) offers it too, behind its own switch, in the same permission mode, with `launchAgents` and `memory`.
+
+### Starting the task with another agent (optional capability `launchAgents`, with `launch`)
+
+The iPhone starts a task with Claude Code, Codex, Cursor Agent or Antigravity (`PhoneAgents.swift`); the phone can too. A phone that sends
+`"launchAgents"` in its `hello.caps`, to a computer that offers it in `welcome.caps` (it must also offer `launch`), shows an agent picker.
+Nothing else changes for the phones that do not ask.
+
+| message | change |
+|---|---|
+| phone to computer `launch` | optional `agent`: `"codex"`, `"cursor"` or `"antigravity"`. **Omitted for Claude Code** (an `agent` of `"claude"` is never sent). |
+| computer to phone `projects` | optional `agents`: the ids it can start, from `claude`, `codex`, `cursor`, `antigravity`. Absent means all four; unknown ids are ignored. |
+
+- The phone never sends an `agent` the computer did not list or when `launchAgents` was not offered (it does not fall back to Claude Code
+  silently: it sends nothing and says so). A computer that receives an unknown `agent` answers `launchResult` with `ok: false` and `reason: "unknown_agent"`.
+- Everything else (the project id from its list, the 4000-character prompt, the screen lock, the answer) is as for `launch`.
+
+## Searching the computer's memory (optional capability `memory`)
+
+A phone that sends `"memory"` in its `hello.caps`, to a computer whose memory search is on, is offered `memory` in `welcome.caps`. Any other phone is
+sent nothing about it, and its `memorySearch` is an unknown type: ignored and not answered.
+
+| direction | type | fields |
+|---|---|---|
+| phone to computer | `memorySearch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `query` (at most 200 characters) |
+| computer to phone | `memoryResults` | `id`, `ok`, `items` (at most 20, each `title`, `snippet` at most 240 characters, `date`, `source`), optional `error` (a short reason) |
+
+- The phone cuts the query to 200 characters, turns control characters into spaces and sends nothing else. The answer goes to the phone that asked.
+- The phone parses defensively: at most 20 items, each field cut (title 120, snippet 240, date and source 40, error 80) with control characters
+  turned into spaces, unknown fields ignored, items that say nothing dropped. An answer for an id that is not waiting is ignored.
+- **Nothing stays on the phone**: the results are shown while the search screen is open, are never written to disk or logged, are not in the saved
+  instance state, and are forgotten when the screen closes or the link drops. The screen is hidden from screenshots and says that the memory stays
+  on the computer. If no `memoryResults` comes within 15 seconds the phone says so.
 
 ### Starting the task with another agent (optional capability `launchAgents`, with `launch`)
 
@@ -351,8 +390,9 @@ after the first `sessions` and again whenever it changes:
 ```
 
 `outfit` is one of `auto`, `none`, `partyHat`, `beanie`, `crown`, `sunglasses`, `roundGlasses`, `bow`, `scarf`, `witchHat`,
-`pumpkin`, `santaHat`, `bunnyEars`: the PC's and the Mac's stored values, nothing else is ever sent (the computer checks the
-list; a test compares it with `windows/src/mochi/wardrobe.ts`). `auto` means "dress for the season": **the phone applies the
+`pumpkin`, `santaHat`, `bunnyEars`, or `skin:<id>`, a skin the user picked on the computer (`<id>` is 1 to 40 characters of
+`[A-Za-z0-9_-]`; the phone wears it if it has that skin, else it keeps what it wore): the PC's and the Mac's stored values, nothing else
+is ever sent (the computer checks the list and the form of a skin; a test compares the list with `windows/src/mochi/wardrobe.ts`). `auto` means "dress for the season": **the phone applies the
 seasons to its own calendar**, the computer sends no date. A phone ignores a value it does not know and keeps what it wore.
 The phone has its own choice too (Settings > Mochi's wardrobe): "Same as my computer" (default) or one outfit, which then wins.
 Nothing goes back to the computer.
@@ -533,9 +573,12 @@ What actually happens when the screen is off, as found and fixed (Galaxy A12s, A
 - **What is not possible**: while Doze restricts the network of an app that is *not* exempt, nothing can reach or leave the app until the
   next maintenance window, whatever the app does. The only reliable fix is the user's: set the app's battery usage to **Unrestricted** (on
   Samsung also: not in Sleeping apps or Deep sleeping apps). The app suggests it, calmly, only after a connection that ended on its own after
-  the screen had been off, and only opens Android's screen: it cannot change the setting itself and does not ask for the permission that
-  would allow a one-tap request (Google restricts it on its store). Push notifications (FCM) would work without this setting, but need Google's
-  servers and a Google account of the app; they are not used (decision D6 of the relay plan).
+  the screen had been off, and from 0.7.0 Settings offers it to every paired phone Android still restricts. Its button shows Android's own
+  "Allow ... to run in the background?" dialog (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, permission `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`;
+  Samsung keeps its two-step route). The app only asks: it cannot change the setting itself. Google restricts that permission on its store, so
+  a store build would drop it and keep the settings route. Push notifications (FCM) would work without this setting, but need Google's servers,
+  a Firebase project of the app's publisher, a gateway that holds its signing key and a change on every computer app; they are not used
+  (decision D6 of the relay plan, still open: see docs/ANDROID_PORTS.md).
 - Home says what happened ("Connection lost 2 min ago, reconnecting", and why: the computer stopped answering / closed the connection /
   the network dropped). **Settings > Computer > "Can't connect?"** checks, in order, the phone's network, the saved address, whether the
   computer announces itself, the pinned certificate, the pairing code and version, and the relay if the pairing has one. Its copyable

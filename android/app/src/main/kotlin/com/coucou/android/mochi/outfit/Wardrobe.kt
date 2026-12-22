@@ -1,5 +1,7 @@
 package com.coucou.android.mochi.outfit
 
+import com.coucou.android.mochi.skin.Skin
+import com.coucou.android.mochi.skin.SkinCatalog
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -20,7 +22,10 @@ object Wardrobe {
     const val FOLLOW = "computer"
 
     /** A phone-local choice read from the preferences: "computer", "auto" or an outfit; anything else follows the computer. */
-    fun parseLocal(raw: String?): String = if (raw != null && (raw == FOLLOW || raw in SELECTIONS)) raw else FOLLOW
+    fun parseLocal(raw: String?): String = if (raw != null && (raw == FOLLOW || isSelection(raw))) raw else FOLLOW
+
+    /** An outfit of the list, or a skin this build has (`skin:<id>`, the value the computer's own wardrobe uses). */
+    fun isSelection(raw: String?): Boolean = raw != null && (raw in SELECTIONS || SkinCatalog.isSelection(raw))
 
     /** What is worn, as a selection: the phone's own choice, or the computer's when the phone follows it. */
     fun choose(local: String, computer: String): String = if (local == FOLLOW) parse(computer) else parseLocal(local)
@@ -35,7 +40,7 @@ object Wardrobe {
     )
 
     /** A stored value, or one received from the computer, to a selection; anything unknown means "auto" (like the Mac). */
-    fun parse(raw: String?): String = if (raw != null && raw in SELECTIONS) raw else DEFAULT
+    fun parse(raw: String?): String = if (raw != null && isSelection(raw)) raw else DEFAULT
 
     fun outfitOf(id: String): Outfit = Outfit.entries.firstOrNull { it.id == id } ?: Outfit.NONE
 
@@ -73,6 +78,28 @@ object Wardrobe {
         if ((month == 6 && day >= 21) || month == 7 || month == 8) return Outfit.SUNGLASSES // Jun 21 - Aug 31
         return Outfit.NONE
     }
+
+    /** What Mochi wears: a built-in outfit, or a skin (then the outfit is NONE). */
+    internal class Worn(val outfit: Outfit, val skin: Skin?)
+
+    /** [resolve], with skins: a `skin:<id>` selection is worn as that skin. */
+    internal fun wear(selection: String, date: LocalDate, winter: Boolean = false): Worn =
+        SkinCatalog.skinFor(selection)?.let { Worn(Outfit.NONE, it) } ?: Worn(winterOutfit(selection, date, winter), null)
+
+    /**
+     * [resolve], plus the winter theme's scarf: only for "auto" on a day the season gives nothing to wear (27 to 30 December, 3 to 5
+     * January). A chosen outfit or skin is never replaced, and Santa hat and party hat keep their days.
+     */
+    fun winterOutfit(selection: String, date: LocalDate, winter: Boolean): Outfit {
+        val o = resolve(selection, date)
+        return if (winter && selection == AUTO && o == Outfit.NONE) Outfit.SCARF else o
+    }
+
+    /** The wardrobe's choices: "auto", "none", the outfits, then the skins by name. */
+    fun allSelections(): List<String> = SELECTIONS + SkinCatalog.selections()
+
+    /** The name of a skin value; null for the built-in ones (their names are translated by the screen). */
+    fun skinLabel(selection: String): String? = SkinCatalog.skinFor(selection)?.name
 
     /** "auto" means the season's outfit; anything else is worn as chosen. */
     fun resolve(selection: String, date: LocalDate): Outfit = if (selection == AUTO) seasonal(date) else outfitOf(selection)

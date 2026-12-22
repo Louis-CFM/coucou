@@ -19,6 +19,12 @@ The wire is specified in `docs/RELAY_LINK.md`; the reasoning is in `android/RELA
 
 ## Deploy (once)
 
+**In one click:** [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Louis-CFM/coucou/tree/main/android/relay)
+
+Cloudflare copies this folder to your own GitHub account, asks for the access key as a secret (make one with
+`openssl rand -base64 32 | tr '+/' '-_' | tr -d '='` and keep it: you paste it in Coucou on the computer) and deploys it to your own account.
+Nothing is hosted for you and nobody else holds the key. If you prefer a terminal, or the button does not suit your account:
+
 You need a free Cloudflare account and Node 22 or newer.
 
 ```

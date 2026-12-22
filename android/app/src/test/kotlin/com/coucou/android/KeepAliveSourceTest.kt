@@ -54,10 +54,13 @@ class KeepAliveSourceTest {
         assertTrue(client.contains("s.keepAlive = true"))
     }
 
-    @Test fun theBatterySettingIsOnlyEverOpenedNeverChangedByTheApp() {
+    @Test fun theAppOnlyAsksForTheBatterySettingAndTheUserAnswers() {
         val ui = src("ui/ConnectionHelp.kt")
         assertTrue(ui.contains("ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS") && ui.contains("ACTION_APPLICATION_DETAILS_SETTINGS"))
-        assertFalse("the direct request needs a permission Google restricts", manifest.contains("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") || ui.contains("ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"))
+        // The one-tap dialog (the user answers Yes or No; the app never changes the setting itself) needs this permission, which Google's store
+        // restricts: this is the sideloaded build, and a store build drops the line and keeps the settings route.
+        assertTrue(ui.contains("ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") && manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"))
+        assertFalse("never the silent route", ui.contains("setApplicationRestrictions") || src("app/AppModel.kt").contains("addToDozeWhitelist"))
     }
 
     @Test fun cantConnectIsInTheComputerPanelOnlyWhenPaired() {

@@ -46,7 +46,7 @@ class TeamConfigActivity : ComponentActivity() {
         val store = TeamStore(this)
         enableEdgeToEdge()
         setContent {
-            CoucouTheme(model.settings.theme, model.settings.dynamicColour) {
+            CoucouTheme(model.settings.theme, model.settings.dynamicColour, model.settings.customTheme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     TeamConfigScreen(Modifier.windowInsetsPadding(WindowInsets.safeDrawing), store.get(widgetId)) { chosen ->
                         store.set(widgetId, chosen)

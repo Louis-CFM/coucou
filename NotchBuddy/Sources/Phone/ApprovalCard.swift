@@ -22,10 +22,10 @@ struct ApprovalCard: View {
             if let sent {
                 HStack(spacing: 12) {
                     if sent == .allow {
-                        // Apple Pay's "Done": the ring, then the check, draw themselves.
-                        DrawnCheckmark(size: 34)
+                        // The check draws itself, without a ring.
+                        DrawnTick(size: 18)
                     } else {
-                        Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.red)
+                        Image(systemName: "xmark").font(.callout.weight(.bold)).foregroundStyle(.red)
                             .symbolEffect(.bounce, value: sent)
                     }
                     Text(sent == .allow ? "Allowed, sent to your Mac" : "Denied, sent to your Mac")

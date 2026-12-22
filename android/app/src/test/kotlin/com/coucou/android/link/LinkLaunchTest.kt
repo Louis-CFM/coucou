@@ -94,6 +94,30 @@ class LinkLaunchTest {
         assertEquals(Triple("a1", true, ""), results[0])
     }
 
+    @Test fun anotherAgentIsSentOnlyWhenTheComputerOfferedThePicker() {
+        welcomeCaps = """["launch","launchAgents"]"""
+        val c = start()
+        assertTrue(c.launch("c3", "3f9a00112233aabb", "review it", "codex"))
+        val o = sentLaunch()!!
+        assertEquals("codex", o.getString("agent"))
+        assertTrue(gotResult.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun claudeCodeIsNeverWrittenOnTheWire() {
+        welcomeCaps = """["launch","launchAgents"]"""
+        val c = start()
+        assertTrue(c.launch("d4", "3f9a00112233aabb", "do it", "claude"))
+        assertEquals(setOf("type", "id", "project", "prompt"), sentLaunch()!!.keySet())
+    }
+
+    @Test fun withoutThePickerAnotherAgentIsNotSentAndClaudeStillWorks() {
+        welcomeCaps = """["launch"]"""
+        val c = start()
+        assertFalse("never guessed, never sent to a computer that cannot read it", c.launch("e5", "3f9a00112233aabb", "do it", "codex"))
+        assertTrue(received.none { it.contains("\"type\":\"launch\"") })
+        assertTrue(c.launch("e6", "3f9a00112233aabb", "do it"))
+    }
+
     @Test fun aRefusalComesBackWithItsReason() {
         val c = start()
         assertTrue(c.launch("b2", "not-in-the-list", "do it"))

@@ -389,7 +389,9 @@ final class LiveActivityRelay {
         do {
             var more = true
             while more {
-                let changes = try await database.recordZoneChanges(inZoneWith: CloudProbe.zoneID, since: changeToken)
+                // Only the token fields: the zone also holds turns and services, which weigh a lot.
+                let changes = try await database.recordZoneChanges(inZoneWith: CloudProbe.zoneID, since: changeToken,
+                                                                   desiredKeys: ["env", "startToken", "updateToken", "updatedAt", "app"])
                 for (id, result) in changes.modificationResultsByID {
                     guard case .success(let mod) = result, mod.record.recordType == "PhoneToken" else { continue }
                     let record = mod.record

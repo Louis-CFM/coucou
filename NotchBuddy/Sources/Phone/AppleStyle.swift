@@ -149,6 +149,48 @@ struct DrawnCheckmark: View {
     }
 }
 
+/// The checkmark alone, drawing itself (no ring): for small confirmations next to a word.
+struct DrawnTick: View {
+    var size: CGFloat = 12
+    var color: Color = .green
+    @State private var tick: CGFloat = 0
+
+    var body: some View {
+        CheckShape()
+            .trim(from: 0, to: tick)
+            .stroke(color, style: StrokeStyle(lineWidth: max(1.8, size * 0.17), lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size * 0.8)
+            .onAppear { withAnimation(.easeOut(duration: 0.35).delay(0.08)) { tick = 1 } }
+    }
+
+    private struct CheckShape: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY + rect.height * 0.05))
+            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.38, y: rect.maxY - rect.height * 0.05))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.05))
+            return path
+        }
+    }
+}
+
+/// "✓ Allowed" in the corner of Mochi's card, where Botan's antenna sits, right after an Allow.
+struct AllowedBadge: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            DrawnTick(size: 11)
+            Text("Allowed")
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.green)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.green.opacity(0.16), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Allowed")
+    }
+}
+
 /// A small symbol that moves with the session's state: it breathes while
 /// waiting for you, pulses while working, wiggles on an error, bounces when done.
 struct StateSymbol: View {

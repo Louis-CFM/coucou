@@ -375,6 +375,22 @@ describe("a Mochi's tools", () => {
       delete process.env.COUCOU_MOCHI_SERVICES;
     }
   });
+
+  it("keeps Instagram, X and YouTube, which some Coucou builds write, across a brain update", async () => {
+    const { saveMochi, servicesContext, loadMochi } = await import("../src/mochis.js");
+    const file = path.join(dir, "services.json");
+    process.env.COUCOU_MOCHI_SERVICES = file;
+    try {
+      fs.writeFileSync(file, JSON.stringify({ updatedAt: new Date().toISOString(), services: { instagram: "Hier : 6 posts", x: "8 posts", youtube: "8 Shorts" } }));
+      const m = saveMochi(config, { name: "Veille", instructions: "Fais le point des réseaux.", services: ["instagram", "x", "youtube"] });
+      expect(loadMochi(config, m.id)!.services).toEqual(["instagram", "x", "youtube"]);
+      const ctx = servicesContext(config, loadMochi(config, m.id)!);
+      expect(ctx).toContain("## Instagram\nHier : 6 posts");
+      expect(ctx).toContain("## YouTube\n8 Shorts");
+    } finally {
+      delete process.env.COUCOU_MOCHI_SERVICES;
+    }
+  });
 });
 
 describe("talking to a Mochi: another time, a pause, its channels", () => {

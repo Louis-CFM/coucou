@@ -97,7 +97,7 @@ interface Gfx {
 }
 
 class Ctx2D(private val gfx: Gfx) {
-    private class State(val fill: Style, val stroke: Style, val width: Double, val cap: Cap, val join: Join, val dash: DoubleArray?, val additive: Boolean)
+    private class State(val fill: Style, val stroke: Style, val width: Double, val cap: Cap, val join: Join, val dash: DoubleArray?, val additive: Boolean, val alpha: Double)
 
     var fillStyle: Style = Solid(Rgba(0.0, 0.0, 0.0, 1.0))
     var strokeStyle: Style = Solid(Rgba(0.0, 0.0, 0.0, 1.0))
@@ -108,16 +108,37 @@ class Ctx2D(private val gfx: Gfx) {
     var lineDash: DoubleArray? = null
     /** The browser's globalCompositeOperation = "lighter" for fills. */
     var additive = false
+    /**
+     * The browser's globalAlpha: what is filled or stroked is drawn this translucent. It scales the alpha of the colours at paint time, so
+     * it needs nothing from the [Gfx]. Skins use it (outfits use [withLayer]); the default 1 changes nothing for the outfits.
+     */
+    var globalAlpha = 1.0
     private var current = Path2D()
     private val stack = ArrayList<State>()
 
     fun fillStyle(css: String) { fillStyle = Solid(Css.parse(css)) }
     fun strokeStyle(css: String) { strokeStyle = Solid(Css.parse(css)) }
 
-    fun save() { stack.add(State(fillStyle, strokeStyle, lineWidth, lineCap, lineJoin, lineDash, additive)); gfx.save() }
+    /** How many [save]s are open: a caller that may stop half way (a formula that cannot be computed) puts the stack back with [restoreTo]. */
+    val depth: Int get() = stack.size
+    fun restoreTo(depth: Int) { while (stack.size > depth) restore() }
+
+    private fun withAlpha(s: Style): Style {
+        val k = globalAlpha
+        if (k >= 1.0) return s
+        fun c(x: Rgba) = x.copy(a = x.a * k)
+        fun stops(l: List<Stop>) = l.map { Stop(it.offset, c(it.c)) }
+        return when (s) {
+            is Solid -> Solid(c(s.c))
+            is LinearGradient -> s.copy(stops = stops(s.stops))
+            is RadialGradient -> s.copy(stops = stops(s.stops))
+        }
+    }
+
+    fun save() { stack.add(State(fillStyle, strokeStyle, lineWidth, lineCap, lineJoin, lineDash, additive, globalAlpha)); gfx.save() }
     fun restore() {
         val s = stack.removeLastOrNull() ?: return
-        fillStyle = s.fill; strokeStyle = s.stroke; lineWidth = s.width; lineCap = s.cap; lineJoin = s.join; lineDash = s.dash; additive = s.additive
+        fillStyle = s.fill; strokeStyle = s.stroke; lineWidth = s.width; lineCap = s.cap; lineJoin = s.join; lineDash = s.dash; additive = s.additive; globalAlpha = s.alpha
         gfx.restore()
     }
     fun translate(x: Double, y: Double) = gfx.translate(x, y)
@@ -131,18 +152,19 @@ class Ctx2D(private val gfx: Gfx) {
     fun quadraticCurveTo(cx: Double, cy: Double, x: Double, y: Double) = current.quadraticCurveTo(cx, cy, x, y)
     fun bezierCurveTo(c1x: Double, c1y: Double, c2x: Double, c2y: Double, x: Double, y: Double) = current.bezierCurveTo(c1x, c1y, c2x, c2y, x, y)
     fun arcTo(x1: Double, y1: Double, x2: Double, y2: Double, r: Double) = current.arcTo(x1, y1, x2, y2, r)
+    fun rect(x: Double, y: Double, w: Double, h: Double) = current.rect(x, y, w, h)
     fun arc(x: Double, y: Double, r: Double, a0: Double, a1: Double) = current.arc(x, y, r, a0, a1)
     fun ellipse(x: Double, y: Double, rx: Double, ry: Double, rot: Double, a0: Double, a1: Double) = current.ellipse(x, y, rx, ry, rot, a0, a1)
     fun closePath() = current.closePath()
 
-    fun fill(path: Path2D = current) = if (additive) gfx.fillAdditive(path, fillStyle) else gfx.fill(path, fillStyle)
+    fun fill(path: Path2D = current) = if (additive) gfx.fillAdditive(path, withAlpha(fillStyle)) else gfx.fill(path, withAlpha(fillStyle))
     fun stroke(path: Path2D = current) {
         val dash = lineDash
-        if (dash != null && dash.isNotEmpty()) gfx.strokeDashed(path, strokeStyle, lineWidth, lineCap, lineJoin, dash)
-        else gfx.stroke(path, strokeStyle, lineWidth, lineCap, lineJoin)
+        if (dash != null && dash.isNotEmpty()) gfx.strokeDashed(path, withAlpha(strokeStyle), lineWidth, lineCap, lineJoin, dash)
+        else gfx.stroke(path, withAlpha(strokeStyle), lineWidth, lineCap, lineJoin)
     }
     fun clip(path: Path2D, evenOdd: Boolean = false) = gfx.clip(path, evenOdd)
-    fun fillRect(x: Double, y: Double, w: Double, h: Double) = gfx.fill(Path2D().also { it.rect(x, y, w, h) }, fillStyle)
+    fun fillRect(x: Double, y: Double, w: Double, h: Double) = gfx.fill(Path2D().also { it.rect(x, y, w, h) }, withAlpha(fillStyle))
 
     fun createLinearGradient(x0: Double, y0: Double, x1: Double, y1: Double, stops: List<Pair<Double, String>>): Style =
         LinearGradient(x0, y0, x1, y1, stops.map { Stop(it.first, Css.parse(it.second)) })
