@@ -190,8 +190,18 @@ final class PhoneLink {
     func start() async {
         // The fetch starts right away, not after the notification prompt: the
         // intro hides it and should end as soon as everything is there.
-        let authorization = Task {
-            (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        // On the first launch the setup asks for notifications on its own page (OnboardingView),
+        // where it explains why: until then, only read what was decided.
+        let asks = UserDefaults.standard.bool(forKey: "onboardingDone")
+        let authorization = Task { () -> Bool? in
+            if asks {
+                return (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            }
+            switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+            case .authorized, .provisional, .ephemeral: return true
+            case .denied: return false
+            default: return nil
+            }
         }
         await refresh()
         notificationsAllowed = await authorization.value

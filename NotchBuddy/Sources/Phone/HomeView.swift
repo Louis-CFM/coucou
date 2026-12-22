@@ -481,14 +481,6 @@ struct NotchHeader: View {
                 }
             }
         }
-        .overlay {
-            if approved {
-                DrawnCheckmark(size: 64)
-                    .padding(14)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .transition(.scale.combined(with: .opacity))
-            }
-        }
         .animation(.spring(duration: 0.55, bounce: 0.3), value: waiting?.approvalFingerprint)
         .animation(.spring(duration: 0.5, bounce: 0.2), value: "\(headline)|\(detail ?? "")")
         .animation(.spring(duration: 0.4, bounce: 0.3), value: approved)
@@ -540,7 +532,16 @@ struct NotchHeader: View {
                 }
             }
             Spacer(minLength: 0)
-            BotanAntenna()
+            // Allowed: a small green "Allowed" takes Botan's corner for a moment, then gives it back.
+            ZStack(alignment: .trailing) {
+                if approved {
+                    AllowedBadge()
+                        .transition(.scale(scale: 0.7, anchor: .trailing).combined(with: .opacity))
+                } else {
+                    BotanAntenna()
+                        .transition(.opacity)
+                }
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
