@@ -73,12 +73,33 @@ final class QuestionRelay {
     private func checkAnswers() async {
         guard let oldest = waiting.map(\.received).min() else { return }
         var found: [Answer] = []
+        let keys = ["fingerprint", "pillId", "answeredAt", "selections"]
+        // 1. The iPhone names its answer after the question (PhoneReply): read those records.
+        let fingerprints = Set(waiting.map { QuestionPayload(ask: $0.question).fingerprint })
+        let direct = fingerprints.map { CKRecord.ID(recordName: PhoneReply.answerName($0), zoneID: zoneID) }
+        do {
+            for (id, result) in try await database.records(for: direct, desiredKeys: keys) {
+                guard case .success(let record) = result else { continue }
+                let answeredAt = record["answeredAt"] as? Date ?? .distantPast
+                // One left from the same question earlier is stale: the iPhone overwrites it when it answers.
+                guard answeredAt >= oldest.addingTimeInterval(-5) else { continue }
+                found.append(Answer(id: id, fingerprint: record["fingerprint"] as? String ?? "",
+                                    recordId: record["pillId"] as? String ?? "", answeredAt: answeredAt,
+                                    selections: record.encryptedValues["selections"] as? String ?? ""))
+            }
+        } catch {
+            if Task.isCancelled || (error as? CKError)?.code == .operationCancelled { return }
+            log("answer read failed: \(error.localizedDescription)")
+        }
+        // 2. Older iPhone builds give their answers random names: scan the zone's changes,
+        //    asking only for the fields read here (turns and services weigh a lot).
         do {
             var more = true
             while more {
-                let changes = try await database.recordZoneChanges(inZoneWith: zoneID, since: changeToken)
+                let changes = try await database.recordZoneChanges(inZoneWith: zoneID, since: changeToken, desiredKeys: keys)
                 for (id, result) in changes.modificationResultsByID {
-                    guard case .success(let mod) = result, mod.record.recordType == "Answer" else { continue }
+                    guard case .success(let mod) = result, mod.record.recordType == "Answer",
+                          !found.contains(where: { $0.id == id }) else { continue }
                     let record = mod.record
                     let answeredAt = record["answeredAt"] as? Date ?? .distantPast
                     guard answeredAt >= oldest.addingTimeInterval(-5) else { continue }
@@ -91,10 +112,9 @@ final class QuestionRelay {
             }
         } catch let error as CKError where error.code == .changeTokenExpired {
             changeToken = nil
-            return
         } catch {
+            if Task.isCancelled || (error as? CKError)?.code == .operationCancelled { return }
             log("answer check failed: \(error.localizedDescription)")
-            return
         }
         guard !found.isEmpty else { return }
         let ids = found.map(\.id)

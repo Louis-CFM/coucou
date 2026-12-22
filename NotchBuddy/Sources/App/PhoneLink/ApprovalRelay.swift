@@ -10,7 +10,8 @@ import CryptoKit
 //  1. an `ApprovalRequest` record goes to iCloud; the iPhone's query subscription
 //     turns it into a notification;
 //  2. the Mac looks for a `Decision` record every 2 s — only while a request is
-//     pending, so nothing runs at rest;
+//     pending, so nothing runs at rest. It reads the one named after the request
+//     (PhoneReply), and scans the zone's changes for older iPhone builds;
 //  3. a decision is applied only if its fingerprint matches the request still
 //     pending (same session, tool, command and input). A late decision, or one
 //     meant for another command, is ignored. Only "allow" and "deny" exist: no
@@ -104,13 +105,39 @@ final class ApprovalRelay {
     /// Returns true once a matching decision was applied.
     private func checkDecisions(for fingerprint: String) async -> Bool {
         guard current?.fingerprint == fingerprint, let since = current?.since else { return true }
+        let started = Date()
+        defer {
+            let took = Date().timeIntervalSince(started)
+            if took > 8 { log("decision check took \(Int(took)) s") }
+        }
+        // 1. The iPhone names its decision after the request (PhoneReply): read that one record.
+        let direct = CKRecord.ID(recordName: PhoneReply.decisionName(fingerprint), zoneID: zoneID)
+        do {
+            let results = try await database.records(for: [direct], desiredKeys: ["fingerprint", "decision", "decidedAt"])
+            if case .success(let record)? = results[direct] {
+                let decidedAt = record["decidedAt"] as? Date ?? .distantPast
+                // One left from the same command earlier is stale: the iPhone overwrites it when it answers.
+                if decidedAt >= since.addingTimeInterval(-5), (record["fingerprint"] as? String) == fingerprint {
+                    // Decisions are single use.
+                    Task { _ = try? await database.modifyRecords(saving: [], deleting: [direct]) }
+                    apply(record["decision"] as? String ?? "", fingerprint: fingerprint)
+                    return true
+                }
+            }
+        } catch {
+            if Task.isCancelled || (error as? CKError)?.code == .operationCancelled { return true }
+            log("decision read failed: \(error.localizedDescription)")
+        }
+        // 2. Older iPhone builds give their decisions random names: scan the zone's changes,
+        //    asking only for the three fields read here (turns and services weigh a lot).
         var found: [(CKRecord.ID, String, String)] = []   // id, fingerprint, decision
         do {
             var more = true
             while more {
-                let changes = try await database.recordZoneChanges(inZoneWith: zoneID, since: changeToken)
+                let changes = try await database.recordZoneChanges(inZoneWith: zoneID, since: changeToken,
+                                                                   desiredKeys: ["fingerprint", "decision", "decidedAt"])
                 for (id, result) in changes.modificationResultsByID {
-                    guard case .success(let mod) = result, mod.record.recordType == "Decision" else { continue }
+                    guard case .success(let mod) = result, mod.record.recordType == "Decision", id != direct else { continue }
                     let record = mod.record
                     let decidedAt = record["decidedAt"] as? Date ?? .distantPast
                     guard decidedAt >= since.addingTimeInterval(-5) else { continue }
