@@ -4,7 +4,7 @@
 
 - **Settings › Hide after works** *(Windows)* — the compact island now hides after the delay you set (180 s by default, as on the Mac) instead of a fixed minute; the setting had been saved but never read (#1087)
 - **Sound off really is off** *(Windows, Linux)* — a muted Coucou closes its audio stream instead of keeping it open, which could overflow PipeWire and freeze sound for other apps (#420)
-- **Gemini works again in the chat** *(Windows, Linux, macOS)* — the default model is `gemini-flash-latest`, since `gemini-2.0-flash` has been shut down; a saved retired model falls back to it (#616)
+- **Gemini works again in the chat** *(Windows, Linux, macOS)* — the default model is `gemini-flash-latest`, since `gemini-2.0-flash` has been shut down; on Windows and Linux, a saved retired model falls back to it (#616)
 - **No more "Resetting…" for days** *(Windows, macOS)* — the plan card says "Resetting…" for ten minutes after a limit's reset, then "—" until fresh numbers arrive (#1334)
 - **The chat stays where you scrolled** *(Windows, Linux)* — scroll up while an answer streams and it no longer jumps back to the bottom (#1163)
 - **brain finds its hooks, and Node under fnm** *(Windows, Linux, coucou-brain)* — `brain-hooks.json` names the real hooks folder and is written on Windows too, and the app finds a Node managed by fnm (#1265)
