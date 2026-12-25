@@ -16,7 +16,7 @@ export const SOUND_NAMES = [
 
 export type SoundName = (typeof SOUND_NAMES)[number];
 
-class SoundEngine {
+export class SoundEngine {
   enabled = true;
   volume = 0.12;
 
@@ -38,6 +38,8 @@ class SoundEngine {
       if (!Ctor) return;
       const ctx = new Ctor();
       this.ctx = ctx;
+      // Muted: don't hold an audio stream open (PipeWire overflows, #420).
+      if (!this.enabled) void ctx.suspend();
       const master = ctx.createGain();
       master.gain.value = this.volume;
       master.connect(ctx.destination);
@@ -85,6 +87,7 @@ class SoundEngine {
 
   /** WebView2 can hand us a suspended context; call after any user input. */
   resume() {
+    if (!this.enabled) return;
     if (this.idleTimer != null) {
       window.clearTimeout(this.idleTimer);
       this.idleTimer = null;
@@ -115,6 +118,13 @@ class SoundEngine {
 
   setEnabled(on: boolean) {
     this.enabled = on;
+    if (!on) {
+      if (this.idleTimer != null) {
+        window.clearTimeout(this.idleTimer);
+        this.idleTimer = null;
+      }
+      void this.ctx?.suspend();
+    }
   }
 
   play(name: SoundName | string) {
