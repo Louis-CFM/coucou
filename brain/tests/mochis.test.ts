@@ -600,6 +600,61 @@ describe("team leads", () => {
     expect(readRuns(config, "reviewer").at(-1)?.trigger).toBe("team");
   });
 
+  it("reads hundreds of PRs light, tries again after a timeout, and keeps the rest when the PRs can't be read", async () => {
+    const { saveMochi, addPreset } = await import("../src/mochis.js");
+    const { leadRun } = await import("../src/lead.js");
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "repo"));
+    saveMochi(config, { name: "Reviewer", kind: "repo", repo, on: "pr-opened", instructions: "Relis.", team: "Coucou", enabled: true, level: "demander" });
+    const lead = addPreset(config, "team-lead", { team: "Coucou" });
+    const prompts: string[] = [];
+    const llm = (p: string) => { prompts.push(p); return JSON.stringify({ summary: "Calme.", for_you: [], orders: [] }); };
+    const timedOut = { status: null, stdout: "", stderr: "spawnSync gh ETIMEDOUT" };
+    const calls: string[] = [];
+    // The PR list times out once, then answers; the reviews are a second, small ask.
+    let first = true;
+    const slow = (cmd: string, args: string[]) => {
+      const a = args.join(" ");
+      calls.push(a);
+      if (a.startsWith("pr list") && a.includes("reviewDecision")) {
+        return { status: 0, stdout: JSON.stringify([{ number: 400, reviewDecision: "APPROVED" }]), stderr: "" };
+      }
+      if (a.startsWith("pr list") && first) { first = false; return timedOut; }
+      return sh(Array.from({ length: 367 }, (_, i) => i + 34))(cmd, args);
+    };
+    leadRun(config, loadMochi(config, lead.id)!, llm, { sh: slow, memberLlm: () => "", repoRun: () => ({ summary: "" }) });
+    expect(prompts[0]).toContain("367 open PRs");
+    expect(prompts[0]).toContain("#400 PR 400 · dev");
+    expect(prompts[0]).toContain("approved");
+    expect(calls.filter(c => c.startsWith("pr list") && c.includes("--limit 1000"))).toHaveLength(2);
+    expect(calls.some(c => c.includes("--limit 300") && c.includes("reviewDecision"))).toBe(false);
+    // The PR list never answers: the CI and the issues still reach the lead, with a note.
+    const down = (cmd: string, args: string[]) => args[0] === "pr" ? timedOut : sh([])(cmd, args);
+    leadRun(config, loadMochi(config, lead.id)!, llm, { sh: down, memberLlm: () => "", repoRun: () => ({ summary: "" }) });
+    expect(prompts[1]).not.toContain("GitHub could not be read");
+    expect(prompts[1]).toContain("Not read this time (GitHub too slow): PRs");
+    expect(prompts[1]).toContain("CI on the default branch: CI: success");
+    expect(prompts[1]).toContain("#7 Bug");
+  });
+
+  it("a Mac that wakes after the team's times runs the team first, then its lead", async () => {
+    const { saveMochi, addPreset, setEnabled, runDue } = await import("../src/mochis.js");
+    // "zulu" sorts after the lead's file: without the order, the lead would go first
+    saveMochi(config, { name: "Zulu", instructions: "Relève les chiffres.", schedule: "daily 07:15", team: "Veille", enabled: true });
+    const lead = addPreset(config, "team-lead", { team: "Veille" });
+    setEnabled(config, lead.id, true);
+    const prompts: string[] = [];
+    const llm = (p: string) => {
+      prompts.push(p);
+      // the first to run writes the numbers; the second, the lead, answers its plan
+      return prompts.length === 1 ? "## Chiffres\n- RAPPORT-DU-JOUR" : JSON.stringify({ summary: "Calme.", for_you: [], orders: [] });
+    };
+    // 12:50 on a Friday: the member's 07:15 and the lead's time have both passed
+    const ran = runDue(config, { llm, now: new Date(2026, 11, 25, 12, 50) });
+    expect(ran.filter(r => r.status === "ok")).toHaveLength(2);
+    expect(prompts[0]).toContain("Relève les chiffres.");
+    expect(prompts[1]).toContain("RAPPORT-DU-JOUR");
+  });
+
   it("a lead takes its team's colour, and turned on wakes its team", async () => {
     const { saveMochi, addPreset, setTeam, enableTeamOf, setEnabled } = await import("../src/mochis.js");
     saveMochi(config, { name: "A", instructions: "x", team: "Site" });
