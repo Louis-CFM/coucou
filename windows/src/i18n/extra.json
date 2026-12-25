@@ -8538,6 +8538,36 @@
       "tr": "{1} konuşmadan {0}. özetleniyor…",
       "ko": "대화 {1}개 중 {0}번째 요약 중…",
       "ja": "{1} 件中 {0} 件目の会話を要約中…"
+    },
+    "Smart hide": {
+      "zh-Hans": "智能隐藏",
+      "hi": "स्मार्ट छिपाव",
+      "es": "Ocultación inteligente",
+      "ar": "الإخفاء الذكي",
+      "fr": "Masquage intelligent",
+      "bn": "স্মার্ট লুকানো",
+      "pt-BR": "Ocultação inteligente",
+      "ru": "Умное скрытие",
+      "id": "Sembunyikan otomatis",
+      "de": "Intelligentes Ausblenden",
+      "tr": "Akıllı gizleme",
+      "ko": "스마트 숨기기",
+      "ja": "スマート非表示"
+    },
+    "The island folds away while an app is full screen or a browser is in front. Approvals, questions and finished tasks still show; move the pointer to the very top of the screen to bring it back.": {
+      "zh-Hans": "当有应用全屏或浏览器位于最前时，岛会收起。批准请求、问题和已完成的任务仍会显示；将指针移到屏幕最顶端即可让它回来。",
+      "hi": "जब कोई ऐप फ़ुल स्क्रीन हो या कोई ब्राउज़र सामने हो, तो आइलैंड छिप जाता है। अनुमतियाँ, प्रश्न और पूरे हुए कार्य फिर भी दिखते हैं; इसे वापस लाने के लिए पॉइंटर को स्क्रीन के सबसे ऊपर ले जाएँ।",
+      "es": "La isla se recoge mientras una app está en pantalla completa o hay un navegador en primer plano. Las aprobaciones, las preguntas y las tareas terminadas siguen apareciendo; lleva el puntero al borde superior de la pantalla para recuperarla.",
+      "ar": "تنطوي الجزيرة عندما يكون تطبيق في وضع ملء الشاشة أو يكون متصفح في المقدمة. تظل الموافقات والأسئلة والمهام المكتملة تظهر؛ حرّك المؤشر إلى أعلى الشاشة تمامًا لإعادتها.",
+      "fr": "L'île se replie quand une app est en plein écran ou qu'un navigateur est au premier plan. Les autorisations, les questions et les tâches terminées s'affichent toujours ; amène le pointeur tout en haut de l'écran pour la faire revenir.",
+      "bn": "কোনো অ্যাপ ফুল স্ক্রিনে থাকলে বা কোনো ব্রাউজার সামনে থাকলে আইল্যান্ড সরে যায়। অনুমোদন, প্রশ্ন ও শেষ হওয়া কাজ তবুও দেখায়; ফিরিয়ে আনতে পয়েন্টার স্ক্রিনের একেবারে উপরে নিন।",
+      "pt-BR": "A ilha se recolhe enquanto um app está em tela cheia ou um navegador está em primeiro plano. Aprovações, perguntas e tarefas concluídas continuam aparecendo; leve o ponteiro ao topo da tela para trazê-la de volta.",
+      "ru": "Остров сворачивается, пока приложение открыто на весь экран или впереди браузер. Запросы на одобрение, вопросы и завершённые задачи всё равно показываются; чтобы вернуть его, наведите указатель на самый верх экрана.",
+      "id": "Pulau menyingkir saat aplikasi layar penuh atau browser ada di depan. Persetujuan, pertanyaan, dan tugas yang selesai tetap muncul; arahkan penunjuk ke bagian paling atas layar untuk memunculkannya kembali.",
+      "de": "Die Insel klappt sich ein, solange eine App im Vollbild läuft oder ein Browser im Vordergrund ist. Freigaben, Fragen und erledigte Aufgaben erscheinen weiterhin; bewege den Zeiger ganz an den oberen Bildschirmrand, um sie zurückzuholen.",
+      "tr": "Bir uygulama tam ekrandayken veya önde bir tarayıcı varken ada gizlenir. Onaylar, sorular ve biten görevler yine de görünür; geri getirmek için işaretçiyi ekranın en üstüne götür.",
+      "ko": "앱이 전체 화면이거나 브라우저가 앞에 있으면 아일랜드가 접힙니다. 승인, 질문, 완료된 작업은 계속 표시되며, 포인터를 화면 맨 위로 옮기면 다시 나타납니다.",
+      "ja": "アプリが全画面のとき、またはブラウザが前面にあるとき、アイランドは折りたたまれます。承認、質問、完了したタスクは引き続き表示されます。ポインタを画面の一番上に移動すると戻ります。"
     }
   }
 }
