@@ -127,7 +127,7 @@ class SpokenAlertsTest {
         for (word in listOf("statusText", "command", "steps", "finalLine", "FileChange", "question.", "ApprovalRequest", "QuestionRequest")) {
             assertFalse("the rule must not read $word", code.contains(word))
         }
-        val model = File("src/main/kotlin/com/coucou/android/app/AppModel.kt").readText()
+        val model = File("src/main/kotlin/com/coucou/android/app/AppModel.kt").readText().replace("\r\n", "\n")
         val speak = model.substringAfter("private fun speakAlert(").substringBefore("\n    }\n")
         for (word in listOf("statusText", "command", "steps", "finalLine", "decide(s", "answer", "link?.")) {
             assertFalse("speaking must not touch $word", speak.contains(word))
