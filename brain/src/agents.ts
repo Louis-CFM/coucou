@@ -122,8 +122,10 @@ export function gh(sh: Sh, repo: string, args: string[], opts: { input?: string;
   return sh("gh", slug ? [...args, "-R", slug] : args, { cwd: repo, input: opts.input, timeout: opts.timeout ?? 60_000 });
 }
 
-export function ghJson<T>(sh: Sh, repo: string, args: string[]): T {
-  const r = gh(sh, repo, args);
+export function ghJson<T>(sh: Sh, repo: string, args: string[], opts: { timeout?: number } = {}): T {
+  let r = gh(sh, repo, args, opts);
+  // gh still waiting when the time ran out (a slow GitHub, a hiccup on the network): once more.
+  if (r.status === null && /ETIMEDOUT/.test(r.stderr)) r = gh(sh, repo, args, opts);
   if (!ok(r)) throw new GitHubError(`GitHub : ${(r.stderr || r.stdout).trim().split("\n")[0]!.slice(0, 240) || "gh a échoué"}`);
   try { return JSON.parse(r.stdout) as T; } catch { throw new GitHubError("GitHub : réponse illisible de gh"); }
 }
