@@ -531,7 +531,21 @@
     "party_xmas": "Joyeux Noël",
     "party_xmas_sub": "Je te souhaite un moment tranquille, de la part de Mochi.",
     "party_ny_sub": "À une nouvelle année avec tes agents.",
-    "party_tap": "Touche pour continuer"
+    "party_tap": "Touche pour continuer",
+    "voice_dictate": "Dicter",
+    "voice_dictate_pause": "Pause",
+    "voice_dictate_resume": "Reprendre",
+    "voice_dictate_stop": "Terminé",
+    "voice_dictate_hold": "Maintenir pour parler",
+    "voice_mode_manual": "Manuel",
+    "voice_mode_auto": "Auto",
+    "voice_mode_hold": "Maintenir",
+    "voice_listening": "Écoute…",
+    "voice_paused": "En pause",
+    "voice_mic_needed": "L’autorisation du microphone est nécessaire pour dicter.",
+    "voice_review_hint": "Relis ou modifie ton instruction avant d’envoyer. Aucune tâche ne démarre sans confirmation.",
+    "approval_desktop_only_title": "En attente d’approbation sur ton ordinateur",
+    "approval_desktop_only_body": "Approuve ou refuse cette demande directement sur ton ordinateur. L’approbation à distance est désactivée."
   },
   "plurals": {
     "widget_n_waiting": {

@@ -533,6 +533,20 @@
     <string name="party_xmas_sub">祝你度过平静的一天，来自 Mochi。</string>
     <string name="party_ny_sub">为与你的代理一起度过的新一年干杯。</string>
     <string name="party_tap">点按继续</string>
+    <string name="voice_dictate">语音输入</string>
+    <string name="voice_dictate_pause">暂停</string>
+    <string name="voice_dictate_resume">继续</string>
+    <string name="voice_dictate_stop">完成</string>
+    <string name="voice_dictate_hold">按住说话</string>
+    <string name="voice_mode_manual">手动</string>
+    <string name="voice_mode_auto">自动</string>
+    <string name="voice_mode_hold">按住</string>
+    <string name="voice_listening">正在聆听…</string>
+    <string name="voice_paused">已暂停</string>
+    <string name="voice_mic_needed">语音输入需要麦克风权限。</string>
+    <string name="voice_review_hint">发送前请检查或编辑指令。在你确认之前不会启动任何任务。</string>
+    <string name="approval_desktop_only_title">等待在电脑上批准</string>
+    <string name="approval_desktop_only_body">请直接在你的电脑上批准或拒绝此请求。此请求已禁用远程批准。</string>
     <plurals name="widget_n_waiting">
         <item quantity="other">%1$d 个等待中</item>
     </plurals>

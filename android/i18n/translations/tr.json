@@ -531,7 +531,21 @@
     "party_xmas": "Mutlu Noeller",
     "party_xmas_sub": "Sakin bir gün diler, Mochi.",
     "party_ny_sub": "Ajanlarınla yeni bir yıla.",
-    "party_tap": "Devam etmek için dokun"
+    "party_tap": "Devam etmek için dokun",
+    "voice_dictate": "Dikte et",
+    "voice_dictate_pause": "Duraklat",
+    "voice_dictate_resume": "Sürdür",
+    "voice_dictate_stop": "Bitti",
+    "voice_dictate_hold": "Konuşmak için basılı tut",
+    "voice_mode_manual": "Manuel",
+    "voice_mode_auto": "Oto",
+    "voice_mode_hold": "Basılı tut",
+    "voice_listening": "Dinleniyor…",
+    "voice_paused": "Duraklatıldı",
+    "voice_mic_needed": "Dikte için mikrofon izni gereklidir.",
+    "voice_review_hint": "Göndermeden önce talimatını gözden geçir veya düzenle. Onaylayana kadar hiçbir görev başlamaz.",
+    "approval_desktop_only_title": "Bilgisayarında onay bekleniyor",
+    "approval_desktop_only_body": "Bu isteği doğrudan bilgisayarında onayla veya reddet. Uzaktan onay bu istek için devre dışı."
   },
   "plurals": {
     "widget_n_waiting": {

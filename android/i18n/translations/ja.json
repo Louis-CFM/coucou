@@ -531,7 +531,21 @@
     "party_xmas": "メリークリスマス",
     "party_xmas_sub": "穏やかな一日になりますように。Mochi より。",
     "party_ny_sub": "エージェントと迎える新しい一年に乾杯。",
-    "party_tap": "タップして続ける"
+    "party_tap": "タップして続ける",
+    "voice_dictate": "音声入力",
+    "voice_dictate_pause": "一時停止",
+    "voice_dictate_resume": "再開",
+    "voice_dictate_stop": "完了",
+    "voice_dictate_hold": "長押しして話す",
+    "voice_mode_manual": "手動",
+    "voice_mode_auto": "自動",
+    "voice_mode_hold": "長押し",
+    "voice_listening": "聞き取り中…",
+    "voice_paused": "一時停止中",
+    "voice_mic_needed": "音声入力にはマイクの権限が必要です。",
+    "voice_review_hint": "送信前に指示を確認・編集してください。確認するまでタスクは開始されません。",
+    "approval_desktop_only_title": "パソコンでの承認待ち",
+    "approval_desktop_only_body": "このリクエストはパソコン上で直接承認または拒否してください。リモート承認は無効です。"
   },
   "plurals": {
     "widget_n_waiting": {

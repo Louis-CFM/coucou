@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Asked only when the user taps "Scan QR code" to read the pairing code; used on that screen only. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Asked only when the user taps Dictate in the new-session sheet. Uses Android's speech recognizer only; no background recording. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- A phone without a camera can still pair by pasting the link. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Optional, asked only when the user turns on the pill that drops from the top of the screen. -->
@@ -25,10 +27,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Spoken alerts (off by default): lets the app find the phone's own text-to-speech engine. Nothing is sent to it but one short line. -->
+    <!-- Spoken alerts (off by default): lets the app find the phone's own text-to-speech engine. Nothing is sent to it but one short line.
+         RecognitionService lets API 30+ devices discover Android's speech recognizer for optional voice dictation. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 

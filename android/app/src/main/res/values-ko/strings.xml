@@ -533,6 +533,20 @@
     <string name="party_xmas_sub">차분한 하루 보내세요. Mochi가 드립니다.</string>
     <string name="party_ny_sub">에이전트와 함께할 새해를 위하여.</string>
     <string name="party_tap">탭하여 계속</string>
+    <string name="voice_dictate">음성 입력</string>
+    <string name="voice_dictate_pause">일시정지</string>
+    <string name="voice_dictate_resume">재개</string>
+    <string name="voice_dictate_stop">완료</string>
+    <string name="voice_dictate_hold">길게 눌러 말하기</string>
+    <string name="voice_mode_manual">수동</string>
+    <string name="voice_mode_auto">자동</string>
+    <string name="voice_mode_hold">누르기</string>
+    <string name="voice_listening">듣는 중…</string>
+    <string name="voice_paused">일시정지됨</string>
+    <string name="voice_mic_needed">음성 입력을 사용하려면 마이크 권한이 필요합니다.</string>
+    <string name="voice_review_hint">전송 전에 지시를 확인하거나 수정하세요. 확인하기 전에는 작업이 시작되지 않습니다.</string>
+    <string name="approval_desktop_only_title">컴퓨터에서 승인 대기 중</string>
+    <string name="approval_desktop_only_body">이 요청은 컴퓨터에서 직접 승인하거나 거부하세요. 원격 승인은 비활성화되어 있습니다.</string>
     <plurals name="widget_n_waiting">
         <item quantity="other">%1$d개 대기 중</item>
     </plurals>

@@ -31,6 +31,8 @@ interface LinkListener {
     fun onCaps(caps: Set<String>) {}
     fun onSessions(sessions: List<SessionInfo>) {}
     fun onApproval(request: ApprovalRequest) {}
+    /** Read-only notice for a request that can only be decided on the computer (never added to [ApprovalBook]). */
+    fun onApprovalDesktopOnly(fingerprint: String, pillId: String, tool: String, createdAtMs: Long) {}
     fun onApprovalResolved(fingerprint: String) {}
     /** A question to answer (only with the `answers` capability). It is removed by [onApprovalResolved] with the same fingerprint. */
     fun onQuestion(request: QuestionRequest) {}
@@ -91,7 +93,7 @@ interface DesktopLink {
      * Asks the computer for a new Claude Code session in [project] (an id of the list it sent) with [prompt]; false if the link is down
      * or the computer did not offer `launch`. The answer arrives through the listener. The lock check is the caller's, before this.
      */
-    fun launch(id: String, project: String, prompt: String, agent: String? = null): Boolean = false
+    fun launch(id: String, project: String, prompt: String, agent: String? = null, source: String? = null): Boolean = false
 
     /** Asks the computer to search its memory for [query] (already cleaned and cut); false if the link is down or `memory` was not offered. */
     fun memorySearch(id: String, query: String): Boolean = false
@@ -272,12 +274,13 @@ class LinkClient(
     override fun memorySearch(id: String, query: String): Boolean =
         memoryOffered && Protocol.CAP_MEMORY in caps && queue(ClientMsg.MemorySearch(id, query))
 
-    override fun launch(id: String, project: String, prompt: String, agent: String?): Boolean {
+    override fun launch(id: String, project: String, prompt: String, agent: String?, source: String?): Boolean {
         if (!(launchOffered && Protocol.CAP_LAUNCH in caps)) return false
         // Another agent than Claude Code only when the computer offered the picker: never guessed, never sent to one that cannot read it.
         val other = agent?.takeIf { it.isNotEmpty() && it != "claude" }
         if (other != null && !(launchAgentsOffered && Protocol.CAP_LAUNCH_AGENTS in caps)) return false
-        return queue(ClientMsg.Launch(id, project, prompt, other))
+        val safeSource = if (source == "voice") "voice" else null
+        return queue(ClientMsg.Launch(id, project, prompt, other, safeSource))
     }
 
     override fun chatModels() { queue(ClientMsg.ChatModels) }
@@ -393,6 +396,8 @@ class LinkClient(
                 }
                 is ServerMsg.Sessions -> listener.onSessions(msg.sessions)
                 is ServerMsg.Approval -> { approvals.add(msg.request); listener.onApproval(msg.request) }
+                // Read-only desktop-only approval: never added to ApprovalBook, so no remote decision can ever be sent for it.
+                is ServerMsg.ApprovalDesktopOnly -> listener.onApprovalDesktopOnly(msg.fingerprint, msg.pillId, msg.tool, msg.createdAtMs)
                 is ServerMsg.ApprovalResolved -> { approvals.resolve(msg.fingerprint); listener.onApprovalResolved(msg.fingerprint) }
                 // Only offered to a phone that asked and was offered `answers`; ignored from a computer that did not.
                 is ServerMsg.Question -> if (answersOffered && Protocol.CAP_ANSWERS in caps) listener.onQuestion(msg.request)

@@ -531,7 +531,21 @@
     "party_xmas": "क्रिसमस की शुभकामनाएँ",
     "party_xmas_sub": "आपको शांत दिन की शुभकामनाएँ, Mochi की ओर से।",
     "party_ny_sub": "अपने एजेंटों के साथ नए साल के नाम।",
-    "party_tap": "जारी रखने के लिए छुएँ"
+    "party_tap": "जारी रखने के लिए छुएँ",
+    "voice_dictate": "बोलकर लिखें",
+    "voice_dictate_pause": "रोकें",
+    "voice_dictate_resume": "जारी रखें",
+    "voice_dictate_stop": "हो गया",
+    "voice_dictate_hold": "बोलने के लिए दबाए रखें",
+    "voice_mode_manual": "मैनुअल",
+    "voice_mode_auto": "ऑटो",
+    "voice_mode_hold": "दबाए रखें",
+    "voice_listening": "सुन रहा है…",
+    "voice_paused": "रुका हुआ",
+    "voice_mic_needed": "बोलकर लिखने के लिए माइक्रोफ़ोन की अनुमति ज़रूरी है।",
+    "voice_review_hint": "भेजने से पहले अपना निर्देश जांचें या बदलें। पुष्टि के बिना कोई काम शुरू नहीं होगा।",
+    "approval_desktop_only_title": "आपके कंप्यूटर पर अनुमति की प्रतीक्षा है",
+    "approval_desktop_only_body": "इस अनुरोध को सीधे अपने कंप्यूटर पर अनुमति दें या अस्वीकार करें। इसके लिए रिमोट अनुमति बंद है।"
   },
   "plurals": {
     "widget_n_waiting": {

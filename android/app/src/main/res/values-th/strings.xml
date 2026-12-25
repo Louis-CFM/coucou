@@ -533,6 +533,20 @@
     <string name="party_xmas_sub">ขอให้เป็นวันที่สงบสุข จาก Mochi</string>
     <string name="party_ny_sub">ขอให้ปีใหม่นี้ดีกับเอเจนต์ของคุณ</string>
     <string name="party_tap">แตะเพื่อดำเนินการต่อ</string>
+    <string name="voice_dictate">พูดเพื่อพิมพ์</string>
+    <string name="voice_dictate_pause">พัก</string>
+    <string name="voice_dictate_resume">ทำต่อ</string>
+    <string name="voice_dictate_stop">เสร็จสิ้น</string>
+    <string name="voice_dictate_hold">กดค้างเพื่อพูด</string>
+    <string name="voice_mode_manual">ด้วยตนเอง</string>
+    <string name="voice_mode_auto">อัตโนมัติ</string>
+    <string name="voice_mode_hold">กดค้าง</string>
+    <string name="voice_listening">กำลังฟัง…</string>
+    <string name="voice_paused">พักอยู่</string>
+    <string name="voice_mic_needed">ต้องอนุญาตไมโครโฟนเพื่อใช้การพูดเพื่อพิมพ์</string>
+    <string name="voice_review_hint">ตรวจสอบหรือแก้ไขคำสั่งก่อนส่ง งานจะไม่เริ่มจนกว่าคุณจะยืนยัน</string>
+    <string name="approval_desktop_only_title">รอการอนุมัติบนคอมพิวเตอร์ของคุณ</string>
+    <string name="approval_desktop_only_body">อนุมัติหรือปฏิเสธคำขอนี้โดยตรงบนคอมพิวเตอร์ของคุณ ปิดการอนุมัติระยะไกลสำหรับคำขอนี้</string>
     <plurals name="widget_n_waiting">
         <item quantity="other">รออยู่ %1$d รายการ</item>
     </plurals>

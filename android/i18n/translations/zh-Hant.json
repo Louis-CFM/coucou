@@ -531,7 +531,21 @@
     "party_xmas": "聖誕快樂",
     "party_xmas_sub": "祝你度過平靜的一天，來自 Mochi。",
     "party_ny_sub": "為與你的代理程式一起度過的新一年乾杯。",
-    "party_tap": "點一下繼續"
+    "party_tap": "點一下繼續",
+    "voice_dictate": "語音輸入",
+    "voice_dictate_pause": "暫停",
+    "voice_dictate_resume": "繼續",
+    "voice_dictate_stop": "完成",
+    "voice_dictate_hold": "按住說話",
+    "voice_mode_manual": "手動",
+    "voice_mode_auto": "自動",
+    "voice_mode_hold": "按住",
+    "voice_listening": "正在聆聽…",
+    "voice_paused": "已暫停",
+    "voice_mic_needed": "語音輸入需要麥克風權限。",
+    "voice_review_hint": "送出前請檢查或編輯指令。在你確認之前不會啟動任何工作。",
+    "approval_desktop_only_title": "等待在電腦上核准",
+    "approval_desktop_only_body": "請直接在你的電腦上核准或拒絕此請求。此請求已停用遠端核准。"
   },
   "plurals": {
     "widget_n_waiting": {
