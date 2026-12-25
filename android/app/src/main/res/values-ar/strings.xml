@@ -506,6 +506,17 @@
     <string name="ny_title">عامك %1$d مع Coucou</string>
     <string name="ny_since">منذ %1$s، محسوبة على هذا الهاتف فقط</string>
     <string name="ny_finished">المهام المنجزة</string>
+    <string name="recap_ready">عامك %1$d جاهز</string>
+    <string name="recap_play">اعرض عامي</string>
+    <string name="recap_intro">عامك مع Mochi</string>
+    <string name="recap_finished_lead">أنجز وكلاؤك</string>
+    <string name="recap_you_are">أنت</string>
+    <string name="recap_trusting">الواثق</string>
+    <string name="recap_careful">الحذِر</string>
+    <string name="recap_balanced">المتوازن</string>
+    <string name="recap_builder">المطمئن</string>
+    <string name="recap_top_agents">أكثر وكلائك استخدامًا</string>
+    <string name="recap_share">شارك عامي</string>
     <string name="room_title">غرفة Mochi</string>
     <string name="room_hint">غرفة صغيرة في الشاشة الرئيسية: ينام Mochi على السرير حين لا يعمل شيء، ويجلس إلى المكتب بينما يعمل وكيل، ويركض إلى الباب حين يسألك أحدهم شيئًا.</string>
     <string name="room_bed">Mochi ينام على السرير. لا شيء يعمل.</string>

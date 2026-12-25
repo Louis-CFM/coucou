@@ -56,7 +56,7 @@ data class UserSettings(
     val hideIslandInDnd: Boolean = false,
     /** Say one short line when an agent needs the user or finishes (see [SpokenAlertPolicy]). Off by default. */
     val spokenAlerts: Boolean = false,
-    /** The winter theme (snow, frost, a scarf on an "auto" Mochi) from 23 December to 5 January. On by default; it never shows outside that window. */
+    /** Unused since the winter theme lost its switch (it is always on from 23 December to 5 January); kept so an older saved settings file still loads. */
     val winterTheme: Boolean = true,
     /** Mochi's room on Home: he naps on the bed, works at the desk, runs to the door. Off by default (it adds a card to Home). */
     val room: Boolean = false,

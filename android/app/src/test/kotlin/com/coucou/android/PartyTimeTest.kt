@@ -131,4 +131,10 @@ class PartyTimeTest {
         assertTrue("never shown with animations off", main.contains("model.partyDue(com.coucou.android.ui.reducedMotion())"))
         assertTrue("the recap follows it", main.contains("party == null"))
     }
+
+    @Test fun santaFliesOnChristmasDayOnly() {
+        assertTrue(PartyTime.santaFlies(java.time.LocalDate.of(2026, 12, 25)))
+        assertFalse(PartyTime.santaFlies(java.time.LocalDate.of(2026, 12, 24)))
+        assertFalse(PartyTime.santaFlies(java.time.LocalDate.of(2027, 1, 1)))
+    }
 }

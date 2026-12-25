@@ -506,6 +506,17 @@
     <string name="ny_title">Your %1$d with Coucou</string>
     <string name="ny_since">Since %1$s, counted on this phone only</string>
     <string name="ny_finished">Tasks finished</string>
+    <string name="recap_ready">Your %1$d is ready</string>
+    <string name="recap_play">Play my year</string>
+    <string name="recap_intro">Your year with Mochi</string>
+    <string name="recap_finished_lead">Your agents finished</string>
+    <string name="recap_you_are">You are</string>
+    <string name="recap_trusting">The Trusting One</string>
+    <string name="recap_careful">The Careful One</string>
+    <string name="recap_balanced">The Balanced One</string>
+    <string name="recap_builder">The Hands-Off One</string>
+    <string name="recap_top_agents">Your top agents</string>
+    <string name="recap_share">Share my year</string>
     <string name="room_title">Mochi\'s room</string>
     <string name="room_hint">A little room on Home: Mochi naps on the bed when nothing runs, sits at the desk while an agent works, and runs to the door when one asks you something.</string>
     <string name="room_bed">Mochi is napping on the bed. Nothing is running.</string>

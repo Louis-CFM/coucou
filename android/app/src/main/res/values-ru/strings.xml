@@ -506,6 +506,17 @@
     <string name="ny_title">Ваш %1$d год с Coucou</string>
     <string name="ny_since">С %1$s, считается только на этом телефоне</string>
     <string name="ny_finished">Завершённых задач</string>
+    <string name="recap_ready">Ваш %1$d год готов</string>
+    <string name="recap_play">Посмотреть мой год</string>
+    <string name="recap_intro">Ваш год с Mochi</string>
+    <string name="recap_finished_lead">Ваши агенты выполнили</string>
+    <string name="recap_you_are">Вы —</string>
+    <string name="recap_trusting">Само доверие</string>
+    <string name="recap_careful">Сама осторожность</string>
+    <string name="recap_balanced">Само равновесие</string>
+    <string name="recap_builder">Свободные руки</string>
+    <string name="recap_top_agents">Ваши главные агенты</string>
+    <string name="recap_share">Поделиться моим годом</string>
     <string name="room_title">Комната Mochi</string>
     <string name="room_hint">Маленькая комната на главном экране: Mochi дремлет на кровати, когда ничего не запущено, сидит за столом, пока работает агент, и бежит к двери, когда кто-то из них что-то у вас спрашивает.</string>
     <string name="room_bed">Mochi дремлет на кровати. Ничего не запущено.</string>

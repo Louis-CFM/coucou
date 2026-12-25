@@ -506,6 +506,17 @@
     <string name="ny_title">Coucou के साथ आपका %1$d</string>
     <string name="ny_since">%1$s से, केवल इसी फ़ोन पर गिना गया</string>
     <string name="ny_finished">पूरे हुए काम</string>
+    <string name="recap_ready">आपका %1$d तैयार है</string>
+    <string name="recap_play">मेरा साल देखें</string>
+    <string name="recap_intro">Mochi के साथ आपका साल</string>
+    <string name="recap_finished_lead">आपके एजेंटों ने पूरे किए</string>
+    <string name="recap_you_are">आप हैं</string>
+    <string name="recap_trusting">भरोसा करने वाले</string>
+    <string name="recap_careful">सावधान रहने वाले</string>
+    <string name="recap_balanced">संतुलन रखने वाले</string>
+    <string name="recap_builder">बेफ़िक्र रहने वाले</string>
+    <string name="recap_top_agents">आपके पसंदीदा एजेंट</string>
+    <string name="recap_share">मेरा साल शेयर करें</string>
     <string name="room_title">Mochi का कमरा</string>
     <string name="room_hint">होम पर एक छोटा कमरा: जब कुछ नहीं चलता तो Mochi बिस्तर पर झपकी लेता है, एजेंट के काम करते समय डेस्क पर बैठता है, और जब कोई आपसे कुछ पूछता है तो दरवाज़े की ओर दौड़ पड़ता है।</string>
     <string name="room_bed">Mochi बिस्तर पर झपकी ले रहा है। कुछ नहीं चल रहा।</string>
