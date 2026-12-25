@@ -1207,7 +1207,10 @@ export function runDue(config: BrainConfig, opts: {
 } = {}): RunResult[] {
   const now = opts.now ?? new Date();
   const out: RunResult[] = [];
-  for (const m of loadMochis(config)) {
+  // Team leads last: when the Mac wakes after their times (asleep, turned off), the whole team is due
+  // at once, and a lead that went first would read yesterday's reports.
+  const mochis = loadMochis(config).sort((a, b) => Number(a.lead) - Number(b.lead));
+  for (const m of mochis) {
     const runs = readRuns(config, m.id);
     // a Mochi in the Cloud runs there, on its schedule too
     if (!m.cloud && isDue(m, runs, now)) {
