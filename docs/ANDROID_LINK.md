@@ -585,3 +585,41 @@ What actually happens when the screen is off, as found and fixed (Galaxy A12s, A
   report names the checks and what they found, and never contains the pairing code, the certificate fingerprint, the computer's name or
   the full address.
 
+## Voice instructions & desktop-only approvals
+
+Android voice dictation feeds directly into the existing `launch` capability (`"source": "voice"`, optional and omitted for manual launches).
+It does **not** introduce a separate execution engine, does **not** expose Full PC Access, and cannot switch desktop autonomy or permission modes.
+
+### What is enforced on the desktop
+
+- **Strict message boundary**: `voiceSetFullPcAccess`, `voiceSetMode`, `voiceSetProvider`, `voiceRun`, `voicePause`, `voiceResume`,
+  `voiceEmergencyStop`, `voiceCancel`, `voiceTranscribe*`, and forged server-to-client approval messages (`approval`, `approvalResolved`,
+  `approvalDesktopOnly`) sent from a phone are rejected with `{"type":"error","code":"forbidden","message":"not allowed from phone"}`.
+- **Strict field allowlist**: `launch` accepts only `type`, `id`, `project`, `prompt`, `agent`, and optional `source` (`"manual"` or `"voice"`).
+  `decision` accepts only `type`, `fingerprint`, and `decision`. Unexpected fields (such as `approved`, `fullPcAccess`, `permissionMode`,
+  `flags`, `cwd`, or `path`) are rejected without reaching the launcher or approval handler.
+- **Desktop-only approvals**: Requests marked `desktopOnly: true`, originating from `coucou-voice`, carrying a `voice-` request ID, requesting
+  `full_pc_access`, or linked via `originId` to a `source: "voice"` launch are **never** sent as actionable `approval` cards. Instead, phones
+  receive a read-only notice:
+
+  ```json
+  {"type":"approvalDesktopOnly","pillId":"coucou-voice","fingerprint":"<sha256>","tool":"<tool>","createdAt":1700000000000}
+  ```
+
+  No command text is sent. Any `decision` (`allow` or `deny`) from **any** paired phone (the requesting phone or a second phone) returns
+  `Outcome::DesktopOnly`, leaves the request pending on the computer, and defaults to denial if it expires. `TauriHost::decide` also refuses
+  `voice-` request IDs directly as defense in depth.
+- **Provider validation**: `agent` is validated strictly against `LAUNCH_AGENTS` (`claude`, `codex`, `cursor`, `antigravity`). Unknown or
+  non-string values return `unknown_agent`.
+
+### Threat model summary
+
+| Threat | Boundary | Mitigation | Remaining risk |
+|---|---|---|---|
+| Compromised paired phone asks for Full PC Access or autonomy mode | `server.rs` message dispatch | Messages rejected with `forbidden`; feature excluded from protocol | None on this path; desktop-only settings stay local |
+| Phone approves its own privileged voice request (or a second phone does) | `hub.rs`, `mod.rs`, `phone-link.ts` | `approvalDesktopOnly` read-only event, `Outcome::DesktopOnly` for all phones, `voice-` guard in `TauriHost::decide` | Standard (non-voice) upstream approvals remain remotely approvable with biometric lock by design |
+| Forged server-to-client approval / override fields | `server.rs` | Explicit forbidden types + strict key allowlist on `launch` and `decision` | A compromised phone could still send valid-schema `launch` prompts while the desktop switch is on |
+| Malformed/flag-like voice instruction | `launch.rs`, `hub.rs` | Control chars stripped, max length enforced, `never_an_option` prefixes `-`, Claude Code forced to `--permission-mode default` | Prompt injection inside agent task text remains a general LLM risk; desktop approval gates actions |
+| Replayed or concurrent duplicate `launch` | `hub.rs` mutex | Atomic check-and-insert in `launch_ids` ring (`64` entries) + rate limit (`6` per 10 min) | Restarting the desktop clears in-memory replay history |
+| Unauthenticated LAN client | `admission.rs`, `server.rs` | Pinned TLS 1.2/1.3 + constant-time token check before any command dispatch | Physical/local attacker on the desktop OS account itself is outside the phone-link threat model |
+
