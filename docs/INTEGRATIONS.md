@@ -302,6 +302,17 @@ Réglages → Chat → Local models → **Disconnect**. Efface l'URL sauvegardé
 
 ---
 
+## 5quater. Conversations dans le notch
+
+- Jusqu'à trois conversations indépendantes, chacune avec son historique, son brouillon, son fournisseur et son modèle. Le bouton **+** en crée une ; le **×** ferme une conversation, sans pouvoir fermer la dernière.
+- Le chat grandit avec les messages, jusqu'à 70 % de la hauteur visible de l'écran. La poignée sous le champ permet de régler sa hauteur manuellement.
+- Pendant une réponse, le bouton d'envoi devient **Stop** et annule la requête active.
+- Le fournisseur initial est Ollama (`llama3.1:8b`) ; il faut qu'Ollama soit lancé. Le choix sauvegardé par l'utilisateur reste prioritaire.
+- Une pièce jointe déposée pour « Poser une question dessus » apparaît au-dessus du champ. Son **×** retire le fichier du contexte avant l'envoi.
+- Activer le son avec l'icône haut-parleur joue le son « pop ».
+
+---
+
 ## 6. Mail (app Mail du Mac)
 
 - Vue `mail` : À (obligatoire, validation d'adresse), Objet (prérempli : nom du fichier), Message (optionnel, une ligne).

@@ -46,7 +46,7 @@ struct CornerBot: View {
                                      nw: state.notchWidth, nh: state.notchHeight)
         // The chat grows with the conversation (IslandContainer.chatPromptHeight).
         let h = state.mode == .expanded && state.view == .prompt
-            ? min(300, 240 + CGFloat(state.chatHistory.count) * 40) : fixedH
+            ? state.chatIslandHeight : fixedH
         let hidden = state.mode == .expanded && (state.view == .greeting
             || (upload.isActive && [.upload, .uploading, .choose].contains(state.view)))
         BotPlacement(state: state, islandW: w, islandH: h,
@@ -86,11 +86,51 @@ struct IslandContainer: View {
 
     private let openSpring = Animation.spring(response: 0.5, dampingFraction: 0.72)
     private let closeEase  = Animation.timingCurve(0.45, 0, 0.2, 1, duration: 0.34)
+    private let expandedContentTransition = AnyTransition.asymmetric(
+        insertion: .opacity,
+        removal: .opacity.animation(.easeOut(duration: 0.12))
+    )
+
+    @State private var chatManualHeight: CGFloat = 240
+    @State private var chatHistoryContentHeight: CGFloat = 0
+    @State private var chatAutoHeights: [UUID: CGFloat] = [:]
+    @State private var isChatHeightManuallySet = false
+    @State private var chatResizeStartHeight: CGFloat?
+
+    private let chatMinimumHeight: CGFloat = 240
+    private let chatResizeHandleHeight: CGFloat = 18
+
+    private var chatMaximumHeight: CGFloat { IslandWindowController.chatMaximumHeight }
+
+    private var estimatedChatHistoryHeight: CGFloat {
+        let visibleMessages = state.chatHistory.filter { !$0.content.isEmpty }
+        let messageHeights = visibleMessages.reduce(CGFloat.zero) { total, message in
+            let lines = message.content
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .reduce(0) { count, line in
+                    count + max(1, (line.count + 69) / 70)
+                }
+            return total + max(30, CGFloat(lines) * 17 + 12)
+        }
+        let waitingForResponse = state.activeChatTab.isSending
+            && !(state.chatHistory.last?.role == .assistant
+                 && !(state.chatHistory.last?.content.isEmpty ?? true))
+        let itemCount = visibleMessages.count + (waitingForResponse ? 1 : 0)
+        let typingHeight: CGFloat = waitingForResponse ? 18 : 0
+        let spacing = CGFloat(max(0, itemCount - 1)) * 6
+        return messageHeights + typingHeight + spacing + 4
+    }
 
     private var chatPromptHeight: CGFloat {
-        let base: CGFloat = 240
-        let perMsg: CGFloat = 40
-        return min(300, base + CGFloat(state.chatHistory.count) * perMsg)
+        if isChatHeightManuallySet {
+            return min(chatMaximumHeight, max(chatMinimumHeight, chatManualHeight))
+        }
+        guard !state.chatHistory.isEmpty else { return chatMinimumHeight }
+        let contentDrivenHeight = chatMinimumHeight
+            + max(chatHistoryContentHeight, estimatedChatHistoryHeight)
+            + chatResizeHandleHeight
+        let previousHeight = chatAutoHeights[state.activeChatTabID] ?? chatMinimumHeight
+        return min(chatMaximumHeight, max(chatMinimumHeight, max(contentDrivenHeight, previousHeight)))
     }
 
     /// Pixels the content must be pushed down to clear the concave ear transparent area.
@@ -131,7 +171,7 @@ struct IslandContainer: View {
                         .offset(x: (islandWidth - IslandConst.expandedWidth) / 2)
                         .clipShape(IslandShape(width: islandWidth, height: islandHeight,
                                               cornerRadius: cornerRadius, topRadius: islandTopRadius))
-                        .transition(.opacity)
+                        .transition(expandedContentTransition)
                 } else if uploadActive {
                     ZStack(alignment: .topLeading) {
                         UploadCanvasView(state: state)
@@ -153,7 +193,7 @@ struct IslandContainer: View {
                         }
                         #endif
                     }
-                    .transition(.opacity)
+                    .transition(expandedContentTransition)
                 } else {
                     IslandContentView(state: state)
                         .frame(width: islandWidth, height: islandHeight - earOffset)
@@ -163,6 +203,35 @@ struct IslandContainer: View {
                         // In a corner, held by it while the island grows (no slide).
                         .frame(maxWidth: .infinity, maxHeight: .infinity,
                                alignment: state.islandPlacement.isCorner ? state.islandPlacement.alignment : .topLeading)
+                        .overlay(alignment: .bottom) {
+                            if state.view == .prompt {
+                                ChatResizeHandle()
+                                    .gesture(
+                                        DragGesture(minimumDistance: 3)
+                                            .onChanged { value in
+                                                if !state.isResizingChat { state.isResizingChat = true }
+                                                if chatResizeStartHeight == nil {
+                                                    chatResizeStartHeight = islandHeight
+                                                }
+                                                let start = chatResizeStartHeight ?? islandHeight
+                                                chatManualHeight = min(
+                                                    chatMaximumHeight,
+                                                    max(chatMinimumHeight, start + value.translation.height)
+                                                )
+                                                chatAutoHeights[state.activeChatTabID] = chatManualHeight
+                                                isChatHeightManuallySet = true
+                                                updateChatHeight()
+                                            }
+                                            .onEnded { _ in
+                                                chatResizeStartHeight = nil
+                                                if state.isResizingChat { state.isResizingChat = false }
+                                            }
+                                    )
+                                    .onDisappear {
+                                        if state.isResizingChat { state.isResizingChat = false }
+                                    }
+                            }
+                        }
                         .transition(.opacity)
                 }
             }
@@ -193,7 +262,7 @@ struct IslandContainer: View {
                 // retain the panel's full height for particles and hands.
                 .mask(alignment: .topLeading) {
                     Rectangle().frame(width: islandWidth,
-                                      height: state.mode == .expanded ? 320 : islandHeight)
+                                      height: state.mode == .expanded ? max(320, islandHeight) : islandHeight)
                 }
                 .opacity(uploadActive || greetingActive ? 0 : 1)
                 .animation(.easeInOut(duration: 0.25), value: uploadActive || greetingActive)
@@ -217,18 +286,19 @@ struct IslandContainer: View {
                     .animation(.spring(response: 0.3, dampingFraction: 0.8), value: demoEngine.isActive)
             }
 
-            Group {
-                // In a corner the tile holds Mochi alone: no room for the mini Mochis.
-                if state.mode == .compact && !state.islandPlacement.isCorner {
-                    CompactMiniGrid(state: state)
-                        .scaleEffect(IslandRestingLayout(width: islandWidth, height: islandHeight).miniGridScale)
-                        .position(x: islandWidth - 40, y: islandHeight / 2)
-                        .transition(.opacity)
-                }
-            }
-            .animation(.easeInOut(duration: 0.25), value: state.mode == .compact)
         }
         .frame(width: islandWidth, height: islandHeight, alignment: .topLeading)
+        .onPreferenceChange(ChatBubbleHeightsPreferenceKey.self) { heights in
+            let waitingForResponse = state.activeChatTab.isSending
+                && !(state.chatHistory.last?.role == .assistant
+                     && !(state.chatHistory.last?.content.isEmpty ?? true))
+            let visibleMessageCount = state.chatHistory.filter { !$0.content.isEmpty }.count
+            let itemCount = visibleMessageCount + (waitingForResponse ? 1 : 0)
+            chatHistoryContentHeight = heights.values.reduce(0, +)
+                + CGFloat(max(0, itemCount - 1)) * 6
+                + 4
+            DispatchQueue.main.async { updateChatHeight() }
+        }
         .onChange(of: state.mode) { oldMode, newMode in
             let shrinking = modeOrder(newMode) < modeOrder(oldMode)
             let anim = shrinking ? closeEase : openSpring
@@ -244,6 +314,9 @@ struct IslandContainer: View {
                 cornerRadius     = cr
                 islandTopRadius  = tr
             }
+            if newMode == .expanded && state.view == .prompt {
+                state.chatIslandHeight = chatPromptHeight
+            }
         }
         .onChange(of: state.view) { _, newView in
             guard state.mode == .expanded else { return }
@@ -255,14 +328,41 @@ struct IslandContainer: View {
             let (w, h) = islandSize(mode: .expanded, view: newView,
                                     progress: state.uploadProgress,
                                     nw: state.notchWidth, nh: state.notchHeight)
+            let targetHeight: CGFloat = newView == .prompt ? chatPromptHeight : h
             withAnimation(openSpring) {
                 islandWidth  = w
-                islandHeight = newView == .prompt ? chatPromptHeight : h
+                islandHeight = targetHeight
+            }
+            if newView == .prompt {
+                state.chatIslandHeight = chatPromptHeight
             }
         }
-        .onChange(of: state.chatHistory.count) { _, _ in
+        .onChange(of: state.chatHistory) { oldHistory, newHistory in
             guard state.mode == .expanded, state.view == .prompt else { return }
-            withAnimation(openSpring) { islandHeight = chatPromptHeight }
+            if newHistory.count > oldHistory.count, newHistory.last?.role == .user {
+                if isChatHeightManuallySet {
+                    let tabID = state.activeChatTabID
+                    chatAutoHeights[tabID] = max(chatAutoHeights[tabID] ?? chatMinimumHeight, islandHeight)
+                }
+                isChatHeightManuallySet = false
+            }
+            DispatchQueue.main.async { updateChatHeight() }
+        }
+        .onChange(of: state.activeChatTabID) { _, _ in
+            guard state.mode == .expanded, state.view == .prompt else { return }
+            isChatHeightManuallySet = false
+            DispatchQueue.main.async { updateChatHeight() }
+        }
+        .onChange(of: state.activeChatTab.isSending) { _, _ in
+            guard state.mode == .expanded, state.view == .prompt else { return }
+            DispatchQueue.main.async { updateChatHeight() }
+        }
+        .onChange(of: state.chatHistory.isEmpty) { _, isEmpty in
+            guard isEmpty else { return }
+            chatAutoHeights[state.activeChatTabID] = nil
+            chatManualHeight = chatMinimumHeight
+            isChatHeightManuallySet = false
+            updateChatHeight()
         }
         .onAppear {
             let (w, h) = islandSize(mode: state.mode, view: state.view,
@@ -272,6 +372,9 @@ struct IslandContainer: View {
             islandHeight     = state.view == .prompt ? chatPromptHeight : h
             cornerRadius     = islandCorner(state.mode)
             islandTopRadius  = state.islandPlacement.isCorner ? cornerRadius : 0
+            if state.mode == .expanded && state.view == .prompt {
+                state.chatIslandHeight = chatPromptHeight
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .islandResize)) { _ in
             guard state.mode == .expanded, state.view != .prompt else { return }
@@ -293,9 +396,11 @@ struct IslandContainer: View {
                                     nw: state.notchWidth, nh: state.notchHeight)
             islandWidth  = w
             islandHeight = (state.mode == .expanded && state.view == .prompt) ? chatPromptHeight : h
-            // The notch ↔ a corner: flat or rounded top, a round tile at rest.
             cornerRadius = islandCorner(state.mode)
             islandTopRadius = state.islandPlacement.isCorner ? cornerRadius : 0
+            if state.mode == .expanded && state.view == .prompt {
+                state.chatIslandHeight = chatPromptHeight
+            }
         }
     }
 
@@ -305,8 +410,41 @@ struct IslandContainer: View {
         return state.islandPlacement.isCorner ? IslandPlacement.tileCorner : IslandConst.roundedCorner
     }
 
+    private func updateChatHeight() {
+        guard state.mode == .expanded, state.view == .prompt else { return }
+        let target = chatPromptHeight
+        if !isChatHeightManuallySet, !state.chatHistory.isEmpty {
+            let tabID = state.activeChatTabID
+            chatAutoHeights[tabID] = min(
+                chatMaximumHeight,
+                max(chatAutoHeights[tabID] ?? chatMinimumHeight, target)
+            )
+        }
+        guard abs(target - islandHeight) > 0.5 else {
+            state.chatIslandHeight = islandHeight
+            return
+        }
+        withAnimation(openSpring) { islandHeight = target }
+        state.chatIslandHeight = target
+    }
+
     private func modeOrder(_ m: IslandMode) -> Int {
         switch m { case .hidden: return 0; case .compact: return 1; case .expanded: return 2 }
+    }
+}
+
+struct ChatResizeHandle: View {
+    @State private var isHovered = false
+
+    var body: some View {
+        Capsule()
+            .fill(Color(hex: isHovered ? "#A4A9B1" : "#5C6370"))
+            .frame(width: 34, height: 4)
+            .frame(width: 112, height: 18)
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+            .help("Drag to resize chat")
+            .accessibilityLabel("Resize chat")
     }
 }
 
@@ -521,7 +659,7 @@ func botPosition(mode: IslandMode, view: IslandView, islandW: CGFloat, islandH: 
     case .hidden:
         return hasNotch ? (46, 16, 6, 0)
             : (islandW / 2, resting.botCenterY, resting.botDiameter, 1)
-    case .compact: return (40, resting.botCenterY, resting.botDiameter, 1)
+    case .compact: return (20, resting.botCenterY, resting.botDiameter, 1)
     case .expanded:
         let layout = IslandConst.viewLayouts[view]!
         let diameter = layout.botDiameter
@@ -534,7 +672,9 @@ func botPosition(mode: IslandMode, view: IslandView, islandW: CGFloat, islandH: 
         }
         let cx = layout.botX
         let cy: CGFloat
-        if let fixedY = layout.botY {
+        if view == .prompt {
+            cy = islandH - 48
+        } else if let fixedY = layout.botY {
             cy = fixedY
         } else {
             // Center of the fixed 84pt card (VStack top=8, header=34 → content starts at y=42)
@@ -687,24 +827,14 @@ struct IslandHeader: View {
     @ObservedObject var state: AppState
     @State private var gearHovered  = false
     @State private var soundHovered = false
-    @State private var closeHovered = false
-
-    /// Pending approval or mail draft: the island refuses to fold (fsm.isHeldOpen), so the
-    /// close cross is not shown.
-    private var heldOpen: Bool { state.pendingApproval != nil || state.voiceMailDraft != nil }
+    @State private var pinHovered   = false
 
     var body: some View {
         HStack(spacing: 0) {
             // Left: tab capsules
             HStack(spacing: 5) {
                 TabButton(icon: "house.fill", view: .overview, state: state)
-                TabButton(icon: "bubble.left.fill", view: .prompt, state: state, preAction: {
-                    #if !APPSTORE
-                    if state.promptContext == nil {
-                        state.promptContext = WindowContextCapture.captureActive(from: state.lastExternalApp)
-                    }
-                    #endif
-                })
+                TabButton(icon: "bubble.left.fill", view: .prompt, state: state)
                 TabButton(icon: "plus", view: .upload, state: state)
                 #if !APPSTORE
                 // A new Claude Code session, in a project, from here.
@@ -739,7 +869,10 @@ struct IslandHeader: View {
                     .buttonStyle(.plain)
                     .onHover { gearHovered = $0 }
 
-                    Button(action: { state.soundEnabled.toggle() }) {
+                    Button(action: {
+                        state.soundEnabled.toggle()
+                        if state.soundEnabled { SoundEngine.shared.play("pop") }
+                    }) {
                         Image(systemName: state.soundEnabled ? "speaker.wave.2" : "speaker.slash")
                             .font(.system(size: 14))
                             .foregroundColor(soundHovered ? Color(hex: "#F5F6F8") : Color(hex: "#8E939C"))
@@ -747,19 +880,15 @@ struct IslandHeader: View {
                     .buttonStyle(.plain)
                     .onHover { soundHovered = $0 }
 
-                    // Fold back to the compact island now, without waiting for the timer.
-                    if !heldOpen {
-                        Button(action: {
-                            NotificationCenter.default.post(name: .islandCollapse, object: nil)
-                        }) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 14))
-                                .foregroundColor(closeHovered ? Color(hex: "#F5F6F8") : Color(hex: "#8E939C"))
-                        }
-                        .buttonStyle(.plain)
-                        .help(String(localized: "Close"))
-                        .onHover { closeHovered = $0 }
+                    Button(action: { state.isPinned.toggle() }) {
+                        Image(systemName: state.isPinned ? "pin.fill" : "pin")
+                            .font(.system(size: 14))
+                            .foregroundColor(state.isPinned || pinHovered ? Color(hex: "#F5F6F8") : Color(hex: "#8E939C"))
                     }
+                    .buttonStyle(.plain)
+                    .help(String(localized: state.isPinned ? "Unpin island" : "Keep island open"))
+                    .onHover { pinHovered = $0 }
+
                 }
             }
             .padding(.trailing, 16)
@@ -867,32 +996,3 @@ struct ClaudePlanHeaderPill: View {
     }
 }
 #endif
-
-// MARK: - Compact mini mochi grid (2×2 to the right of the notch)
-
-struct CompactMiniGrid: View {
-    @ObservedObject var state: AppState
-
-    var body: some View {
-        let cols = [GridItem(.fixed(12), spacing: 4), GridItem(.fixed(12), spacing: 4)]
-        LazyVGrid(columns: cols, spacing: 4) {
-            ForEach(state.gridSlots, id: \.id) { slot in
-                switch slot {
-                case .pill(let id):
-                    if let task = state.tasks.first(where: { $0.id == id }) {
-                        MiniBotCanvasView(task: task)
-                            .frame(width: 12 / 0.6, height: 12 / 0.6)
-                            .frame(width: 12, height: 12, alignment: .center)
-                    }
-                case .waiting(let ids):
-                    // More sessions wait than there are places: how many.
-                    Text(verbatim: "+\(ids.count)")
-                        .font(.system(size: 7, weight: .bold))
-                        .foregroundColor(Color(hex: "#F5F6F8"))
-                        .frame(width: 12, height: 12)
-                }
-            }
-        }
-        .frame(width: 28, height: 28)
-    }
-}

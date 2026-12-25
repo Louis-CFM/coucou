@@ -13,6 +13,15 @@ enum IslandAutoCloseTests {
         precondition(elapsed >= 1.9 && elapsed < 5)
         print(String(format: "Configured 2-second close: %.3f s", elapsed))
 
+        let hoverOpened = IslandStateMachine()
+        hoverOpened.openOnHover = true
+        hoverOpened.mouseEntered()
+        precondition(hoverOpened.state == .home)
+        hoverOpened.mouseLeft()
+        precondition(hoverOpened.state == .petit)
+        hoverOpened.mouseEntered()
+        precondition(hoverOpened.state == .home)
+
         // Editing the setting during a pending countdown must replace its timer.
         let edited = openedMachine(delay: 15)
         edited.mouseLeft()
@@ -144,7 +153,7 @@ enum IslandAutoCloseTests {
         try await Task.sleep(for: .milliseconds(200))
         precondition(openedByShortcut.state == .home)
 
-        print("Island auto-close: 15 cases passed")
+        print("Island auto-close: 16 cases passed")
     }
 
     @MainActor

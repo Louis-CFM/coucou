@@ -632,12 +632,13 @@ final class DemoEngine: ObservableObject {
     // MARK: Chat streaming
 
     /// Called by ClaudeService when the user types in chat during a demo.
-    func streamChatResponse(for query: String) async {
-        await streamChatResponse(for: query, gen: self.generation)
+    func streamChatResponse(for query: String, tabID: UUID? = nil) async {
+        await streamChatResponse(for: query, gen: self.generation, tabID: tabID ?? AppState.shared.activeChatTabID)
     }
 
-    private func streamChatResponse(for query: String, gen: Int) async {
+    private func streamChatResponse(for query: String, gen: Int, tabID: UUID? = nil) async {
         let s = AppState.shared
+        let targetTabID = tabID ?? s.activeChatTabID
         let response = """
         I refactored LoginForm.tsx to be type-safe and resilient. \
         The main change is wrapping handleSubmit in useCallback so it only recreates \
@@ -649,14 +650,14 @@ final class DemoEngine: ObservableObject {
         """
         let msg = ChatMessage(role: .assistant, content: "")
         let msgId = msg.id
-        s.chatHistory.append(msg)
+        s.appendChatMessage(msg, to: targetTabID)
         let words = response.components(separatedBy: " ")
         var built = ""
         for word in words {
             guard isActive, !Task.isCancelled, self.generation == gen else { break }
             built += (built.isEmpty ? "" : " ") + word
-            guard let idx = s.chatHistory.firstIndex(where: { $0.id == msgId }) else { break }
-            s.chatHistory[idx].content = built
+            guard s.chatTabs.contains(where: { $0.id == targetTabID }) else { break }
+            s.updateChatMessage(id: msgId, content: built, in: targetTabID)
             try? await Task.sleep(nanoseconds: 60_000_000)
             guard isActive, !Task.isCancelled, self.generation == gen else { break }
         }
