@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coucou.android.R
@@ -83,12 +85,17 @@ fun HeroCard(
     onQuestion: (() -> Unit)? = null,
     /** The phone can answer this question here (the `answers` capability): the button says so. */
     canAnswer: Boolean = false,
+    /** The winter season: a little snowman of stacked Mochis stands in the lower right of the card. */
+    winter: Boolean = false,
 ) {
     val state = focus?.state ?: BotState.SLEEPING
     val wash = MochiConst.STATES[state]?.color?.let(::rgbColor)
     val dim = Color(tokens().heroTextDim)
     val white = Color(tokens().heroText)
     HeroPanel(wash = wash) {
+        androidx.compose.foundation.layout.Box {
+        // Winter: the snowman of little Mochis stands in the lower right of the card, behind the text.
+        if (winter) com.coucou.android.ui.Snowman(Modifier.align(Alignment.BottomEnd).padding(end = Spacing.INSIDE.dp, bottom = 12.dp).height(60.dp))
         Column(
             Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = Spacing.INSIDE.dp, end = Spacing.INSIDE.dp, top = 12.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -103,7 +110,11 @@ fun HeroCard(
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MochiView(engine, Modifier.size(112.dp).then(touch))
                     Text(stringResource(R.string.home_empty_title), style = TypeScale.TITLE.style(white))
-                    Text(stringResource(R.string.home_empty_hint), style = TypeScale.SECONDARY.style(dim), maxLines = 3)
+                    // Winter: room on both sides so the centred hint wraps before it reaches the snowman.
+                    Text(
+                        stringResource(R.string.home_empty_hint), Modifier.padding(horizontal = if (winter) 48.dp else 0.dp),
+                        style = TypeScale.SECONDARY.style(dim), textAlign = TextAlign.Center, maxLines = 3,
+                    )
                 }
             } else {
                 val pillName = Pills.byId(focus.pillId)?.name.orEmpty()
@@ -114,7 +125,7 @@ fun HeroCard(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     MochiView(engine, Modifier.size(108.dp).then(touch))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f).padding(end = if (winter) 48.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(name, style = TypeScale.TITLE.style(white), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             if (pillName.isNotBlank() && pillName != name) pillName else stringResource(R.string.agent_kind),
@@ -144,6 +155,7 @@ fun HeroCard(
                     }
                 }
             }
+        }
         }
     }
 }

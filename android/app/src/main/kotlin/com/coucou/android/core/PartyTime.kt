@@ -42,6 +42,9 @@ object PartyTime {
         return if (seenDay == dayKey(now.toLocalDate())) null else k
     }
 
+    /** Santa's sleigh crosses the sky on Christmas Day only. */
+    fun santaFlies(date: LocalDate): Boolean = date.monthValue == 12 && date.dayOfMonth == 25
+
     /** How long a greeting stays when nobody taps it. */
     fun durationS(kind: Kind): Float = if (kind == Kind.CHRISTMAS) 7f else 9f
 }
