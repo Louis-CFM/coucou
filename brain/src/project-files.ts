@@ -85,7 +85,7 @@ export function projectDirs(config: BrainConfig): Map<string, string> {
   for (const e of list(base)) {
     if (!e.isDirectory()) continue;
     const cwd = cwdOf(path.join(base, e.name));
-    const name = cwd ? projectNameFromCwd(cwd) : projectNameFromClaudePath(e.name);
+    const name = (cwd && projectNameFromCwd(cwd)) || projectNameFromClaudePath(e.name);
     if (out.has(name)) continue;
     const dir = cwd ?? decodeClaudeProjectPath(e.name);
     if (dir && fs.existsSync(dir) && looksLikeProject(dir)) out.set(name, dir);

@@ -381,7 +381,6 @@ mod tests {
     fn finds_node_managed_by_fnm() {
         let env = |v: &str| match v {
             "APPDATA" => Some(PathBuf::from("C:/Users/me/AppData/Roaming")),
-            "FNM_DIR" => None,
             _ => None,
         };
         let win = node_candidates(true, env, Path::new("C:/Users/me"));
@@ -396,7 +395,6 @@ mod tests {
         assert!(lin.contains(&PathBuf::from("/home/me/.local/share/fnm/aliases/default/bin/node")));
         assert!(lin.contains(&PathBuf::from("/home/me/.fnm/aliases/default/bin/node")));
     }
-    use super::*;
 
     /// The keystore refuses keys it doesn't list ("unknown key").
     #[test]
