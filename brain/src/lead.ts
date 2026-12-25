@@ -34,6 +34,8 @@ export interface LeadPlan {
 interface RepoState {
   repo: string;
   prs: { number: number; title: string; author?: { login: string }; createdAt: string; isDraft?: boolean; reviewDecision?: string }[];
+  /** what could not be read this time (PRs, reviews, issues, CI), when the rest could */
+  partial?: string;
   issues: { number: number; title: string; createdAt: string }[];
   ci: { conclusion: string; status: string; workflowName: string; createdAt: string }[];
   error?: string;
@@ -68,15 +70,27 @@ function lastOutput(s: MochiStatus | undefined, max = 500): string {
 
 function readRepo(repo: string, sh: Sh): RepoState {
   const out: RepoState = { repo, prs: [], issues: [], ci: [] };
-  try {
-    out.prs = ghJson<RepoState["prs"]>(sh, repo, ["pr", "list", "--state", "open", "--limit", "300",
-      "--json", "number,title,author,createdAt,isDraft,reviewDecision"]);
-    out.issues = ghJson<RepoState["issues"]>(sh, repo, ["issue", "list", "--state", "open", "--limit", "100", "--json", "number,title,createdAt"]);
-    out.ci = ghJson<RepoState["ci"]>(sh, repo, ["run", "list", "--branch", defaultBranch(sh, repo), "--limit", "3",
-      "--json", "conclusion,status,workflowName,createdAt"]);
-  } catch (e) {
-    out.error = (e as Error).message.slice(0, 200);
+  const failed: string[] = [];
+  const read = <T>(what: string, args: string[], timeout = 120_000): T | undefined => {
+    try { return ghJson<T>(sh, repo, args, { timeout }); } catch (e) { failed.push(`${what}: ${(e as Error).message}`); return undefined; }
+  };
+  // Every open PR, light (a repository can hold hundreds): the count, and the ones an order may name.
+  // reviewDecision costs GitHub a lot per PR, so it is only asked for the newest, the ones the prompt shows.
+  const prs = read<RepoState["prs"]>("PRs", ["pr", "list", "--state", "open", "--limit", "1000",
+    "--json", "number,title,author,createdAt,isDraft"]);
+  if (prs) {
+    out.prs = prs;
+    const reviews = read<{ number: number; reviewDecision?: string }[]>("reviews",
+      ["pr", "list", "--state", "open", "--limit", "25", "--json", "number,reviewDecision"], 60_000);
+    const decision = new Map((reviews ?? []).map(r => [r.number, r.reviewDecision]));
+    for (const p of out.prs) if (decision.get(p.number)) p.reviewDecision = decision.get(p.number);
   }
+  out.issues = read<RepoState["issues"]>("issues", ["issue", "list", "--state", "open", "--limit", "300", "--json", "number,title,createdAt"]) ?? [];
+  out.ci = read<RepoState["ci"]>("CI", ["run", "list", "--branch", defaultBranch(sh, repo), "--limit", "3",
+    "--json", "conclusion,status,workflowName,createdAt"]) ?? [];
+  // Nothing came back: GitHub could not be read. Part of it: the rest still goes to the lead, with what is missing.
+  if (failed.length && !prs && out.issues.length === 0 && out.ci.length === 0) out.error = failed.join(" · ").slice(0, 200);
+  else if (failed.length) out.partial = failed.map(f => f.split(":")[0]).join(", ");
   return out;
 }
 
@@ -113,6 +127,7 @@ export function buildLeadPrompt(opts: {
     const ci = r.ci.map(c => `${c.workflowName}: ${c.conclusion || c.status} (${ago(c.createdAt)} ago)`).join(" · ") || "no run";
     return [
       `## ${r.repo.split("/").pop()}`,
+      ...(r.partial ? [`Not read this time (GitHub too slow): ${r.partial}. Say so only if it matters.`] : []),
       `CI on the default branch: ${ci}`,
       `${prs.length} open PRs, the newest:`,
       ...prs.slice(0, 25).map(p => `- #${p.number} ${oneLine(maskSecrets(p.title).text, 100)} · ${p.author?.login ?? "?"} · ${ago(p.createdAt)}${p.isDraft ? " · draft" : ""}${p.reviewDecision ? ` · ${p.reviewDecision.toLowerCase()}` : ""}`),
