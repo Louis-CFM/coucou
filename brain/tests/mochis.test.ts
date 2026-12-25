@@ -636,6 +636,25 @@ describe("team leads", () => {
     expect(prompts[1]).toContain("#7 Bug");
   });
 
+  it("a Mac that wakes after the team's times runs the team first, then its lead", async () => {
+    const { saveMochi, addPreset, setEnabled, runDue } = await import("../src/mochis.js");
+    // "zulu" sorts after the lead's file: without the order, the lead would go first
+    saveMochi(config, { name: "Zulu", instructions: "Relève les chiffres.", schedule: "daily 07:15", team: "Veille", enabled: true });
+    const lead = addPreset(config, "team-lead", { team: "Veille" });
+    setEnabled(config, lead.id, true);
+    const prompts: string[] = [];
+    const llm = (p: string) => {
+      prompts.push(p);
+      // the first to run writes the numbers; the second, the lead, answers its plan
+      return prompts.length === 1 ? "## Chiffres\n- RAPPORT-DU-JOUR" : JSON.stringify({ summary: "Calme.", for_you: [], orders: [] });
+    };
+    // 12:50 on a Friday: the member's 07:15 and the lead's time have both passed
+    const ran = runDue(config, { llm, now: new Date(2026, 11, 25, 12, 50) });
+    expect(ran.filter(r => r.status === "ok")).toHaveLength(2);
+    expect(prompts[0]).toContain("Relève les chiffres.");
+    expect(prompts[1]).toContain("RAPPORT-DU-JOUR");
+  });
+
   it("a lead takes its team's colour, and turned on wakes its team", async () => {
     const { saveMochi, addPreset, setTeam, enableTeamOf, setEnabled } = await import("../src/mochis.js");
     saveMochi(config, { name: "A", instructions: "x", team: "Site" });
