@@ -783,6 +783,7 @@ struct TabButton: View {
     var body: some View {
         Button(action: {
             preAction?()
+            state.lastTab = view
             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                 state.view = view
             }

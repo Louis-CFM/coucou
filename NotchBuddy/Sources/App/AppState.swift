@@ -328,6 +328,13 @@ final class AppState: ObservableObject {
         return langs?.first ?? ""
     }()
 
+    /// The header tab used last: the island opens on it again.
+    var lastTab: IslandView = .overview
+    /// Text typed but not sent, kept while the island is folded. Not published: only its own
+    /// field reads it, when it appears.
+    var chatDraft = ""
+    var launchDraft = ""
+
     // Context for prompt (window attach / file)
     @Published var promptContext: PromptContext? = nil
 
