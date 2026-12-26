@@ -307,6 +307,21 @@ final class HookServer: @unchecked Sendable {
         write(value, waiting: waiting, client: client.id, to: index)
     }
 
+    /// What the hooks said about a session, for its box in the Sessions view.
+    struct KnownSession {
+        var state: BotState?
+        var waiting: BotState?
+        /// The last message once the turn is over, else the last step.
+        var text = ""
+    }
+
+    @MainActor
+    func known(session id: String) -> KnownSession {
+        guard let (pill, key, s) = board.session(raw: id) else { return KnownSession() }
+        return KnownSession(state: s.state, waiting: waitingSessions(pill: pill)[key],
+                            text: s.finalLine ?? s.steps.last.map(Self.readableStep) ?? "")
+    }
+
     /// A step as the open card lists it: a file edit reads "name +3 −1".
     private static func readableStep(_ step: String) -> String {
         guard let diff = step.parseDiffStep() else { return step }

@@ -18,6 +18,7 @@ enum IslandView: String, CaseIterable {
     case update       // a new Coucou is out on GitHub: one click to install it (GitHub build)
     case whatsNew     // Coucou just updated itself: what the version brings, then your Coucou so far (GitHub build)
     case launch       // a new Claude Code session: a prompt, a project, and the terminal opens (GitHub build)
+    case sessions     // every open Claude Code session side by side, a box each (GitHub build)
     case mochi        // a Mochi finished its scheduled run: who, the first line, Read (GitHub build)
 }
 
@@ -281,6 +282,8 @@ enum IslandConst {
         // Screen capture: Mochi on the left (he just swallowed it), the image and what to do with it
         .capture:      ViewLayout(height: 160, botX: 58,  botY: nil, botDiameter: 52, agentMode: .none),
         .launch:       ViewLayout(height: 160, botX: 58,  botY: nil, botDiameter: 52, agentMode: .none),
+        // Sessions side by side: no big Mochi, each box has its own
+        .sessions:     ViewLayout(height: 160, botX: 68,  botY: nil, botDiameter: 0,  agentMode: .none),
         // New version: Mochi on the left, the version and Update now
         .update:       ViewLayout(height: 160, botX: 62,  botY: nil, botDiameter: 58, agentMode: .none),
         // After an update: taller, four items then the stats (like mail, it fills the height)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Top-level SwiftUI view rendered inside the 720×320 transparent panel.
+/// Top-level SwiftUI view rendered inside the transparent panel.
 /// The island is drawn at the top-center; everything else is transparent and click-through.
 /// Note: drag-drop is handled at the AppKit level in IslandWindowController (FileDropNSView),
 /// not in SwiftUI, to avoid interfering with SwiftUI hit-testing.
@@ -47,7 +47,7 @@ struct CornerBot: View {
         // The chat grows with the conversation (IslandContainer.chatPromptHeight).
         let h = state.mode == .expanded && state.view == .prompt
             ? min(300, 240 + CGFloat(state.chatHistory.count) * 40) : fixedH
-        let hidden = state.mode == .expanded && (state.view == .greeting
+        let hidden = state.mode == .expanded && (state.view == .greeting || state.view == .sessions
             || (upload.isActive && [.upload, .uploading, .choose].contains(state.view)))
         BotPlacement(state: state, islandW: w, islandH: h,
                      shift: CGSize(width: p.isRight ? w - box : 0, height: p.isBottom ? h - box : 0),
@@ -106,6 +106,7 @@ struct IslandContainer: View {
             && (state.view == .upload || state.view == .uploading || state.view == .choose)
 
         let greetingActive = state.mode == .expanded && state.view == .greeting
+        let botHidden = uploadActive || greetingActive || (state.mode == .expanded && state.view == .sessions)
 
         return ZStack(alignment: .topLeading) {
             // Black island shape
@@ -195,8 +196,8 @@ struct IslandContainer: View {
                     Rectangle().frame(width: islandWidth,
                                       height: state.mode == .expanded ? 320 : islandHeight)
                 }
-                .opacity(uploadActive || greetingActive ? 0 : 1)
-                .animation(.easeInOut(duration: 0.25), value: uploadActive || greetingActive)
+                .opacity(botHidden ? 0 : 1)
+                .animation(.easeInOut(duration: 0.25), value: botHidden)
             }
 
             CountdownBar(state: state, islandW: islandWidth)
@@ -709,6 +710,9 @@ struct IslandHeader: View {
                 #if !APPSTORE
                 // A new Claude Code session, in a project, from here.
                 TabButton(icon: "terminal", view: .launch, state: state)
+                TabButton(icon: "rectangle.split.3x1", view: .sessions, state: state)
+                    .accessibilityLabel(Text("sessions.title"))
+                    .help(Text("sessions.title"))
                 #endif
             }
             .padding(.leading, 14)
