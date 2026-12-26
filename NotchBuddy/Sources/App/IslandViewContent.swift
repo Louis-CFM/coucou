@@ -1495,6 +1495,7 @@ struct DictationLanguageMenu: View {
 struct PromptView: View {
     @ObservedObject var state: AppState
     @State private var text: String = ""
+    @State private var selection: TextSelection?
     @FocusState private var focused: Bool
     @State private var showModelPicker = false
 
@@ -1585,7 +1586,7 @@ struct PromptView: View {
                 .padding(.horizontal, 10)
 
                 HStack(spacing: 8) {
-                    TextField(state.chatHistory.isEmpty ? String(localized: "Ask me anything…") : String(localized: "Continue…"), text: $text)
+                    TextField(state.chatHistory.isEmpty ? String(localized: "Ask me anything…") : String(localized: "Continue…"), text: $text, selection: $selection)
                         .textFieldStyle(.plain)
                         .font(.system(size: 13))
                         .focused($focused)
@@ -1632,7 +1633,12 @@ struct PromptView: View {
             .padding(.bottom, 14)
         }
         .padding(.bottom, 10)
-        .onAppear { focused = true }
+        .onAppear { text = state.chatDraft; focused = true }
+        // Focus selects the text: with a draft back, the next key would erase it.
+        .onChange(of: focused) { _, on in
+            if on, !text.isEmpty { selection = TextSelection(insertionPoint: text.endIndex) }
+        }
+        .onChange(of: text) { _, new in state.chatDraft = new }
         .onChange(of: state.view) { _, view in
             if view == .prompt {
                 state.fetchModelsIfNeeded(for: state.chatProvider)

@@ -214,9 +214,11 @@ final class IslandWindowController: NSWindowController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] newView in
                 guard let self else { return }
-                if newView == .prompt || newView == .launch {
-                    self.islandPanel.makeKey()
-                }
+                guard newView == .prompt || newView == .launch else { return }
+                // Also reached by a shortcut or a dropped file. The demo's own chat does not count.
+                if !DemoEngine.shared.isActive { self.state.lastTab = newView }
+                // Folded, or opened by a hover: the keyboard stays with the app in use until a click.
+                if self.state.mode == .expanded, !self.fsm.openedByHover { self.islandPanel.makeKey() }
             }
 
         // Screen choice changed in Settings: move right away (explicit user action).
@@ -863,6 +865,7 @@ final class IslandWindowController: NSWindowController {
         let cur = ids.firstIndex(of: state.focusId ?? "") ?? 0
         state.setFocus(ids[(cur + delta + ids.count) % ids.count])
         state.cardSelection = nil
+        state.lastTab = .overview
         expand(to: .overview)
     }
 
@@ -870,6 +873,7 @@ final class IslandWindowController: NSWindowController {
         guard number >= 1, number <= state.tasks.count else { return }
         state.setFocus(state.tasks[number - 1].id)
         state.cardSelection = nil
+        state.lastTab = .overview
         expand(to: .overview)
     }
 
@@ -1001,6 +1005,9 @@ final class IslandWindowController: NSWindowController {
             MainActor.assumeIsolated {
                 guard self.wasInIsland else { return }
                 self.fsm.userInteracted()
+                if self.state.mode == .expanded, [.prompt, .launch].contains(self.state.view) {
+                    self.islandPanel.makeKey()
+                }
                 self.pendingIslandClick = true
                 self.hoverTimer?.cancel()
                 self.botHoverTimer?.cancel()
@@ -1433,6 +1440,7 @@ final class IslandWindowController: NSWindowController {
             return .update
         }
         #endif
+        if state.lastTab != .overview { return state.lastTab }
         return state.tasks.isEmpty ? .empty : .overview
     }
 
