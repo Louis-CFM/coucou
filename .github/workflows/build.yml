@@ -60,6 +60,9 @@ jobs:
       - name: Test the session board (sessions behind a pill, popping out, places)
         run: bash scripts/test-session-board.sh
 
+      - name: Test the open sessions (reading them, their terminals, the row)
+        run: bash scripts/test-open-sessions.sh
+
       - name: Test session titles in the relay
         run: python3 scripts/test-session-title.py
 

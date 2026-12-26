@@ -79,7 +79,7 @@ final class IslandWindowController: NSWindowController {
         let nW = geometry.width
         let nH = geometry.height
 
-        let panelW: CGFloat = 720
+        let panelW = Self.panelWidth(on: screen)
         let panelH: CGFloat = 560
         let origin = AppState.shared.islandPlacement.panelOrigin(
             screen: screen.frame, visible: screen.visibleFrame, panelSize: CGSize(width: panelW, height: panelH))
@@ -99,6 +99,11 @@ final class IslandWindowController: NSWindowController {
         self.notchH = nH
         self.hasNotch = geometry.hasNotch
         setupPanel(screen: screen)
+    }
+
+    /// Room for the island at its widest (the sessions side by side), within the screen.
+    private static func panelWidth(on screen: NSScreen) -> CGFloat {
+        max(720, min(1040 + 2 * IslandPlacement.side, screen.frame.width))
     }
 
     private func setupPanel(screen: NSScreen) {
@@ -267,7 +272,7 @@ final class IslandWindowController: NSWindowController {
         AppState.shared.hasNotch = hasNotch
         Self.currentScreen = screen
 
-        let size = panel.frame.size
+        let size = CGSize(width: Self.panelWidth(on: screen), height: panel.frame.height)
         let origin = state.islandPlacement.panelOrigin(screen: screen.frame, visible: screen.visibleFrame,
                                                        panelSize: size)
         Self.panelFrame = NSRect(origin: origin, size: size)
@@ -2262,6 +2267,9 @@ func islandSize(mode: IslandMode, view: IslandView,
         if view == .overview, let h = MailLayout.detailHeight {
             return (IslandConst.expandedWidth, h)
         }
+        #if !APPSTORE
+        if view == .sessions && !corner { return (OpenSessions.width, layout.height) }
+        #endif
         return (IslandConst.expandedWidth, layout.height)
     }
 }

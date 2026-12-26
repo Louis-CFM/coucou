@@ -87,6 +87,14 @@ struct SessionBoard: Sendable {
 
     func session(pill: String, session: String) -> BoardSession? { pills[pill]?.sessions[session] }
 
+    /// The session whose hook events carry `raw`, behind any pill.
+    func session(raw: String) -> (pill: String, key: String, value: BoardSession)? {
+        for (id, pill) in pills {
+            if let s = pill.sessions.first(where: { $0.value.rawSession == raw }) { return (id, s.key, s.value) }
+        }
+        return nil
+    }
+
     func sessionCount(pill: String) -> Int { pills[pill]?.order.count ?? 0 }
 
     /// Drops a session that ended. Returns the pill it had popped out into, if any.
