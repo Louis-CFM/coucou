@@ -75,6 +75,26 @@ class YearRecapTest {
         }
     }
 
+    /** The days on which a recap shows for counting that began on [first]. */
+    private fun openDays(first: LocalDate): List<LocalDate> {
+        date = first
+        val l = YearRecapLedger(Memory()) { date }
+        l.taskFinished("claude")
+        return generateSequence(LocalDate.of(2026, 12, 29)) { it.plusDays(1) }.takeWhile { it <= LocalDate.of(2027, 1, 5) }
+            .filter { date = it; l.due() != null }.toList()
+    }
+
+    @Test fun itStaysHiddenWithFewerThanThreeDaysOfData() {
+        assertEquals("the 27th, 28th and 29th are three days", LocalDate.of(2026, 12, 29), openDays(LocalDate.of(2026, 12, 27)).first())
+        assertEquals(LocalDate.of(2026, 12, 30), openDays(LocalDate.of(2026, 12, 28)).first())
+        assertEquals(LocalDate.of(2026, 12, 31), openDays(LocalDate.of(2026, 12, 29)).first())
+    }
+
+    @Test fun daysAfterTheYearEndedDoNotCountForIt() {
+        assertTrue("two days of 2026 stay two days in January", openDays(LocalDate.of(2026, 12, 30)).isEmpty())
+        assertTrue(openDays(LocalDate.of(2026, 12, 31)).isEmpty())
+    }
+
     @Test fun closedInDecemberItStaysClosedInJanuary() {
         ledger.start(); ledger.taskFinished("claude")
         date = LocalDate.of(2026, 12, 30)
