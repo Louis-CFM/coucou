@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
     private var questionPill by mutableStateOf<String?>(null)
     /** The "New Claude Code session" sheet is open. */
     private var launchOpen by mutableStateOf(false)
+    /** The year's recap story is on screen. */
+    private var recapOpen by mutableStateOf(false)
     private var confirming = false
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.coucou.android.app.AppLanguage.wrap(newBase))
@@ -204,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                 onHistory = { screen = Screen.HISTORY }, onDiagnostics = { screen = Screen.DIAGNOSTICS },
                                 onLaunch = { model.launchReset(); launchOpen = true },
                                 onMemory = { screen = Screen.MEMORY },
+                                onRecap = { recapOpen = true },
                             )
                         }
                         // Winter theme (23 Dec to 5 Jan): light snow and a frost tint over every screen but the camera,
@@ -215,6 +218,16 @@ class MainActivity : ComponentActivity() {
                             BottomBar(
                                 tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
                                 alert = model.approvals.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                            )
+                        }
+                        // The year's story covers Home and the bar; the sheets below still rise over it, and it waits for them.
+                        val story = model.yearRecap?.takeIf { recapOpen && screen == Screen.HOME }
+                        if (story != null) {
+                            BackHandler { recapOpen = false }
+                            com.coucou.android.ui.RecapStoryScreen(
+                                story, model::agentName,
+                                paused = ApprovalSheetPlan.next(model.approvals, closedApproval) != null || questionPill != null,
+                                onClose = { recapOpen = false },
                             )
                         }
                         // A request for permission rises over whatever is on screen until it is decided or closed.
@@ -360,7 +373,7 @@ class MainActivity : ComponentActivity() {
 private fun Home(
     model: AppModel, onApprove: (ApprovalRequest) -> Unit, onOverlay: (Boolean) -> Unit, onSession: (String) -> Unit,
     onScan: () -> Unit, onHistory: () -> Unit, onReview: () -> Unit, onQuestion: (String) -> Unit, onDiagnostics: () -> Unit,
-    onLaunch: () -> Unit, onMemory: () -> Unit,
+    onLaunch: () -> Unit, onMemory: () -> Unit, onRecap: () -> Unit,
 ) {
     val engines = remember { HashMap<String, MochiEngine>() }
     val miniEngines = remember { HashMap<String, MochiEngine>() }
@@ -425,10 +438,10 @@ private fun Home(
         if (model.mode == Mode.PAIRED && model.linkState != LinkState.CONNECTED) {
             item { Box(Modifier.padding(horizontal = Gutter)) { LinkHealthPanel(model, onDiagnostics) } }
         }
-        // The year's recap, in January, when the island is not on (otherwise the island shows it). Closed once, never again for that year.
+        // The year's recap, from 29 December to 5 January: the card opens the story. Closed once, never again for that year.
         // On the greeting's day the recap follows it: Home holds it back while the greeting is up.
-        model.yearRecap?.takeIf { !model.recapOnIsland && party == null }?.let { recap ->
-            item { Box(Modifier.padding(horizontal = Gutter)) { com.coucou.android.ui.YearRecapCard(recap, model::agentName, onClose = { model.dismissYearRecap() }) } }
+        model.yearRecap?.takeIf { party == null }?.let { recap ->
+            item { Box(Modifier.padding(horizontal = Gutter)) { com.coucou.android.ui.YearRecapCard(recap, onPlay = onRecap, onClose = { model.dismissYearRecap() }) } }
         }
         if (model.batteryHintVisible) item { Box(Modifier.padding(horizontal = Gutter)) { BatteryCard(model) } }
         // The saved address failed and a search found nothing: a calm hint with two ways out.

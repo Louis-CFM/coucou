@@ -252,6 +252,7 @@ Coucou for Android, by [@Rhytam23](https://github.com/Rhytam23), is released und
 
 | Android | Date | Highlights |
 |---------|------|------------|
+| 0.7.1 (unreleased) | – | The year recap becomes a story: full-screen animated slides with Mochi, light and dark, and a picture you can share |
 | 0.7.0 (unreleased) | – | Allow background running in one tap so requests reach a locked phone, 26 skins in Mochi's wardrobe, the nine new outfits, a lighter Mochi on 120 Hz screens, a one-click relay deploy, a winter theme, a year recap, Mochi's room, a choice of agent for a new task and memory search (those two need the updated Windows app), party time |
 | [0.6.0](https://github.com/Louis-CFM/coucou/releases/tag/android-v0.6.0) | Nov 21, 2026 | Start a Claude Code session on your Windows or Linux computer from the phone (off by default, standard permission mode), spoken alerts when an agent needs you or finishes |
 | [0.5.0](https://github.com/Louis-CFM/coucou/releases/tag/android-v0.5.0) | Nov 13, 2026 | Swipe the island up to put it away, nothing lost with the swipe (quiet notifications), hide the island in Do Not Disturb, six more languages (16 translations), a steadier relay link for testers |
