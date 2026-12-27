@@ -41,7 +41,12 @@ Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Cou
 - **Talk to your Mochis from Botan** — in Botan's chat, pills above the field pick Botan, a team (its lead) or a Mochi; **Conversations** lists them like a messaging app, with a badge for what waits for a tap. A Mochi's thread shows its runs, folded, and its proposals as cards (Open the PR, Post the review, Drop: only on a tap). `@` picks a Mochi, `/` its commands (/run, /last, /waiting, /pause, /wake, /team), and a sentence such as "every day at 7:30" or "pause until monday" changes it. Run, pause and wake go to the Mac only when iPhone instructions are on
 -->
 
-## Android 0.7.1 — Unreleased
+## Android 0.7.2 — 2026-12-27
+
+- **Coucou for Android 0.7.2**, by @Rhytam23 (versionCode 9)
+  - **The year recap waits for 3 days of counting** — the phone only counts from the day it runs this version, so the recap now shows once it holds at least 3 days of the year, instead of a nearly empty year for someone who installed it the day before. Days after 31 December don't count for the year that ended. If you installed 0.7.1, install this one over it
+
+## Android 0.7.1 — 2026-12-27
 
 - **Coucou for Android 0.7.1**, by @Rhytam23 (versionCode 8)
   - **Your year, as a story** — from 29 December to 5 January, Home says your year is ready: **Play my year** opens full-screen slides with Mochi, one fact each: the tasks your agents finished, the type your answers make you (Trusting, Balanced, Careful or Hands-Off), your top three agents, and the whole year on one card. Tap to go on, tap the start side to go back, hold to pause. It has a light and a dark version that follow the app's theme, and it stands still with animations off.
