@@ -93,8 +93,13 @@ class AppModel(private val context: Context) : LinkListener {
     /** The year's running totals (counts only, on this phone only; see [com.coucou.android.core.YearRecapLedger]). Starting it fixes the day counting began. */
     private val yearLedger = com.coucou.android.core.YearRecapLedger(YearRecapStore(context)).also { it.start() }
 
-    /** The year's recap to show now (January only, once, if anything was counted), or null. */
+    /** The year's recap to show now (29 December to 5 January only, once, if anything was counted), or null. */
     var yearRecap by mutableStateOf(yearLedger.due()); private set
+
+    /** Made-up totals a debug build shows while it previews a day (see [preview]); never stored. Null in every other case. */
+    private var recapPreview: com.coucou.android.core.YearTotals? = null
+
+    private fun recapNow() = recapPreview ?: yearLedger.due()
 
     /** The recap goes on the island (the user has it on); otherwise Home shows it. */
     val recapOnIsland: Boolean
@@ -103,7 +108,9 @@ class AppModel(private val context: Context) : LinkListener {
 
     /** Closed, in the app or on the island: it never comes back for that year. */
     fun dismissYearRecap() {
-        yearRecap?.let { yearLedger.dismiss(it.year) }
+        // A previewed card is made up: closing it must not close the real one.
+        if (recapPreview == null) yearRecap?.let { yearLedger.dismiss(it.year) }
+        recapPreview = null
         yearRecap = null
         refreshIsland()
     }
@@ -292,28 +299,47 @@ class AppModel(private val context: Context) : LinkListener {
         get() = com.coucou.android.mochi.outfit.Wardrobe.choose(settings.outfit, computerOutfit)
 
     /** What Mochi wears today ("auto" resolved with the phone's calendar). */
-    fun dress(today: java.time.LocalDate = java.time.LocalDate.now()): com.coucou.android.mochi.outfit.Outfit =
+    fun dress(today: java.time.LocalDate = nowOrPreview().toLocalDate()): com.coucou.android.mochi.outfit.Outfit =
         com.coucou.android.mochi.outfit.Wardrobe.winterOutfit(outfitSelection, today, winterShows(today))
 
     /** The day the party greeting was last shown (a day key, "" for never); kept so it shows once a day. */
     private var partySeenDay by mutableStateOf(kv.getString("party_seen", ""))
 
-    /** The greeting to show now on Home, or null (see [com.coucou.android.core.PartyTime.shows]). [reducedMotion] is the screen's own reading. */
-    fun partyDue(reducedMotion: Boolean, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): com.coucou.android.core.PartyTime.Kind? =
-        com.coucou.android.core.PartyTime.shows(settings.party, reducedMotion, now, partySeenDay)
+    /**
+     * A date to pretend it is, for looking at the seasonal screens (winter, party) outside their days. Only a debug build ever sets it
+     * (the debug-only `DatePreviewReceiver` in src/debug is the only caller); null means the phone's own clock.
+     */
+    var previewAt: java.time.LocalDateTime? by mutableStateOf(null)
+        private set
 
-    /** The greeting was shown (or tapped away): not again today. */
-    fun partyShown(today: java.time.LocalDate = java.time.LocalDate.now()) {
-        partySeenDay = com.coucou.android.core.PartyTime.dayKey(today)
-        kv.put("party_seen", partySeenDay)
+    /** Set (or with null clear) the pretend date. Nothing is saved: the next start of the app is back on the real clock. */
+    fun preview(at: java.time.LocalDateTime?, recap: com.coucou.android.core.YearTotals? = null) {
+        previewAt = at
+        recapPreview = recap
+        yearRecap = recapNow()
     }
 
-    /** The winter theme shows today (inside 23 December to 5 January and not turned off in Settings). */
-    fun winterShows(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
-        com.coucou.android.core.WinterSeason.shows(settings.winterTheme, today)
+    private fun nowOrPreview(): java.time.LocalDateTime = previewAt ?: java.time.LocalDateTime.now()
+
+    /** The greeting to show now on Home, or null (see [com.coucou.android.core.PartyTime.shows]). [reducedMotion] is the screen's own reading. */
+    fun partyDue(reducedMotion: Boolean, now: java.time.LocalDateTime = nowOrPreview()): com.coucou.android.core.PartyTime.Kind? =
+        com.coucou.android.core.PartyTime.shows(settings.party, reducedMotion, now, partySeenDay)
+
+    /** The greeting was shown (or tapped away): not again today. While previewing, only for this run: the real record stays as it is. */
+    fun partyShown(today: java.time.LocalDate = nowOrPreview().toLocalDate()) {
+        partySeenDay = com.coucou.android.core.PartyTime.dayKey(today)
+        if (previewAt == null) kv.put("party_seen", partySeenDay)
+    }
+
+    /** Santa's sleigh flies in today's Christmas greeting (25 December only). */
+    fun santaFlies(now: java.time.LocalDate = nowOrPreview().toLocalDate()) = com.coucou.android.core.PartyTime.santaFlies(now)
+
+    /** The winter theme shows today: inside 23 December to 5 January, with no switch (reduced motion makes the snow a still picture). */
+    fun winterShows(today: java.time.LocalDate = nowOrPreview().toLocalDate()): Boolean =
+        com.coucou.android.core.WinterSeason.shows(true, today)
 
     /** What Mochi wears today, skins included (the engine takes it with `setWorn`). */
-    internal fun wear(today: java.time.LocalDate = java.time.LocalDate.now()): com.coucou.android.mochi.outfit.Wardrobe.Worn =
+    internal fun wear(today: java.time.LocalDate = nowOrPreview().toLocalDate()): com.coucou.android.mochi.outfit.Wardrobe.Worn =
         com.coucou.android.mochi.outfit.Wardrobe.wear(outfitSelection, today, winterShows(today))
 
     /** The phone's own list of decisions. Never sent anywhere. */
@@ -558,7 +584,7 @@ class AppModel(private val context: Context) : LinkListener {
     var inForeground = false
         set(value) {
             field = value
-            yearRecap = yearLedger.due() // a new day may have begun while the process lived
+            yearRecap = recapNow() // a new day may have begun while the process lived
             if (value) {
                 overlay.hide()
                 notifier.cancelAllStatus()
@@ -663,7 +689,7 @@ class AppModel(private val context: Context) : LinkListener {
 
     /** Called at launch and by the service: reconnects to the stored desktop, if any. */
     fun resume() {
-        yearRecap = yearLedger.due()
+        yearRecap = recapNow()
         refreshIsland()
         if (mode == Mode.DEMO || link != null) return
         val p = store.loadPairing() ?: return

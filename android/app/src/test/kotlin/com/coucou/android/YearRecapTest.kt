@@ -64,7 +64,27 @@ class YearRecapTest {
         assertTrue(t.agents.isEmpty())
     }
 
-    @Test fun nothingIsDueOutsideJanuaryOrWithoutActivity() {
+    @Test fun theRecapIsOpenFrom29DecemberTo5JanuaryOnly() {
+        ledger.start(); ledger.taskFinished("claude")
+        for ((d, open) in listOf(
+            LocalDate.of(2026, 12, 28) to false, LocalDate.of(2026, 12, 29) to true, LocalDate.of(2026, 12, 31) to true,
+            LocalDate.of(2027, 1, 1) to true, LocalDate.of(2027, 1, 5) to true, LocalDate.of(2027, 1, 6) to false,
+        )) {
+            date = d
+            if (open) assertEquals("$d", 2026, ledger.due()?.year) else assertNull("$d", ledger.due())
+        }
+    }
+
+    @Test fun closedInDecemberItStaysClosedInJanuary() {
+        ledger.start(); ledger.taskFinished("claude")
+        date = LocalDate.of(2026, 12, 30)
+        ledger.dismiss(2026)
+        assertNull(ledger.due())
+        date = LocalDate.of(2027, 1, 2)
+        assertNull(ledger.due())
+    }
+
+    @Test fun nothingIsDueOutsideTheWindowOrWithoutActivity() {
         ledger.start(); ledger.taskFinished("claude")
         date = LocalDate.of(2027, 2, 1)
         assertNull(ledger.due())

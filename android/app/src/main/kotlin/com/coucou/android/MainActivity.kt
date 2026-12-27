@@ -206,8 +206,12 @@ class MainActivity : ComponentActivity() {
                                 onMemory = { screen = Screen.MEMORY },
                             )
                         }
+                        // Winter theme (23 Dec to 5 Jan): light snow and a frost tint over every screen but the camera,
+                        // under the bar and the sheets. It takes no touches.
+                        if (screen != Screen.SCAN && model.winterShows() && !(screen == Screen.HOME && model.partyDue(com.coucou.android.ui.reducedMotion()) != null)) com.coucou.android.ui.WinterSnow(Modifier.fillMaxSize())
                         }
-                        if (barVisible) {
+                        // While the greeting is up it is a splash over everything, the bar included.
+                        if (barVisible && !(screen == Screen.HOME && model.partyDue(com.coucou.android.ui.reducedMotion()) != null)) {
                             BottomBar(
                                 tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
                                 alert = model.approvals.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
@@ -403,7 +407,7 @@ private fun Home(
     ) {
         item {
             HeroCard(
-                focus, engine, touch.modifier, pair, HomeText.running(model.sessions),
+                focus, engine, touch.modifier, pair, HomeText.running(model.sessions), winter = model.winterShows(),
                 linkDot = linkDotColor(model), linkText = linkStatusText(model),
                 onDetails = if (focus != null && HomePanel.hasDetails(focus)) ({ onSession(focus.pillId) }) else null,
                 onQuestion = if (focus != null && focus.state == BotState.QUESTION) ({ onQuestion(focus.pillId) }) else null,
@@ -480,10 +484,8 @@ private fun Home(
         if (model.overlayWished && !model.overlayPermission) item { Box(Modifier.padding(horizontal = Gutter)) { OverlayHint(onOverlay) } }
         item { Spacer(Modifier.height(Gutter)) }
     }
-    // Winter theme (23 Dec to 5 Jan, unless turned off): light snow and a frost tint over the list, never over the sheets.
-    if (model.winterShows()) com.coucou.android.ui.WinterSnow(Modifier.fillMaxSize())
     // Party time (24 and 25 Dec; 31 Dec from 18:00 and 1 Jan; unless turned off or animations are off): a short greeting, once a day.
-    if (party != null) com.coucou.android.ui.PartyOverlay(party, onDone = { model.partyShown() })
+    if (party != null) com.coucou.android.ui.PartyOverlay(party, santa = model.santaFlies(), onDone = { model.partyShown() })
     }
     // After the list, so it draws over it.
     if (addressOpen) AddressSheet(model) { addressOpen = false }
