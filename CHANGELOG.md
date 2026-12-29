@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **AirDrop from the notch** *(macOS)* — drag a file over the notch and let go on the new **AirDrop** tile: AirDrop opens at once, with no detour through Coucou. Dropped on Mochi as before, the file now has an **AirDrop** button next to the question and the email, and a **…** menu: Messages, the Mac's Share menu, copy the file, copy its path, show it in Finder
+- **Several files at once** *(macOS)* — Coucou kept only the first file of a drop. AirDrop, email, Messages, Share and copy now take them all, and the notch says how many ("notes.pdf +2"); the question to Claude is still about the first one, by name in the … menu. Files leave under their own names, and a long name no longer runs off the card
+
 - **A team lead reads this morning's reports, even when the Mac woke late** — asleep or off at the team's times, the Mac caught every Mochi up at once on waking, the lead first, so it read yesterday's reports and said its Mochis hadn't run. Leads now run after their team (coucou-brain 0.16.4)
 - **A team lead reads GitHub again on a busy repository** — with hundreds of open PRs, its GitHub read (every PR with its review state, in one ask) took over a minute and stopped, so the report said GitHub couldn't be read and sent no one. It now reads the PRs without their review state, asks that only for the 25 newest, tries once more after a timeout, and still gets the CI and the issues when the PRs don't come back (coucou-brain 0.16.3)
 - **Botan on iPhone: the demo bar above the tabs** — "Demo mode · Sample agents, nothing is sent" and an orange "Exit demo" now sit right above the tab bar, where Music keeps its player (iOS 26.1 and later), instead of over the screen's title and buttons

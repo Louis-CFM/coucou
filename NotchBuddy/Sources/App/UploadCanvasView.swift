@@ -21,11 +21,7 @@ struct UploadCanvasView: View {
                 }
                 .frame(width: 640, height: 176)
 
-                // Interactive choose buttons (invisible hit areas at reference positions)
-                if f.chooseAlpha > 0 {
-                    chooseOverlay(f: f)
-                        .frame(width: 640, height: 176)
-                }
+                if f.chooseAlpha > 0 { chooseOverlay(f: f) }
             }
         }
         .onChange(of: state.droppedFile?.url) { _, url in
@@ -45,42 +41,35 @@ struct UploadCanvasView: View {
         fileIcon = img
     }
 
-    // MARK: - Choose overlay (transparent SwiftUI buttons over canvas)
+    // MARK: - Choose (over the canvas, Mochi on its left)
 
-    @ViewBuilder
     private func chooseOverlay(f: USFrame) -> some View {
-        // Reference positions: button1 x=100 w=176 y=113 h=26, button2 x=284 w=128
-        ZStack(alignment: .topLeading) {
-            // Primary: "Ask a question about it"
-            Button {
-                withAnimation(.easeInOut(duration: 0.22)) { state.view = .prompt }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: String(format: String(localized: "file.ready %@"), state.droppedFile?.label ?? "file"))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(Color(hex: "#F5F6F8"))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(height: 20)
+            Text("What do you want to do with it?")
+                .font(.system(size: 12.5))
+                .foregroundColor(Color(hex: "#9398A1"))
+                .lineLimit(1)
+                .frame(height: 20)
+            ChooseActions(state: state, askTitle: "Ask a question about it") { view in
+                withAnimation(.easeInOut(duration: 0.22)) { state.view = view }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
                     UploadSequenceEngine.shared.deactivate()
                 }
-            } label: {
-                Color.clear
-                    .frame(width: 168, height: 26)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .frame(width: 168, height: 26)
-            .position(x: 114 + 84, y: 113 + 13)   // center = (198, 126)
-
-            // Secondary: "Send by email"
-            Button {
-                withAnimation(.easeInOut(duration: 0.22)) { state.view = .mail }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                    UploadSequenceEngine.shared.deactivate()
-                }
-            } label: {
-                Color.clear
-                    .frame(width: 120, height: 26)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .frame(width: 120, height: 26)
-            .position(x: 290 + 60, y: 113 + 13)   // center = (350, 126)
+            .padding(.top, 3)
         }
+        .padding(.leading, 114)
+        .padding(.trailing, 22)
+        .padding(.top, 70)
+        .frame(width: 640, height: 176, alignment: .topLeading)
+        // Slides up as it appears.
+        .offset(y: (1 - f.chooseAlpha) * 4)
         .opacity(f.chooseAlpha)
         .allowsHitTesting(f.chooseAlpha > 0.5)
     }
@@ -142,11 +131,6 @@ struct UploadCanvasView: View {
             drawProgressBar(ctx: &c, f: f)
         }
 
-        // ── Choose view text ─────────────────────────────────────
-        if f.chooseAlpha > 0 {
-            drawChooseView(ctx: &c, f: f)
-        }
-
         // ── Mochi ─────────────────────────────────────────────────
         drawMochi(ctx: &c, f: f)
 
@@ -188,7 +172,7 @@ struct UploadCanvasView: View {
         let barLen = (x1-x0) * f.barReveal
 
         // Filename label
-        let name = state.droppedFile?.name ?? "file"
+        let name = state.droppedFile?.label ?? "file"
         let label = Text("Uploading \(name)")
             .font(.system(size:12.5, weight:.medium))
             .foregroundColor(Color(hex:"#A9ADB5"))
@@ -252,42 +236,6 @@ struct UploadCanvasView: View {
                                               startPoint:CGPoint(x:fx-tl,y:0),
                                               endPoint:  CGPoint(x:fx,y:0)))
         }
-    }
-
-    // MARK: - Choose view text + buttons (canvas layer)
-
-    private func drawChooseView(ctx: inout GraphicsContext, f: USFrame) {
-        var cCtx = ctx
-        cCtx.opacity = f.chooseAlpha
-        // Slide up: translate down by (1-alpha)*4
-        cCtx.concatenate(CGAffineTransform(translationX: 0, y: CGFloat((1-f.chooseAlpha)*4)))
-
-        let name = state.droppedFile?.name ?? "file"
-        let titleText = Text("\(name) is ready.")
-            .font(.system(size:14, weight:.semibold))
-            .foregroundColor(Color(hex:"#F5F6F8"))
-        cCtx.draw(titleText, at: CGPoint(x:114, y:80), anchor: .leading)
-
-        let subText = Text("What do you want to do with it?")
-            .font(.system(size:12.5))
-            .foregroundColor(Color(hex:"#9398A1"))
-        cCtx.draw(subText, at: CGPoint(x:114, y:100), anchor: .leading)
-
-        // Primary button (white fill)
-        cCtx.fill(roundedRect(CGRect(x:114,y:113,width:168,height:26), r:13),
-                  with: .color(Color(hex:"#F5F6F8")))
-        let btn1 = Text("Ask a question about it")
-            .font(.system(size:12.5, weight:.medium))
-            .foregroundColor(Color(red:0.043,green:0.047,blue:0.055))
-        cCtx.draw(btn1, at: CGPoint(x:198, y:126), anchor: .center)
-
-        // Secondary button (dim fill)
-        cCtx.fill(roundedRect(CGRect(x:290,y:113,width:120,height:26), r:13),
-                  with: .color(Color.white.opacity(0.09)))
-        let btn2 = Text("Send by email")
-            .font(.system(size:12.5, weight:.medium))
-            .foregroundColor(Color(hex:"#F1F2F4"))
-        cCtx.draw(btn2, at: CGPoint(x:350, y:126), anchor: .center)
     }
 
     // MARK: - Mochi (superellipse body + eyes + mouth)

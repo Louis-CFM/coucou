@@ -171,6 +171,8 @@ final class UploadSequenceEngine {
     private var prevCursorY:  Double = 280
     private var prevCursorTime: Double = 0
     private var cursorSpeed: Double = 0
+    /// The file is over the AirDrop tile: Mochi steps back and watches instead of getting ready to eat it.
+    var stepAside = false
 
     // MARK: - Session lifecycle
 
@@ -179,6 +181,7 @@ final class UploadSequenceEngine {
         cursorX = Double(x); cursorY = Double(y)
         prevCursorX = cursorX; prevCursorY = cursorY; prevCursorTime = now
         cursorSpeed = 0
+        stepAside = false
         sim = USSimState()
         sim.t       = USC.ENTRY_T_REF
         sim.entered = USC.ENTRY_T_REF
@@ -257,11 +260,11 @@ final class UploadSequenceEngine {
         // Horizontal follow + lock (only while dragging and in zone)
         if isDragging && sim.entered >= 0 {
             let dist = hypot(cursorX - sim.bx.v, (cursorY + 14) - sim.by.v)
-            if !sim.locked && dist < USC.LOCK_IN && cursorSpeed < 180 {
+            if !stepAside && !sim.locked && dist < USC.LOCK_IN && cursorSpeed < 180 {
                 sim.locked = true; sim.lockAt = sim.t
             }
-            if sim.locked && dist > USC.LOCK_OUT { sim.locked = false }
-            let tx = max(USC.FOLLOW_MIN, min(USC.FOLLOW_MAX, cursorX))
+            if sim.locked && (stepAside || dist > USC.LOCK_OUT) { sim.locked = false }
+            let tx = stepAside ? USC.REST_X : max(USC.FOLLOW_MIN, min(USC.FOLLOW_MAX, cursorX))
             if sim.locked {
                 sim.bx.step(target: tx,      response:0.18, damping:0.75, dt:dt)
                 sim.by.step(target: USC.REST_Y, response:0.18, damping:0.75, dt:dt)
