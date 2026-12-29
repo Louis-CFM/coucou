@@ -2,6 +2,167 @@
   "about": "What's new, shown once in the notch after Coucou updates itself (WhatsNew.swift). Every Mac release adds its entry here, in the 16 languages, before release.sh: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.11.0",
+      "items": [
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "AirDrop from the notch",
+            "fr": "AirDrop depuis le notch",
+            "es": "AirDrop desde el notch",
+            "pt-BR": "AirDrop pelo notch",
+            "ru": "AirDrop прямо из выреза",
+            "zh-Hans": "从刘海直接 AirDrop",
+            "hi": "नॉच से सीधे AirDrop",
+            "ar": "AirDrop من النوتش",
+            "bn": "নচ থেকেই AirDrop",
+            "id": "AirDrop dari notch",
+            "de": "AirDrop aus der Notch",
+            "tr": "Çentikten AirDrop",
+            "th": "AirDrop จากรอยบาก",
+            "zh-Hant": "從瀏海直接 AirDrop",
+            "ko": "노치에서 바로 AirDrop",
+            "ja": "ノッチからAirDrop"
+          },
+          "detail": {
+            "en": "Drop your files on the blue disc and they go. The … menu has Messages, Share and copy.",
+            "fr": "Lâche tes fichiers sur le disque bleu, ils partent. Le menu … a Messages, Partager et copier.",
+            "es": "Suelta tus archivos en el disco azul y salen. El menú … tiene Mensajes, Compartir y copiar.",
+            "pt-BR": "Solte seus arquivos no disco azul e eles vão. O menu … tem Mensagens, Compartilhar e copiar.",
+            "ru": "Отпусти файлы на синий диск — и они уйдут. В меню … есть Сообщения, Поделиться и копирование.",
+            "zh-Hans": "把文件放到蓝色圆盘上就能发送。… 菜单里有信息、共享和拷贝。",
+            "hi": "फ़ाइलें नीली डिस्क पर छोड़ें, वे चली जाएँगी। … मेनू में Messages, शेयर और कॉपी हैं।",
+            "ar": "أفلت ملفاتك على القرص الأزرق فتُرسل. وفي قائمة … الرسائل والمشاركة والنسخ.",
+            "bn": "নীল ডিস্কে ফাইল ছাড়ুন, চলে যাবে। … মেনুতে আছে Messages, শেয়ার ও কপি।",
+            "id": "Lepas file di cakram biru, langsung terkirim. Menu … berisi Pesan, Bagikan, dan salin.",
+            "de": "Leg Dateien auf die blaue Scheibe, schon gehen sie raus. Im Menü …: Nachrichten, Teilen, Kopieren.",
+            "tr": "Dosyalarını mavi diske bırak, gitsin. … menüsünde Mesajlar, Paylaş ve kopyala var.",
+            "th": "ปล่อยไฟล์บนวงกลมสีน้ำเงินแล้วส่งได้เลย เมนู … มีข้อความ แชร์ และคัดลอก",
+            "zh-Hant": "把檔案放到藍色圓盤上就會傳送。… 選單裡有訊息、分享和拷貝。",
+            "ko": "파란 원반에 파일을 놓으면 바로 전송돼요. … 메뉴에는 메시지, 공유, 복사가 있어요.",
+            "ja": "青いディスクにファイルを落とすだけで送信。…メニューにはメッセージ、共有、コピーも。"
+          }
+        },
+        {
+          "icon": "phone",
+          "title": {
+            "en": "Your iPhone's answers arrive sooner",
+            "fr": "Les réponses de l'iPhone arrivent plus vite",
+            "es": "Las respuestas del iPhone llegan antes",
+            "pt-BR": "As respostas do iPhone chegam mais rápido",
+            "ru": "Ответы с iPhone приходят быстрее",
+            "zh-Hans": "iPhone 上的回应到得更快",
+            "hi": "iPhone के जवाब जल्दी पहुँचते हैं",
+            "ar": "ردود iPhone تصل أسرع",
+            "bn": "iPhone-এর উত্তর আরও দ্রুত পৌঁছায়",
+            "id": "Jawaban dari iPhone tiba lebih cepat",
+            "de": "Antworten vom iPhone kommen schneller an",
+            "tr": "iPhone yanıtları daha hızlı gelir",
+            "th": "คำตอบจาก iPhone มาถึงเร็วขึ้น",
+            "zh-Hant": "iPhone 上的回應到得更快",
+            "ko": "iPhone의 응답이 더 빨리 도착해요",
+            "ja": "iPhoneの回答がより早く届く"
+          },
+          "detail": {
+            "en": "Allow or Deny: the Mac finds your answer faster, and faster still with the next iPhone app.",
+            "fr": "Allow ou Deny : le Mac trouve ta réponse plus vite, et encore plus avec la prochaine app iPhone.",
+            "es": "Permitir o denegar: el Mac encuentra tu respuesta antes, y más aún con la próxima app de iPhone.",
+            "pt-BR": "Permitir ou negar: o Mac acha sua resposta mais rápido, e ainda mais com o próximo app do iPhone.",
+            "ru": "Разрешить или отклонить: Mac быстрее находит ответ, а с новым приложением для iPhone — ещё быстрее.",
+            "zh-Hans": "允许或拒绝：Mac 能更快找到你的回应，配合下一版 iPhone App 会更快。",
+            "hi": "अनुमति दें या मना करें: Mac जवाब जल्दी ढूँढता है, और अगले iPhone ऐप के साथ और भी जल्दी।",
+            "ar": "سماح أو رفض: يجد Mac ردك أسرع، وسيكون أسرع مع تطبيق iPhone القادم.",
+            "bn": "অনুমতি দিন বা না দিন: Mac উত্তর আরও দ্রুত খুঁজে পায়, পরের iPhone অ্যাপে আরও দ্রুত।",
+            "id": "Izinkan atau tolak: Mac menemukan jawabanmu lebih cepat, apalagi dengan app iPhone berikutnya.",
+            "de": "Erlauben oder ablehnen: Der Mac findet deine Antwort schneller, mit der nächsten iPhone-App noch mehr.",
+            "tr": "İzin ver ya da reddet: Mac yanıtını daha hızlı bulur, sıradaki iPhone uygulamasıyla daha da hızlı.",
+            "th": "อนุญาตหรือปฏิเสธ: Mac พบคำตอบเร็วขึ้น และจะเร็วขึ้นอีกกับแอป iPhone รุ่นถัดไป",
+            "zh-Hant": "允許或拒絕：Mac 能更快找到你的回應，搭配下一版 iPhone App 會更快。",
+            "ko": "허용이든 거부든 Mac이 응답을 더 빨리 찾아요. 다음 iPhone 앱에서는 더 빨라져요.",
+            "ja": "許可も拒否も、Macが回答をより早く見つけます。次のiPhoneアプリではさらに早く。"
+          }
+        },
+        {
+          "icon": "chat",
+          "title": {
+            "en": "Your Android phone does more",
+            "fr": "Ton téléphone Android en fait plus",
+            "es": "Tu teléfono Android hace más",
+            "pt-BR": "Seu celular Android faz mais",
+            "ru": "Android-телефон умеет больше",
+            "zh-Hans": "你的安卓手机能做更多",
+            "hi": "आपका Android फ़ोन और भी करता है",
+            "ar": "هاتف Android يفعل المزيد",
+            "bn": "আপনার Android ফোন আরও কাজ করে",
+            "id": "Ponsel Android-mu bisa lebih banyak",
+            "de": "Dein Android-Handy kann mehr",
+            "tr": "Android telefonun daha fazlasını yapıyor",
+            "th": "โทรศัพท์ Android ทำได้มากขึ้น",
+            "zh-Hant": "你的 Android 手機能做更多",
+            "ko": "Android 폰으로 더 많은 일을",
+            "ja": "Androidスマホでできることが増加"
+          },
+          "detail": {
+            "en": "Chat, start a task or search your memory through your Mac. Each has its switch, off by default.",
+            "fr": "Discute, lance une tâche ou cherche dans ta mémoire via ton Mac. Chacun son réglage, éteint au départ.",
+            "es": "Chatea, lanza una tarea o busca en tu memoria a través del Mac. Cada opción viene desactivada.",
+            "pt-BR": "Converse, inicie uma tarefa ou busque na memória pelo Mac. Cada opção vem desligada.",
+            "ru": "Чат, запуск задач и поиск по памяти через Mac. У каждой функции свой переключатель, сначала выключен.",
+            "zh-Hans": "通过 Mac 聊天、启动任务或搜索记忆。每项都有开关，默认关闭。",
+            "hi": "Mac के ज़रिए चैट करें, टास्क शुरू करें या मेमोरी खोजें। हर एक का स्विच है, शुरू में बंद।",
+            "ar": "دردش أو ابدأ مهمة أو ابحث في ذاكرتك عبر Mac. لكل ميزة مفتاحها، وهي متوقفة افتراضيًا.",
+            "bn": "Mac-এর মাধ্যমে চ্যাট করুন, কাজ শুরু করুন বা মেমরি খুঁজুন। প্রতিটির সুইচ আছে, শুরুতে বন্ধ।",
+            "id": "Chat, mulai tugas, atau cari memorimu lewat Mac. Masing-masing punya sakelar, awalnya mati.",
+            "de": "Chatten, Aufgaben starten oder dein Gedächtnis durchsuchen, über den Mac. Alles anfangs aus.",
+            "tr": "Mac üzerinden sohbet et, görev başlat veya belleğinde ara. Her birinin anahtarı var, başta kapalı.",
+            "th": "แชต เริ่มงาน หรือค้นหาความจำผ่าน Mac แต่ละอย่างมีสวิตช์ของตัวเอง ปิดไว้ตอนแรก",
+            "zh-Hant": "透過 Mac 聊天、啟動任務或搜尋記憶。每項都有開關，預設關閉。",
+            "ko": "Mac을 통해 채팅하고, 작업을 시작하고, 메모리를 검색해요. 각각 스위치가 있고 처음엔 꺼져 있어요.",
+            "ja": "Mac経由でチャット、タスク開始、メモリ検索。それぞれスイッチがあり、初期設定はオフ。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "A clearer Mochi recap",
+            "fr": "Un récap des Mochis plus clair",
+            "es": "Un resumen de los Mochis más claro",
+            "pt-BR": "Um resumo dos Mochis mais claro",
+            "ru": "Сводка Mochi стала понятнее",
+            "zh-Hans": "更清晰的 Mochi 汇总",
+            "hi": "Mochi का सार अब ज़्यादा साफ़",
+            "ar": "ملخص Mochis أوضح",
+            "bn": "Mochi-র সারসংক্ষেপ আরও স্পষ্ট",
+            "id": "Rangkuman Mochi yang lebih jelas",
+            "de": "Ein klarerer Mochi-Rückblick",
+            "tr": "Daha net bir Mochi özeti",
+            "th": "สรุปของ Mochi ที่ชัดขึ้น",
+            "zh-Hant": "更清楚的 Mochi 摘要",
+            "ko": "더 알기 쉬운 Mochi 요약",
+            "ja": "Mochiのまとめが見やすく"
+          },
+          "detail": {
+            "en": "On Telegram and WhatsApp, see the text before it's posted. Old proposals clear themselves.",
+            "fr": "Sur Telegram et WhatsApp, tu vois le texte avant qu'il parte. Les vieilles propositions s'effacent.",
+            "es": "En Telegram y WhatsApp ves el texto antes de publicarlo. Las propuestas viejas se borran solas.",
+            "pt-BR": "No Telegram e no WhatsApp, veja o texto antes de publicar. Propostas antigas somem sozinhas.",
+            "ru": "В Telegram и WhatsApp текст видно до публикации. Старые предложения убираются сами.",
+            "zh-Hans": "在 Telegram 和 WhatsApp 上，发布前先看到内容。旧提议会自动清除。",
+            "hi": "Telegram और WhatsApp पर पोस्ट होने से पहले टेक्स्ट देखें। पुराने प्रस्ताव खुद हट जाते हैं।",
+            "ar": "على Telegram وWhatsApp ترى النص قبل نشره. والمقترحات القديمة تُزال تلقائيًا.",
+            "bn": "Telegram ও WhatsApp-এ পোস্টের আগেই লেখা দেখুন। পুরোনো প্রস্তাব নিজে থেকেই সরে যায়।",
+            "id": "Di Telegram dan WhatsApp, lihat teksnya sebelum diposting. Usulan lama hilang sendiri.",
+            "de": "Auf Telegram und WhatsApp siehst du den Text, bevor er rausgeht. Alte Vorschläge verschwinden.",
+            "tr": "Telegram ve WhatsApp'ta metni yayınlanmadan gör. Eski öneriler kendiliğinden temizlenir.",
+            "th": "บน Telegram และ WhatsApp เห็นข้อความก่อนโพสต์ ข้อเสนอเก่าจะหายไปเอง",
+            "zh-Hant": "在 Telegram 和 WhatsApp 上，發布前先看到內容。舊提議會自動清除。",
+            "ko": "Telegram과 WhatsApp에서 게시 전에 내용을 확인해요. 오래된 제안은 저절로 정리돼요.",
+            "ja": "TelegramとWhatsAppで、投稿前に文面を確認。古い提案は自動で片づきます。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.10.0",
       "items": [
         {
