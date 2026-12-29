@@ -141,8 +141,8 @@ targets:
         CFBundleName: Coucou
         CFBundleDisplayName: Coucou
         CFBundleIdentifier: fr.louisraille.NotchBuddy
-        CFBundleVersion: "33"
-        CFBundleShortVersionString: "0.10.0"
+        CFBundleVersion: "34"
+        CFBundleShortVersionString: "0.11.0"
         CFBundlePackageType: APPL
         # coucou://plans (and cloud, mochis…) from the website opens that page of the window (CoucouLink.swift)
         CFBundleURLTypes:
