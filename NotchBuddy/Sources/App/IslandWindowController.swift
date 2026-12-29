@@ -153,9 +153,13 @@ final class IslandWindowController: NSWindowController {
             Task { @MainActor in
                 let iLoc = self?.windowToIsland(loc) ?? CGPoint(x: 320, y: 88)
                 UploadSequenceEngine.shared.updateCursor(x: iLoc.x, y: iLoc.y)
+                let top = CGPoint(x: loc.x, y: (container?.bounds.height ?? 0) - loc.y)
+                // Over the AirDrop tile: let go and AirDrop opens.
+                let onAirDrop = FileShare.isOverAirDrop(top, state: AppState.shared)
+                if AppState.shared.dropOnAirDrop != onAirDrop { AppState.shared.dropOnAirDrop = onAirDrop }
+                UploadSequenceEngine.shared.stepAside = onAirDrop
                 #if !APPSTORE
                 // Over one of the sessions on the drop card: that session takes the file.
-                let top = CGPoint(x: loc.x, y: (container?.bounds.height ?? 0) - loc.y)
                 let target = SessionDrop.hit(top, state: AppState.shared)
                 if AppState.shared.dropSessionTarget != target { AppState.shared.dropSessionTarget = target }
                 #endif
@@ -165,6 +169,8 @@ final class IslandWindowController: NSWindowController {
             Task { @MainActor in
                 AppState.shared.fileDragOver = false
                 AppState.shared.dropSessionTarget = nil
+                AppState.shared.dropOnAirDrop = false
+                UploadSequenceEngine.shared.stepAside = false
                 // Do NOT collapse — drag session still active; island stays open.
                 NotificationCenter.default.post(name: .botMorphTo, object: CGFloat(0))
                 UploadSequenceEngine.shared.exitZone()
@@ -172,6 +178,14 @@ final class IslandWindowController: NSWindowController {
         }
         dropView.onFilesDropped = { [weak self] urls in
             Task { @MainActor in
+                // Dropped on the AirDrop tile: straight to AirDrop, no upload.
+                if AppState.shared.dropOnAirDrop {
+                    AppState.shared.dropOnAirDrop = false
+                    AppState.shared.fileDragOver = false
+                    NotificationCenter.default.post(name: .botMorphTo, object: CGFloat(0))
+                    FileShare.shared.airDrop(urls)
+                    return
+                }
                 #if !APPSTORE
                 // During the voice email (above all after "any attachment?"), a file
                 // dropped on the notch goes into that email.

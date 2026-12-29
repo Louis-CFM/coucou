@@ -57,6 +57,8 @@ final class AppState: ObservableObject {
     @Published var fileDragOver: Bool = false
     /// The session a file is dragged over in the island (its task id): dropped, it goes into that session's prompt.
     @Published var dropSessionTarget: String? = nil
+    /// A file is dragged over the AirDrop tile of the drop card: dropped there, it goes straight to AirDrop.
+    @Published var dropOnAirDrop = false
 
     // Sound enabled — persisted
     @Published var soundEnabled: Bool = true {
@@ -853,11 +855,6 @@ struct VoiceMailDraft: Equatable {
     var to: String
     var subject: String
     var body: String
-}
-
-struct DroppedFile {
-    var url: URL
-    var name: String
 }
 
 struct SearchResult {

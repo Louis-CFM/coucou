@@ -204,7 +204,9 @@ Correspondance avec les vrais événements : voir `INTEGRATIONS.md`. `sleeping` 
 - **Glisser** le bonhomme (> 7 pt) : un bonhomme flottant Ø 54 suit le curseur (Surpris + `pop`), celui du notch disparaît. Lâché sur une fenêtre d'une autre app → **attache** (voir INTEGRATIONS §4). Lâché ailleurs → revient dans le notch en 420 ms en rétrécissant.
 - **Glisser un fichier** depuis le Finder vers la zone du notch (±220 pt autour du centre, jusqu'à 26 pt sous l'island) → vue `upload`, le bonhomme se transforme en « bac » (morph 380 ms avec rebond) et regarde le fichier. Contour vert et voile vert quand le fichier est au-dessus.
 - **Déposer** : le fichier file dans le bonhomme (360 ms), `gulp` à 330 ms, écrasement + Content, retour à la forme ronde à 950 ms, vue `uploading` (1,2 à 2,1 s, `tick` tous les 10 %, correspond à la copie dans le dossier de travail de l'app), son `approve`, puis vue `choose`.
-- Plusieurs fichiers : même flux, libellé « 3 fichiers ».
+- **Lâcher sur la tuile AirDrop** (à droite de la zone, à gauche des sessions) : AirDrop s'ouvre tout de suite, sans passer par `uploading`. La tuile est un disque bleu qui émet des ondes, plus grand quand aucune session n'est listée. Le fichier au-dessus : le disque grossit, le contour et le voile de la carte passent du vert au bleu, un petit retour haptique, et le bonhomme recule et regarde le fichier au lieu d'ouvrir la bouche.
+- `choose` : question, email, AirDrop, et un menu « … » (Messages, Partager, copier le fichier, copier le chemin, afficher dans le Finder).
+- Plusieurs fichiers : même flux, libellé « notes.pdf +2 ». AirDrop passe en premier et tout ce qui sort du Mac prend tous les fichiers ; la question porte sur le premier (dans le menu « … »).
 
 ## 9. Sons
 
