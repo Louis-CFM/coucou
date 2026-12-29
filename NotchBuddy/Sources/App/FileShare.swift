@@ -156,28 +156,72 @@ extension FileShare: @preconcurrency NSSharingServiceDelegate {
 // MARK: - Views
 
 /// On the drop card while a file is dragged over it: let go here and AirDrop opens at once.
+/// A blue disc sending out waves; under the file it grows and lights up, and the card turns blue with it.
 struct AirDropTarget: View {
     @ObservedObject var state: AppState
+    /// Alone on the card's right (no session to drop on): there is room for a bigger one.
+    let large: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if FileShare.airDropExists {
             let on = state.dropOnAirDrop
-            let blue = Color(hex: "#0A84FF")
-            VStack(spacing: 6) {
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 17, weight: .medium))
+            let field: CGFloat = large ? 78 : 64
+            let disc: CGFloat = large ? 42 : 34
+            VStack(spacing: 3) {
+                ZStack {
+                    AirDropWaves(disc: disc, on: on, still: reduceMotion)
+                    Circle()
+                        .fill(LinearGradient(colors: [Color(hex: "#4DB2FF"), Color(hex: "#0A6CFF")],
+                                             startPoint: .top, endPoint: .bottom))
+                        // A lit upper edge, so the disc reads as an object and not a flat dot.
+                        .overlay(Circle().strokeBorder(
+                            LinearGradient(colors: [Color.white.opacity(0.45), Color.white.opacity(0)],
+                                           startPoint: .top, endPoint: .center), lineWidth: 1))
+                        .overlay(Image(systemName: "dot.radiowaves.left.and.right")
+                            .font(.system(size: disc * 0.44, weight: .semibold))
+                            .foregroundColor(.white))
+                        .frame(width: disc, height: disc)
+                        .shadow(color: Color(hex: "#1684FF").opacity(on ? 0.8 : 0.35), radius: on ? 14 : 7)
+                        .scaleEffect(on ? 1.16 : 1)
+                }
+                .frame(width: field, height: field)
                 Text(verbatim: "AirDrop")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(.system(size: 11, weight: on ? .semibold : .medium))
+                    .foregroundColor(on ? .white : Color(hex: "#D5D7DB"))
             }
-            .foregroundColor(on ? .white : Color(hex: "#D5D7DB"))
-            .frame(width: 60, height: 84)
-            .background(on ? blue.opacity(0.75) : Color.white.opacity(0.07))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(on ? blue : Color.clear, lineWidth: 1))
-            .scaleEffect(on ? 1.05 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: on)
+            .animation(.spring(response: 0.3, dampingFraction: 0.62), value: on)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { FileShare.airDropFrame = $0 }
+            // A tap under the finger as the file reaches it.
+            .onChange(of: on) { _, over in
+                if over { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+            }
         }
+    }
+}
+
+/// The waves leaving the disc: three rings that widen and fade, one after the other.
+/// Only on screen while the drop card is, so nothing runs once the island closes.
+private struct AirDropWaves: View {
+    let disc: CGFloat
+    let on: Bool
+    let still: Bool
+
+    var body: some View {
+        TimelineView(.animation(paused: still)) { tl in
+            let time = still ? 0.5 : tl.date.timeIntervalSinceReferenceDate * 0.42
+            Canvas { ctx, size in
+                let start = disc / 2 * (on ? 1.16 : 1), end = min(size.width, size.height) / 2 - 1
+                for i in 0..<3 {
+                    let p = (time + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                    let r = start + (end - start) * (1 - pow(1 - p, 2))
+                    let ring = Path(ellipseIn: CGRect(x: size.width / 2 - r, y: size.height / 2 - r, width: r * 2, height: r * 2))
+                    ctx.stroke(ring, with: .color(Color(hex: "#3EA0FF").opacity((1 - p) * (on ? 0.85 : 0.4))),
+                               lineWidth: on ? 1.6 : 1.1)
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

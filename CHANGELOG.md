@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **AirDrop from the notch** *(macOS)* — drag a file over the notch and let go on the new **AirDrop** tile: AirDrop opens at once, with no detour through Coucou. Dropped on Mochi as before, the file now has an **AirDrop** button next to the question and the email, and a **…** menu: Messages, the Mac's Share menu, copy the file, copy its path, show it in Finder
+- **AirDrop from the notch** *(macOS)* — drag a file over the notch and let go on the new **AirDrop** disc: AirDrop opens at once, with no detour through Coucou. The disc sends out waves, and the whole card turns blue when the file is on it. Dropped on Mochi as before, the file now has an **AirDrop** button next to the question and the email, and a **…** menu: Messages, the Mac's Share menu, copy the file, copy its path, show it in Finder
 - **Several files at once** *(macOS)* — Coucou kept only the first file of a drop. AirDrop, email, Messages, Share and copy now take them all, and the notch says how many ("notes.pdf +2"); the question to Claude is still about the first one, by name in the … menu. Files leave under their own names, and a long name no longer runs off the card
 
 - **A team lead reads this morning's reports, even when the Mac woke late** — asleep or off at the team's times, the Mac caught every Mochi up at once on waking, the lead first, so it read yesterday's reports and said its Mochis hadn't run. Leads now run after their team (coucou-brain 0.16.4)

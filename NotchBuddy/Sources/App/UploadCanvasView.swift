@@ -93,12 +93,15 @@ struct UploadCanvasView: View {
         // Green glow from card bottom — grows slowly with upload progress
         if f.greenWash > 0 {
             // Center at card bottom edge; gradient fans upward through the card
-            let gx = USC.CARD_X + USC.CARD_W/2
+            // On the AirDrop tile it turns blue and slides under the file.
+            let gx = usLerp(USC.CARD_X + USC.CARD_W/2, f.cursorX, f.aside)
             let gy = USC.CARD_Y + USC.CARD_H   // bottom of card
+            let wash = Color(red: usLerp(0.157, 0.078, f.aside), green: usLerp(0.831, 0.470, f.aside), blue: usLerp(0.510, 1, f.aside))
+            let strength = f.greenWash * (1 + 0.5*f.aside)
             let gGrad = Gradient(stops: [
-                .init(color: Color(red:0.157,green:0.831,blue:0.510).opacity(f.greenWash * 0.90), location:0),
-                .init(color: Color(red:0.157,green:0.831,blue:0.510).opacity(f.greenWash * 0.30), location:0.55),
-                .init(color: Color(red:0.157,green:0.831,blue:0.510).opacity(0), location:1)
+                .init(color: wash.opacity(strength * 0.90), location:0),
+                .init(color: wash.opacity(strength * 0.30), location:0.55),
+                .init(color: wash.opacity(0), location:1)
             ])
             cardCtx.fill(Path(CGRect(x:USC.CARD_X,y:USC.CARD_Y,width:USC.CARD_W,height:USC.CARD_H)),
                          with: .radialGradient(gGrad, center:CGPoint(x:gx,y:gy),
@@ -110,7 +113,8 @@ struct UploadCanvasView: View {
             var borderCtx = c
             borderCtx.opacity = f.zoneAlpha
             let borderColor = f.zoneOver
-                ? Color(red:0.204,green:0.831,blue:0.600).opacity(0.55)
+                ? Color(red: usLerp(0.204, 0.243, f.aside), green: usLerp(0.831, 0.627, f.aside),
+                        blue: usLerp(0.600, 1, f.aside)).opacity(0.55 + 0.2*f.aside)
                 : Color.white.opacity(0.14)
             let inset = CGRect(x: USC.CARD_X+0.75, y: USC.CARD_Y+0.75,
                                width: USC.CARD_W-1.5, height: USC.CARD_H-1.5)

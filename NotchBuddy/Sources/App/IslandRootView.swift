@@ -145,10 +145,12 @@ struct IslandContainer: View {
                             .offset(y: 8)
                         // While a file is dragged over: AirDrop, and the sessions it can go to, on the card's right.
                         if state.view == .upload {
-                            HStack(spacing: 10) {
-                                AirDropTarget(state: state)
+                            HStack(spacing: 12) {
                                 #if !APPSTORE
+                                AirDropTarget(state: state, large: SessionDrop.targets(state).isEmpty)
                                 SessionDropTargets(state: state)
+                                #else
+                                AirDropTarget(state: state, large: true)
                                 #endif
                             }
                             .padding(.trailing, 22)
