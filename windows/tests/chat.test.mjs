@@ -25,7 +25,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let view;
 beforeEach(() => {
   calls.length = 0;
-  answers = {};
+  answers = { subscription_status: [] };
   State.settings = { ...DEFAULT_SETTINGS, chatModels: {} };
   State.chatHistory = [];
   State.stateOverride = null;
@@ -70,6 +70,17 @@ test("without a key, Claude Code standing in still lists Claude's models", async
   assert.deepEqual(sent("secret_present"), []);
   assert.deepEqual(sent("chat_models"), [{ provider: "anthropic" }]);
   assert.deepEqual(models(), ["Claude Opus 5"]);
+});
+
+test("a saved model Claude Code does not list is kept", async () => {
+  answers.subscription_status = [{ provider: "anthropic", tool: "Claude Code", on: true, installed: true }];
+  answers.chat_models = [{ id: "claude-opus-5-5", label: "Claude Opus 5.5" }];
+  State.settings.model = "my-custom-model";
+  $(".model-btn").fire("click");
+  await flush();
+  assert.deepEqual(models(), ["Claude Opus 5.5"]);
+  assert.equal(State.settings.model, "my-custom-model");
+  assert.deepEqual(sent("save_settings"), []);
 });
 
 test("with a key, the models are listed and picking one saves it", async () => {

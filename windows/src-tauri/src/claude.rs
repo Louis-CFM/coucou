@@ -106,7 +106,7 @@ fn request_body(model: &str, system: &str, history: &[Value], user: &Value) -> V
     let mut messages = history.to_vec();
     messages.push(user.clone());
     json!({
-        "model": model,
+        "model": claude_code::api_model(model),
         "max_tokens": MAX_TOKENS,
         "system": system,
         "tools": [{ "type": "web_search_20260209", "name": "web_search", "max_uses": 5 }],
@@ -190,7 +190,7 @@ pub async fn complete(model: &str, system: &str, user: &str, max_tokens: u32, ti
     };
     let endpoint = endpoint()?;
     let body = json!({
-        "model": model,
+        "model": claude_code::api_model(model),
         "max_tokens": max_tokens,
         "system": system,
         "messages": [{ "role": "user", "content": user }],
@@ -212,7 +212,7 @@ pub async fn voice_turn(model: &str, system: &str, messages: &[Value], tools: &[
     let key = secrets::get(KEY).ok_or_else(|| t("API key missing. Open settings."))?;
     let endpoint = endpoint()?;
     let body = json!({
-        "model": model,
+        "model": claude_code::api_model(model),
         "max_tokens": 1024,
         "system": system,
         "messages": messages,
@@ -426,6 +426,7 @@ mod tests {
         assert_eq!(body["tools"][0]["name"], "web_search");
         assert_eq!(body["messages"].as_array().unwrap().len(), 3);
         assert_eq!(body["messages"][2], user);
+        assert_eq!(request_body("opus", "sys", &[], &user)["model"], "claude-opus-5-5");
     }
 
     #[test]

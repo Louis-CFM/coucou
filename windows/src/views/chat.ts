@@ -174,7 +174,8 @@ function buildPicker(onChange: () => void): Picker {
       const models = await Bridge.chatModels(p.id);
       if (ticket !== request) return;
       if (!p.urlField) cache.set(cacheKey, models);
-      const keep = subscribed && p.id !== "anthropic" ? null : pickModel(p, models.map((m) => m.id), activeModel(State.settings));
+      // A subscription's tool takes models the list does not name: the saved one stays.
+      const keep = subscribed ? null : pickModel(p, models.map((m) => m.id), activeModel(State.settings));
       if (keep && keep !== activeModel(State.settings)) {
         State.settings = withModel(State.settings, p.id, keep);
         saveSettings();
