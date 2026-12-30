@@ -30,12 +30,22 @@ struct ChatView: View {
     private var mochis: [PhoneMochi] { link.macMochis?.mochis ?? [] }
     /// The Mochi you're talking to, while it's still on the Mac.
     private var current: PhoneMochi? { threads.mochi(threads.selected) }
+    /// The color of whoever you're talking to.
+    private var hex: String { current?.color ?? ChatGlow.botanHex }
+    private var thinking: Bool { current.map { threads.answering.contains($0.id) } ?? chat.answering }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                ChatBackdrop(active: chat.answering)
-                    .ignoresSafeArea()
+                // The light behind the chat takes the color of whoever you talk to.
+                ZStack {
+                    Color.black
+                    ChatBackdrop(active: thinking, palette: GlowPalette(hex: hex))
+                        .id(hex)
+                        .transition(.opacity)
+                }
+                .animation(.easeInOut(duration: 0.6), value: hex)
+                .ignoresSafeArea()
                 if let m = current {
                     mochiConversation(m)
                         .id(m.id)
@@ -236,7 +246,7 @@ struct ChatView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .yourBubble()
+                    .yourBubble(.botan)
                     .textSelection(.enabled)
             }
         case .botan:
@@ -283,7 +293,7 @@ struct ChatView: View {
     private var pillsRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                pill(name: "Botan", color: "#FF5A24", outfit: .none, waiting: false, selected: current == nil) {
+                pill(name: "Botan", color: ChatGlow.botanHex, outfit: .none, waiting: false, selected: current == nil) {
                     threads.selected = nil
                 }
                 // a team shows as its lead: its Mochis are reached through it (or with @)
@@ -532,7 +542,7 @@ struct ChatView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .yourBubble()
+                    .yourBubble(Color(hex: m.color))
                     .textSelection(.enabled)
             }
         } else {
@@ -794,16 +804,18 @@ private struct FadingTail: TextRenderer {
 
 // MARK: - Background
 
-/// The chat's background: black, with a Botan-orange glow breathing and drifting at the bottom.
+/// The chat's background: black, with a glow breathing and drifting at the bottom, in the color
+/// of whoever you talk to (Botan's orange, a Mochi's own) and its neighbours in the corners.
 struct ChatBackdrop: View {
     var active: Bool
+    var palette: GlowPalette
     /// Moves only while on screen (the tab view keeps hidden tabs alive).
     @State private var visible = false
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !visible)) { context in
             let t = context.date.timeIntervalSinceReferenceDate * (active ? 0.7 : 0.35)
-            let glow = 0.42 + 0.1 * sin(t * 0.8) + (active ? 0.12 : 0)
+            let glow = (0.42 + 0.1 * sin(t * 0.8) + (active ? 0.12 : 0)) * palette.gain
             MeshGradient(
                 width: 3, height: 3,
                 points: [
@@ -815,12 +827,11 @@ struct ChatBackdrop: View {
                 ],
                 colors: [
                     .black, .black, .black,
-                    .black, Color(red: 0.03, green: 0.015, blue: 0.01), .black,
-                    Color(red: 0.12, green: 0.035, blue: 0.01), Color.botan.opacity(glow), Color(red: 0.1, green: 0.03, blue: 0.01),
+                    .black, palette.middle.opacity(0.03), .black,
+                    palette.left, palette.middle.opacity(glow), palette.right,
                 ]
             )
         }
-        .background(Color.black)
         .onAppear { visible = true }
         .onDisappear { visible = false }
     }
@@ -831,12 +842,12 @@ struct ChatBackdrop: View {
 }
 
 private extension View {
-    /// Your bubbles: the same see-through glass as Botan's, in Botan's orange. The background
-    /// shows through (darker over the black, warmer over the glow), with a faint orange edge.
-    func yourBubble() -> some View {
+    /// Your bubbles: the same see-through glass as Botan's, in the color of whoever you talk to.
+    /// The background shows through (darker over the black, brighter over the glow), with a faint edge.
+    func yourBubble(_ color: Color) -> some View {
         let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         return self
-            .background(Color.botan.opacity(0.26), in: shape)
-            .overlay(shape.strokeBorder(Color.botan.opacity(0.35), lineWidth: 0.5))
+            .background(color.opacity(0.26), in: shape)
+            .overlay(shape.strokeBorder(color.opacity(0.35), lineWidth: 0.5))
     }
 }
