@@ -28,21 +28,21 @@ struct GlowPalette: Equatable {
         let h = Double(hue) * 360
         let s = max(0.55, Double(saturation))
         // The long way goes toward violet, never through the yellow-greens: blue turns to indigo,
-        // orange to pink.
+        // orange to coral.
         let ahead = (285 - h + 360).truncatingRemainder(dividingBy: 360)
         let way: Double = ahead <= 180 ? 1 : -1
 
         ring = [
             Self.rgb(h, s * 0.85, 0.94),
-            Self.rgb(h + way * 28, s * 0.55, 0.95),
-            Self.rgb(h + way * 52, s * 0.62, 0.86),
+            Self.rgb(h + way * 20, s * 0.55, 0.95),
+            Self.rgb(h + way * 38, s * 0.62, 0.86),
             Self.rgb(h + way * 10, s * 0.35, 0.94),
             Self.rgb(h - way * 18, s * 0.8, 0.94),
             Self.rgb(h, s, 0.76),
-            Self.rgb(h + way * 38, s * 0.75, 0.82),
+            Self.rgb(h + way * 28, s * 0.75, 0.82),
             Self.rgb(h - way * 8, s * 0.5, 0.94),
         ]
-        left = Self.color(Self.rgb(h + way * 34, s, 0.14))
+        left = Self.color(Self.rgb(h + way * 26, s, 0.14))
         middle = Color(uiColor: base)
         right = Self.color(Self.rgb(h - way * 14, s, 0.12))
         let own = Self.rgb(h, Double(saturation), Double(brightness))
