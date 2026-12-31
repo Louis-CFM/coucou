@@ -109,6 +109,8 @@ impl Rig {
                 pill_id: "integration_claude".into(),
                 tool: "Bash".into(),
                 command: command.into(),
+                desktop_only: false,
+                origin_id: None,
             }),
             now,
         );
@@ -2145,15 +2147,16 @@ mod launch {
                 let r = c.expect("launchResult").await;
                 assert_eq!((r["ok"].clone(), r["reason"].clone()), (json!(false), json!("unknown_project")), "{project}");
             }
-            // Extra fields change nothing: there is no way to pass a path, a command or an option.
+            // Extra fields are explicitly rejected: there is no way to pass a path, a command or an option.
             let mut extra = ask("p-extra", &list[0]["id"], "do it");
             extra["folder"] = json!("/etc");
             extra["path"] = json!("/etc");
             extra["command"] = json!("rm -rf /");
             extra["args"] = json!(["--dangerously-skip-permissions"]);
             c.send(extra).await;
-            assert_eq!(c.expect("launchResult").await["ok"], true);
-            assert_eq!(launched(&rig), vec![(COUCOU.to_string(), "do it".to_string())]);
+            let r = c.expect("launchResult").await;
+            assert_eq!((r["ok"].clone(), r["reason"].clone()), (json!(false), json!("invalid")));
+            assert!(launched(&rig).is_empty(), "requests with unexpected fields never launch");
         });
     }
 
@@ -2564,5 +2567,336 @@ mod memory_tests {
         assert!(!body.contains("{query") && !body.contains("query)\")"), "the question is not logged: {body}");
         let features = source.split("fn memory(&self) -> bool {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(features.contains("phone_memory"), "the switch is read: {features}");
+    }
+}
+
+/// Security regression tests for PR #1327/#1329 remediation: no Full PC Access, no remote self-approval,
+/// strict launch field allowlist, provider validation, replay/concurrency safety, and desktop-only approvals.
+mod secure_voice_tests {
+    use super::*;
+    use super::super::hub::{APPROVAL_TTL_MS, OptionIn, Outcome, QuestionIn, QuestionItemIn};
+
+    struct LaunchOn;
+    impl server::Features for LaunchOn {
+        fn details(&self) -> bool {
+            false
+        }
+        fn launch(&self) -> bool {
+            true
+        }
+        fn answers(&self) -> bool {
+            true
+        }
+    }
+
+    async fn start_rig() -> Rig {
+        Rig::start_full(None, Arc::new(LaunchOn)).await
+    }
+
+    async fn connect(rig: &Rig, device: &str, caps: Value) -> Client {
+        let mut c = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+        c.send(json!({ "type": "hello", "v": 1, "token": TOKEN, "device": device, "caps": caps })).await;
+        c.expect("welcome").await;
+        c
+    }
+
+    async fn connect_launch(rig: &Rig, device: &str) -> (Client, String) {
+        let mut c = connect(rig, device, json!(["launch", "launchAgents", "answers"])).await;
+        c.expect("sessions").await;
+        let projects = c.expect("projects").await;
+        let pid = projects["projects"][0]["id"].as_str().unwrap().to_string();
+        (c, pid)
+    }
+
+    #[test]
+    fn paired_phone_can_submit_voice_launch_and_standard_approval_still_works() {
+        block_on(async {
+            let rig = start_rig().await;
+            rig.hub.publish_projects(vec!["/work/app".into()]);
+            let (mut c, pid) = connect_launch(&rig, "Phone A").await;
+
+            c.send(json!({
+                "type": "launch",
+                "id": "voice-task-1",
+                "project": pid,
+                "prompt": "fix the login test",
+                "agent": "codex",
+                "source": "voice",
+            }))
+            .await;
+            let res = c.expect("launchResult").await;
+            assert_eq!(res["ok"], true);
+            assert_eq!(rig.host.3.lock().unwrap().as_slice(), &[("/work/app".into(), "fix the login test".into())]);
+            assert_eq!(rig.host.4.lock().unwrap().as_slice(), &["codex".to_string()]);
+
+            // Standard (non-desktop-only) approval still works unchanged.
+            rig.approval("std-req-1", "npm test", 0);
+            let a = c.expect("approval").await;
+            assert_eq!(a["command"], "npm test");
+            let fp = a["fingerprint"].as_str().unwrap().to_string();
+            c.send(json!({ "type": "decision", "fingerprint": fp, "decision": "allow" })).await;
+            let resolved = c.expect("approvalResolved").await;
+            assert_eq!(resolved["fingerprint"], fp);
+            assert_eq!(rig.decisions(), vec![("std-req-1".into(), true)]);
+        });
+    }
+
+    #[test]
+    fn unauthenticated_client_cannot_submit_instructions_or_decisions() {
+        block_on(async {
+            let rig = start_rig().await;
+            rig.hub.publish_projects(vec!["/work/app".into()]);
+            let mut c = Client::connect(rig.port, &rig.fingerprint).await.unwrap();
+            c.send(json!({ "type": "hello", "v": 1, "token": "wrong-token-1234567890", "device": "Attacker", "caps": ["launch"] })).await;
+            let err = c.expect("error").await;
+            assert_eq!(err["code"], "auth");
+            assert!(rig.host.3.lock().unwrap().is_empty());
+            assert!(rig.decisions().is_empty());
+        });
+    }
+
+    #[test]
+    fn removed_full_pc_access_voice_exec_and_forged_approval_messages_are_forbidden() {
+        block_on(async {
+            let rig = start_rig().await;
+            rig.hub.publish_projects(vec!["/work/app".into()]);
+            let (mut c, _pid) = connect_launch(&rig, "Phone A").await;
+            let forbidden = [
+                json!({ "type": "voiceSetFullPcAccess", "enabled": true, "durationMode": "session" }),
+                json!({ "type": "voiceSetMode", "mode": "autonomous" }),
+                json!({ "type": "voiceSetProvider", "provider": "claude" }),
+                json!({ "type": "voiceRun", "id": "r1", "text": "whoami", "mode": "autonomous" }),
+                json!({ "type": "voicePause", "id": "r1" }),
+                json!({ "type": "voiceResume", "id": "r1" }),
+                json!({ "type": "voiceEmergencyStop", "id": "r1" }),
+                json!({ "type": "voiceCancel", "id": "r1" }),
+                json!({ "type": "voiceTranscribe", "id": "t1", "data": "AAAA" }),
+                json!({ "type": "voiceTranscribeStart", "id": "t2" }),
+                json!({ "type": "voiceTranscribeChunk", "id": "t2", "data": "AAAA" }),
+                json!({ "type": "voiceTranscribeFinish", "id": "t2" }),
+                json!({ "type": "approval", "pillId": "coucou-voice", "fingerprint": "0".repeat(64), "tool": "Bash", "command": "ls", "createdAt": 1 }),
+                json!({ "type": "approvalResolved", "fingerprint": "0".repeat(64) }),
+                json!({ "type": "approvalDesktopOnly", "pillId": "coucou-voice", "fingerprint": "0".repeat(64), "tool": "Bash", "createdAt": 1 }),
+            ];
+            for msg in forbidden {
+                c.send(msg.clone()).await;
+                let err = c.expect("error").await;
+                assert_eq!(err["code"], "forbidden", "expected forbidden for {msg}");
+            }
+            assert!(rig.host.3.lock().unwrap().is_empty());
+            assert!(rig.decisions().is_empty());
+        });
+    }
+
+    #[test]
+    fn unexpected_fields_and_provider_escalation_are_rejected() {
+        block_on(async {
+            let rig = start_rig().await;
+            rig.hub.publish_projects(vec!["/work/app".into()]);
+            let (mut c, pid) = connect_launch(&rig, "Phone A").await;
+
+            let bad_launches = [
+                json!({ "type": "launch", "id": "b1", "project": pid, "prompt": "hi", "fullPcAccess": true }),
+                json!({ "type": "launch", "id": "b2", "project": pid, "prompt": "hi", "approved": true }),
+                json!({ "type": "launch", "id": "b3", "project": pid, "prompt": "hi", "permissionMode": "bypassPermissions" }),
+                json!({ "type": "launch", "id": "b4", "project": pid, "prompt": "hi", "cwd": "/etc" }),
+                json!({ "type": "launch", "id": "b5", "project": pid, "prompt": "hi", "flags": "--dangerously-skip-permissions" }),
+                json!({ "type": "launch", "id": "b6", "project": pid, "prompt": "hi", "source": "auto" }),
+                json!({ "type": "launch", "id": "b7", "project": pid, "prompt": "hi", "source": 123 }),
+            ];
+            for bad in bad_launches {
+                c.send(bad.clone()).await;
+                let res = c.expect("launchResult").await;
+                assert_eq!(res["ok"], false, "must reject {bad}");
+                assert_eq!(res["reason"], "invalid", "must return invalid for {bad}");
+            }
+
+            let bad_agents = [
+                json!({ "type": "launch", "id": "a1", "project": pid, "prompt": "hi", "agent": "shell" }),
+                json!({ "type": "launch", "id": "a2", "project": pid, "prompt": "hi", "agent": "claude --dangerously-skip-permissions" }),
+                json!({ "type": "launch", "id": "a3", "project": pid, "prompt": "hi", "agent": 42 }),
+            ];
+            for bad in bad_agents {
+                c.send(bad.clone()).await;
+                let res = c.expect("launchResult").await;
+                assert_eq!(res["ok"], false, "must reject {bad}");
+                assert_eq!(res["reason"], "unknown_agent", "must reject unknown agent for {bad}");
+            }
+
+            // Decision with extra privilege field is rejected explicitly.
+            rig.approval("std-extra", "npm test", 0);
+            let a = c.expect("approval").await;
+            let fp = a["fingerprint"].as_str().unwrap().to_string();
+            c.send(json!({ "type": "decision", "fingerprint": fp, "decision": "allow", "fullPcAccess": true })).await;
+            let err = c.expect("error").await;
+            assert_eq!(err["code"], "forbidden");
+            assert!(rig.decisions().is_empty());
+            assert!(rig.host.3.lock().unwrap().is_empty());
+        });
+    }
+
+    #[test]
+    fn desktop_only_approvals_cannot_be_approved_by_requesting_or_second_phone() {
+        block_on(async {
+            let rig = start_rig().await;
+            rig.hub.publish_projects(vec!["/work/app".into()]);
+            let (mut phone_a, pid) = connect_launch(&rig, "Phone A").await;
+            let (mut phone_b, _) = connect_launch(&rig, "Phone B").await;
+
+            // Register a voice launch so origin_id links back to it.
+            phone_a
+                .send(json!({ "type": "launch", "id": "vl-100", "project": pid, "prompt": "inspect status", "source": "voice" }))
+                .await;
+            assert_eq!(phone_a.expect("launchResult").await["ok"], true);
+
+            let cases = [
+                ApprovalIn {
+                    request_id: "r-flag".into(),
+                    session_id: "s1".into(),
+                    pill_id: "integration_claude".into(),
+                    tool: "Bash".into(),
+                    command: "secret-cmd".into(),
+                    desktop_only: true,
+                    origin_id: None,
+                },
+                ApprovalIn {
+                    request_id: "r-voice-pill".into(),
+                    session_id: "s1".into(),
+                    pill_id: "coucou-voice".into(),
+                    tool: "shell_exec".into(),
+                    command: "secret-cmd".into(),
+                    desktop_only: false,
+                    origin_id: None,
+                },
+                ApprovalIn {
+                    request_id: "voice-42-1".into(),
+                    session_id: "s1".into(),
+                    pill_id: "integration_claude".into(),
+                    tool: "Bash".into(),
+                    command: "secret-cmd".into(),
+                    desktop_only: false,
+                    origin_id: None,
+                },
+                ApprovalIn {
+                    request_id: "r-full-pc".into(),
+                    session_id: "s1".into(),
+                    pill_id: "integration_claude".into(),
+                    tool: "full_pc_access".into(),
+                    command: "Enable Full PC Access".into(),
+                    desktop_only: false,
+                    origin_id: None,
+                },
+                ApprovalIn {
+                    request_id: "r-origin-bound".into(),
+                    session_id: "s1".into(),
+                    pill_id: "integration_claude".into(),
+                    tool: "Bash".into(),
+                    command: "rm -rf /tmp/x".into(),
+                    desktop_only: false,
+                    origin_id: Some("vl-100".into()),
+                },
+            ];
+
+            for req in cases {
+                let id = req.request_id.clone();
+                let now = server::now_ms();
+                rig.hub.publish(vec![], Some(req), now);
+
+                // Both phones receive read-only approvalDesktopOnly (never actionable approval, never command text).
+                let a = phone_a.expect("approvalDesktopOnly").await;
+                let b = phone_b.expect("approvalDesktopOnly").await;
+                assert!(a.get("command").is_none(), "must not leak command text for {id}: {a}");
+                assert!(b.get("command").is_none(), "must not leak command text for {id}: {b}");
+                let fp = a["fingerprint"].as_str().unwrap().to_string();
+                assert_eq!(fp, b["fingerprint"].as_str().unwrap());
+
+                // Neither requesting phone nor second phone may allow OR deny.
+                assert_eq!(rig.hub.decide(&fp, "allow", now), Outcome::DesktopOnly, "phone allow refused for {id}");
+                assert_eq!(rig.hub.decide(&fp, "deny", now), Outcome::DesktopOnly, "phone deny refused for {id}");
+                phone_a.send(json!({ "type": "decision", "fingerprint": fp, "decision": "allow" })).await;
+                phone_b.send(json!({ "type": "decision", "fingerprint": fp, "decision": "allow" })).await;
+                phone_a.send(json!({ "type": "ping" })).await;
+                phone_b.send(json!({ "type": "ping" })).await;
+                assert_eq!(phone_a.recv().await.unwrap()["type"], "pong");
+                assert_eq!(phone_b.recv().await.unwrap()["type"], "pong");
+                assert!(rig.decisions().is_empty(), "host.decide must never be called for {id}");
+
+                // Desktop clears the request cleanly once handled locally.
+                rig.hub.publish(vec![], None, now + 1);
+                assert_eq!(phone_a.expect("approvalResolved").await["fingerprint"], fp);
+                assert_eq!(phone_b.expect("approvalResolved").await["fingerprint"], fp);
+            }
+        });
+    }
+
+    #[test]
+    fn desktop_only_question_cannot_be_answered_remotely() {
+        let host = Arc::new(Recorder::default());
+        let hub = Hub::new(host.clone());
+        let q = QuestionIn {
+            request_id: "voice-q-1".into(),
+            session_id: "s1".into(),
+            pill_id: "coucou-voice".into(),
+            questions: vec![QuestionItemIn {
+                question: "Allow full access?".into(),
+                options: vec![OptionIn { label: "Yes".into(), description: String::new() }],
+                multi_select: false,
+            }],
+        };
+        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+        let (_id, _) = hub.subscribe_with(tx, 1000, super::super::hub::Caps { answers: true, ..Default::default() });
+        let _ = rx.try_recv(); // sessions
+        hub.publish_question(Some(q), 1000);
+        let line: Value = match rx.try_recv().unwrap() {
+            super::super::hub::Out::Line(l) => serde_json::from_str(&l).unwrap(),
+            _ => panic!("expected question"),
+        };
+        let fp = line["fingerprint"].as_str().unwrap();
+        assert_eq!(hub.answer(fp, &[vec!["Yes".into()]], 1001), Outcome::DesktopOnly);
+        assert!(host.1.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn expired_approvals_are_rejected_and_concurrent_or_replayed_voice_launches_run_once() {
+        block_on(async {
+            let rig = start_rig().await;
+            rig.hub.publish_projects(vec!["/work/app".into()]);
+            let (mut phone_a, pid) = connect_launch(&rig, "Phone A").await;
+            let (mut phone_b, _) = connect_launch(&rig, "Phone B").await;
+
+            // Expired approval is denied (Outcome::Late) and never reaches Host::decide.
+            rig.approval("exp-1", "npm test", APPROVAL_TTL_MS + 5_000);
+            let a = phone_a.expect("approval").await;
+            let fp = a["fingerprint"].as_str().unwrap().to_string();
+            assert_eq!(rig.hub.decide(&fp, "allow", server::now_ms()), Outcome::Late);
+            assert!(rig.decisions().is_empty());
+            phone_a.expect("approvalResolved").await;
+
+            // Replay + concurrent duplicate launch ID executes exactly once.
+            let dup = json!({ "type": "launch", "id": "dup-voice-99", "project": pid, "prompt": "run tests", "source": "voice" });
+            let ((), ()) = tokio::join!(phone_a.send(dup.clone()), phone_b.send(dup.clone()));
+            phone_a.send(dup.clone()).await;
+            phone_a.send(json!({ "type": "ping" })).await;
+            phone_b.send(json!({ "type": "ping" })).await;
+            // Wait until both pongs arrive (all earlier messages processed).
+            loop {
+                if phone_a.recv().await.unwrap()["type"] == "pong" {
+                    break;
+                }
+            }
+            loop {
+                if phone_b.recv().await.unwrap()["type"] == "pong" {
+                    break;
+                }
+            }
+            assert_eq!(rig.host.3.lock().unwrap().len(), 1, "duplicate/concurrent launch must run exactly once");
+        });
+    }
+
+    #[test]
+    fn tauri_host_decide_refuses_voice_request_ids() {
+        let source = include_str!("mod.rs").replace("\r\n", "\n");
+        let body = source.split("fn decide(&self, request_id: &str, allow: bool)").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(body.contains("request_id.starts_with(\"voice-\")"), "defense-in-depth missing in TauriHost::decide: {body}");
     }
 }

@@ -553,3 +553,20 @@ test("no project is published while the link is off", async () => {
   tick(250);
   assert.equal(sent("phone_link_publish_projects").length, 0);
 });
+
+test("voice and Full PC Access approvals are marked desktopOnly", () => {
+  State.beginApproval({ requestId: "r-voice-1", sessionId: "s1", pillId: "coucou-voice", tool: "Bash", command: "ls" });
+  assert.equal(linkSnapshot().approval?.desktopOnly, true);
+
+  State.endApproval();
+  State.beginApproval({ requestId: "voice-123-1", sessionId: "s1", pillId: CLAUDE, tool: "Bash", command: "ls" });
+  assert.equal(linkSnapshot().approval?.desktopOnly, true);
+
+  State.endApproval();
+  State.beginApproval({ requestId: "r-full", sessionId: "s1", pillId: CLAUDE, tool: "full_pc_access", command: "Enable" });
+  assert.equal(linkSnapshot().approval?.desktopOnly, true);
+
+  State.endApproval();
+  State.beginApproval({ requestId: "r-normal", sessionId: "s1", pillId: CLAUDE, tool: "Bash", command: "npm test" });
+  assert.equal(linkSnapshot().approval?.desktopOnly, undefined);
+});

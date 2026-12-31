@@ -99,6 +99,11 @@ impl Host for TauriHost {
     }
 
     fn decide(&self, request_id: &str, allow: bool) {
+        // Defense in depth: voice / desktop-only requests may never be decided from a phone.
+        if request_id.starts_with("voice-") {
+            log::line(format!("phone link: refused remote decision for desktop-only id={request_id}"));
+            return;
+        }
         let word = if allow { "allow" } else { "deny" };
         log::line(format!("phone link: decision id={request_id} {word}"));
         recap::record_decision(&self.app, request_id, word);

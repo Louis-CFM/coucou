@@ -364,10 +364,15 @@ where
                 let _ = say(json!({ "type": "pong" })).await;
             }
             Some("decision") => {
+                // Reject unexpected privilege/override keys on a decision message.
+                let allowed = ["type", "fingerprint", "decision"];
+                if !has_only_keys(&msg, &allowed) {
+                    let _ = say(json!({ "type": "error", "code": "forbidden", "message": "not allowed from phone" })).await;
+                    continue;
+                }
                 let fingerprint = msg["fingerprint"].as_str().unwrap_or("");
                 let decision = msg["decision"].as_str().unwrap_or("");
-                // The hub tells every phone when it applies one; an ignored
-                // decision changes nothing at all.
+                // The hub tells every phone when it applies one; desktop-only requests and invalid decisions change nothing.
                 let _ = shared.hub.decide(fingerprint, decision, (shared.clock)());
             }
             Some("answer") if answers => {
@@ -386,16 +391,28 @@ where
                 }
             }
             Some("launch") if launch => {
-                // A new Claude Code session in one of the projects this computer listed. The switch is read again for
-                // every message; the hub checks the rest and always answers (hub.rs).
+                // A new agent session in one of the projects this computer listed. Only allowlisted fields are accepted;
+                // unexpected keys (e.g., approved, fullPcAccess, permissionMode, cwd, flags) are refused explicitly.
                 let field = |k: &str| msg[k].as_str().unwrap_or("").to_string();
-                // `agent` is optional (an older phone sends none: Claude Code). Present but not a string, it is not an
-                // agent: the empty string stands for it and the hub refuses it.
+                let rid = field("id");
+                let allowed = ["type", "id", "project", "prompt", "agent", "source"];
+                if !has_only_keys(&msg, &allowed) {
+                    if super::hub::valid_launch_id(&rid) {
+                        let _ = say(json!({ "type": "launchResult", "id": rid, "ok": false, "reason": "invalid" })).await;
+                    }
+                    continue;
+                }
+                // `agent` is optional (an older phone sends none: Claude Code). Present but not a string, it is refused.
                 let agent: Option<&str> = match &msg["agent"] {
                     serde_json::Value::Null => None,
                     v => Some(v.as_str().unwrap_or("")),
                 };
-                shared.hub.launch(id, &field("id"), &field("project"), &field("prompt"), agent, shared.features.launch(), (shared.clock)());
+                // `source` is optional (`"manual"` or `"voice"`). Present but invalid, it is refused.
+                let source: Option<&str> = match &msg["source"] {
+                    serde_json::Value::Null => None,
+                    v => Some(v.as_str().unwrap_or("")),
+                };
+                shared.hub.launch_with_source(id, &rid, &field("project"), &field("prompt"), agent, source, shared.features.launch(), (shared.clock)());
             }
             Some("memorySearch") if memory => {
                 // A search in the Memory of this computer. The switch is read again for every message; the hub checks the
@@ -403,6 +420,11 @@ where
                 let (hub, features, clock) = (shared.hub.clone(), shared.features.clone(), shared.clock);
                 let (rid, query) = (msg["id"].as_str().unwrap_or("").to_string(), msg["query"].as_str().unwrap_or("").to_string());
                 tokio::task::spawn_blocking(move || hub.memory_search(id, &rid, &query, features.memory(), clock()));
+            }
+            Some(t) if is_forbidden_client_msg(t) => {
+                // Full PC Access, autonomous execution switching, direct mobile voice shell runs, and forged server-to-client
+                // approval messages are never permitted from a phone.
+                let _ = say(json!({ "type": "error", "code": "forbidden", "message": "not allowed from phone" })).await;
             }
             Some("bye") => break,
             Some(t) if t.starts_with("chat") => {
@@ -417,6 +439,33 @@ where
     if let Some(chat) = &chat {
         chat.cancel_conn(id);
     }
+}
+
+/// Rejects unexpected keys on security-sensitive client messages.
+fn has_only_keys(msg: &serde_json::Value, allowed: &[&str]) -> bool {
+    msg.as_object().is_some_and(|map| map.keys().all(|k| allowed.contains(&k.as_str())))
+}
+
+/// Removed Full PC Access / mobile autonomy / direct voice-exec messages and server-only approval events.
+fn is_forbidden_client_msg(msg_type: &str) -> bool {
+    matches!(
+        msg_type,
+        "voiceSetFullPcAccess"
+            | "voiceSetMode"
+            | "voiceSetProvider"
+            | "voiceRun"
+            | "voicePause"
+            | "voiceResume"
+            | "voiceEmergencyStop"
+            | "voiceCancel"
+            | "voiceTranscribe"
+            | "voiceTranscribeStart"
+            | "voiceTranscribeChunk"
+            | "voiceTranscribeFinish"
+            | "approval"
+            | "approvalResolved"
+            | "approvalDesktopOnly"
+    )
 }
 
 /// `[["a"], ["b", "c"]]` as lists of strings, at most MAX_QUESTIONS lists of at most MAX_OPTIONS labels.
