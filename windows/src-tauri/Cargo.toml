@@ -89,6 +89,8 @@ windows = { version = "0.61", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
+  # Smart hide: Windows' own foreground and window-size events (smart_hide.rs).
+  "Win32_UI_Accessibility",
   "Win32_UI_WindowsAndMessaging",
   # Flow dictation's keyboard hook.
   "Win32_System_LibraryLoader",

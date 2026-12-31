@@ -530,6 +530,11 @@ pub fn process_running(exe: &str) -> bool {
     process_table().values().any(|p| p.exe.eq_ignore_ascii_case(exe))
 }
 
+/// A process's executable name ("chrome.exe"), from the process list: no handle on it (smart_hide.rs).
+pub fn process_exe(pid: u32) -> Option<String> {
+    process_table().remove(&pid).map(|p| p.exe)
+}
+
 /// Every process, by ID: its parent and its executable's name.
 fn process_table() -> HashMap<u32, Proc> {
     let mut out = HashMap::new();

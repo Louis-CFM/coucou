@@ -112,6 +112,8 @@ export interface Settings {
   clickOpensWindow: boolean;
   /** What the closed island shows at the top of the screen (see core/closed.ts). */
   closedIsland: string;
+  /** Fold away while another app is full screen or a browser is in front (Windows, src/island/smarthide.ts). */
+  smartHide: boolean;
   absenceInterval: number;
   /** Declared pills next to the main one (at most 4), in the order they were added. */
   activeIntegrations: string[];
@@ -188,6 +190,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showClock: false,
   clickOpensWindow: false,
   closedIsland: "mochi",
+  smartHide: false,
   absenceInterval: 180,
   activeIntegrations: [
     "integration_resend", "integration_n8n", "integration_vercel", "integration_github",

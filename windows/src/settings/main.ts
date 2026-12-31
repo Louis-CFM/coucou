@@ -1119,6 +1119,7 @@ function generalSection(): HTMLElement {
   const sound = toggle(settings.soundEnabled, (v) => { settings.soundEnabled = v; void save(); });
   const openOnHover = toggle(settings.openOnHover, (v) => { settings.openOnHover = v; void save(); });
   const autostart = toggle(settings.autostart, (v) => { settings.autostart = v; void save(); });
+  const onWindows = navigator.userAgent.includes("Windows");
   generalSync = () => {
     setSwitch(sound, settings.soundEnabled);
     setSwitch(openOnHover, settings.openOnHover);
@@ -1168,6 +1169,12 @@ function generalSection(): HTMLElement {
       closed,
     ),
     h("div", { class: "hint", text: t("A PC has no notch: once closed, a small island stays at the top of the screen. Hover it to bring Coucou back. Hidden, move the pointer to the very top of the screen.") }),
+    // Smart hide watches Windows' own foreground events (src-tauri/src/smart_hide.rs).
+    onWindows && h("div", { class: "row" },
+      h("label", { text: t("Smart hide") }),
+      toggle(settings.smartHide, (v) => { settings.smartHide = v; void save(); }),
+    ),
+    onWindows && h("div", { class: "hint", text: t("The island folds away while an app is full screen or a browser is in front. Approvals, questions and finished tasks still show; move the pointer to the very top of the screen to bring it back.") }),
     h("div", { class: "row" },
       h("label", { text: t("Auto-close") }),
       autoClose,
