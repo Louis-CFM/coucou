@@ -22,12 +22,23 @@ use crate::chat::{self, ChatContext, ModelInfo};
 use crate::i18n::{t, tf};
 use crate::{platform, settings};
 
-/// The models offered in the picker without a key. Claude Code takes these ids
-/// as they are, and so does the API once a key is added.
-const MODELS: [(&str, &str); 3] = [
-    ("claude-opus-5", "Claude Opus 5"),
-    ("claude-sonnet-5", "Claude Sonnet 5"),
-    ("claude-haiku-4-5", "Claude Haiku 4.5"),
+/// The models offered in the picker without a key, the same as CLAUDE_MODELS in
+/// src/settings/claude-models.ts. Claude Code takes these ids as they are, and
+/// so does the API once a key is added.
+const MODELS: [(&str, &str); 4] = [
+    ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+    ("claude-opus-5-5", "Claude Opus 5.5"),
+    ("claude-haiku-5-5", "Claude Haiku 5.5"),
+    ("claude-fable-5-1", "Claude Fable 5.1"),
+];
+
+/// Claude Code's own names, offered after MODELS: it resolves them itself, which
+/// follows ANTHROPIC_DEFAULT_*_MODEL on Bedrock. The API does not know them, so
+/// each comes with the id to send there.
+const ALIASES: [(&str, &str, &str); 3] = [
+    ("sonnet", "Claude Sonnet (Claude Code default)", "claude-sonnet-5-5"),
+    ("opus", "Claude Opus (Claude Code default)", "claude-opus-5-5"),
+    ("haiku", "Claude Haiku (Claude Code default)", "claude-haiku-5-5"),
 ];
 
 /// What one run of `claude -p` is asked.
@@ -53,7 +64,19 @@ pub fn available() -> bool {
 
 /// The models offered in the picker when Claude Code answers.
 pub fn models() -> Vec<ModelInfo> {
-    MODELS.iter().map(|(id, label)| ModelInfo { id: (*id).into(), label: (*label).into() }).collect()
+    let aliases = ALIASES.iter().map(|(alias, label, _)| (alias, label));
+    MODELS
+        .iter()
+        .map(|(id, label)| (id, label))
+        .chain(aliases)
+        .map(|(id, label)| ModelInfo { id: (*id).into(), label: (*label).into() })
+        .collect()
+}
+
+/// The id the API takes for a saved model: an alias picked before a key was
+/// added becomes a full id, anything else goes as it is.
+pub fn api_model(model: &str) -> &str {
+    ALIASES.iter().find(|(alias, _, _)| *alias == model).map_or(model, |(_, _, id)| id)
 }
 
 /// Runs `claude -p` once and returns the text of its answer, or why there is none.
@@ -236,8 +259,20 @@ mod tests {
     }
 
     #[test]
-    fn the_picker_offers_the_same_models_as_the_settings() {
+    fn the_picker_offers_the_same_models_as_the_settings_then_the_aliases() {
+        let settings = include_str!("../../src/settings/claude-models.ts");
+        let settings: Vec<&str> = settings.split("{ id: \"").skip(1).filter_map(|s| s.split('"').next()).collect();
         let ids: Vec<String> = models().into_iter().map(|m| m.id).collect();
-        assert_eq!(ids, ["claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5"]);
+        assert_eq!(ids[..MODELS.len()], settings);
+        assert_eq!(ids[MODELS.len()..], ["sonnet", "opus", "haiku"]);
+    }
+
+    #[test]
+    fn an_alias_becomes_a_full_id_for_the_api() {
+        for (alias, _, id) in ALIASES {
+            assert_eq!(api_model(alias), id);
+            assert!(MODELS.iter().any(|(offered, _)| *offered == id));
+        }
+        assert_eq!(api_model("claude-opus-5"), "claude-opus-5");
     }
 }
