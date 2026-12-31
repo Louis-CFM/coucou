@@ -20,7 +20,8 @@ import path from "node:path";
 import { z } from "zod";
 import { chunkMessages, type Chunk } from "./chunk.js";
 import type { SessionCondensed, RepoCondensed } from "./collect.js";
-import type { BrainConfig } from "./config.js";
+import { loadConfig, type BrainConfig } from "./config.js";
+import { DIGEST_SYSTEM_PROMPT_EN, buildDigestPromptEn, buildRepoPromptEn, chunkNoteEn, sessionLineEn } from "./digest-prompt-en.js";
 import { LLMElementSchema, type OpenElementHint } from "./elements.js";
 
 // ── Session digest schema (what the LLM returns) ──────────────────────────────
@@ -107,7 +108,8 @@ export function digestModelOf(config: BrainConfig): string {
 export function runClaude(
   prompt: string,
   model: string,
-  timeoutMs = 360_000
+  timeoutMs = 360_000,
+  language: string = loadConfig().language
 ): string {
   // Use a fresh empty tmpdir — no CLAUDE.md, no git repo, no project context
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "brain-digest-"));
@@ -120,7 +122,7 @@ export function runClaude(
         "--print",
         "--output-format", "json",
         "--model", model,
-        "--system-prompt", DIGEST_SYSTEM_PROMPT,
+        "--system-prompt", isFrench(language) ? DIGEST_SYSTEM_PROMPT : DIGEST_SYSTEM_PROMPT_EN,
         "--strict-mcp-config",            // ignore all configured MCP servers
         "--mcp-config", '{"mcpServers":{}}',  // empty MCP set
         "--tools", "",                    // clear all built-in tools → only LSP remains
@@ -160,18 +162,41 @@ export function runClaude(
 /** Marker injected into every prompt so brain's own sessions can be identified and excluded */
 export const INTERNAL_MARKER = "<!-- coucou-brain-internal -->";
 
+/**
+ * Said last, because a model told in French tends to answer in French: the language the notes
+ * are written in. Empty for French (the prompts' own language) and when unset, so the
+ * template hash, and with it which sessions count as digested, stays the same.
+ */
+/** French prompts for French notes (and when unset, the original behaviour); English otherwise. */
+export function isFrench(language?: string): boolean {
+  const lang = (language ?? "").toLowerCase();
+  return !lang || lang.startsWith("fr");
+}
+
+export function outputLanguageLine(language?: string): string {
+  const lang = (language ?? "").toLowerCase();
+  if (!lang || lang.startsWith("fr")) return "";
+  const name = lang.startsWith("en") ? "English" : language;
+  return `\n\nOUTPUT LANGUAGE: write every text value (titles, summaries, elements, names) in ${name}, whatever the language of these instructions or of the session. Keep the JSON keys and enum values exactly as given.`;
+}
+
 /** Build a per-chunk extraction prompt: same rules as full digest, restricted to this chunk. */
 function buildChunkDigestPrompt(
   chunk: Chunk,
   sessionDate: string,
   projectHint: string,
   openElements: OpenElementHint[] = [],
-  validProjects?: string[]
+  validProjects?: string[],
+  language?: string
 ): string {
   // openElements only passed to last chunk to avoid duplicate taches_faites/remplacees
   const elements = chunk.index === chunk.total - 1 ? openElements : [];
-  const base = buildDigestPrompt(chunk.text, sessionDate, projectHint, elements, validProjects);
+  const base = buildDigestPrompt(chunk.text, sessionDate, projectHint, elements, validProjects, language);
   if (chunk.total <= 1) return base;
+  if (!isFrench(language)) {
+    const line = sessionLineEn(sessionDate, projectHint);
+    return base.replace(line, line + chunkNoteEn(chunk.index, chunk.total));
+  }
   const note = `\n⚠️ MORCEAU ${chunk.index + 1}/${chunk.total} : session longue découpée. Extrais UNIQUEMENT les éléments visibles dans CE MORCEAU. Title et summary décrivent CE MORCEAU uniquement. Les morceaux seront fusionnés ensuite.`;
   const marker = `Tu analyses une session Claude Code du ${sessionDate} (projet supposé : ${projectHint}).`;
   return base.replace(marker, marker + note);
@@ -255,8 +280,12 @@ function buildDigestPrompt(
   sessionDate: string,
   projectHint: string,
   openElements: OpenElementHint[] = [],
-  validProjects?: string[]
+  validProjects?: string[],
+  language?: string
 ): string {
+  if (!isFrench(language)) {
+    return buildDigestPromptEn(INTERNAL_MARKER, text, sessionDate, projectHint, openElements, validProjects);
+  }
   const openBlock = buildOpenElementsBlock(openElements);
   const projetsBlock = validProjects && validProjects.length > 0
     ? `PROJETS : choisis UNIQUEMENT parmi cette liste : [${validProjects.join(", ")}]. Domaines disponibles si aucun projet métier ne correspond : perso | admin-et-argent | achats | contenu-et-reseaux | freelance | apprentissage. Pages personne : "people/enya" ou "people/nom" (en dehors de la liste projets).`
@@ -389,7 +418,7 @@ Réponds UNIQUEMENT avec le JSON ci-dessous, sans markdown, sans commentaire :
   ],
   "files_touched": ["brain/src/write.ts"],
   "people": []
-}`;
+}${outputLanguageLine(language)}`;
 }
 
 
@@ -444,7 +473,8 @@ export async function digestSession(
       session.date,
       session.projectNameHint,
       openElements,
-      validProjects
+      validProjects,
+      config.language
     );
     return parseDigest(runClaude(prompt, digestModelOf(config), timeoutMs));
   }
@@ -458,7 +488,7 @@ export async function digestSession(
       await new Promise<void>((r) => setTimeout(r, 3_000));
     }
     console.log(`    Morceau ${chunk.index + 1}/${chunk.total} (~${chunk.estimatedTokens} tokens)…`);
-    const prompt = buildChunkDigestPrompt(chunk, session.date, session.projectNameHint, openElements, validProjects);
+    const prompt = buildChunkDigestPrompt(chunk, session.date, session.projectNameHint, openElements, validProjects, config.language);
 
     // Per-chunk retry: if the first attempt fails, wait and try once more.
     // If both fail, skip this chunk (log warning) so other chunks still merge.
@@ -540,7 +570,7 @@ export async function digestRepo(
   config: BrainConfig
 ): Promise<RepoDigest> {
 
-  const prompt = `${INTERNAL_MARKER}
+  const prompt = !isFrench(config.language) ? buildRepoPromptEn(INTERNAL_MARKER, repo) : `${INTERNAL_MARKER}
 Tu analyses un repo git pour créer sa fiche de projet.
 
 Repo : ${repo.name}
@@ -563,7 +593,7 @@ Réponds UNIQUEMENT avec ce JSON :
   "stack": "technos principales séparées par des virgules",
   "remote": "URL du remote git ou null",
   "recentActivity": "2-3 phrases décrivant l'activité récente d'après les commits"
-}`;
+}${outputLanguageLine(config.language)}`;
 
   const raw = runClaude(prompt, config.chunkModel);
   const cleaned = raw

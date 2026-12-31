@@ -6,6 +6,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { spawnSync } from "node:child_process";
 import matter from "gray-matter";
 import { expandHome, toSlug, today, shortId } from "./utils.js";
@@ -581,7 +582,7 @@ function renderAndWriteLessonsPage(
   const fm: PageFrontmatter = {
     id: "lessons",
     type: "lesson",
-    title: "Leçons transverses",
+    title: frenchNotes(config) ? "Leçons transverses" : "Cross-project lessons",
     project: [],
     created: "2026-11-26",
     updated: today(),
@@ -606,7 +607,7 @@ function renderAndWriteLessonsPage(
     "vercel": "Vercel",
     "swift": "Swift",
     "claude-code": "Claude Code",
-    "general": "Général",
+    "general": frenchNotes(config) ? "Général" : "General",
   };
 
   const sections: string[] = [];
@@ -617,7 +618,7 @@ function renderAndWriteLessonsPage(
 
   const content = [
     frontmatterBlock(fm),
-    "Leçons et pièges applicables à tous les projets.",
+    frenchNotes(config) ? "Leçons et pièges applicables à tous les projets." : "Lessons and pitfalls that apply to every project.",
     ...sections.filter(Boolean),
   ].join("\n\n");
 
@@ -625,6 +626,22 @@ function renderAndWriteLessonsPage(
 }
 
 // ── Louis page ────────────────────────────────────────────────────────────────
+// The owner's page keeps the id "louis" (links and Mochis point to it); what it shows
+// is the person using this computer, in the notes' language.
+
+/** The notes' language is French: the default, as the prompts are written in French. */
+function frenchNotes(config: BrainConfig): boolean {
+  return (config.language ?? "fr").toLowerCase().startsWith("fr");
+}
+
+/** The name on the owner's page: COUCOU_USER_NAME, else this account's user name. */
+function ownerName(): string {
+  const set = process.env.COUCOU_USER_NAME?.trim();
+  if (set) return set;
+  let user = "";
+  try { user = os.userInfo().username; } catch { /* below */ }
+  return user ? user.charAt(0).toUpperCase() + user.slice(1) : "Me";
+}
 
 export function updateLouis(
   digest: SessionDigest,
@@ -656,13 +673,13 @@ function renderAndWriteLouisPage(
   const fm: PageFrontmatter = {
     id: "louis",
     type: "person",
-    title: "Louis",
+    title: ownerName(),
     project: [],
     created: "2026-11-26",
     updated: today(),
     sources: [...new Set(state.elements.flatMap((e) => e.sources))],
     links: [],
-    group: "Louis",
+    group: "Louis", // an internal category, not shown as a name
   };
 
   // Group preferences by project scope
@@ -689,7 +706,7 @@ function renderAndWriteLouisPage(
 
   if (globalElems.length > 0) {
     sections.push(
-      section("Préférences globales", globalElems.map((e) => renderElement(e, allIds)))
+      section(frenchNotes(config) ? "Préférences globales" : "Global preferences", globalElems.map((e) => renderElement(e, allIds)))
     );
   }
 
@@ -703,7 +720,9 @@ function renderAndWriteLouisPage(
 
   const content = [
     frontmatterBlock(fm),
-    "Préférences et règles de travail de Louis, utiles pour Claude.",
+    frenchNotes(config)
+      ? `Préférences et règles de travail de ${ownerName()}, utiles pour Claude.`
+      : `${ownerName()}'s preferences and working rules, for Claude.`,
     ...sections.filter(Boolean),
   ].join("\n\n");
 
@@ -938,6 +957,7 @@ export function rebuildIndex(config: BrainConfig): void {
   const base = brainDir(config);
   const indexPath = path.join(base, "INDEX.md");
   const allIds = collectAllIds(config);
+  const fr = frenchNotes(config);
 
   const lines: string[] = [
     "---",
@@ -952,9 +972,9 @@ export function rebuildIndex(config: BrainConfig): void {
     "group: Reference",
     "---",
     "",
-    `Dernière mise à jour : ${today()}`,
+    fr ? `Dernière mise à jour : ${today()}` : `Last updated: ${today()}`,
     "",
-    "## Projets",
+    fr ? "## Projets" : "## Projects",
   ];
 
   // List project pages with current state summary
@@ -986,7 +1006,7 @@ export function rebuildIndex(config: BrainConfig): void {
         const updatedStr = updatedRaw instanceof Date
           ? updatedRaw.toISOString().slice(0, 10)
           : String(updatedRaw ?? "?").slice(0, 10);
-        lines.push(`- [[${id}]] — ${title}${summary} _(mis à jour ${updatedStr})_`);
+        lines.push(`- [[${id}]] — ${title}${summary} _(${fr ? "mis à jour" : "updated"} ${updatedStr})_`);
       } catch {}
     }
   }
@@ -996,7 +1016,7 @@ export function rebuildIndex(config: BrainConfig): void {
   if (fs.existsSync(ppDir)) {
     const peopleFiles = fs.readdirSync(ppDir).filter((f) => f.endsWith(".md"));
     if (peopleFiles.length > 0) {
-      lines.push("", "## Personnes");
+      lines.push("", fr ? "## Personnes" : "## People");
       for (const f of peopleFiles.sort()) {
         try {
           const raw = fs.readFileSync(path.join(ppDir, f), "utf8");
@@ -1007,7 +1027,7 @@ export function rebuildIndex(config: BrainConfig): void {
     }
   }
 
-  lines.push("", "## Fiches récentes (30 dernières)");
+  lines.push("", fr ? "## Fiches récentes (30 dernières)" : "## Recent records (last 30)");
 
   const rDir = path.join(base, "records");
   if (fs.existsSync(rDir)) {
@@ -1029,9 +1049,9 @@ export function rebuildIndex(config: BrainConfig): void {
     }
   }
 
-  lines.push("", "## Pages clés");
-  lines.push("- [[lessons]] — Leçons transverses");
-  lines.push("- [[louis]] — Préférences & règles de Louis");
+  lines.push("", fr ? "## Pages clés" : "## Key pages");
+  lines.push(fr ? "- [[lessons]] — Leçons transverses" : "- [[lessons]] — Cross-project lessons");
+  lines.push(fr ? `- [[louis]] — Préférences & règles de ${ownerName()}` : `- [[louis]] — ${ownerName()}'s preferences & rules`);
 
   fs.writeFileSync(indexPath, validateLinks(lines.join("\n") + "\n", allIds), "utf8");
 }
