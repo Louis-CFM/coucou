@@ -183,4 +183,137 @@ struct NowPlayingPressStyle: ButtonStyle {
             .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
+
+// MARK: - Compact notch now-playing wing (unhovered compact mode, GitHub build only)
+
+struct CompactNowPlayingTrack: Equatable {
+    let id: String
+    let title: String
+    let artist: String
+    let artwork: NSImage?
+    let accentHex: String
+
+    var accent: Color { Color(hex: accentHex) }
+}
+
+@MainActor
+enum CompactNowPlaying {
+    static let minWingWidth: CGFloat = 108
+    static let maxWingWidth: CGFloat = 168
+
+    /// Returns the currently playing track (Apple Music or Spotify) while its integration is active.
+    /// Returns nil as soon as playback pauses, stops, or the integration is disabled.
+    static var activeTrack: CompactNowPlayingTrack? {
+        let state = AppState.shared
+        let active = state.activeIntegrations
+        let music = MusicController.shared
+        let spotify = SpotifyController.shared
+
+        let musicPlaying = state.musicPlaying
+            && active.contains(MusicController.pillId)
+            && !(music.trackTitle ?? "").isEmpty
+        let spotifyPlaying = spotify.isPlaying
+            && active.contains(SpotifyController.pillId)
+            && spotify.track != nil
+
+        // Prefer whichever player currently has focus if both are playing; otherwise whichever is playing.
+        if musicPlaying && (!spotifyPlaying || state.focusId == MusicController.pillId) {
+            let title = music.trackTitle ?? ""
+            let artist = music.artist ?? ""
+            return CompactNowPlayingTrack(
+                id: "music|\(title)|\(artist)",
+                title: title,
+                artist: artist,
+                artwork: music.artwork,
+                accentHex: MusicController.accentHex
+            )
+        }
+        if spotifyPlaying, let t = spotify.track {
+            let title = t.isAd ? String(localized: "Advertisement") : t.title
+            guard !title.isEmpty else { return nil }
+            return CompactNowPlayingTrack(
+                id: "spotify|\(t.id)|\(title)|\(t.artist)",
+                title: title,
+                artist: t.artist,
+                artwork: spotify.artwork,
+                accentHex: SpotifyController.green
+            )
+        }
+        return nil
+    }
+
+    /// Computes a discreet wing width sized to fit artwork + title/artist, clamped symmetrically.
+    static func wingWidth(for track: CompactNowPlayingTrack) -> CGFloat {
+        let titleFont = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+        let artistFont = NSFont.systemFont(ofSize: 9, weight: .regular)
+        let titleW = (track.title as NSString).size(withAttributes: [.font: titleFont]).width
+        let artistW = track.artist.isEmpty
+            ? 0
+            : (track.artist as NSString).size(withAttributes: [.font: artistFont]).width
+        let textW = max(titleW, artistW)
+        // 10pt leading + 20pt artwork + 6pt gap + textW + 14pt trailing
+        let needed = ceil(50 + textW)
+        return min(maxWingWidth, max(minWingWidth, needed))
+    }
+
+    /// Updates CompactMusicLayout.wingWidth and notifies the island container to resize symmetrically.
+    static func syncLayout() {
+        let newWidth = activeTrack.map(wingWidth(for:))
+        CompactMusicLayout.wingWidth = newWidth
+        NotificationCenter.default.post(name: .compactNowPlayingChanged, object: nil)
+    }
+}
+
+/// Discreet title, artist, and album artwork displayed in the right compact wing while playing.
+struct CompactNowPlayingView: View {
+    let track: CompactNowPlayingTrack
+    let wingWidth: CGFloat
+    let height: CGFloat
+
+    private var artSize: CGFloat {
+        min(20, max(14, height - 10))
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.white.opacity(0.06))
+                if let image = track.artwork {
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundColor(track.accent.opacity(0.75))
+                }
+            }
+            .frame(width: artSize, height: artSize)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.1), lineWidth: 0.75))
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(track.title)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundColor(Color(hex: "#F5F6F8"))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if !track.artist.isEmpty {
+                    Text(track.artist)
+                        .font(.system(size: 9, weight: .regular))
+                        .foregroundColor(Color(hex: "#8E939C"))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 14)
+        .frame(width: wingWidth, height: height, alignment: .leading)
+        .allowsHitTesting(false)
+    }
+}
 #endif
