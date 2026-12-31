@@ -17,7 +17,7 @@
     "typescript": "^5.6.0",
     "vitest": "4.1.11",
     "wrangler": "4.149.0",
-    "ws": "^8.18.0",
+    "ws": "^8.23.4",
     "@cloudflare/vitest-plugin": "1.4.0"
   }
 }
