@@ -111,6 +111,14 @@ async function customerFor(env: Env, user: UserRow & Partial<BillingRow>): Promi
   return c.id;
 }
 
+/** Said above the button that pays: French and European law want the obligation to pay, the renewal, the terms
+ *  and the right to change one's mind known before the order. In both languages: Stripe shows one text to all. */
+export const CHECKOUT_NOTICE =
+  "By subscribing, you place an order with an obligation to pay, renewed every month until you cancel, and you accept the [terms of sale](https://louisraille.fr/coucou-cloud/terms). " +
+  "The use of your Anthropic key is billed separately by Anthropic. You have 14 days to change your mind, refunded in full.\n\n" +
+  "En vous abonnant, vous passez une commande avec obligation de paiement, renouvelée chaque mois jusqu'à résiliation, et vous acceptez les [conditions de vente](https://louisraille.fr/coucou-cloud/conditions). " +
+  "L'utilisation de votre clé Anthropic est facturée à part par Anthropic. Vous avez 14 jours pour changer d'avis, avec remboursement total.";
+
 /** The Checkout page for an offer, opened in the browser by the app. */
 export async function checkoutUrl(env: Env, user: UserRow & Partial<BillingRow>, origin: string, planId: string): Promise<string> {
   const plan = PLANS.find(p => p.id === planId);
@@ -122,6 +130,9 @@ export async function checkoutUrl(env: Env, user: UserRow & Partial<BillingRow>,
     client_reference_id: String(user.id),
     line_items: [{ price: await priceId(env, plan.lookup), quantity: 1 }],
     subscription_data: { metadata: { plan: plan.id, user_id: user.id } },
+    // louisraille.fr sends the confirmation of the contract for the sessions marked this way
+    metadata: { coucou: "cloud", plan: plan.id },
+    custom_text: { submit: { message: CHECKOUT_NOTICE } },
     allow_promotion_codes: true,
     billing_address_collection: "auto",
     automatic_tax: { enabled: tax },
