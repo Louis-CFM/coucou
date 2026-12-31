@@ -40,6 +40,8 @@ struct HomeView: View {
         // The demo says so, with a way out, on every tab: right above the tab bar, where
         // Music keeps its player (iOS 26.1), at the top before.
         .modifier(DemoPlacement(link: link))
+        // The light around the screen while the chat thinks, over the tab bar too.
+        .overlay { if tab == .chat { ChatGlow() } }
         // A good moment (ReviewPolicy): Apple's own review request, a moment after the decision.
         .onChange(of: link.askForAppReview) { _, ask in
             guard ask else { return }

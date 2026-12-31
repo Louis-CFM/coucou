@@ -79,7 +79,7 @@ struct AgentBackdrop: View {
 
     /// White and grey agents (VS Code, Cursor) would make a dull grey haze:
     /// they glow in a deep blue instead.
-    static func glowHex(for hex: String) -> String {
+    nonisolated static func glowHex(for hex: String) -> String {
         let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard digits.count == 6, let value = Int(digits, radix: 16) else { return "#3B5BDB" }
         let r = Double((value >> 16) & 0xFF) / 255, g = Double((value >> 8) & 0xFF) / 255, b = Double(value & 0xFF) / 255
