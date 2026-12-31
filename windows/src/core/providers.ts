@@ -26,7 +26,7 @@ export interface ProviderDef {
 
 export const PROVIDERS: readonly ProviderDef[] = [
   { id: "anthropic", name: "Anthropic", accent: "#E07950", key: "anthropic-api-key", urlField: null, defaultModel: "claude-opus-5", prefer: "opus" },
-  { id: "google", name: "Google", accent: "#4285F4", key: "google-api-key", urlField: null, defaultModel: "gemini-2.0-flash", prefer: "flash" },
+  { id: "google", name: "Google", accent: "#4285F4", key: "google-api-key", urlField: null, defaultModel: "gemini-flash-latest", prefer: "flash" },
   { id: "openai", name: "OpenAI", accent: "#10A37F", key: "openai-api-key", urlField: null, defaultModel: "gpt-4o", prefer: "mini" },
   { id: "openrouter", name: "OpenRouter", accent: "#6467F2", key: "openrouter-api-key", urlField: null, defaultModel: "openrouter/auto", prefer: null },
   { id: "ollama", name: "Ollama", accent: "#FACC15", key: null, urlField: "ollamaUrl", defaultModel: "", prefer: null },
@@ -51,8 +51,14 @@ export function providerDef(id: string): ProviderDef {
 export function activeModel(settings: Settings): string {
   const p = providerDef(settings.chatProvider);
   if (p.id === "anthropic") return settings.model || p.defaultModel;
-  return settings.chatModels[p.id] || p.defaultModel;
+  const saved = settings.chatModels[p.id];
+  // A model Google has shut down answers every message with an error (#616).
+  if (p.id === "google" && saved && RETIRED_GEMINI.has(saved)) return p.defaultModel;
+  return saved || p.defaultModel;
 }
+
+/** Gemini models Google has switched off; a saved one falls back to the default. */
+const RETIRED_GEMINI = new Set(["gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-2.5-flash"]);
 
 /** `settings` with `model` picked for `provider`. */
 export function withModel(settings: Settings, provider: ProviderId, model: string): Settings {

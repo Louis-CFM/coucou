@@ -213,7 +213,7 @@ export function rebuildRawIndex(
     for (const disc of toIndex) {
       try {
         const condensed = readSession(disc.jsonlPath);
-        const projectName = projectNameFromClaudePath(disc.projectPath);
+        const projectName = condensed.projectNameHint || projectNameFromClaudePath(disc.projectPath);
 
         for (let i = 0; i < condensed.messages.length; i++) {
           const msg = condensed.messages[i]!;
@@ -320,7 +320,7 @@ export function incrementalUpdateRaw(
 
       try {
         const condensed = readSession(disc.jsonlPath);
-        const projectName = projectNameFromClaudePath(disc.projectPath);
+        const projectName = condensed.projectNameHint || projectNameFromClaudePath(disc.projectPath);
 
         if (existing) deleteOld.run(disc.id);
 

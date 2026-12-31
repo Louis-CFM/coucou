@@ -1073,6 +1073,17 @@ function generalSection(): HTMLElement {
     void save();
   });
 
+  const absence = h("input", {
+    type: "number", min: "1", max: "3600", step: "1",
+    value: String(Math.round(settings.absenceInterval)),
+    style: "width:72px",
+  }) as HTMLInputElement;
+  absence.addEventListener("change", () => {
+    settings.absenceInterval = Math.max(1, Math.min(3600, Number(absence.value) || 180));
+    absence.value = String(settings.absenceInterval);
+    void save();
+  });
+
   // The closed island (core/closed.ts): what stays at the top of the screen.
   const closed = h("select", {}) as HTMLSelectElement;
   closed.append(
@@ -1128,8 +1139,12 @@ function generalSection(): HTMLElement {
     if (document.activeElement !== autoClose) {
       autoClose.value = String(Math.round(settings.autoCloseInterval));
     }
+    if (document.activeElement !== absence) {
+      absence.value = String(Math.round(settings.absenceInterval));
+    }
   };
   volume.addEventListener("blur", () => generalSync?.());
+  absence.addEventListener("blur", () => generalSync?.());
   autoClose.addEventListener("blur", () => generalSync?.());
 
   return h(
@@ -1171,6 +1186,11 @@ function generalSection(): HTMLElement {
     h("div", { class: "row" },
       h("label", { text: t("Auto-close") }),
       autoClose,
+      h("span", { class: "hint", text: t("seconds after you leave the island") }),
+    ),
+    h("div", { class: "row" },
+      h("label", { text: t("Hide after") }),
+      absence,
       h("span", { class: "hint", text: t("seconds after you leave the island") }),
     ),
     h("div", { class: "row" },

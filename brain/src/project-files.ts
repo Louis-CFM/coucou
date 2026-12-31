@@ -18,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import type { BrainConfig } from "./config.js";
 import { maskSecrets } from "./mask.js";
-import { decodeClaudeProjectPath, expandHome, projectNameFromClaudePath } from "./utils.js";
+import { decodeClaudeProjectPath, expandHome, projectNameFromClaudePath, projectNameFromCwd } from "./utils.js";
 
 export interface ProjectSnapshot {
   dir: string;
@@ -84,9 +84,10 @@ export function projectDirs(config: BrainConfig): Map<string, string> {
   const base = expandHome(config.claudeProjectsPath);
   for (const e of list(base)) {
     if (!e.isDirectory()) continue;
-    const name = projectNameFromClaudePath(e.name);
+    const cwd = cwdOf(path.join(base, e.name));
+    const name = (cwd && projectNameFromCwd(cwd)) || projectNameFromClaudePath(e.name);
     if (out.has(name)) continue;
-    const dir = cwdOf(path.join(base, e.name)) ?? decodeClaudeProjectPath(e.name);
+    const dir = cwd ?? decodeClaudeProjectPath(e.name);
     if (dir && fs.existsSync(dir) && looksLikeProject(dir)) out.set(name, dir);
   }
   for (const r of config.repoPaths ?? []) {

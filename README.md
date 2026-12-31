@@ -397,7 +397,7 @@ nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "co
 environment.systemPackages = [ pkgs.coucou ];
 ```
 
-**Update** with `nix flake update coucou`, then rebuild. The input follows `main`; to stay on releases, point it at a tag instead, like `github:Louis-CFM/coucou/linux-v0.6.0` (from the first release that has the flake). Coucou's own update card only links to the release page on Linux, so it never touches your system.
+**Update** with `nix flake update coucou`, then rebuild. The input follows `main`; to stay on releases, point it at a tag instead, like `github:Louis-CFM/coucou/linux-v0.8.4` (from the first release that has the flake). Coucou's own update card only links to the release page on Linux, so it never touches your system.
 
 **Good to know**
 

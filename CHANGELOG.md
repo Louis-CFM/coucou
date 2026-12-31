@@ -12,6 +12,15 @@
 - **Your iPhone with your Windows or Linux PC** — Botan on iPhone now pairs with Coucou on a PC, like Coucou for Android does: on the PC, Settings › Phone, turn the link on and show the pairing code, then scan it with the iPhone's Camera app. The PC's agents show up in Botan next to your Mac's, and you allow (Face ID) or deny their requests and answer their questions from the phone. It goes straight over your Wi-Fi, end to end with the PC's pinned certificate, while Botan is open; Botan finds the PC again if its address changes. The PC's settings page is now called Phone
 - **Your Android phone can do more** *(Windows and Linux)* — send a skin to the phone, start a task with Codex, Cursor Agent or Antigravity as well as Claude Code, and search your Memory from the phone (off by default; the phone gets titles and short excerpts, never a whole conversation)
 - **"Away from home Wi-Fi" is always shown in Settings → Android phone** *(Windows and Linux)* — the block that points the phone link at your own relay no longer waits for `COUCOU_RELAY_SETTINGS=1`. The relay itself is unchanged: it is still yours (a free Cloudflare account), still end-to-end encrypted, and the block is off by default. `android/relay` now deploys with one click from the README, which asks for the access key as a secret (by @Rhytam23)
+- **Settings › Hide after works** *(Windows)* — the compact island now hides after the delay you set (180 s by default, as on the Mac) instead of a fixed minute; the setting had been saved but never read (#1087)
+- **Sound off really is off** *(Windows, Linux)* — a muted Coucou closes its audio stream instead of keeping it open, which could overflow PipeWire and freeze sound for other apps (#420)
+- **Gemini works again in the chat** *(Windows, Linux, macOS)* — the default model is `gemini-flash-latest`, since `gemini-2.0-flash` has been shut down; on Windows and Linux, a saved retired model falls back to it (#616)
+- **No more "Resetting…" for days** *(Windows, macOS)* — the plan card says "Resetting…" for ten minutes after a limit's reset, then "—" until fresh numbers arrive (#1334)
+- **The chat stays where you scrolled** *(Windows, Linux)* — scroll up while an answer streams and it no longer jumps back to the bottom (#1163)
+- **brain finds its hooks, and Node under fnm** *(Windows, Linux, coucou-brain)* — `brain-hooks.json` names the real hooks folder and is written on Windows too, and the app finds a Node managed by fnm (#1265)
+- **Projects with a dash in their name** *(coucou-brain)* — a project is named after the folder Claude Code ran in, so `my-app` is no longer filed under its parent folder, and Windows drives are kept. Run `brain index` again to rename the ones already indexed (#1266)
+- **OpenCode 2 loads Coucou's plugin** *(macOS)* — reinstall it once from Settings → Agents → OpenCode (#609)
+- **Linux downloads** — the README links the current release, and `linux-latest` now carries the `.deb` and `.rpm` too (#1053)
 
 <!-- Kept for the release that comes out with Botan, the device, and the iPhone app's 3.0 (Coucou & Botan):
 

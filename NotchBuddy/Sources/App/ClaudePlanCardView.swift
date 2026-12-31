@@ -147,7 +147,7 @@ struct GaugeRowView: View {
 
     private func resetLabel(_ w: PlanWindow) -> String {
         let secs = w.resetsAt.timeIntervalSince(now)
-        guard secs > 0 else { return String(localized: "plan.resetting") }
+        guard secs > 0 else { return secs > -600 ? String(localized: "plan.resetting") : "—" }
         if weekly {
             return weeklyResetFormatter.string(from: w.resetsAt)
         } else {

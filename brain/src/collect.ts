@@ -10,7 +10,7 @@ import path from "node:path";
 import os from "node:os";
 import { execSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { expandHome, sha256File, estimateTokens, projectNameFromClaudePath, decodeClaudeProjectPath } from "./utils.js";
+import { expandHome, sha256File, estimateTokens, projectNameFromClaudePath, projectNameFromCwd, decodeClaudeProjectPath } from "./utils.js";
 import { maskSecrets, type MaskedItem } from "./mask.js";
 import type { BrainConfig } from "./config.js";
 import { exportKind, fromChatGPT, fromDeepSeek } from "./others.js";
@@ -41,6 +41,7 @@ type ContentBlock = TextBlock | ThinkingBlock | ToolUseBlock | ToolResultBlock;
 
 interface JsonlMessage {
   type: string;
+  cwd?: string;
   isSidechain?: boolean;
   message?: {
     role?: string;
@@ -192,6 +193,8 @@ export function readSession(jsonlPath: string): SessionCondensed {
   const stat = fs.statSync(jsonlPath);
   const date = stat.mtime.toISOString().slice(0, 10);
   const hash = sha256File(jsonlPath);
+  // Claude Code writes the folder it ran in on each line: a better name than the encoded folder.
+  const cwd = lines.find((l) => typeof l.cwd === "string" && l.cwd)?.cwd;
 
   // Build tool_use id → block map (from assistant messages)
   const toolUseMap = new Map<string, ToolUseBlock>();
@@ -308,7 +311,7 @@ export function readSession(jsonlPath: string): SessionCondensed {
   return {
     id,
     projectPath,
-    projectNameHint: projectNameFromClaudePath(projectPath),
+    projectNameHint: (cwd && projectNameFromCwd(cwd)) || projectNameFromClaudePath(projectPath),
     jsonlPath,
     hash,
     date,
