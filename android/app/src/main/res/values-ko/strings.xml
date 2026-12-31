@@ -506,6 +506,17 @@
     <string name="ny_title">Coucou와 함께한 %1$d년</string>
     <string name="ny_since">%1$s부터, 이 휴대전화에서만 집계</string>
     <string name="ny_finished">완료한 작업</string>
+    <string name="recap_ready">%1$d년 결산이 준비됐어요</string>
+    <string name="recap_play">나의 한 해 보기</string>
+    <string name="recap_intro">Mochi와 함께한 한 해</string>
+    <string name="recap_finished_lead">에이전트가 끝낸 일</string>
+    <string name="recap_you_are">당신은</string>
+    <string name="recap_trusting">믿음형</string>
+    <string name="recap_careful">신중형</string>
+    <string name="recap_balanced">균형형</string>
+    <string name="recap_builder">여유형</string>
+    <string name="recap_top_agents">가장 많이 쓴 에이전트</string>
+    <string name="recap_share">나의 한 해 공유</string>
     <string name="room_title">Mochi의 방</string>
     <string name="room_hint">홈의 작은 방: 아무것도 실행되지 않을 때 Mochi는 침대에서 낮잠을 자고, 에이전트가 작업하는 동안 책상에 앉으며, 에이전트가 무언가를 물으면 문으로 달려갑니다.</string>
     <string name="room_bed">Mochi가 침대에서 낮잠을 자고 있어요. 실행 중인 것이 없습니다.</string>

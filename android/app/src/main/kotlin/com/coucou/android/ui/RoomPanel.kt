@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.Role
@@ -120,6 +122,20 @@ internal fun RoomPanel(
 }
 
 
+// Extra colours for the decoration (the room's base colours are in RoomPalette; every one here is shaded for the night the same way).
+private const val WALL_PANEL = 0xFFD2C8E6L
+private const val RAIL = 0xFFF3EEFAL
+private const val RUG = 0xFFE8A9B8L
+private const val RUG_RING = 0xFFF8DDE3L
+private const val CURTAIN = 0xFFE88FA3L
+private const val CURTAIN_DARK = 0xFFC76A82L
+private const val FRAME_WOOD = 0xFFB98A5AL
+private const val DOOR_PANEL = 0xFF5C4130L
+private const val MAT = 0xFF8C6A55L
+private const val MUG = 0xFFFFFFFFL
+private const val KEYBOARD = 0xFFB9BBC6L
+private val BOOKS = longArrayOf(0xFFE05D5DL, 0xFF4F8FD9L, 0xFFF2B632L, 0xFF4FAE6BL, 0xFF8C6BD9L)
+
 private fun DrawScope.drawRoom(night: Boolean, doorTone: Color?, screenTone: Color?, front: Boolean, occlude: RoomSpot?) {
     val w = size.width
     val h = size.height
@@ -127,27 +143,80 @@ private fun DrawScope.drawRoom(night: Boolean, doorTone: Color?, screenTone: Col
     fun rect(x0: Float, y0: Float, x1: Float, y1: Float, color: Color, round: Float = 0f) =
         drawRoundRect(color, Offset(x0 * w, y0 * h), Size((x1 - x0) * w, (y1 - y0) * h), CornerRadius(round * w))
     fun disc(cx: Float, cy: Float, r: Float, color: Color) = drawCircle(color, r * w, Offset(cx * w, cy * h))
+    fun oval(x0: Float, y0: Float, x1: Float, y1: Float, color: Color) = drawOval(color, Offset(x0 * w, y0 * h), Size((x1 - x0) * w, (y1 - y0) * h))
+    fun line(x0: Float, y0: Float, x1: Float, y1: Float, color: Color, width: Float) = drawLine(color, Offset(x0 * w, y0 * h), Offset(x1 * w, y1 * h), width * w)
+
+    // The blanket is drawn twice (behind Mochi and again over him in bed), so it is one piece: with a quilt's stripes and a folded edge.
+    fun blanket() {
+        rect(0.14f, 0.575f, 0.36f, 0.69f, c(RoomPalette.BLANKET), 0.012f)
+        for (sx in listOf(0.19f, 0.24f, 0.29f, 0.335f)) rect(sx, 0.595f, sx + 0.012f, 0.69f, Color.White.copy(alpha = 0.16f))
+        rect(0.14f, 0.575f, 0.36f, 0.6f, Color.White.copy(alpha = 0.2f), 0.012f)
+    }
+    // The desk's front board, so he sits behind it: two drawers with round knobs.
+    fun deskFront() {
+        rect(0.43f, 0.6f, 0.77f, 0.76f, c(RoomPalette.DESK_DARK))
+        rect(0.43f, 0.6f, 0.77f, 0.625f, c(RoomPalette.DESK))
+        for (dx in listOf(0.445f, 0.61f)) {
+            rect(dx, 0.64f, dx + 0.145f, 0.735f, Color.Black.copy(alpha = 0.1f), 0.004f)
+            disc(dx + 0.0725f, 0.688f, 0.006f, c(RoomPalette.KNOB))
+        }
+    }
 
     if (front) {
         when (occlude) {
-            // The blanket drawn again over Mochi.
-            RoomSpot.BED -> rect(0.14f, 0.575f, 0.36f, 0.69f, c(RoomPalette.BLANKET), 0.012f)
-            // The desk's front board, so he sits behind it.
-            RoomSpot.DESK -> {
-                rect(0.43f, 0.6f, 0.77f, 0.76f, c(RoomPalette.DESK_DARK))
-                rect(0.43f, 0.6f, 0.77f, 0.625f, c(RoomPalette.DESK))
-            }
+            RoomSpot.BED -> blanket()
+            RoomSpot.DESK -> deskFront()
             else -> Unit
         }
         return
     }
 
-    // Wall and floor.
+    // Wall: a soft gradient, faint wallpaper stripes, a darker panelled lower wall under a chair rail, and the baseboard.
     drawRect(Brush.verticalGradient(listOf(c(RoomPalette.WALL_TOP), c(RoomPalette.WALL_BOTTOM)), 0f, h * 0.74f), Offset.Zero, Size(w, h * 0.74f))
-    rect(0f, 0.74f, 1f, 1f, c(RoomPalette.FLOOR))
+    var sx = 0.025f
+    while (sx < 1f) { rect(sx, 0f, sx + 0.012f, 0.56f, Color.White.copy(alpha = 0.22f)); sx += 0.05f }
+    rect(0f, 0.575f, 1f, 0.74f, c(WALL_PANEL))
+    var px = 0.0f
+    while (px < 1f) { rect(px, 0.575f, px + 0.003f, 0.74f, Color.Black.copy(alpha = 0.05f)); px += 0.125f }
+    rect(0f, 0.555f, 1f, 0.58f, c(RAIL))
+    rect(0f, 0.58f, 1f, 0.585f, Color.Black.copy(alpha = 0.08f))
     rect(0f, 0.735f, 1f, 0.755f, c(RoomPalette.BASEBOARD))
 
-    // The window: a sky, dark with a moon at night, bright with a sun by day.
+    // Floor: planks with staggered seams, a round rug, and soft shadows where the furniture stands.
+    rect(0f, 0.755f, 1f, 1f, c(RoomPalette.FLOOR))
+    for ((row, y) in listOf(0.8f, 0.85f, 0.9f, 0.95f).withIndex()) {
+        rect(0f, y, 1f, y + 0.003f, Color.Black.copy(alpha = 0.08f))
+        var x = if (row % 2 == 0) 0.12f else 0.27f
+        while (x < 1f) { rect(x, y - 0.05f, x + 0.002f, y, Color.Black.copy(alpha = 0.06f)); x += 0.3f }
+    }
+    oval(0.3f, 0.82f, 0.74f, 0.96f, c(RUG))
+    oval(0.33f, 0.84f, 0.71f, 0.94f, c(RUG_RING))
+    oval(0.37f, 0.86f, 0.67f, 0.92f, c(RUG))
+    oval(0.02f, 0.745f, 0.39f, 0.785f, Color.Black.copy(alpha = 0.13f))
+    oval(0.42f, 0.745f, 0.8f, 0.785f, Color.Black.copy(alpha = 0.13f))
+    oval(0.36f, 0.748f, 0.45f, 0.775f, Color.Black.copy(alpha = 0.12f))
+
+    // Fairy lights along the top of the wall: a wire in three swags with small coloured bulbs (they glow at night).
+    val bulb = longArrayOf(0xFFFFE08A, 0xFFFF9DB5, 0xFF9AD7FF, 0xFFA5E8A8)
+    var prev: Offset? = null
+    for (i in 0..17) {
+        val t = i / 17f
+        val seg = (t * 3f).coerceAtMost(2.999f)
+        val f = seg - seg.toInt()
+        val bx = 0.02f + t * 0.96f
+        val by = 0.03f + 0.05f * 4f * f * (1f - f)
+        val here = Offset(bx * w, by * h)
+        prev?.let { drawLine(Color(0xFF5B5566).copy(alpha = 0.6f), it, here, 0.002f * w) }
+        prev = here
+        if (i % 2 == 1 || i == 0) {
+            val col = Color(bulb[(i / 2) % bulb.size])
+            if (night) drawCircle(col.copy(alpha = 0.22f), 0.022f * w, here + Offset(0f, 0.012f * w))
+            drawCircle(col, 0.0075f * w, here + Offset(0f, 0.01f * w))
+        }
+    }
+
+    // The window: a frame, a sky (dark with a moon and stars at night, bright with a sun and clouds by day), a glint on the glass, a sill,
+    // and curtains tied back on a rod.
     rect(0.05f, 0.1f, 0.21f, 0.52f, c(RoomPalette.WINDOW_FRAME), 0.01f)
     drawRect(
         Brush.verticalGradient(
@@ -158,43 +227,108 @@ private fun DrawScope.drawRoom(night: Boolean, doorTone: Color?, screenTone: Col
     )
     if (night) {
         disc(0.17f, 0.2f, 0.016f, Color(RoomPalette.MOON))
-        for ((sx, sy) in listOf(0.085f to 0.17f, 0.12f to 0.3f, 0.18f to 0.37f, 0.095f to 0.43f, 0.15f to 0.14f)) disc(sx, sy, 0.0025f, Color(RoomPalette.STAR))
+        for ((sx2, sy) in listOf(0.085f to 0.17f, 0.12f to 0.3f, 0.18f to 0.37f, 0.095f to 0.43f, 0.15f to 0.14f)) disc(sx2, sy, 0.0025f, Color(RoomPalette.STAR))
     } else {
         disc(0.17f, 0.2f, 0.018f, Color(RoomPalette.SUN))
         rect(0.075f, 0.32f, 0.135f, 0.35f, Color(RoomPalette.CLOUD), 0.012f)
         rect(0.095f, 0.30f, 0.15f, 0.33f, Color(RoomPalette.CLOUD), 0.012f)
     }
+    val glint = androidx.compose.ui.graphics.Path().apply {
+        moveTo(0.07f * w, 0.5f * h); lineTo(0.1f * w, 0.5f * h); lineTo(0.16f * w, 0.12f * h); lineTo(0.13f * w, 0.12f * h); close()
+    }
+    drawPath(glint, Color.White.copy(alpha = 0.14f))
     rect(0.128f, 0.12f, 0.138f, 0.5f, c(RoomPalette.WINDOW_FRAME))
     rect(0.06f, 0.30f, 0.2f, 0.315f, c(RoomPalette.WINDOW_FRAME))
+    rect(0.042f, 0.515f, 0.218f, 0.54f, c(FRAME_WOOD), 0.004f)
+    for (left in listOf(true, false)) {
+        val x0 = if (left) 0.035f else 0.185f
+        rect(x0, 0.09f, x0 + 0.04f, 0.5f, c(CURTAIN), 0.012f)
+        rect(x0 + 0.012f, 0.1f, x0 + 0.018f, 0.5f, c(CURTAIN_DARK))
+        rect(x0 + 0.027f, 0.1f, x0 + 0.032f, 0.5f, c(CURTAIN_DARK))
+        rect(x0 - 0.002f, 0.33f, x0 + 0.042f, 0.355f, c(CURTAIN_DARK), 0.008f)
+    }
+    line(0.025f, 0.085f, 0.235f, 0.085f, c(FRAME_WOOD), 0.006f)
+    disc(0.025f, 0.085f, 0.007f, c(RoomPalette.KNOB))
+    disc(0.235f, 0.085f, 0.007f, c(RoomPalette.KNOB))
 
-    // The bed: a frame, a mattress, a pillow, and the blanket over its far end.
+    // A framed picture between the window and the plant: sky, hills and a sun.
+    rect(0.255f, 0.2f, 0.345f, 0.37f, c(FRAME_WOOD), 0.006f)
+    drawRect(
+        Brush.verticalGradient(listOf(c(RoomPalette.SKY_DAY_TOP), c(RoomPalette.SKY_DAY_BOTTOM)), 0.215f * h, 0.355f * h),
+        Offset(0.262f * w, 0.215f * h), Size(0.076f * w, 0.14f * h),
+    )
+    disc(0.322f, 0.245f, 0.009f, c(RoomPalette.SUN))
+    // The hills stay inside the picture.
+    clipRect(0.262f * w, 0.215f * h, 0.338f * w, 0.355f * h) {
+        oval(0.25f, 0.29f, 0.3f, 0.4f, c(RoomPalette.LEAF))
+        oval(0.28f, 0.31f, 0.36f, 0.42f, c(0xFF3F9A5A))
+    }
+
+    // The bed: a frame with round post knobs, a mattress, two pillows, the blanket, and its shadow on the floor.
     rect(0.04f, 0.5f, 0.07f, 0.76f, c(RoomPalette.BED_FRAME), 0.006f)
+    disc(0.055f, 0.5f, 0.0125f, c(RoomPalette.BED_FRAME))
     rect(0.04f, 0.67f, 0.37f, 0.76f, c(RoomPalette.BED_FRAME), 0.006f)
     rect(0.06f, 0.585f, 0.36f, 0.69f, c(RoomPalette.MATTRESS), 0.015f)
     rect(0.075f, 0.545f, 0.165f, 0.605f, c(RoomPalette.PILLOW), 0.02f)
-    rect(0.14f, 0.575f, 0.36f, 0.69f, c(RoomPalette.BLANKET), 0.012f)
+    rect(0.09f, 0.535f, 0.17f, 0.585f, c(0xFFFFE9F0), 0.02f)
+    blanket()
 
-    // A plant between the bed and the desk.
+    // A fuller plant between the bed and the desk: a pot with a rim, and leaves fanning out.
     rect(0.385f, 0.69f, 0.425f, 0.76f, c(RoomPalette.POT), 0.006f)
-    drawOval(c(RoomPalette.LEAF), Offset(0.37f * w, 0.57f * h), Size(0.025f * w, 0.14f * h))
-    drawOval(c(RoomPalette.LEAF), Offset(0.4f * w, 0.55f * h), Size(0.025f * w, 0.16f * h))
-    drawOval(c(RoomPalette.LEAF), Offset(0.385f * w, 0.52f * h), Size(0.025f * w, 0.18f * h))
+    rect(0.381f, 0.685f, 0.429f, 0.705f, c(0xFFD27A5C), 0.005f)
+    val potX = 0.405f * w
+    val potY = 0.69f * h
+    for ((deg, len) in listOf(-34f to 0.13f, -14f to 0.17f, 0f to 0.19f, 14f to 0.16f, 34f to 0.12f)) {
+        rotate(deg, Offset(potX, potY)) {
+            drawOval(c(if (deg % 2f == 0f) RoomPalette.LEAF else 0xFF3F9A5A), Offset(potX - 0.012f * w, potY - len * h), Size(0.024f * w, len * h))
+        }
+    }
 
-    // The desk, its screen (lit in the agent's colour while someone works) and its lamp.
+    // The desk, a shelf with books above it, a screen (lit in the agent's colour while someone works), a keyboard, a mug and a lamp.
+    rect(0.46f, 0.265f, 0.725f, 0.28f, c(FRAME_WOOD), 0.003f)
+    var bx0 = 0.47f
+    for ((k, bc) in BOOKS.withIndex()) {
+        val bh = 0.07f + (k % 3) * 0.015f
+        rect(bx0, 0.265f - bh, bx0 + 0.016f, 0.265f, c(bc), 0.002f)
+        bx0 += 0.018f
+    }
+    rect(0.6f, 0.2f, 0.62f, 0.265f, c(RoomPalette.POT), 0.004f)
+    oval(0.592f, 0.16f, 0.628f, 0.215f, c(RoomPalette.LEAF))
     rect(0.45f, 0.62f, 0.47f, 0.76f, c(RoomPalette.DESK_DARK))
     rect(0.73f, 0.62f, 0.75f, 0.76f, c(RoomPalette.DESK_DARK))
     rect(0.46f, 0.38f, 0.585f, 0.56f, c(RoomPalette.MONITOR), 0.008f)
     rect(0.468f, 0.395f, 0.577f, 0.545f, screenTone?.copy(alpha = 0.85f) ?: c(RoomPalette.SCREEN_OFF), 0.004f)
     if (screenTone != null) for (i in 0 until 4) rect(0.48f, 0.42f + i * 0.03f, 0.48f + 0.06f + (i % 2) * 0.03f, 0.432f + i * 0.03f, Color(RoomPalette.STAR).copy(alpha = 0.55f), 0.004f)
     rect(0.51f, 0.56f, 0.535f, 0.6f, c(RoomPalette.MONITOR))
+    rect(0.485f, 0.583f, 0.56f, 0.6f, c(KEYBOARD), 0.004f)
+    // A mug with a little steam.
+    rect(0.625f, 0.565f, 0.652f, 0.6f, c(MUG), 0.005f)
+    drawArc(c(MUG), -90f, 180f, false, Offset(0.645f * w, 0.572f * h), Size(0.014f * w, 0.02f * h), style = androidx.compose.ui.graphics.drawscope.Stroke(0.004f * w))
+    line(0.633f, 0.55f, 0.636f, 0.53f, Color.White.copy(alpha = 0.5f), 0.003f)
+    line(0.644f, 0.55f, 0.641f, 0.525f, Color.White.copy(alpha = 0.5f), 0.003f)
     rect(0.7f, 0.5f, 0.708f, 0.6f, c(RoomPalette.MONITOR))
     drawOval(c(RoomPalette.LAMP), Offset(0.685f * w, 0.47f * h), Size(0.04f * w, 0.05f * h))
+    if (night) {
+        // The lamp lights the corner at night.
+        drawCircle(
+            Brush.radialGradient(listOf(Color(RoomPalette.LAMP).copy(alpha = 0.35f), Color.Transparent), Offset(0.705f * w, 0.5f * h), 0.17f * w),
+            0.17f * w, Offset(0.705f * w, 0.5f * h),
+        )
+    }
     rect(0.44f, 0.6f, 0.78f, 0.625f, c(RoomPalette.DESK), 0.004f)
 
-    // The door, with a light over it that turns on in the colour of what waits (a request orange, a question cyan).
+    // The door: a frame, two inset panels, a knob, a mat, and a light over it that turns on in the colour of what waits
+    // (a request orange, a question cyan).
     rect(0.835f, 0.12f, 0.975f, 0.755f, c(RoomPalette.DOOR_FRAME), 0.008f)
     rect(0.845f, 0.135f, 0.965f, 0.755f, c(RoomPalette.DOOR), 0.006f)
+    rect(0.86f, 0.16f, 0.95f, 0.38f, c(DOOR_PANEL), 0.004f)
+    rect(0.866f, 0.168f, 0.944f, 0.372f, c(RoomPalette.DOOR), 0.003f)
+    rect(0.86f, 0.5f, 0.95f, 0.72f, c(DOOR_PANEL), 0.004f)
+    rect(0.866f, 0.508f, 0.944f, 0.712f, c(RoomPalette.DOOR), 0.003f)
     disc(0.945f, 0.46f, 0.008f, c(RoomPalette.KNOB))
+    rect(0.82f, 0.77f, 0.99f, 0.8f, c(MAT), 0.01f)
+    rect(0.83f, 0.778f, 0.98f, 0.784f, Color.White.copy(alpha = 0.18f))
+    rect(0.83f, 0.788f, 0.98f, 0.794f, Color.White.copy(alpha = 0.18f))
     if (doorTone != null) {
         drawRect(
             Brush.verticalGradient(listOf(doorTone.copy(alpha = 0.55f), Color.Transparent), h * 0.04f, h * 0.4f),
@@ -202,4 +336,7 @@ private fun DrawScope.drawRoom(night: Boolean, doorTone: Color?, screenTone: Col
         )
         rect(0.86f, 0.07f, 0.95f, 0.095f, doorTone, 0.012f)
     }
+
+    // A soft vignette: the edges a little darker, so the room feels lit from the middle.
+    drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.1f), 0.2f to Color.Transparent, 0.8f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.1f)))
 }

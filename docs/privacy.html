@@ -5,14 +5,14 @@
 <div class="lang"><a href="#en">English</a><a href="#fr">Français</a></div>
 <section id="en">
 <h1>Privacy Policy</h1>
-<div class="meta">Last updated: November 30, 2026</div>
+<div class="meta">Last updated: December 31, 2026</div>
 <div class="card"><b>In short:</b> Coucou, its iPhone app Botan and the Botan device have no account, no analytics, no ads and no tracking. The developer receives none of your data. Everything stays on your computer (Mac or PC) and your own devices, except what you choose to send to the services you connect yourself.</div>
 
 <h2>1. Who is responsible</h2>
-<p>Coucou is published by Louis Raillé, an individual developer based in France (“we”). Contact: <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a>.</p>
+<p>Coucou is published by Louis Raillé EI, a sole trader in France (“we”; full details in the <a href="legal.html#en">legal notice</a>). Contact: <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a>.</p>
 
 <h2>2. Data we collect</h2>
-<p><b>None.</b> There is no telemetry, no crash reporting service, no advertising identifier and no third-party SDK. The only server we operate is the optional Live Activity relay described in section 9: it forwards a few words about your agent’s state to Apple and stores nothing.</p>
+<p><b>With the free app, none.</b> There is no telemetry, no crash reporting service, no advertising identifier and no third-party SDK. The only server we operate for it is the optional Live Activity relay described in section 9: it forwards a few words about your agent’s state to Apple and stores nothing. Coucou Cloud, the optional paid subscription, does keep data on a server: see section 12.</p>
 
 <h2>3. Data stored on your computer</h2>
 <table>
@@ -78,27 +78,42 @@
 <p>Your computer sends the phone the state of your agent sessions and your permission requests. When you allow or deny a request on the phone (allowing needs your fingerprint or screen lock), the decision goes back to your computer, which applies it only to the exact request it is waiting on; the list of your past decisions is kept on the phone only. Notifications show at most the tool and the program’s name, never the full command (only “Unlock to see the request” if your phone hides sensitive content on the lock screen); the full command is on the approval screen. Extras are off by default and each has its own switch on the computer: session details, answers to Claude’s questions, file changes, plan usage, your services, and chat. With chat on, your messages go from the phone to your computer, which sends them to the AI provider you chose with the key stored on the computer (the key never reaches the phone), as its own chat does; that provider’s privacy policy applies.</p>
 <p>The app has no ads, no analytics and no crash reporting, and it turns Android backups off for its data. The pairing, chat and approval screens can’t be captured. Uninstalling the app deletes everything it stored; turning the phone link off on your computer stops everything on that side.</p>
 
-<h2>12. Children</h2>
+<h2>12. Coucou Cloud (optional, paid)</h2>
+<p>If you subscribe to Coucou Cloud, your Mochis run on a server we operate on Cloudflare. Nothing below applies if you don’t use it.</p>
+<table>
+<tr><th>What we keep</th><th>Why</th></tr>
+<tr><td>Your GitHub ID and username, the accounts where you installed the Coucou Cloud app, your language, and a fingerprint (hash) of the token your Mac signs in with</td><td>To know who you are and which repositories your Mochis may work on</td></tr>
+<tr><td>Your Anthropic API key, encrypted</td><td>To start your Mochis’ runs on your own Anthropic account</td></tr>
+<tr><td>Your Cloud Mochis: name, instructions, repository, schedule, time zone, addresses to watch</td><td>To run them as you set them</td></tr>
+<tr><td>Each run: repository, issue or pull request, dates, cost, the Mochi’s report and what it proposes; the changes it prepared, until you post or drop them</td><td>To show them in Coucou and post what you approve</td></tr>
+<tr><td>Your Stripe customer number, your plan, its state and its renewal date</td><td>To open the service to subscribers</td></tr>
+</table>
+<p><b>What we don’t keep:</b> your code (the repository is copied into an isolated environment at Anthropic, under your own account, for the time of a run), your card number (Stripe has it, we never see it), your memory and your mails (they stay on your Mac), and server logs.</p>
+<p><b>Who else is involved:</b> Cloudflare (hosting), GitHub (reading your repositories, posting what you approve), Anthropic (the AI, under your own account and its terms), Stripe (payment, invoices, your email and billing details), and Vercel and Resend (the pages and emails that confirm your subscription, a cancellation or a withdrawal). These companies are or may be in the United States; transfers rely on the guarantees the GDPR provides (adequacy decision or standard contractual clauses, depending on the company).</p>
+<p><b>Legal basis:</b> the contract between us, and legal obligations for invoices, cancellations and withdrawals.</p>
+<p><b>How long:</b> each run is deleted after 12 months. Your Cloud account is deleted 12 months after your subscription ends (or after your first sign-in, if you never subscribed), or within 30 days if you ask at <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a>. Invoices are kept 10 years, as French law requires, and cancellation and withdrawal requests 5 years, as proof.</p>
+
+<h2>13. Children</h2>
 <p>Coucou is a developer tool and is not directed at children.</p>
 
-<h2>13. Your rights</h2>
-<p>Since we hold no personal data about you (the relay keeps nothing), there is nothing for us to access, correct or delete. For data held by a service you connected, please contact that service. If you live in the EU, you can also contact your data protection authority (in France: the <a href="https://www.cnil.fr">CNIL</a>).</p>
+<h2>14. Your rights</h2>
+<p>With the free app, we hold no personal data about you (the relay keeps nothing), so there is nothing for us to access, correct or delete. If you use Coucou Cloud, you can ask to see your data, correct it, delete it, receive it in a usable format, or object to or limit its use, by writing to <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a>: you get an answer within a month. For data held by a service you connected, please contact that service. If you live in the EU, you can also contact your data protection authority (in France: the <a href="https://www.cnil.fr">CNIL</a>).</p>
 
-<h2>14. Changes</h2>
+<h2>15. Changes</h2>
 <p>If this policy changes, the new version will be published on this page with a new date.</p>
 </section>
 
 <hr>
 <section id="fr" lang="fr">
 <h1>Politique de confidentialité</h1>
-<div class="meta">Dernière mise à jour : 30 novembre 2026</div>
+<div class="meta">Dernière mise à jour : 31 décembre 2026</div>
 <div class="card"><b>En bref :</b> Coucou, son app iPhone Botan et l’appareil Botan n’ont ni compte, ni statistiques, ni publicité, ni pistage. Le développeur ne reçoit aucune de tes données. Tout reste sur ton ordinateur (Mac ou PC) et tes propres appareils, sauf ce que tu choisis d’envoyer aux services que tu connectes toi-même.</div>
 
 <h2>1. Responsable</h2>
-<p>Coucou est publié par Louis Raillé, développeur indépendant basé en France. Contact : <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a>.</p>
+<p>Coucou est publié par Louis Raillé EI, entrepreneur individuel en France (coordonnées complètes dans les <a href="legal.html#fr">mentions légales</a>). Contact : <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a>.</p>
 
 <h2>2. Données collectées</h2>
-<p><b>Aucune.</b> Pas de télémétrie, pas de service de rapport de plantage, pas d’identifiant publicitaire, pas de SDK tiers. Le seul serveur exploité par le développeur est le relais Live Activity facultatif décrit à la section 9 : il transmet à Apple quelques mots sur l’état de ton agent et ne stocke rien.</p>
+<p><b>Avec l’app gratuite, aucune.</b> Pas de télémétrie, pas de service de rapport de plantage, pas d’identifiant publicitaire, pas de SDK tiers. Le seul serveur exploité par le développeur pour elle est le relais Live Activity facultatif décrit à la section 9 : il transmet à Apple quelques mots sur l’état de ton agent et ne stocke rien. Coucou Cloud, l’abonnement payant et facultatif, garde des données sur un serveur : voir la section 12.</p>
 
 <h2>3. Données stockées sur ton ordinateur</h2>
 <table>
@@ -164,13 +179,28 @@
 <p>Ton ordinateur envoie au téléphone l’état de tes sessions d’agents et tes demandes de permission. Quand tu autorises ou refuses une demande sur le téléphone (autoriser demande ton empreinte ou le verrouillage de l’écran), la décision repart vers ton ordinateur, qui ne l’applique qu’à la demande exacte qu’il attend ; la liste de tes décisions passées reste sur le téléphone uniquement. Les notifications affichent au plus l’outil et le nom du programme, jamais la commande complète (seulement « Unlock to see the request » si ton téléphone masque le contenu sensible sur l’écran verrouillé) ; la commande complète est sur l’écran d’approbation. Les extras sont désactivés par défaut et ont chacun leur interrupteur sur l’ordinateur : détails des sessions, réponses aux questions de Claude, fichiers modifiés, consommation du forfait, tes services et le chat. Avec le chat, tes messages vont du téléphone à ton ordinateur, qui les envoie au fournisseur d’IA que tu as choisi avec la clé enregistrée sur l’ordinateur (la clé n’arrive jamais sur le téléphone), comme son propre chat ; la politique de confidentialité de ce fournisseur s’applique.</p>
 <p>L’app n’a ni publicité, ni analytique, ni rapport de plantage, et elle désactive les sauvegardes Android pour ses données. Les écrans d’association, de chat et d’approbation ne peuvent pas être capturés. Désinstaller l’app supprime tout ce qu’elle a stocké ; couper le lien sur ton ordinateur arrête tout de ce côté.</p>
 
-<h2>12. Enfants</h2>
+<h2>12. Coucou Cloud (facultatif, payant)</h2>
+<p>Si tu t’abonnes à Coucou Cloud, tes Mochis tournent sur un serveur exploité par le développeur chez Cloudflare. Rien de ce qui suit ne te concerne si tu ne l’utilises pas.</p>
+<table>
+<tr><th>Ce qui est gardé</th><th>Pourquoi</th></tr>
+<tr><td>Ton identifiant et ton nom d’utilisateur GitHub, les comptes où tu as installé l’app Coucou Cloud, ta langue, et une empreinte (hash) du jeton avec lequel ton Mac se connecte</td><td>Savoir qui tu es et sur quels dépôts tes Mochis peuvent travailler</td></tr>
+<tr><td>Ta clé d’API Anthropic, chiffrée</td><td>Lancer tes Mochis sur ton propre compte Anthropic</td></tr>
+<tr><td>Tes Mochis du Cloud : nom, consignes, dépôt, horaires, fuseau horaire, adresses à surveiller</td><td>Les faire tourner comme tu les as réglés</td></tr>
+<tr><td>Chaque exécution : dépôt, issue ou pull request, dates, coût, compte rendu du Mochi et ce qu’il propose ; les modifications préparées, jusqu’à ce que tu les publies ou les abandonnes</td><td>Les afficher dans Coucou et publier ce que tu approuves</td></tr>
+<tr><td>Ton numéro de client Stripe, ton offre, son état et sa date de renouvellement</td><td>Ouvrir le service aux abonnés</td></tr>
+</table>
+<p><b>Ce qui n’est pas gardé :</b> ton code (le dépôt est copié dans un environnement isolé chez Anthropic, sous ton propre compte, le temps d’une exécution), ton numéro de carte (Stripe l’a, le développeur ne le voit jamais), ta mémoire et tes mails (ils restent sur ton Mac), et les journaux du serveur.</p>
+<p><b>Qui d’autre intervient :</b> Cloudflare (hébergement), GitHub (lire tes dépôts, publier ce que tu approuves), Anthropic (l’IA, sous ton propre compte et ses conditions), Stripe (paiement, factures, ton e-mail et tes informations de facturation), et Vercel et Resend (les pages et les e-mails qui confirment ton abonnement, une résiliation ou une rétractation). Ces entreprises sont ou peuvent être aux États-Unis ; les transferts reposent sur les garanties prévues par le RGPD (décision d’adéquation ou clauses contractuelles types, selon l’entreprise).</p>
+<p><b>Base légale :</b> le contrat, et l’obligation légale pour les factures, les résiliations et les rétractations.</p>
+<p><b>Durée de conservation :</b> chaque exécution est supprimée après 12 mois. Ton compte Cloud est supprimé 12 mois après la fin de ton abonnement (ou après ta première connexion, si tu ne t’es jamais abonné), ou sous 30 jours si tu le demandes à <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a>. Les factures sont gardées 10 ans, comme la loi l’exige, et les demandes de résiliation et de rétractation 5 ans, comme preuve.</p>
+
+<h2>13. Enfants</h2>
 <p>Coucou est un outil pour développeurs, il ne s’adresse pas aux enfants.</p>
 
-<h2>13. Tes droits</h2>
-<p>Le développeur ne détenant aucune donnée personnelle te concernant (le relais ne garde rien), il n’y a rien à consulter, corriger ou supprimer de son côté. Pour les données détenues par un service que tu as connecté, contacte ce service. Tu peux aussi saisir la <a href="https://www.cnil.fr">CNIL</a>.</p>
+<h2>14. Tes droits</h2>
+<p>Avec l’app gratuite, le développeur ne détient aucune donnée personnelle te concernant (le relais ne garde rien) : il n’y a rien à consulter, corriger ou supprimer de son côté. Si tu utilises Coucou Cloud, tu peux demander à voir tes données, à les corriger, à les supprimer, à les recevoir dans un format réutilisable, ou t’opposer à leur utilisation ou la limiter, en écrivant à <a href="mailto:raillelouis@gmail.com">raillelouis@gmail.com</a> : tu as une réponse sous un mois. Pour les données détenues par un service que tu as connecté, contacte ce service. Tu peux aussi saisir la <a href="https://www.cnil.fr">CNIL</a>.</p>
 
-<h2>14. Modifications</h2>
+<h2>15. Modifications</h2>
 <p>En cas de changement, la nouvelle version sera publiée sur cette page avec une nouvelle date.</p>
 </section>
-<footer>© 2026 Louis Raillé · Coucou’s code is open source (MIT) · <a href="https://github.com/Louis-CFM/coucou">GitHub</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="legal.html">Legal notice</a></footer></div></body></html>
+<footer>© 2026 Louis Raillé · Coucou’s code is open source (MIT) · <a href="https://github.com/Louis-CFM/coucou">GitHub</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="https://louisraille.fr/coucou-cloud/terms">Coucou Cloud terms of sale</a> · <a href="https://louisraille.fr/coucou-cloud/cancel">Cancel your contract</a> · <a href="https://louisraille.fr/coucou-cloud/withdraw">Withdraw from the contract here</a> · <a href="legal.html">Legal notice</a></footer></div></body></html>

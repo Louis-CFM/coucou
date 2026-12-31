@@ -98,6 +98,7 @@ struct PlansPageContent: View {
                 .font(.system(size: 11.5))
                 .foregroundColor(HubTheme.secondary)
                 .frame(maxWidth: .infinity)
+            CloudLegalView()
             section(String(localized: "plans.compare")) { table }
             section(String(localized: "plans.questions")) { faq }
         }

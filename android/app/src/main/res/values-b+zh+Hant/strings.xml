@@ -506,6 +506,17 @@
     <string name="ny_title">你的 %1$d 年與 Coucou</string>
     <string name="ny_since">自 %1$s 起，僅在這支手機上統計</string>
     <string name="ny_finished">已完成的任務</string>
+    <string name="recap_ready">你的 %1$d 年度回顧已準備好</string>
+    <string name="recap_play">查看我的一年</string>
+    <string name="recap_intro">你和 Mochi 的一年</string>
+    <string name="recap_finished_lead">你的代理完成了</string>
+    <string name="recap_you_are">你是</string>
+    <string name="recap_trusting">信任派</string>
+    <string name="recap_careful">謹慎派</string>
+    <string name="recap_balanced">平衡派</string>
+    <string name="recap_builder">放手派</string>
+    <string name="recap_top_agents">你最常用的代理</string>
+    <string name="recap_share">分享我的一年</string>
     <string name="room_title">Mochi 的房間</string>
     <string name="room_hint">主畫面上的一間小屋：沒有任務執行時，Mochi 在床上小睡；代理程式工作時，他坐在書桌前；有代理程式向你提問時，他跑向門口。</string>
     <string name="room_bed">Mochi 正在床上小睡，沒有任務在執行。</string>

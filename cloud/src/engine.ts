@@ -535,3 +535,21 @@ export async function applyRun(env: Env, userId: number, runId: string): Promise
   }
 }
 
+/** What the privacy policy promises: a run is deleted after 12 months, and an account 12 months after its
+ *  subscription ended (or after it was made, if it never had one). Subscribers and the logins the Cloud is
+ *  offered to are kept. Invoices stay at Stripe, which the law asks for. */
+export async function purge(env: Env, nowMs: number, keep: (u: UserRow) => boolean): Promise<{ runs: number; users: number }> {
+  const d = new Date(nowMs);
+  d.setUTCFullYear(d.getUTCFullYear() - 1);
+  const cutoff = d.toISOString();
+  const runs = await env.DB.prepare("DELETE FROM runs WHERE COALESCE(finished_at, started_at) < ?").bind(cutoff).run();
+  const old = (await env.DB.prepare("SELECT * FROM users WHERE COALESCE(plan_renews_at, created_at) < ?").bind(cutoff).all<UserRow>()).results ?? [];
+  const gone = old.filter(u => !keep(u));
+  for (const u of gone) {
+    await env.DB.batch([
+      ...["runs", "mochis", "ids", "installations"].map(table => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(u.id)),
+      env.DB.prepare("DELETE FROM users WHERE id = ?").bind(u.id),
+    ]);
+  }
+  return { runs: runs.meta?.changes ?? 0, users: gone.length };
+}

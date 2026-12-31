@@ -51,6 +51,9 @@ jobs:
       - name: Test parallel Claude Code sessions
         run: bash scripts/test-session-registry.sh
 
+      - name: Test dropped files (one, several, a file gone since)
+        run: bash scripts/test-dropped-file.sh
+
       - name: Test approval queue
         run: bash scripts/test-approval-queue.sh
 

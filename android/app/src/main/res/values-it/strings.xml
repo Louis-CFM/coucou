@@ -506,6 +506,17 @@
     <string name="ny_title">Il tuo %1$d con Coucou</string>
     <string name="ny_since">Dal %1$s, contato solo su questo telefono</string>
     <string name="ny_finished">Attività completate</string>
+    <string name="recap_ready">Il tuo %1$d è pronto</string>
+    <string name="recap_play">Guarda il mio anno</string>
+    <string name="recap_intro">Il tuo anno con Mochi</string>
+    <string name="recap_finished_lead">I tuoi agenti hanno completato</string>
+    <string name="recap_you_are">Sei</string>
+    <string name="recap_trusting">Pura fiducia</string>
+    <string name="recap_careful">Pura prudenza</string>
+    <string name="recap_balanced">Puro equilibrio</string>
+    <string name="recap_builder">A mani libere</string>
+    <string name="recap_top_agents">I tuoi agenti preferiti</string>
+    <string name="recap_share">Condividi il mio anno</string>
     <string name="room_title">La stanza di Mochi</string>
     <string name="room_hint">Una piccola stanza nella Home: Mochi fa un pisolino sul letto quando non gira nulla, si siede alla scrivania mentre un agente lavora e corre alla porta quando uno ti chiede qualcosa.</string>
     <string name="room_bed">Mochi fa un pisolino sul letto. Non gira nulla.</string>

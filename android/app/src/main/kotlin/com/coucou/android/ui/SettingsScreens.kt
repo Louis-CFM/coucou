@@ -326,10 +326,6 @@ fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit
                     }
                 }
                 RowDivider()
-                SettingSwitch(stringResource(R.string.winter_title), stringResource(R.string.winter_hint), s.winterTheme) {
-                    model.updateSettings(s.copy(winterTheme = it))
-                }
-                RowDivider()
                 SettingSwitch(stringResource(R.string.party_title), stringResource(R.string.party_hint), s.party) {
                     model.updateSettings(s.copy(party = it))
                 }

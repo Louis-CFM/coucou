@@ -23,7 +23,7 @@
  */
 import { newToken, seal, sha256, verifyGitHubSignature } from "./crypto.js";
 import {
-  applyRun, collectRuns, ensureSchema, issueItem, mochisForIssue, mochisForPullRequest, mochisForWorkflowRun, pullRequestItem, runNow, runWatches,
+  applyRun, collectRuns, ensureSchema, issueItem, mochisForIssue, mochisForPullRequest, mochisForWorkflowRun, pullRequestItem, purge, runNow, runWatches,
   scheduledRuns, startRun, type Env, type IssuesEvent, type PullRequestEvent, type UserRow, type WorkflowRunEvent,
 } from "./engine.js";
 import { githubUser, userInstallations } from "./github.js";
@@ -233,6 +233,8 @@ export default {
     ctx.waitUntil(ensureSchema(env).then(() => Promise.all([
       collectRuns(env, at), scheduledRuns(env, at),
       ...(new Date(at).getUTCMinutes() % 15 === 0 ? [runWatches(env, at)] : []),
+      // once a day: what the privacy policy says is deleted
+      ...(new Date(at).getUTCHours() === 3 && new Date(at).getUTCMinutes() === 7 ? [purge(env, at, u => entitled(env, u))] : []),
     ])));
   },
 } satisfies ExportedHandler<Env>;
