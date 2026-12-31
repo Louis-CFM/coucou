@@ -647,6 +647,7 @@ final class HookServer: @unchecked Sendable {
         let sessionId = payload["session_id"] as? String
                      ?? payload["conversation_id"] as? String
                      ?? "unknown"
+        Herdr.observe(payload, event: name)
         let cwd = payload["cwd"] as? String ?? ""
         let projectName = sessionName(payload, cwd: cwd)
 
@@ -4049,7 +4050,9 @@ def main():
         payload.setdefault('term_program', term_program(env))
         payload.setdefault('iterm_session_id', env.get('ITERM_SESSION_ID', ''))
         payload.setdefault('term_session_id', env.get('TERM_SESSION_ID', ''))
-        payload.setdefault('bundle_id', env.get('__CFBundleIdentifier', ''))
+        # herdr panes report TERM_PROGRAM=ghostty and no bundle id: HC_TERMINAL_ID marks them.
+        payload.setdefault('bundle_id', env.get('__CFBundleIdentifier') or ('dev.herdr.app' if env.get('HC_TERMINAL_ID') else ''))
+        payload.setdefault('herdr_terminal', env.get('HC_TERMINAL_ID', ''))
         if 'cwd' not in payload or not payload['cwd']:
             paths = payload.get('workspacePaths') or payload.get('workspace_roots', [])
             if isinstance(paths, list) and paths:
@@ -4117,7 +4120,9 @@ def main():
     payload.setdefault('term_program', term_program(env))
     payload.setdefault('iterm_session_id', env.get('ITERM_SESSION_ID', ''))
     payload.setdefault('term_session_id', env.get('TERM_SESSION_ID', ''))
-    payload.setdefault('bundle_id', env.get('__CFBundleIdentifier', ''))
+    # herdr panes report TERM_PROGRAM=ghostty and no bundle id: HC_TERMINAL_ID marks them.
+    payload.setdefault('bundle_id', env.get('__CFBundleIdentifier') or ('dev.herdr.app' if env.get('HC_TERMINAL_ID') else ''))
+    payload.setdefault('herdr_terminal', env.get('HC_TERMINAL_ID', ''))
     if 'cwd' not in payload or not payload['cwd']:
         paths = payload.get('workspacePaths') or payload.get('workspace_roots', [])
         if isinstance(paths, list) and paths:

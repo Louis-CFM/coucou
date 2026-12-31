@@ -121,6 +121,14 @@ def main():
             out, _ = run(hook_dir, event, env=base_env)
             check(out == "" and coucou.next().get("hook_event_name") == "SessionStart",
                   "an event reaches the default socket")
+            if variant == "nbHookPythonGitHub":
+                run(hook_dir, event, env=dict(base_env, HC_TERMINAL_ID="t5"))
+                msg = coucou.next()
+                check(msg.get("herdr_terminal") == "t5" and msg.get("bundle_id") == "dev.herdr.app",
+                      "a herdr pane brings its terminal id and Herdr's bundle id")
+                run(hook_dir, event, env=dict(base_env, HC_TERMINAL_ID="t5", __CFBundleIdentifier="com.microsoft.VSCode"))
+                check(coucou.next().get("bundle_id") == "com.microsoft.VSCode",
+                      "an app started from a herdr pane keeps its own bundle id")
             coucou.close()
 
             tunnel = str(work / f"{variant[-6:]}.sock")
