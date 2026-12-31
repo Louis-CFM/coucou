@@ -65,7 +65,7 @@ const portal = {
   business_profile: {
     headline: "Coucou Cloud",
     privacy_policy_url: "https://louis-cfm.github.io/coucou/privacy.html",
-    terms_of_service_url: "https://louis-cfm.github.io/coucou/terms.html",
+    terms_of_service_url: "https://louisraille.fr/coucou-cloud/terms",
   },
   features: {
     invoice_history: { enabled: true },

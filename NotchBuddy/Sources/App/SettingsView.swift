@@ -565,6 +565,18 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("general.language")
+
+        GroupBox(String(localized: "legal.title")) {
+            HStack(spacing: 18) {
+                Link(String(localized: "legal.terms"), destination: LegalPages.terms)
+                Link(String(localized: "legal.privacy"), destination: LegalPages.privacy)
+                Link(String(localized: "legal.notice"), destination: LegalPages.notice)
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 12))
+            .padding(6)
+        }
+            .settingsAnchor("general.legal")
         }
 
         if shows("general.devices") {
@@ -2776,4 +2788,15 @@ extension SettingsView {
         self.embeddedSection = embeddedSection
         self.top = top
     }
+}
+
+/// Coucou's legal pages, on its website (each one in French and English).
+enum LegalPages {
+    private static func page(_ name: String) -> URL {
+        let lang = Bundle.main.preferredLocalizations.first?.hasPrefix("fr") == true ? "#fr" : "#en"
+        return URL(string: "https://louis-cfm.github.io/coucou/" + name + ".html" + lang)!
+    }
+    static let terms = page("terms")
+    static let privacy = page("privacy")
+    static let notice = page("legal")
 }

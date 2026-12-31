@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { memoryD1 } from "./d1.js";
 import worker from "../src/index.js";
-import { collectRuns, runWatches, scheduledRuns, type Env } from "../src/engine.js";
+import { collectRuns, purge, runWatches, scheduledRuns, type Env } from "../src/engine.js";
 import { dueSlot, localParts, readChanges } from "../../brain/src/cloud-core.js";
 import { appJwt, open, seal, sha256, verifyGitHubSignature } from "../src/crypto.js";
 
@@ -312,6 +312,10 @@ describe("billing", () => {
     expect(session.get("client_reference_id")).toBe("1");
     expect(session.get("automatic_tax[enabled]")).toBe("false");
     expect(session.get("success_url")).toBe("https://cloud.test/billing/done");
+    // what the law wants known before the order, and the mark louisraille.fr confirms the contract from
+    expect(session.get("metadata[coucou]")).toBe("cloud");
+    expect(session.get("custom_text[submit][message]")).toMatch(/obligation to pay[\s\S]*14 days[\s\S]*obligation de paiement[\s\S]*14 jours/);
+    expect(session.get("custom_text[submit][message]")!.length).toBeLessThanOrEqual(1200);
     // the credit offers wait
     expect((await call("/v1/billing/checkout", { method: "POST", headers: auth, body: JSON.stringify({ plan: "max" }) })).status).toBe(400);
 
@@ -348,6 +352,32 @@ describe("billing", () => {
   });
 });
 
+
+describe("what is deleted", () => {
+  it("runs after 12 months, accounts 12 months after their subscription, never a subscriber's", async () => {
+    const user = (id: number, login: string, created: string, status: string | null, renews: string | null) =>
+      env.DB.prepare("INSERT INTO users (id, github_id, login, anthropic_key, created_at, plan_status, plan_renews_at) VALUES (?, ?, ?, 'sealed', ?, ?, ?)").bind(id, id, login, created, status, renews).run();
+    await user(1, "subscriber", "2025-01-01T00:00:00Z", "active", "2026-12-20T00:00:00Z");
+    await user(2, "left-long-ago", "2025-01-01T00:00:00Z", "canceled", "2025-11-01T00:00:00Z");
+    await user(3, "left-lately", "2025-01-01T00:00:00Z", "canceled", "2026-06-01T00:00:00Z");
+    await user(4, "never-subscribed", "2025-02-01T00:00:00Z", null, null);
+    await user(5, "someone", "2025-01-01T00:00:00Z", null, null);              // offered the Cloud
+    await user(6, "retrying", "2025-01-01T00:00:00Z", "past_due", "2025-01-02T00:00:00Z");
+    const run = (id: string, u: number, at: string) =>
+      env.DB.prepare("INSERT INTO runs (id, user_id, mochi_id, repo, item_type, item_number, sha, status, started_at, finished_at) VALUES (?, ?, 'm', 'a/b', 'pr', 1, ?, 'done', ?, ?)").bind(id, u, id, at, at).run();
+    await run("old", 1, "2025-12-01T00:00:00.000Z");
+    await run("recent", 1, "2026-12-01T00:00:00.000Z");
+    await run("theirs", 2, "2026-01-05T00:00:00.000Z");
+    await env.DB.prepare("INSERT INTO installations (id, user_id, account) VALUES (9, 2, 'x'), (8, 1, 'y')").run();
+
+    const paying = (u: { login: string; plan_status?: string | null }) => u.login === "someone" || ["active", "trialing", "past_due"].includes(u.plan_status ?? "");
+    expect(await purge(env, Date.parse("2026-12-31T03:07:00Z"), paying)).toEqual({ runs: 1, users: 2 });
+    const left = async (sql: string) => ((await env.DB.prepare(sql).all<{ v: string }>()).results ?? []).map(r => r.v);
+    expect(await left("SELECT login AS v FROM users ORDER BY id")).toEqual(["subscriber", "left-lately", "someone", "retrying"]);
+    expect(await left("SELECT id AS v FROM runs")).toEqual(["recent"]);
+    expect(await left("SELECT account AS v FROM installations")).toEqual(["y"]);
+  });
+});
 
 describe("every kind of Mochi", () => {
   const putMochis = (auth: Record<string, string>, mochis: unknown[], tz = "Europe/Paris") =>

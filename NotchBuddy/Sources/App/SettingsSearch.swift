@@ -110,6 +110,7 @@ final class SettingsSearch: ObservableObject {
             e("general.recap", .app, "Weekly recap",
               ["Keep a history of my coding sessions", "Hide project names in shared images", "Clear history"]),
             e("general.language", .app, "Language", ["Restart Coucou"]),
+            e("general.legal", .app, "legal.title", ["legal.terms", "legal.privacy", "legal.notice"]),
             e("general.iphone", .devices, "iPhone", ["iphone.sync.toggle", "iphone.live-activity.toggle", "iphone.instruction.toggle"]),
             e("general.android", .devices, "Android phone", ["android.link.toggle", "android.link.details", "android.link.answers", "android.link.usage"]),
             e("general.botan", .devices, "Botan", ["botan.link.toggle"]),
