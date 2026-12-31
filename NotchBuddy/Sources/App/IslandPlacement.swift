@@ -18,8 +18,8 @@ enum IslandPlacement: String, CaseIterable, Sendable {
 
     /// Room the corner island keeps from the screen's edges (inside the visible frame).
     static let margin: CGFloat = 10
-    /// The island panel is wider than the open island; this much empty room on each side
-    /// (Mochi's hearts, the shadow). Same value as (panel width − open width) / 2.
+    /// The island panel is wider than the open island; at least this much empty room on each
+    /// side (Mochi's hearts, the shadow).
     static let side: CGFloat = 40
     /// A drop of Mochi this close to a corner of the screen moves the island there.
     static let snapDistance: CGFloat = 180
