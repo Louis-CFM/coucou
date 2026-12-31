@@ -53,9 +53,21 @@ pub struct Listing {
     pub messages: Vec<Message>,
 }
 
-/// A string inside PowerShell single quotes (nothing is expanded there; ' is doubled).
+/// A string inside PowerShell single quotes (nothing is expanded there).
+/// PowerShell's lexer treats ASCII `'` and the four Unicode single-quote
+/// characters (`‘`, `’`, `‚`, `‛`) alike as string delimiters, so each is
+/// doubled to avoid syntax errors or command injection.
 pub fn ps(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('\'');
+    for ch in s.chars() {
+        out.push(ch);
+        if matches!(ch, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
+            out.push(ch);
+        }
+    }
+    out.push('\'');
+    out
 }
 
 /// Attaches to the running Outlook, or prints {"error":"notRunning"} and stops. JSON goes
