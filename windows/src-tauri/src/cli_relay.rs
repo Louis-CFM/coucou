@@ -305,6 +305,8 @@ async fn ask(cli: Cli, exe: &Path, r: &Request<'_>) -> Result<String, String> {
         .current_dir(&workdir)
         .env_remove("CLAUDECODE")
         .env("NO_COLOR", "1")
+        // Coucou's own run: the hook relay skips it, so it never shows as a session.
+        .env("COUCOU_BRAIN_INTERNAL", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
