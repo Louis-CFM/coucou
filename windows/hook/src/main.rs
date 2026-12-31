@@ -290,6 +290,10 @@ fn add_terminal_context(map: &mut Map<String, Value>, env: &dyn Fn(&str) -> Opti
         ("herdr_pane", "HERDR_PANE_ID"),
         ("herdr_bin", "HERDR_BIN_PATH"),
         ("wsl_distro", "WSL_DISTRO_NAME"),
+        // A session run by T3 Code: its thread, and the `t3` command that
+        // gives the thread's link (t3code.rs).
+        ("t3_thread", "T3CODE_THREAD_ID"),
+        ("t3_cli", "T3CODE_CLI_PATH"),
     ] {
         if !map.contains_key(key) {
             map.insert(key.into(), Value::String(env(var).unwrap_or_default()));
@@ -503,14 +507,19 @@ mod tests {
             ("HERDR_PANE_ID", "w1:pA"),
             ("HERDR_BIN_PATH", "/usr/bin/herdr"),
             ("WSL_DISTRO_NAME", "Ubuntu"),
+            ("T3CODE_THREAD_ID", "0e3142f0-4d15"),
+            ("T3CODE_CLI_PATH", "C:\\Users\\u\\.t3\\bin\\t3.cmd"),
         ]);
         let ev = prepare(raw.as_bytes(), &args, &env, "/").expect("forwarded");
         let v: Value = serde_json::from_str(ev.line.trim_end()).unwrap();
         assert_eq!(v["herdr_pane"], "w1:pA");
         assert_eq!(v["herdr_bin"], "/usr/bin/herdr");
         assert_eq!(v["wsl_distro"], "Ubuntu");
+        assert_eq!(v["t3_thread"], "0e3142f0-4d15");
+        assert_eq!(v["t3_cli"], "C:\\Users\\u\\.t3\\bin\\t3.cmd");
         let (plain, _) = run(raw, "", "");
         assert_eq!(plain["herdr_pane"], "");
+        assert_eq!(plain["t3_thread"], "");
     }
 
     #[test]

@@ -44,6 +44,7 @@ mod shortcuts;
 mod sounds;
 mod speech;
 mod spotify;
+mod t3code;
 mod tray;
 mod update;
 mod voice;
@@ -396,17 +397,18 @@ fn open_in_vscode(path: Option<String>) -> bool {
 /// "Open terminal": brings forward the terminal or editor window the session
 /// runs in, when it was found (see session_window.rs); otherwise opens the
 /// folder in VS Code, as before. A session in herdr also gets its pane selected,
-/// and never falls back to VS Code.
+/// one in T3 Code its thread, and neither falls back to VS Code.
 #[tauri::command]
 fn open_session(session_id: Option<String>, path: Option<String>) -> bool {
-    let in_herdr = session_id.as_deref().is_some_and(herdr::focus);
+    let in_t3 = session_id.as_deref().is_some_and(t3code::focus);
+    let selected = session_id.as_deref().is_some_and(herdr::focus) || in_t3;
     let Some(owners) = session_id.as_deref().and_then(session_window::lookup) else {
-        return in_herdr || open_in_vscode(path);
+        return selected || open_in_vscode(path);
     };
     let folder = path.as_deref().map(session_window::folder_name).unwrap_or_default().to_string();
     #[cfg(windows)]
     {
-        if platform::focus_session_window(&owners, &folder) || in_herdr {
+        if platform::focus_session_window(&owners, &folder) || selected {
             return true;
         }
         open_in_vscode(path)
@@ -417,7 +419,7 @@ fn open_session(session_id: Option<String>, path: Option<String>) -> bool {
     #[cfg(target_os = "linux")]
     {
         std::thread::spawn(move || {
-            if !platform::focus_session_window(&owners, &folder) && !in_herdr {
+            if !platform::focus_session_window(&owners, &folder) && !selected {
                 open_in_vscode(path);
             }
         });
