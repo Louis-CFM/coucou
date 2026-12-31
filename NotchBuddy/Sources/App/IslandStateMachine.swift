@@ -42,14 +42,18 @@ final class IslandStateMachine {
     /// coucou → petit delay when mouse is hovering over the greeting.
     var greetHoverCollapseDelay: TimeInterval = 10
 
-    /// Opt-in (Settings → General → Behavior): hovering the island opens it, and an island
-    /// opened that way folds shortly after the pointer leaves. Off: hover only peeks (petit).
+    /// Opt-in (Settings → General → Behavior): resting the pointer on the island opens it, and an
+    /// island opened that way folds shortly after the pointer leaves. Off: hover only peeks (petit).
     var openOnHover = false
+    /// How long the pointer stays on the island before it opens. It peeks at once, so a pointer
+    /// on its way to the menu bar gets a peek, not an open island.
+    var hoverOpenDelay: TimeInterval = 0.3
     /// Grace period after the pointer leaves a hover-opened island (no flicker at the edge).
     var hoverCloseDelay: TimeInterval = 0.6
     /// True while the island is open because of a hover, until the user clicks inside it.
     private(set) var openedByHover = false
 
+    private var hoverOpenWork: DispatchWorkItem?
     private var petitHideWork: DispatchWorkItem?
     private var homeCollapseWork: DispatchWorkItem?
     private var greetCollapseWork: DispatchWorkItem?
@@ -65,12 +69,8 @@ final class IslandStateMachine {
 
     /// Mouse entered the island notch area
     func mouseEntered() {
-        if openOnHover, state == .hidden || state == .petit, isHeldOpen?() != true {
-            cancelTimers()
-            openedByHover = true
-            transition(to: .home)
-            return
-        }
+        // Last, whatever the state: the peek below cancels the timers.
+        defer { if openOnHover { scheduleHoverOpen() } }
         switch state {
         case .hidden:
             if isHeldOpen?() == true {
@@ -90,18 +90,13 @@ final class IslandStateMachine {
             // Mouse hovering during greeting — cancel short auto-collapse, extend to hover delay
             scheduleGreetCollapse(delay: greetHoverCollapseDelay)
         case .listening:
-            // Voice is active; if openOnHover, expand to show the overview.
-            if openOnHover {
-                cancelTimers()
-                openedByHover = true
-                transition(to: .home)
-            }
-            // else: no timer, island stays compact — voice keeps running.
+            break   // no timer, island stays compact — voice keeps running.
         }
     }
 
     /// Mouse left the island notch area
     func mouseLeft() {
+        hoverOpenWork?.cancel(); hoverOpenWork = nil
         switch state {
         case .hidden:
             break
@@ -213,6 +208,19 @@ final class IslandStateMachine {
 
     // MARK: – Timers
 
+    private func scheduleHoverOpen() {
+        hoverOpenWork?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.openOnHover, self.isHeldOpen?() != true,
+                  self.state == .hidden || self.state == .petit || self.state == .listening else { return }
+            self.cancelTimers()
+            self.openedByHover = true
+            self.transition(to: .home)
+        }
+        hoverOpenWork = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + hoverOpenDelay, execute: item)
+    }
+
     private func schedulePetitHide() {
         petitHideWork?.cancel()
         let item = DispatchWorkItem { [weak self] in
@@ -242,6 +250,7 @@ final class IslandStateMachine {
     }
 
     func cancelTimers() {
+        hoverOpenWork?.cancel();    hoverOpenWork = nil
         petitHideWork?.cancel();    petitHideWork = nil
         homeCollapseWork?.cancel(); homeCollapseWork = nil
         greetCollapseWork?.cancel(); greetCollapseWork = nil

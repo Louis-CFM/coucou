@@ -174,6 +174,8 @@ struct LaunchView: View {
             .padding(.leading, 98)
             .padding(.trailing, 16)
         }
+        .onAppear { text = state.launchDraft }
+        .onChange(of: text) { _, new in state.launchDraft = new }
         .onChange(of: state.view) { _, view in
             if view == .launch { focused = true; failed = false }
         }
