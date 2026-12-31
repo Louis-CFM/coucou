@@ -50,6 +50,9 @@ Schedules ("daily 01:30", "weekly mon 03:00"…) run in the time zone the Mac se
 - Your Cloud Mochis.
 - Each run's result.
 
+Runs are deleted after 12 months, and an account 12 months after its subscription ended (`purge`,
+once a day). That is what the privacy policy says: change both together.
+
 It never keeps your code: the repository is cloned inside Anthropic's sandbox,
 not here. It keeps no logs (`observability` off).
 
@@ -142,6 +145,17 @@ Products, Prices, Webhook Endpoints (write for the rest).
 
 In the Stripe Dashboard, once: the business name, address and SIRET under Settings › Business (they go on
 every invoice), and Settings › Customer emails › « Successful payments » so receipts are sent.
+
+### The legal side
+
+Coucou Cloud is sold by Louis Raillé EI himself (Stripe only processes the payment). The terms of sale, the
+online cancellation and withdrawal, and the mail that confirms the contract live on
+[louisraille.fr/coucou-cloud](https://louisraille.fr/coucou-cloud/terms), in another repository:
+
+- `CHECKOUT_NOTICE` (`src/billing.ts`) is shown above Stripe's button: obligation to pay, renewal, terms, 14 days.
+- The session's `metadata.coucou = "cloud"` tells louisraille.fr's Stripe webhook to send the confirmation.
+- A change of price, of what is included or of what is kept has to change the terms and the privacy policy too,
+  and subscribers are told by email 30 days before.
 
 ## API (for the Mac)
 

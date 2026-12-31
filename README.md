@@ -88,7 +88,9 @@ Everything on your Mac is free and open source, for good: the notch, your agents
 3. Install the Coucou Cloud app on the repositories your Mochis may work on.
 4. Subscribe on Stripe, in your browser (Coucou never sees your card), and move a Mochi to the Cloud with its switch.
 
-What a Mochi made still waits for your click: a review, a reply, or a draft PR on a branch of its own, never on your main branch. Cancel in one click. Solo, Pro and Max, with the AI included and no key to set up, are coming.
+What a Mochi made still waits for your click: a review, a reply, or a draft PR on a branch of its own, never on your main branch. Solo, Pro and Max, with the AI included and no key to set up, are coming.
+
+The subscription renews each month until you cancel, in one click from **Plans → Manage**. You have 14 days to change your mind, refunded in full. Sold by Louis Raillé EI: [terms of sale](https://louisraille.fr/coucou-cloud/terms) · [what the Cloud keeps](https://louis-cfm.github.io/coucou/privacy.html) · [cancel your contract](https://louisraille.fr/coucou-cloud/cancel) · [withdraw from the contract here](https://louisraille.fr/coucou-cloud/withdraw)
 
 In Coucou (0.10 or later), click **Plans** next to Coucou's name in its window, or use the **Open the plans in Coucou** button on [the website](https://louis-cfm.github.io/coucou/#plans). If Coucou is free for you and saves you time, you can also [buy Mochi a coffee](https://buy.stripe.com/dRm6oGbfa7Kqcqs0hxes003) ☕
 
@@ -628,6 +630,6 @@ Inspired by the notch-companion concepts shared by design studios — this proje
 
 **If Mochi made you smile, a ⭐ helps a lot.**
 
-[Website](https://louis-cfm.github.io/coucou/) · [Botan](https://louisraille.fr/botan) · [Privacy](https://louis-cfm.github.io/coucou/privacy.html) · [Terms](https://louis-cfm.github.io/coucou/terms.html) · [Support](https://louis-cfm.github.io/coucou/support.html)
+[Website](https://louis-cfm.github.io/coucou/) · [Botan](https://louisraille.fr/botan) · [Privacy](https://louis-cfm.github.io/coucou/privacy.html) · [Terms](https://louis-cfm.github.io/coucou/terms.html) · [Coucou Cloud terms of sale](https://louisraille.fr/coucou-cloud/terms) · [Legal notice](https://louis-cfm.github.io/coucou/legal.html) · [Support](https://louis-cfm.github.io/coucou/support.html)
 
 </div>

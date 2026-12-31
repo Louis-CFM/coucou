@@ -158,6 +158,8 @@ struct HubMochisCloudPage: View {
                         CloudPlansView(plans: plans, current: st.plan?.plan ?? "free", busy: subscribing || waitingStripe,
                                        onSubscribe: st.signedIn ? { subscribe($0) } : nil,
                                        onManage: { manageBilling() })
+                        CloudLegalView()
+                            .padding(.top, 6)
                     }
                 }
             } else {

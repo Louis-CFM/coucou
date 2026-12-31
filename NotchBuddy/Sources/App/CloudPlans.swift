@@ -167,4 +167,41 @@ struct CloudPlansView: View {
         )
     }
 }
+
+/// Under the offers, wherever they are shown: who sells the Cloud, what renews, and the pages the law
+/// wants within reach (terms of sale, cancelling, withdrawing). The texts themselves are on louisraille.fr.
+struct CloudLegalView: View {
+    private static let french = Bundle.main.preferredLocalizations.first?.hasPrefix("fr") == true
+    private static func page(_ path: String) -> URL { URL(string: "https://louisraille.fr/coucou-cloud/" + path)! }
+
+    var body: some View {
+        VStack(spacing: 7) {
+            Text(String(localized: "plans.legal"))
+                .foregroundColor(HubTheme.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { links }
+                VStack(spacing: 5) { links }
+            }
+        }
+        .font(.system(size: 11))
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var links: some View {
+        link("legal.sale", Self.page(Self.french ? "conditions" : "terms"))
+        link("legal.privacy", LegalPages.privacy)
+        link("legal.cancel", Self.page(Self.french ? "cancel?lang=fr" : "cancel"))
+        link("legal.withdraw", Self.page(Self.french ? "withdraw?lang=fr" : "withdraw"))
+    }
+
+    private func link(_ key: String.LocalizationValue, _ url: URL) -> some View {
+        Link(destination: url) {
+            Text(String(localized: key)).underline()
+        }
+        .foregroundColor(HubTheme.body)
+        .fixedSize()
+    }
+}
 #endif
