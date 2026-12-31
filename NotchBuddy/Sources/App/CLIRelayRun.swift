@@ -161,33 +161,45 @@ extension CLIRelay {
         let stdin = cli.promptOnStdin ? Data(fullPrompt(cli, request).utf8) : Data()
         let timeout = request.timeout
 
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do { try run.process.run() } catch {
-                    continuation.resume(throwing: CLIFailure.failed("Could not start \(cli.displayName): \(error.localizedDescription)"))
-                    return
-                }
-                let timer = DispatchWorkItem { run.stop() }
-                DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
-                if !stdin.isEmpty { run.input.fileHandleForWriting.write(stdin) }
-                try? run.input.fileHandleForWriting.close()
-                // Read both pipes to the end before waiting, so a long answer can't fill one and stall.
-                let group = DispatchGroup()
-                group.enter()
-                DispatchQueue.global().async { run.stderrData = run.errors.fileHandleForReading.readDataToEndOfFile(); group.leave() }
-                let stdoutData = run.output.fileHandleForReading.readDataToEndOfFile()
-                group.wait()
-                run.process.waitUntilExit()
-                timer.cancel()
-                if run.timedOut || run.process.terminationReason == .uncaughtSignal {
-                    continuation.resume(throwing: CLIFailure.timedOut(cli.displayName))
-                    return
-                }
-                switch parse(cli, stdout: stdoutData, stderr: run.stderrData, exitCode: run.process.terminationStatus) {
-                case .success(let text): continuation.resume(returning: text)
-                case .failure(let failure): continuation.resume(throwing: failure)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do { try run.start() } catch {
+                        if error is CancellationError {
+                            continuation.resume(throwing: error)
+                        } else {
+                            continuation.resume(throwing: CLIFailure.failed("Could not start \(cli.displayName): \(error.localizedDescription)"))
+                        }
+                        return
+                    }
+                    let timer = DispatchWorkItem { run.stop() }
+                    DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+                    if !stdin.isEmpty { run.input.fileHandleForWriting.write(stdin) }
+                    try? run.input.fileHandleForWriting.close()
+                    // Read both pipes to the end before waiting, so a long answer can't fill one and stall.
+                    let group = DispatchGroup()
+                    group.enter()
+                    DispatchQueue.global().async { run.stderrData = run.errors.fileHandleForReading.readDataToEndOfFile(); group.leave() }
+                    let stdoutData = run.output.fileHandleForReading.readDataToEndOfFile()
+                    group.wait()
+                    run.process.waitUntilExit()
+                    timer.cancel()
+                    if run.isCancelled {
+                        continuation.resume(throwing: CancellationError())
+                        return
+                    }
+                    if run.timedOut || run.process.terminationReason == .uncaughtSignal {
+                        continuation.resume(throwing: CLIFailure.timedOut(cli.displayName))
+                        return
+                    }
+                    switch parse(cli, stdout: stdoutData, stderr: run.stderrData, exitCode: run.process.terminationStatus) {
+                    case .success(let text): continuation.resume(returning: text)
+                    case .failure(let failure): continuation.resume(throwing: failure)
+                    }
                 }
             }
+        } onCancel: {
+            run.cancel()
         }
     }
 
@@ -198,8 +210,20 @@ extension CLIRelay {
         var stderrData = Data()
         private let lock = NSLock()
         private var stopped = false
+        private var cancelled = false
 
         var timedOut: Bool { lock.withLock { stopped } }
+
+        var isCancelled: Bool {
+            lock.withLock { cancelled }
+        }
+
+        func start() throws {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !cancelled else { throw CancellationError() }
+            try process.run()
+        }
 
         /// Past the time limit: asked to stop, then killed a second later if it is still there
         /// (a tool may take its time to quit, or never get the request: a process started from
@@ -207,6 +231,19 @@ extension CLIRelay {
         func stop() {
             guard process.isRunning else { return }
             lock.withLock { stopped = true }
+            terminateAndKillIfNeeded()
+        }
+
+        func cancel() {
+            lock.lock()
+            cancelled = true
+            let shouldTerminate = process.isRunning
+            lock.unlock()
+            if shouldTerminate { terminateAndKillIfNeeded() }
+        }
+
+        private func terminateAndKillIfNeeded() {
+            guard process.isRunning else { return }
             process.terminate()
             let pid = process.processIdentifier
             DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [self] in
