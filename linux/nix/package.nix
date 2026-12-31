@@ -174,8 +174,15 @@ stdenv.mkDerivation {
           glib
           gtk3
           xdg-utils
+          # Node and npm for « Install brain » (npm install -g coucou-brain); a Node
+          # already on the user's PATH wins, this one is the fallback.
+          nodejs
         ]
       }
+      # /nix/store is read-only, so npm's default global folder (next to Node) fails
+      # with EACCES: Coucou's npm packages (brain) go to a folder of its own in the
+      # user's home (npm expands the ~), unless the user set a prefix already.
+      --set-default NPM_CONFIG_PREFIX "~/.local/share/coucou/npm"
     )
   '';
 
