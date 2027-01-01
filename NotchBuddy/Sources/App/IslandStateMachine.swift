@@ -29,8 +29,14 @@ final class IslandStateMachine {
             scheduleHomeCollapse()
         }
     }
-    /// petit → hidden delay (seconds). Override for debug.
-    var petitToHiddenDelay: TimeInterval = 60
+    /// petit → hidden delay (seconds), kept in sync with the absenceInterval preference.
+    var petitToHiddenDelay: TimeInterval = 60 {
+        didSet {
+            guard petitToHiddenDelay != oldValue,
+                  state == .petit, petitHideWork != nil else { return }
+            schedulePetitHide()
+        }
+    }
     /// coucou → petit delay after greeting animation ends (no hover). ~0.6s syncs with canvas collapse.
     var greetAutoCollapseDelay: TimeInterval = 0.6
     /// coucou → petit delay when mouse is hovering over the greeting.
@@ -135,14 +141,18 @@ final class IslandStateMachine {
         state = .hidden
     }
 
-    /// The app expanded the island externally (hookExpand for an alert).
+    /// The app expanded the island externally (hookExpand for an alert, a shortcut, a card).
     /// Cancel timers and sync state to `.home` without firing `onTransition`, so the
     /// next hover/mouseLeft behave correctly instead of collapsing the island.
-    func openedExternally() {
+    /// `autoClose`: the island opened on its own (an alert), so it folds after the
+    /// configured delay even if the pointer never comes near the notch — the countdown bar
+    /// says so. Cards waiting for an answer stay open through `isHeldOpen`.
+    func openedExternally(autoClose: Bool = false) {
         cancelTimers()
         openedByHover = false
-        guard state != .home && state != .coucou else { return }
+        guard state != .coucou else { return }
         state = .home
+        if autoClose, isHeldOpen?() != true { scheduleHomeCollapse() }
     }
 
     /// The app folded the island itself (Escape, Settings, OK button, auto-close).

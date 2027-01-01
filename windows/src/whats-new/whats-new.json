@@ -1,6 +1,1292 @@
 {
-  "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 12 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
+  "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
+    {
+      "version": "0.8.4",
+      "items": [
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Your Claude limit stays yours",
+            "zh-Hans": "你的 Claude 额度只归你用",
+            "hi": "आपकी Claude सीमा आपकी ही रहती है",
+            "es": "Tu límite de Claude es tuyo",
+            "ar": "حدّ Claude يبقى لك",
+            "fr": "Ta limite Claude reste à toi",
+            "bn": "আপনার Claude সীমা আপনারই থাকে",
+            "pt-BR": "Seu limite do Claude é seu",
+            "ru": "Ваш лимит Claude — только ваш",
+            "id": "Batas Claude tetap milikmu",
+            "de": "Dein Claude-Limit bleibt deins",
+            "tr": "Claude limitin sende kalır",
+            "ko": "Claude 한도는 내 것",
+            "ja": "Claude の上限はあなたのもの"
+          },
+          "detail": {
+            "en": "The memory no longer reads your sessions on its own: Live or Full asks first, 20 a day at most.",
+            "zh-Hans": "记忆不再自行读取你的会话：实时或完整模式会先询问，每天最多 20 个。",
+            "hi": "मेमोरी अब ख़ुद आपके सेशन नहीं पढ़ती: Live या Full पहले पूछता है, दिन में ज़्यादा से ज़्यादा 20।",
+            "es": "La memoria ya no lee tus sesiones sola: Live o Full preguntan antes, 20 al día como máximo.",
+            "ar": "لم تعد الذاكرة تقرأ جلساتك وحدها: Live أو Full يسألان أولًا، 20 في اليوم كحدّ أقصى.",
+            "fr": "La mémoire ne lit plus tes sessions toute seule : Live ou Full demande d'abord, 20 par jour au plus.",
+            "bn": "মেমরি আর নিজে থেকে আপনার সেশন পড়ে না: Live বা Full আগে জিজ্ঞেস করে, দিনে সর্বোচ্চ ২০টি।",
+            "pt-BR": "A memória não lê mais suas sessões sozinha: Live ou Full perguntam antes, no máximo 20 por dia.",
+            "ru": "Память больше не читает сессии сама: Live или Full сначала спросят, не больше 20 в день.",
+            "id": "Memori tak lagi membaca sesimu sendiri: Live atau Full bertanya dulu, maksimal 20 sehari.",
+            "de": "Das Gedächtnis liest deine Sitzungen nicht mehr von selbst: Live oder Full fragt erst, höchstens 20 am Tag.",
+            "tr": "Hafıza oturumlarını artık kendi kendine okumaz: Live veya Full önce sorar, günde en fazla 20.",
+            "ko": "메모리가 더 이상 세션을 혼자 읽지 않아요. Live나 Full은 먼저 묻고, 하루 최대 20개예요.",
+            "ja": "メモリーが勝手にセッションを読むことはもうありません。Live か Full は先に確認し、1 日最大 20 件。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "Claude Code connects",
+            "zh-Hans": "Claude Code 可以连接了",
+            "hi": "Claude Code जुड़ जाता है",
+            "es": "Claude Code se conecta",
+            "ar": "Claude Code يتصل الآن",
+            "fr": "Claude Code se connecte",
+            "bn": "Claude Code যুক্ত হয়",
+            "pt-BR": "O Claude Code conecta",
+            "ru": "Claude Code подключается",
+            "id": "Claude Code tersambung",
+            "de": "Claude Code verbindet sich",
+            "tr": "Claude Code bağlanıyor",
+            "ko": "Claude Code 연결 완료",
+            "ja": "Claude Code がつながる"
+          },
+          "detail": {
+            "en": "Connect works when Claude Code was installed with npm, without the spawn EINVAL error.",
+            "zh-Hans": "用 npm 安装的 Claude Code 也能连接，不再出现 spawn EINVAL 错误。",
+            "hi": "npm से इंस्टॉल किए Claude Code के साथ भी Connect काम करता है, spawn EINVAL एरर के बिना।",
+            "es": "Conectar funciona con Claude Code instalado con npm, sin el error spawn EINVAL.",
+            "ar": "يعمل الاتصال مع Claude Code المثبّت عبر npm، دون خطأ spawn EINVAL.",
+            "fr": "Connecter marche avec Claude Code installé par npm, sans l'erreur spawn EINVAL.",
+            "bn": "npm দিয়ে ইনস্টল করা Claude Code-এও Connect কাজ করে, spawn EINVAL ত্রুটি ছাড়া।",
+            "pt-BR": "Conectar funciona com o Claude Code instalado pelo npm, sem o erro spawn EINVAL.",
+            "ru": "Подключение работает с Claude Code из npm, без ошибки spawn EINVAL.",
+            "id": "Connect berfungsi untuk Claude Code yang dipasang lewat npm, tanpa galat spawn EINVAL.",
+            "de": "Verbinden klappt mit per npm installiertem Claude Code, ohne den Fehler spawn EINVAL.",
+            "tr": "npm ile kurulan Claude Code'da da Bağlan çalışır, spawn EINVAL hatası olmadan.",
+            "ko": "npm으로 설치한 Claude Code도 spawn EINVAL 오류 없이 연결돼요.",
+            "ja": "npm で入れた Claude Code でも、spawn EINVAL エラーなしで接続できます。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "A clearer Graph",
+            "zh-Hans": "更清晰的图谱",
+            "hi": "साफ़ ग्राफ़",
+            "es": "Un Grafo más claro",
+            "ar": "رسم أوضح",
+            "fr": "Un Graphe plus lisible",
+            "bn": "আরও স্পষ্ট গ্রাফ",
+            "pt-BR": "Um Grafo mais claro",
+            "ru": "Граф стал понятнее",
+            "id": "Grafik lebih jelas",
+            "de": "Ein klarerer Graph",
+            "tr": "Daha net bir Grafik",
+            "ko": "더 선명한 그래프",
+            "ja": "見やすくなったグラフ"
+          },
+          "detail": {
+            "en": "Stars spread over the galaxy, bigger, with each project's name, even with a young memory.",
+            "zh-Hans": "即使记忆还少，星星也会铺满星系，更大，并显示每个项目的名字。",
+            "hi": "नई मेमोरी में भी तारे पूरी आकाशगंगा में फैलते हैं, बड़े, हर प्रोजेक्ट के नाम के साथ।",
+            "es": "Las estrellas se reparten por la galaxia, más grandes y con el nombre de cada proyecto.",
+            "ar": "تنتشر النجوم في المجرّة، أكبر حجمًا ومع اسم كل مشروع، حتى مع ذاكرة صغيرة.",
+            "fr": "Les étoiles occupent toute la galaxie, plus grosses, avec le nom de chaque projet.",
+            "bn": "নতুন মেমরিতেও তারারা পুরো গ্যালাক্সিতে ছড়ায়, বড় হয়ে, প্রতিটি প্রজেক্টের নাম সহ।",
+            "pt-BR": "As estrelas se espalham pela galáxia, maiores e com o nome de cada projeto.",
+            "ru": "Звёзды занимают всю галактику, они крупнее и с названием каждого проекта.",
+            "id": "Bintang tersebar di seluruh galaksi, lebih besar, dengan nama tiap proyek.",
+            "de": "Die Sterne verteilen sich über die Galaxie, größer, mit dem Namen jedes Projekts.",
+            "tr": "Yıldızlar galaksiye yayılır, daha büyük ve her projenin adıyla.",
+            "ko": "메모리가 적어도 별이 은하 전체에 퍼지고, 더 크게, 프로젝트 이름과 함께 보여요.",
+            "ja": "メモリーが少なくても、星は銀河全体に広がり、大きく、各プロジェクト名付きで表示。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.3",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "The Graph on every PC",
+            "zh-Hans": "每台电脑都能看图谱",
+            "hi": "हर PC पर ग्राफ़",
+            "es": "El Grafo en todos los PC",
+            "ar": "الرسم على كل كمبيوتر",
+            "fr": "Le Graphe sur tous les PC",
+            "bn": "প্রতিটি PC-তে গ্রাফ",
+            "pt-BR": "O Grafo em todo PC",
+            "ru": "Граф на любом ПК",
+            "id": "Grafik di setiap PC",
+            "de": "Der Graph auf jedem PC",
+            "tr": "Her PC'de Grafik",
+            "ko": "모든 PC에서 그래프",
+            "ja": "どの PC でもグラフ"
+          },
+          "detail": {
+            "en": "The black hole adapts to the graphics card, so the galaxy shows instead of a black screen.",
+            "zh-Hans": "黑洞会适应显卡，星系正常显示，不再黑屏。",
+            "hi": "ब्लैक होल ग्राफ़िक्स कार्ड के हिसाब से ढलता है, काली स्क्रीन की जगह आकाशगंगा दिखती है।",
+            "es": "El agujero negro se adapta a la tarjeta gráfica: se ve la galaxia, no una pantalla negra.",
+            "ar": "يتكيّف الثقب الأسود مع بطاقة الرسوميات، فتظهر المجرّة بدل شاشة سوداء.",
+            "fr": "Le trou noir s'adapte à la carte graphique : la galaxie s'affiche au lieu d'un écran noir.",
+            "bn": "ব্ল্যাক হোল গ্রাফিক্স কার্ডের সাথে মানিয়ে নেয়, কালো স্ক্রিনের বদলে গ্যালাক্সি দেখা যায়।",
+            "pt-BR": "O buraco negro se adapta à placa de vídeo: aparece a galáxia, não uma tela preta.",
+            "ru": "Чёрная дыра подстраивается под видеокарту: вместо чёрного экрана видна галактика.",
+            "id": "Lubang hitam menyesuaikan kartu grafis, jadi galaksi tampil, bukan layar hitam.",
+            "de": "Das Schwarze Loch passt sich der Grafikkarte an: Statt Schwarz erscheint die Galaxie.",
+            "tr": "Kara delik ekran kartına uyum sağlar; siyah ekran yerine galaksi görünür.",
+            "ko": "블랙홀이 그래픽 카드에 맞춰져서 검은 화면 대신 은하가 보여요.",
+            "ja": "ブラックホールがグラフィックに合わせて調整され、黒い画面でなく銀河が表示されます。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Memories, not just search",
+            "zh-Hans": "不只是搜索，还有记忆",
+            "hi": "सिर्फ़ खोज नहीं, यादें भी",
+            "es": "Recuerdos, no solo búsqueda",
+            "ar": "ذكريات، لا بحث فقط",
+            "fr": "Des souvenirs, pas que de la recherche",
+            "bn": "শুধু খোঁজা নয়, স্মৃতিও",
+            "pt-BR": "Lembranças, não só busca",
+            "ru": "Воспоминания, а не только поиск",
+            "id": "Ingatan, bukan hanya pencarian",
+            "de": "Erinnerungen, nicht nur Suche",
+            "tr": "Sadece arama değil, anılar",
+            "ko": "검색만이 아닌 기억",
+            "ja": "検索だけでなく記憶も"
+          },
+          "detail": {
+            "en": "Memory › Sources › Reading depth: let Claude sum up your conversations into memories.",
+            "zh-Hans": "记忆 › 来源 › 阅读深度：让 Claude 把对话整理成记忆。",
+            "hi": "मेमोरी › स्रोत › पढ़ने की गहराई: Claude को बातचीत यादों में समेटने दो।",
+            "es": "Memoria › Fuentes › Profundidad: deja que Claude resuma tus conversaciones en recuerdos.",
+            "ar": "الذاكرة › المصادر › عمق القراءة: دع Claude يلخّص محادثاتك إلى ذكريات.",
+            "fr": "Mémoire › Sources › Profondeur : laisse Claude résumer tes conversations en souvenirs.",
+            "bn": "মেমোরি › উৎস › পড়ার গভীরতা: Claude-কে কথোপকথন স্মৃতিতে সাজাতে দাও।",
+            "pt-BR": "Memória › Fontes › Profundidade: deixe o Claude resumir suas conversas em lembranças.",
+            "ru": "Память › Источники › Глубина: Claude превратит разговоры в воспоминания.",
+            "id": "Memori › Sumber › Kedalaman: biarkan Claude merangkum percakapan jadi ingatan.",
+            "de": "Gedächtnis › Quellen › Lesetiefe: Claude fasst Gespräche zu Erinnerungen zusammen.",
+            "tr": "Hafıza › Kaynaklar › Okuma derinliği: Claude konuşmalarını anılara dönüştürsün.",
+            "ko": "메모리 › 소스 › 읽기 깊이: Claude가 대화를 기억으로 정리해요.",
+            "ja": "メモリ › ソース › 読み込みの深さ：Claude が会話を記憶にまとめます。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.2",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "A tidier Phone page",
+            "zh-Hans": "更整洁的手机页面",
+            "hi": "साफ़-सुथरा फ़ोन पेज",
+            "es": "Una página Teléfono más ordenada",
+            "ar": "صفحة الهاتف أكثر ترتيبًا",
+            "fr": "Une page Téléphone plus nette",
+            "bn": "আরও গোছানো ফোন পেজ",
+            "pt-BR": "Uma página Telefone mais organizada",
+            "ru": "Страница «Телефон» стала аккуратнее",
+            "id": "Halaman Ponsel lebih rapi",
+            "de": "Eine aufgeräumte Telefon-Seite",
+            "tr": "Daha düzenli Telefon sayfası",
+            "ko": "더 깔끔해진 휴대폰 페이지",
+            "ja": "すっきりした電話ページ"
+          },
+          "detail": {
+            "en": "Settings › Phone is laid out like the Mac's: cards, switches on the right, orange ticks.",
+            "zh-Hans": "设置 › 手机 与 Mac 一样排版：卡片、右侧开关、橙色勾选。",
+            "hi": "सेटिंग्स › फ़ोन अब Mac जैसा: कार्ड, दाईं ओर स्विच, नारंगी टिक।",
+            "es": "Ajustes › Teléfono como en el Mac: tarjetas, interruptores a la derecha, casillas naranjas.",
+            "ar": "الإعدادات › الهاتف كما على Mac: بطاقات، ومفاتيح على اليمين، وعلامات برتقالية.",
+            "fr": "Réglages › Téléphone comme sur Mac : des cartes, les interrupteurs à droite, des coches orange.",
+            "bn": "সেটিংস › ফোন এখন Mac-এর মতো: কার্ড, ডানে সুইচ, কমলা টিক।",
+            "pt-BR": "Ajustes › Telefone como no Mac: cartões, botões à direita, marcações laranja.",
+            "ru": "Настройки › Телефон как на Mac: карточки, переключатели справа, оранжевые галочки.",
+            "id": "Pengaturan › Ponsel seperti di Mac: kartu, sakelar di kanan, centang oranye.",
+            "de": "Einstellungen › Telefon wie auf dem Mac: Karten, Schalter rechts, orange Haken.",
+            "tr": "Ayarlar › Telefon Mac'teki gibi: kartlar, sağda anahtarlar, turuncu işaretler.",
+            "ko": "설정 › 휴대폰이 Mac처럼: 카드, 오른쪽 스위치, 주황색 체크.",
+            "ja": "設定 › 電話が Mac と同じに：カード、右のスイッチ、オレンジのチェック。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory as a galaxy",
+            "zh-Hans": "记忆化作星系",
+            "hi": "आकाशगंगा के रूप में मेमोरी",
+            "es": "Tu memoria, una galaxia",
+            "ar": "ذاكرتك على شكل مجرّة",
+            "fr": "Ta mémoire en galaxie",
+            "bn": "গ্যালাক্সি রূপে মেমোরি",
+            "pt-BR": "Sua memória como galáxia",
+            "ru": "Память в виде галактики",
+            "id": "Memori sebagai galaksi",
+            "de": "Dein Gedächtnis als Galaxie",
+            "tr": "Galaksi olarak hafıza",
+            "ko": "은하로 보는 메모리",
+            "ja": "銀河になったメモリ"
+          },
+          "detail": {
+            "en": "Memory › Graph: your projects, conversations and memories around a black hole. Click a star to open it.",
+            "zh-Hans": "记忆 › 图谱：你的项目、对话和记忆围绕着黑洞。点击一颗星即可打开。",
+            "hi": "मेमोरी › ग्राफ़: ब्लैक होल के चारों ओर तुम्हारे प्रोजेक्ट, बातचीत और यादें। तारे पर क्लिक करो।",
+            "es": "Memoria › Grafo: proyectos, conversaciones y recuerdos alrededor de un agujero negro.",
+            "ar": "الذاكرة › الرسم: مشاريعك ومحادثاتك وذكرياتك حول ثقب أسود. انقر نجمة لفتحها.",
+            "fr": "Mémoire › Graphe : tes projets, conversations et souvenirs autour d'un trou noir.",
+            "bn": "মেমোরি › গ্রাফ: ব্ল্যাক হোলের চারপাশে তোমার প্রজেক্ট, কথোপকথন আর স্মৃতি।",
+            "pt-BR": "Memória › Grafo: projetos, conversas e lembranças ao redor de um buraco negro.",
+            "ru": "Память › Граф: проекты, разговоры и воспоминания вокруг чёрной дыры.",
+            "id": "Memori › Grafik: proyek, percakapan, dan ingatanmu di sekitar lubang hitam.",
+            "de": "Gedächtnis › Graph: Projekte, Gespräche und Erinnerungen um ein Schwarzes Loch.",
+            "tr": "Hafıza › Grafik: projelerin, konuşmaların ve anıların bir kara deliğin çevresinde.",
+            "ko": "메모리 › 그래프: 블랙홀 주위의 프로젝트, 대화, 기억. 별을 클릭해 열어요.",
+            "ja": "メモリ › グラフ：ブラックホールを囲むプロジェクト、会話、記憶。星をクリック。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Copies",
+            "zh-Hans": "复制",
+            "hi": "कॉपी",
+            "es": "Copias",
+            "ar": "النسخ",
+            "fr": "Copies",
+            "bn": "কপি",
+            "pt-BR": "Cópias",
+            "ru": "Копии",
+            "id": "Salinan",
+            "de": "Kopien",
+            "tr": "Kopyalar",
+            "ko": "복사본",
+            "ja": "コピー"
+          },
+          "detail": {
+            "en": "What you copy, kept at hand: keep the good ones, sum them up or correct them with Claude.",
+            "zh-Hans": "你复制的内容随手可用：留下好的，用 Claude 总结或修正。",
+            "hi": "जो कॉपी करो, हाथ के पास: अच्छी रखो, Claude से सारांश या सुधार करवाओ।",
+            "es": "Lo que copias, a mano: guarda lo bueno, resúmelo o corrígelo con Claude.",
+            "ar": "ما تنسخه في متناول يدك: احتفظ بالجيد، ولخّصه أو صحّحه مع Claude.",
+            "fr": "Ce que tu copies, sous la main : garde le bon, résume-le ou corrige-le avec Claude.",
+            "bn": "যা কপি করো, হাতের কাছে: ভালোগুলো রাখো, Claude দিয়ে সারাংশ বা সংশোধন করো।",
+            "pt-BR": "O que você copia, à mão: guarde o que vale, resuma ou corrija com o Claude.",
+            "ru": "Всё скопированное под рукой: сохраняй нужное, сокращай или исправляй с Claude.",
+            "id": "Yang kamu salin, selalu siap: simpan yang bagus, ringkas atau perbaiki dengan Claude.",
+            "de": "Was du kopierst, griffbereit: Gutes behalten, mit Claude kürzen oder korrigieren.",
+            "tr": "Kopyaladıkların el altında: iyileri sakla, Claude ile özetle ya da düzelt.",
+            "ko": "복사한 글을 가까이에: 좋은 건 보관하고 Claude로 요약하거나 고쳐요.",
+            "ja": "コピーを手元に：良いものを残し、Claude で要約や校正を。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.8.0",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The Coucou window, like on the Mac",
+            "zh-Hans": "Coucou 窗口，和 Mac 上一样",
+            "hi": "Coucou विंडो, Mac जैसी",
+            "es": "La ventana de Coucou, como en el Mac",
+            "ar": "نافذة Coucou، كما على Mac",
+            "fr": "La fenêtre Coucou, comme sur Mac",
+            "bn": "Coucou উইন্ডো, Mac-এর মতো",
+            "pt-BR": "A janela do Coucou, como no Mac",
+            "ru": "Окно Coucou, как на Mac",
+            "id": "Jendela Coucou, seperti di Mac",
+            "de": "Das Coucou-Fenster wie auf dem Mac",
+            "tr": "Mac'teki gibi Coucou penceresi",
+            "ko": "Mac과 같은 Coucou 창",
+            "ja": "Mac と同じ Coucou ウィンドウ"
+          },
+          "detail": {
+            "en": "Flow, the Mochis and Memory in the sidebar; every setting behind Settings, and the plans up top.",
+            "zh-Hans": "侧边栏里有 Flow、Mochi 和记忆；所有设置都在“设置”里，方案在顶部。",
+            "hi": "साइडबार में Flow, Mochi और मेमोरी; हर सेटिंग Settings में, और प्लान ऊपर।",
+            "es": "Flow, los Mochis y la Memoria en la barra lateral; los ajustes en Ajustes y los planes arriba.",
+            "ar": "Flow والـ Mochi والذاكرة في الشريط الجانبي؛ كل الإعدادات في الإعدادات، والخطط في الأعلى.",
+            "fr": "Flow, les Mochis et la Mémoire dans la barre latérale ; tous les réglages dans Réglages, les offres en haut.",
+            "bn": "সাইডবারে Flow, Mochi আর মেমোরি; সব সেটিং Settings-এ, আর প্ল্যান উপরে।",
+            "pt-BR": "Flow, os Mochis e a Memória na barra lateral; os ajustes em Ajustes e os planos no topo.",
+            "ru": "Flow, Mochi и Память в боковой панели; все настройки в «Настройках», тарифы наверху.",
+            "id": "Flow, para Mochi, dan Memori di bilah samping; semua pengaturan di Pengaturan, paket di atas.",
+            "de": "Flow, die Mochis und das Gedächtnis in der Seitenleiste; alle Einstellungen unter Einstellungen.",
+            "tr": "Kenar çubuğunda Flow, Mochi'ler ve Hafıza; tüm ayarlar Ayarlar'da, planlar en üstte.",
+            "ko": "사이드바에 Flow, Mochi, 메모리. 모든 설정은 설정 안에, 플랜은 맨 위에.",
+            "ja": "サイドバーに Flow、Mochi、メモリ。設定はすべて「設定」に、プランは上に。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Memory",
+            "zh-Hans": "记忆",
+            "hi": "मेमोरी",
+            "es": "Memoria",
+            "ar": "الذاكرة",
+            "fr": "La Mémoire",
+            "bn": "মেমোরি",
+            "pt-BR": "Memória",
+            "ru": "Память",
+            "id": "Memori",
+            "de": "Gedächtnis",
+            "tr": "Hafıza",
+            "ko": "메모리",
+            "ja": "メモリ"
+          },
+          "detail": {
+            "en": "Search all you did with Claude, Codex, Gemini, ChatGPT and the others. It stays on your PC.",
+            "zh-Hans": "搜索你与 Claude、Codex、Gemini、ChatGPT 等做过的一切。它留在你的电脑上。",
+            "hi": "Claude, Codex, Gemini, ChatGPT और बाकी के साथ किया सब खोजो। यह तुम्हारे PC पर रहता है।",
+            "es": "Busca todo lo que hiciste con Claude, Codex, Gemini, ChatGPT y los demás. Se queda en tu PC.",
+            "ar": "ابحث في كل ما فعلته مع Claude وCodex وGemini وChatGPT وغيرها. يبقى على الكمبيوتر.",
+            "fr": "Cherche tout ce que tu as fait avec Claude, Codex, Gemini, ChatGPT et les autres. Ça reste sur ton PC.",
+            "bn": "Claude, Codex, Gemini, ChatGPT আর অন্যদের সাথে যা করেছ সব খোঁজো। সব তোমার PC-তে থাকে।",
+            "pt-BR": "Pesquise tudo o que fez com Claude, Codex, Gemini, ChatGPT e os outros. Fica no seu PC.",
+            "ru": "Ищи всё, что делал с Claude, Codex, Gemini, ChatGPT и другими. Всё остаётся на твоём ПК.",
+            "id": "Cari semua yang kamu lakukan dengan Claude, Codex, Gemini, ChatGPT, dan lainnya. Tetap di PC-mu.",
+            "de": "Durchsuche alles, was du mit Claude, Codex, Gemini, ChatGPT & Co. gemacht hast. Bleibt auf dem PC.",
+            "tr": "Claude, Codex, Gemini, ChatGPT ve diğerleriyle yaptığın her şeyi ara. PC'nde kalır.",
+            "ko": "Claude, Codex, Gemini, ChatGPT 등과 한 모든 일을 검색해요. PC에만 남아요.",
+            "ja": "Claude、Codex、Gemini、ChatGPT などでやったことをすべて検索。PC の中だけに残ります。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "The Mochis",
+            "zh-Hans": "Mochi 们",
+            "hi": "Mochi",
+            "es": "Los Mochis",
+            "ar": "الـ Mochi",
+            "fr": "Les Mochis",
+            "bn": "Mochi-রা",
+            "pt-BR": "Os Mochis",
+            "ru": "Mochi",
+            "id": "Para Mochi",
+            "de": "Die Mochis",
+            "tr": "Mochi'ler",
+            "ko": "Mochi",
+            "ja": "Mochi たち"
+          },
+          "detail": {
+            "en": "Small agents that wake up on their own and report to you. Nothing is posted without your click.",
+            "zh-Hans": "会自己醒来并向你汇报的小代理。没有你的点击，什么都不会发布。",
+            "hi": "छोटे एजेंट जो खुद जागते हैं और तुम्हें बताते हैं। तुम्हारे क्लिक के बिना कुछ पोस्ट नहीं होता।",
+            "es": "Pequeños agentes que despiertan solos y te informan. Nada se publica sin tu clic.",
+            "ar": "وكلاء صغار يستيقظون من تلقاء أنفسهم ويخبرونك. لا يُنشر شيء دون نقرتك.",
+            "fr": "De petits agents qui se réveillent seuls et te font leur rapport. Rien n'est publié sans ton clic.",
+            "bn": "ছোট এজেন্ট যারা নিজে জেগে ওঠে আর তোমাকে জানায়। তোমার ক্লিক ছাড়া কিছুই পোস্ট হয় না।",
+            "pt-BR": "Pequenos agentes que acordam sozinhos e te avisam. Nada é publicado sem o seu clique.",
+            "ru": "Маленькие агенты сами просыпаются и отчитываются. Без твоего клика ничего не публикуется.",
+            "id": "Agen kecil yang bangun sendiri dan melapor padamu. Tak ada yang diposting tanpa klikmu.",
+            "de": "Kleine Agenten, die von selbst aufwachen und dir berichten. Ohne deinen Klick wird nichts gepostet.",
+            "tr": "Kendi kendine uyanıp sana rapor veren küçük ajanlar. Tıklaman olmadan hiçbir şey paylaşılmaz.",
+            "ko": "스스로 깨어나 보고하는 작은 에이전트. 클릭 없이는 아무것도 올리지 않아요.",
+            "ja": "自分で起きて報告する小さなエージェント。クリックなしに何も投稿しません。"
+          }
+        },
+        {
+          "icon": "puzzle",
+          "title": {
+            "en": "Your memory in every AI",
+            "zh-Hans": "你的记忆接入每个 AI",
+            "hi": "हर AI में तुम्हारी मेमोरी",
+            "es": "Tu memoria en cada IA",
+            "ar": "ذاكرتك في كل ذكاء اصطناعي",
+            "fr": "Ta mémoire dans chaque IA",
+            "bn": "প্রতিটি AI-তে তোমার মেমোরি",
+            "pt-BR": "Sua memória em cada IA",
+            "ru": "Твоя память в каждом ИИ",
+            "id": "Memorimu di setiap AI",
+            "de": "Dein Gedächtnis in jeder KI",
+            "tr": "Hafızan her yapay zekâda",
+            "ko": "모든 AI에 내 메모리",
+            "ja": "すべての AI にメモリを"
+          },
+          "detail": {
+            "en": "Memory › Sources plugs it into Claude Code, Codex, Cursor, Gemini, Antigravity and more.",
+            "zh-Hans": "记忆 › 来源：把它接入 Claude Code、Codex、Cursor、Gemini、Antigravity 等。",
+            "hi": "मेमोरी › स्रोत इसे Claude Code, Codex, Cursor, Gemini, Antigravity आदि से जोड़ता है।",
+            "es": "Memoria › Fuentes la conecta a Claude Code, Codex, Cursor, Gemini, Antigravity y más.",
+            "ar": "الذاكرة › المصادر تربطها بـ Claude Code وCodex وCursor وGemini وAntigravity وغيرها.",
+            "fr": "Mémoire › Sources la branche à Claude Code, Codex, Cursor, Gemini, Antigravity et d'autres.",
+            "bn": "মেমোরি › উৎস এটাকে Claude Code, Codex, Cursor, Gemini, Antigravity-তে যুক্ত করে।",
+            "pt-BR": "Memória › Fontes a conecta ao Claude Code, Codex, Cursor, Gemini, Antigravity e outros.",
+            "ru": "Память › Источники подключает её к Claude Code, Codex, Cursor, Gemini, Antigravity и др.",
+            "id": "Memori › Sumber menghubungkannya ke Claude Code, Codex, Cursor, Gemini, Antigravity, dll.",
+            "de": "Gedächtnis › Quellen verbindet es mit Claude Code, Codex, Cursor, Gemini, Antigravity u. a.",
+            "tr": "Hafıza › Kaynaklar onu Claude Code, Codex, Cursor, Gemini, Antigravity ve fazlasına bağlar.",
+            "ko": "메모리 › 소스에서 Claude Code, Codex, Cursor, Gemini, Antigravity 등에 연결해요.",
+            "ja": "メモリ › ソースで Claude Code、Codex、Cursor、Gemini、Antigravity などにつなげます。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.7.0",
+      "items": [
+        {
+          "icon": "heart",
+          "title": {
+            "en": "Mochi's room",
+            "zh-Hans": "Mochi 的房间",
+            "hi": "Mochi का कमरा",
+            "es": "La habitación de Mochi",
+            "ar": "غرفة Mochi",
+            "fr": "La chambre de Mochi",
+            "bn": "Mochi-র ঘর",
+            "pt-BR": "O quarto do Mochi",
+            "ru": "Комната Mochi",
+            "id": "Kamar Mochi",
+            "de": "Mochis Zimmer",
+            "tr": "Mochi'nin odası",
+            "ko": "Mochi의 방",
+            "ja": "Mochiの部屋"
+          },
+          "detail": {
+            "en": "He naps, codes, and runs to the door when an agent asks. Your CI weather is in the window.",
+            "zh-Hans": "它会睡觉、写代码，代理提问时跑到门口。窗外是你的 CI 天气。",
+            "hi": "वह सोता है, कोड करता है, और एजेंट के पूछने पर दरवाज़े तक दौड़ता है। खिड़की में CI का मौसम।",
+            "es": "Duerme, programa y corre a la puerta cuando un agente pregunta. El clima de tu CI, en la ventana.",
+            "ar": "ينام ويبرمج ويركض إلى الباب حين يسأل وكيل. طقس CI في النافذة.",
+            "fr": "Il fait la sieste, code, et court à la porte quand un agent demande. Ta météo CI est à la fenêtre.",
+            "bn": "সে ঘুমায়, কোড করে, এজেন্ট কিছু চাইলে দরজায় দৌড়ায়। জানালায় আপনার CI-এর আবহাওয়া।",
+            "pt-BR": "Ele cochila, programa e corre até a porta quando um agente pergunta. O clima do CI na janela.",
+            "ru": "Он спит, кодит и бежит к двери, когда агент спрашивает. Погода твоего CI — за окном.",
+            "id": "Ia tidur, ngoding, dan lari ke pintu saat agen bertanya. Cuaca CI-mu ada di jendela.",
+            "de": "Er schläft, codet und rennt zur Tür, wenn ein Agent fragt. Dein CI-Wetter im Fenster.",
+            "tr": "Uyur, kod yazar, bir ajan sorunca kapıya koşar. CI havan pencerede.",
+            "ko": "낮잠 자고 코딩하다가 에이전트가 물으면 문으로 달려가요. 창밖은 CI 날씨.",
+            "ja": "昼寝してコードを書き、エージェントが聞くとドアへ。窓にはCIの天気。"
+          }
+        },
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The Wardrobe: 26 skins",
+            "zh-Hans": "衣橱：26 款皮肤",
+            "hi": "वॉर्डरोब: 26 स्किन",
+            "es": "El armario: 26 skins",
+            "ar": "خزانة الملابس: 26 مظهرًا",
+            "fr": "La garde-robe : 26 skins",
+            "bn": "ওয়ার্ডরোব: ২৬টি স্কিন",
+            "pt-BR": "O guarda-roupa: 26 skins",
+            "ru": "Гардероб: 26 скинов",
+            "id": "Lemari: 26 skin",
+            "de": "Die Garderobe: 26 Skins",
+            "tr": "Gardırop: 26 kostüm",
+            "ko": "옷장: 스킨 26종",
+            "ja": "ワードローブ：26のスキン"
+          },
+          "detail": {
+            "en": "Hats, animals, a robot, a ghost, and your own skins, with big previews in Settings.",
+            "zh-Hans": "帽子、动物、机器人、幽灵，还有你自己的皮肤，在设置里大图预览。",
+            "hi": "टोपियाँ, जानवर, एक रोबोट, एक भूत, और आपकी अपनी स्किन, सेटिंग्स में बड़े प्रीव्यू के साथ।",
+            "es": "Sombreros, animales, un robot, un fantasma y tus propios skins, en grande en Ajustes.",
+            "ar": "قبعات وحيوانات وروبوت وشبح ومظاهرك الخاصة، بمعاينات كبيرة في الإعدادات.",
+            "fr": "Chapeaux, animaux, un robot, un fantôme, et tes propres skins, en grand dans les Réglages.",
+            "bn": "টুপি, প্রাণী, রোবট, ভূত আর আপনার নিজের স্কিন, সেটিংসে বড় প্রিভিউ সহ।",
+            "pt-BR": "Chapéus, animais, um robô, um fantasma e suas próprias skins, em destaque nos Ajustes.",
+            "ru": "Шляпы, животные, робот, призрак и твои скины — с большими превью в настройках.",
+            "id": "Topi, hewan, robot, hantu, dan skin buatanmu, dengan pratinjau besar di Pengaturan.",
+            "de": "Hüte, Tiere, ein Roboter, ein Geist und eigene Skins, groß in den Einstellungen.",
+            "tr": "Şapkalar, hayvanlar, bir robot, bir hayalet ve kendi kostümlerin, Ayarlar'da büyük önizlemeyle.",
+            "ko": "모자, 동물, 로봇, 유령, 직접 만든 스킨까지 설정에서 크게 미리 보기.",
+            "ja": "帽子、動物、ロボット、おばけ、自作スキンも。設定で大きくプレビュー。"
+          }
+        },
+        {
+          "icon": "bolt",
+          "title": {
+            "en": "A lighter Coucou window",
+            "zh-Hans": "更轻的 Coucou 窗口",
+            "hi": "हल्की Coucou विंडो",
+            "es": "Una ventana de Coucou más ligera",
+            "ar": "نافذة Coucou أخف",
+            "fr": "Une fenêtre Coucou plus légère",
+            "bn": "হালকা Coucou উইন্ডো",
+            "pt-BR": "Uma janela do Coucou mais leve",
+            "ru": "Окно Coucou стало легче",
+            "id": "Jendela Coucou lebih ringan",
+            "de": "Ein leichteres Coucou-Fenster",
+            "tr": "Daha hafif bir Coucou penceresi",
+            "ko": "더 가벼워진 Coucou 창",
+            "ja": "Coucouのウィンドウが軽く"
+          },
+          "detail": {
+            "en": "Open, it no longer keeps a CPU core busy: about 10 % behind other windows.",
+            "zh-Hans": "打开时不再占满一个 CPU 核心：在其他窗口后面约 10 %。",
+            "hi": "खुली होने पर अब एक CPU कोर नहीं घेरती: दूसरी विंडो के पीछे लगभग 10 %।",
+            "es": "Abierta, ya no ocupa un núcleo entero: cerca del 10 % detrás de otras ventanas.",
+            "ar": "لم تعد تشغل نواة معالج كاملة: نحو 10 % خلف النوافذ الأخرى.",
+            "fr": "Ouverte, elle n'occupe plus tout un cœur du CPU : environ 10 % derrière les autres fenêtres.",
+            "bn": "খোলা অবস্থায় আর পুরো একটি CPU কোর আটকে রাখে না: অন্য উইন্ডোর পেছনে প্রায় ১০ %।",
+            "pt-BR": "Aberta, ela não ocupa mais um núcleo inteiro: cerca de 10 % atrás de outras janelas.",
+            "ru": "Открытое окно больше не грузит ядро CPU: около 10 % за другими окнами.",
+            "id": "Saat terbuka, tak lagi menyita satu inti CPU: sekitar 10 % di balik jendela lain.",
+            "de": "Offen belegt es keinen CPU-Kern mehr: etwa 10 % hinter anderen Fenstern.",
+            "tr": "Açıkken artık bir CPU çekirdeğini meşgul etmiyor: diğer pencerelerin arkasında yaklaşık %10.",
+            "ko": "열어 두어도 CPU 코어 하나를 잡아먹지 않아요. 다른 창 뒤에선 약 10 %.",
+            "ja": "開いていてもCPUコアを占有しません。他のウィンドウの裏では約10 %。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "A pill click opens the agent's window",
+            "zh-Hans": "点击药丸打开代理窗口",
+            "hi": "पिल पर क्लिक से एजेंट की विंडो खुलती है",
+            "es": "Un clic en la píldora abre el agente",
+            "ar": "نقرة على الحبة تفتح نافذة الوكيل",
+            "fr": "Un clic sur une pastille ouvre l'agent",
+            "bn": "পিলে ক্লিক করলে এজেন্টের উইন্ডো খোলে",
+            "pt-BR": "Um clique na pílula abre o agente",
+            "ru": "Клик по пилюле открывает окно агента",
+            "id": "Klik pil membuka jendela agen",
+            "de": "Ein Klick auf die Pille öffnet den Agenten",
+            "tr": "Hapa tıklamak ajanın penceresini açar",
+            "ko": "알약을 클릭하면 에이전트 창이 열려요",
+            "ja": "ピルのクリックでエージェントの画面へ"
+          },
+          "detail": {
+            "en": "Settings → General: one click brings the session's terminal or editor forward.",
+            "zh-Hans": "设置 → 通用：一次点击即可把会话的终端或编辑器调到前面。",
+            "hi": "सेटिंग्स → सामान्य: एक क्लिक से सेशन का टर्मिनल या एडिटर सामने आता है।",
+            "es": "Ajustes → General: un clic trae al frente la terminal o el editor de la sesión.",
+            "ar": "الإعدادات ← عام: نقرة واحدة تُظهر طرفية الجلسة أو محررها في المقدمة.",
+            "fr": "Réglages → Général : un clic amène devant le terminal ou l'éditeur de la session.",
+            "bn": "সেটিংস → সাধারণ: এক ক্লিকে সেশনের টার্মিনাল বা এডিটর সামনে আসে।",
+            "pt-BR": "Ajustes → Geral: um clique traz para a frente o terminal ou editor da sessão.",
+            "ru": "Настройки → Основные: один клик выводит терминал или редактор сессии вперёд.",
+            "id": "Pengaturan → Umum: sekali klik membawa terminal atau editor sesi ke depan.",
+            "de": "Einstellungen → Allgemein: Ein Klick holt Terminal oder Editor der Sitzung nach vorn.",
+            "tr": "Ayarlar → Genel: tek tıkla oturumun terminali ya da editörü öne gelir.",
+            "ko": "설정 → 일반: 한 번 클릭으로 세션의 터미널이나 편집기를 앞으로.",
+            "ja": "設定 → 一般：1クリックでセッションのターミナルやエディタを前面に。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "items": [
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Approve Antigravity and OpenCode",
+            "zh-Hans": "批准 Antigravity 和 OpenCode",
+            "hi": "Antigravity और OpenCode को मंज़ूरी",
+            "es": "Aprueba Antigravity y OpenCode",
+            "ar": "وافق على Antigravity وOpenCode",
+            "fr": "Approuve Antigravity et OpenCode",
+            "bn": "Antigravity ও OpenCode অনুমোদন",
+            "pt-BR": "Aprove o Antigravity e o OpenCode",
+            "ru": "Одобряйте Antigravity и OpenCode",
+            "id": "Setujui Antigravity dan OpenCode",
+            "de": "Antigravity und OpenCode freigeben",
+            "tr": "Antigravity ve OpenCode'u onayla",
+            "ko": "Antigravity와 OpenCode 승인",
+            "ja": "Antigravity と OpenCode を承認"
+          },
+          "detail": {
+            "en": "Their requests wait for your Allow or Deny on the island.",
+            "zh-Hans": "它们的请求会在岛上等你允许或拒绝。",
+            "hi": "उनके अनुरोध आइलैंड पर आपकी अनुमति या इनकार का इंतज़ार करते हैं।",
+            "es": "Sus solicitudes esperan tu Permitir o Denegar en la isla.",
+            "ar": "طلباتهما تنتظر سماحك أو رفضك على الجزيرة.",
+            "fr": "Leurs demandes attendent ton Autoriser ou Refuser sur l'île.",
+            "bn": "তাদের অনুরোধ আইল্যান্ডে আপনার অনুমতি বা প্রত্যাখ্যানের অপেক্ষা করে।",
+            "pt-BR": "Os pedidos deles esperam seu Permitir ou Negar na ilha.",
+            "ru": "Их запросы ждут вашего «Разрешить» или «Отклонить» на острове.",
+            "id": "Permintaannya menunggu Izinkan atau Tolak darimu di island.",
+            "de": "Ihre Anfragen warten auf der Insel auf dein Erlauben oder Ablehnen.",
+            "tr": "İstekleri adada İzin ver ya da Reddet'i bekler.",
+            "ko": "요청이 아일랜드에서 허용 또는 거부를 기다립니다.",
+            "ja": "リクエストがアイランドであなたの許可か拒否を待ちます。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "Start a session from the island",
+            "zh-Hans": "从岛上直接开始会话",
+            "hi": "आइलैंड से सत्र शुरू करें",
+            "es": "Inicia una sesión desde la isla",
+            "ar": "ابدأ جلسة من الجزيرة",
+            "fr": "Lance une session depuis l'île",
+            "bn": "আইল্যান্ড থেকে সেশন শুরু করুন",
+            "pt-BR": "Inicie uma sessão pela ilha",
+            "ru": "Новая сессия прямо с острова",
+            "id": "Mulai sesi dari island",
+            "de": "Eine Sitzung von der Insel starten",
+            "tr": "Adadan oturum başlat",
+            "ko": "아일랜드에서 세션 시작",
+            "ja": "アイランドからセッションを開始"
+          },
+          "detail": {
+            "en": "Pick a project, say what to do: your terminal opens with Claude Code and your words.",
+            "zh-Hans": "选个项目，说出要做的事：终端会带着 Claude Code 和你的话打开。",
+            "hi": "प्रोजेक्ट चुनें, बताएँ क्या करना है: टर्मिनल Claude Code और आपके शब्दों के साथ खुलता है।",
+            "es": "Elige un proyecto, di qué hacer: tu terminal se abre con Claude Code y tus palabras.",
+            "ar": "اختر مشروعًا وقل ما المطلوب: تفتح الطرفية مع Claude Code وكلماتك.",
+            "fr": "Choisis un projet, dis quoi faire : ton terminal s'ouvre avec Claude Code et tes mots.",
+            "bn": "প্রজেক্ট বেছে কী করতে হবে বলুন: টার্মিনাল Claude Code আর আপনার কথা নিয়ে খোলে।",
+            "pt-BR": "Escolha um projeto, diga o que fazer: o terminal abre com o Claude Code e suas palavras.",
+            "ru": "Выберите проект и скажите, что сделать: терминал откроется с Claude Code и вашими словами.",
+            "id": "Pilih proyek, katakan tugasnya: terminal terbuka dengan Claude Code dan kata-katamu.",
+            "de": "Projekt wählen, Aufgabe sagen: Dein Terminal öffnet sich mit Claude Code und deinen Worten.",
+            "tr": "Bir proje seç, ne yapılacağını söyle: terminal Claude Code ve sözlerinle açılır.",
+            "ko": "프로젝트를 고르고 할 일을 말하면 Claude Code와 함께 터미널이 열립니다.",
+            "ja": "プロジェクトを選んで頼むと、Claude Code とあなたの言葉でターミナルが開きます。"
+          }
+        },
+        {
+          "icon": "download",
+          "title": {
+            "en": "Drop a file on a session",
+            "zh-Hans": "把文件拖到会话上",
+            "hi": "फ़ाइल को सत्र पर छोड़ें",
+            "es": "Suelta un archivo en una sesión",
+            "ar": "أفلت ملفًا على جلسة",
+            "fr": "Lâche un fichier sur une session",
+            "bn": "সেশনের ওপর ফাইল ছাড়ুন",
+            "pt-BR": "Solte um arquivo numa sessão",
+            "ru": "Бросьте файл на сессию",
+            "id": "Jatuhkan file ke sesi",
+            "de": "Eine Datei auf eine Sitzung ziehen",
+            "tr": "Bir dosyayı oturuma bırak",
+            "ko": "파일을 세션에 놓기",
+            "ja": "ファイルをセッションにドロップ"
+          },
+          "detail": {
+            "en": "Let go on a session in the drop card: the file lands in its prompt.",
+            "zh-Hans": "在投放卡片上松开到某个会话：文件就进入它的提示里。",
+            "hi": "ड्रॉप कार्ड में किसी सत्र पर छोड़ें: फ़ाइल उसके प्रॉम्प्ट में पहुँचती है।",
+            "es": "Suéltalo sobre una sesión en la tarjeta: el archivo llega a su prompt.",
+            "ar": "أفلته على جلسة في بطاقة الإفلات: يصل الملف إلى موجّهها.",
+            "fr": "Lâche-le sur une session de la carte de dépôt : le fichier arrive dans son prompt.",
+            "bn": "ড্রপ কার্ডে কোনো সেশনের ওপর ছাড়ুন: ফাইলটি তার প্রম্পটে পৌঁছায়।",
+            "pt-BR": "Solte sobre uma sessão no cartão: o arquivo chega ao prompt dela.",
+            "ru": "Отпустите над сессией в карточке: файл попадёт в её запрос.",
+            "id": "Lepaskan di sebuah sesi pada kartu: file masuk ke prompt-nya.",
+            "de": "Auf einer Sitzung der Ablagekarte loslassen: Die Datei landet in ihrem Prompt.",
+            "tr": "Bırakma kartındaki bir oturumun üstüne bırak: dosya onun komutuna girer.",
+            "ko": "드롭 카드의 세션 위에 놓으면 파일이 그 프롬프트로 들어갑니다.",
+            "ja": "ドロップカードのセッションで離すと、ファイルがそのプロンプトに入ります。"
+          }
+        },
+        {
+          "icon": "phone",
+          "title": {
+            "en": "Start Claude Code from your phone",
+            "zh-Hans": "用手机启动 Claude Code",
+            "hi": "फ़ोन से Claude Code शुरू करें",
+            "es": "Inicia Claude Code desde tu teléfono",
+            "ar": "شغّل Claude Code من هاتفك",
+            "fr": "Lance Claude Code depuis ton téléphone",
+            "bn": "ফোন থেকে Claude Code চালু করুন",
+            "pt-BR": "Inicie o Claude Code pelo celular",
+            "ru": "Запускайте Claude Code с телефона",
+            "id": "Mulai Claude Code dari ponselmu",
+            "de": "Claude Code vom Handy starten",
+            "tr": "Claude Code'u telefonundan başlat",
+            "ko": "휴대폰에서 Claude Code 시작",
+            "ja": "スマホから Claude Code を開始"
+          },
+          "detail": {
+            "en": "With Coucou for Android 0.6.0. Off by default: Settings → Android phone.",
+            "zh-Hans": "需要 Coucou Android 0.6.0。默认关闭：设置 → Android 手机。",
+            "hi": "Coucou Android 0.6.0 के साथ। डिफ़ॉल्ट रूप से बंद: सेटिंग्स → Android फ़ोन।",
+            "es": "Con Coucou para Android 0.6.0. Desactivado por defecto: Ajustes → Teléfono Android.",
+            "ar": "مع Coucou لـ Android 0.6.0. متوقف افتراضيًا: الإعدادات ← هاتف Android.",
+            "fr": "Avec Coucou pour Android 0.6.0. Désactivé par défaut : Réglages → Téléphone Android.",
+            "bn": "Coucou Android 0.6.0 দিয়ে। ডিফল্টভাবে বন্ধ: সেটিংস → Android ফোন।",
+            "pt-BR": "Com o Coucou para Android 0.6.0. Desligado por padrão: Ajustes → Celular Android.",
+            "ru": "С Coucou для Android 0.6.0. По умолчанию выключено: Настройки → Телефон Android.",
+            "id": "Dengan Coucou untuk Android 0.6.0. Mati secara bawaan: Pengaturan → Ponsel Android.",
+            "de": "Mit Coucou für Android 0.6.0. Standardmäßig aus: Einstellungen → Android-Telefon.",
+            "tr": "Android için Coucou 0.6.0 ile. Varsayılan olarak kapalı: Ayarlar → Android telefon.",
+            "ko": "Android용 Coucou 0.6.0과 함께. 기본값은 꺼짐: 설정 → Android 휴대폰.",
+            "ja": "Android 版 Coucou 0.6.0 で。初期設定はオフ：設定 → Android スマートフォン。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.9",
+      "items": [
+        {
+          "icon": "eye",
+          "title": {
+            "en": "The island stays on screen",
+            "zh-Hans": "灵动岛一直在屏幕上",
+            "hi": "आइलैंड स्क्रीन पर बना रहता है",
+            "es": "La isla se queda en pantalla",
+            "ar": "تبقى الجزيرة على الشاشة",
+            "fr": "L'île reste à l'écran",
+            "bn": "আইল্যান্ড স্ক্রিনে থাকে",
+            "pt-BR": "A ilha fica na tela",
+            "ru": "Остров остаётся на экране",
+            "id": "Pulau tetap di layar",
+            "de": "Die Insel bleibt auf dem Bildschirm",
+            "tr": "Ada ekranda kalır",
+            "ko": "아일랜드가 화면에 남아요",
+            "ja": "アイランドが画面に残る"
+          },
+          "detail": {
+            "en": "Closed, it keeps Mochi or the time at the top of the screen. Hover it to bring Coucou back.",
+            "zh-Hans": "关闭后，屏幕顶部仍显示 Mochi 或时间。将指针移上去即可唤回 Coucou。",
+            "hi": "बंद होने पर ऊपर Mochi या समय दिखता रहता है। Coucou लौटाने के लिए पॉइंटर रखें।",
+            "es": "Cerrada, muestra a Mochi o la hora arriba. Pasa el puntero para recuperar Coucou.",
+            "ar": "عند الإغلاق يبقى Mochi أو الوقت أعلى الشاشة. مرّر المؤشر لإعادة Coucou.",
+            "fr": "Fermée, elle garde Mochi ou l'heure en haut de l'écran. Survolez-la pour retrouver Coucou.",
+            "bn": "বন্ধ হলেও উপরে Mochi বা সময় থাকে। Coucou ফেরাতে পয়েন্টার রাখুন।",
+            "pt-BR": "Fechada, mostra o Mochi ou a hora no topo. Passe o ponteiro para trazer o Coucou.",
+            "ru": "Закрытый, он показывает Mochi или время вверху. Наведите указатель, чтобы вернуть Coucou.",
+            "id": "Saat ditutup, Mochi atau jam tetap di atas. Arahkan penunjuk untuk memunculkan Coucou.",
+            "de": "Geschlossen zeigt sie oben Mochi oder die Uhrzeit. Zeiger darüber holt Coucou zurück.",
+            "tr": "Kapalıyken üstte Mochi ya da saat kalır. Coucou'yu geri getirmek için üzerine gelin.",
+            "ko": "닫혀도 화면 위에 Mochi나 시간이 남아요. 포인터를 올리면 Coucou가 돌아와요.",
+            "ja": "閉じても上部に Mochi か時刻が残ります。ポインタを乗せると Coucou が戻ります。"
+          }
+        },
+        {
+          "icon": "mic",
+          "title": {
+            "en": "Dictation keeps your language",
+            "zh-Hans": "听写保持你的语言",
+            "hi": "डिक्टेशन आपकी भाषा में रहता है",
+            "es": "El dictado mantiene tu idioma",
+            "ar": "الإملاء يحافظ على لغتك",
+            "fr": "La dictée garde votre langue",
+            "bn": "ডিক্টেশন আপনার ভাষায় থাকে",
+            "pt-BR": "O ditado mantém seu idioma",
+            "ru": "Диктовка не меняет язык",
+            "id": "Dikte tetap dalam bahasa Anda",
+            "de": "Diktat bleibt in deiner Sprache",
+            "tr": "Dikte dilinizde kalır",
+            "ko": "받아쓰기가 언어를 유지해요",
+            "ja": "音声入力が言語を保ちます"
+          },
+          "detail": {
+            "en": "It no longer switches to English mid-sentence when you start speaking right away.",
+            "zh-Hans": "立即开口说话时，不会再在句中切换成英语。",
+            "hi": "तुरंत बोलना शुरू करने पर वाक्य के बीच अंग्रेज़ी में नहीं बदलता।",
+            "es": "Ya no cambia al inglés a mitad de frase cuando empiezas a hablar enseguida.",
+            "ar": "لم يعد يتحول إلى الإنجليزية في منتصف الجملة عندما تبدأ الكلام فورًا.",
+            "fr": "Elle ne passe plus à l'anglais en pleine phrase quand vous parlez tout de suite.",
+            "bn": "সঙ্গে সঙ্গে কথা বললে বাক্যের মাঝে আর ইংরেজিতে যায় না।",
+            "pt-BR": "Não muda mais para o inglês no meio da frase quando você fala logo de cara.",
+            "ru": "Больше не переходит на английский посреди фразы, если начать говорить сразу.",
+            "id": "Tak lagi beralih ke bahasa Inggris di tengah kalimat saat Anda langsung bicara.",
+            "de": "Sie wechselt nicht mehr mitten im Satz ins Englische, wenn du sofort sprichst.",
+            "tr": "Hemen konuşmaya başladığınızda cümle ortasında İngilizceye geçmez.",
+            "ko": "바로 말을 시작해도 문장 중간에 영어로 바뀌지 않아요.",
+            "ja": "すぐに話し始めても、文の途中で英語に切り替わりません。"
+          }
+        },
+        {
+          "icon": "keyboard",
+          "title": {
+            "en": "Your own dictation key",
+            "zh-Hans": "自定义听写按键",
+            "hi": "अपनी डिक्टेशन कुंजी",
+            "es": "Tu propia tecla de dictado",
+            "ar": "مفتاح إملاء خاص بك",
+            "fr": "Votre touche de dictée",
+            "bn": "নিজের ডিক্টেশন কী",
+            "pt-BR": "Sua própria tecla de ditado",
+            "ru": "Своя клавиша диктовки",
+            "id": "Tombol dikte sendiri",
+            "de": "Deine eigene Diktiertaste",
+            "tr": "Kendi dikte tuşunuz",
+            "ko": "나만의 받아쓰기 키",
+            "ja": "自分の音声入力キー"
+          },
+          "detail": {
+            "en": "The left keys, or record any shortcut, like Alt + Shift + F.",
+            "zh-Hans": "可用左侧按键，或录制任意快捷键，如 Alt + Shift + F。",
+            "hi": "बाईं कुंजियाँ, या कोई भी शॉर्टकट रिकॉर्ड करें, जैसे Alt + Shift + F।",
+            "es": "Las teclas izquierdas, o graba cualquier atajo, como Alt + Shift + F.",
+            "ar": "المفاتيح اليسرى، أو سجّل أي اختصار مثل Alt + Shift + F.",
+            "fr": "Les touches de gauche, ou enregistrez le raccourci de votre choix, comme Alt + Shift + F.",
+            "bn": "বাম দিকের কী, বা Alt + Shift + F-এর মতো যেকোনো শর্টকাট।",
+            "pt-BR": "As teclas da esquerda, ou grave qualquer atalho, como Alt + Shift + F.",
+            "ru": "Левые клавиши или любое сочетание, например Alt + Shift + F.",
+            "id": "Tombol kiri, atau rekam pintasan apa pun, seperti Alt + Shift + F.",
+            "de": "Die linken Tasten oder ein beliebiges Kürzel wie Alt + Shift + F.",
+            "tr": "Sol tuşlar ya da Alt + Shift + F gibi istediğiniz kısayol.",
+            "ko": "왼쪽 키나 Alt + Shift + F 같은 원하는 단축키를 쓸 수 있어요.",
+            "ja": "左側のキー、または Alt + Shift + F など好きなショートカットを記録できます。"
+          }
+        },
+        {
+          "icon": "bell",
+          "title": {
+            "en": "Silence while you speak",
+            "zh-Hans": "说话时保持安静",
+            "hi": "बोलते समय शांति",
+            "es": "Silencio mientras hablas",
+            "ar": "صمت أثناء حديثك",
+            "fr": "Le silence quand vous parlez",
+            "bn": "কথা বলার সময় নীরবতা",
+            "pt-BR": "Silêncio enquanto você fala",
+            "ru": "Тишина, пока вы говорите",
+            "id": "Hening saat Anda bicara",
+            "de": "Stille, während du sprichst",
+            "tr": "Konuşurken sessizlik",
+            "ko": "말하는 동안 조용히",
+            "ja": "話している間は静かに"
+          },
+          "detail": {
+            "en": "On Windows, videos, music and calls go quiet while Coucou listens, then come back.",
+            "zh-Hans": "在 Windows 上，Coucou 聆听时视频、音乐和通话会静音，之后恢复。",
+            "hi": "Windows पर Coucou के सुनते समय वीडियो, संगीत और कॉल शांत होकर फिर लौट आते हैं।",
+            "es": "En Windows, vídeos, música y llamadas se callan mientras Coucou escucha y luego vuelven.",
+            "ar": "على Windows تصمت الفيديوهات والموسيقى والمكالمات أثناء استماع Coucou ثم تعود.",
+            "fr": "Sur Windows, vidéos, musique et appels se taisent pendant que Coucou écoute, puis reviennent.",
+            "bn": "Windows-এ Coucou শোনার সময় ভিডিও, গান ও কল চুপ থাকে, পরে ফিরে আসে।",
+            "pt-BR": "No Windows, vídeos, música e chamadas silenciam enquanto o Coucou ouve e depois voltam.",
+            "ru": "В Windows видео, музыка и звонки затихают, пока Coucou слушает, а потом возвращаются.",
+            "id": "Di Windows, video, musik, dan panggilan senyap saat Coucou mendengar, lalu kembali.",
+            "de": "Unter Windows verstummen Videos, Musik und Anrufe, während Coucou zuhört.",
+            "tr": "Windows'ta Coucou dinlerken videolar, müzik ve aramalar susar, sonra geri gelir.",
+            "ko": "Windows에서 Coucou가 듣는 동안 영상·음악·통화가 조용해졌다가 돌아와요.",
+            "ja": "Windows では Coucou が聞く間、動画・音楽・通話が静かになり、その後戻ります。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.8",
+      "items": [
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Permission requests wait their turn",
+            "zh-Hans": "权限请求排队等候",
+            "hi": "अनुमति अनुरोध अपनी बारी का इंतज़ार करते हैं",
+            "es": "Las solicitudes esperan su turno",
+            "ar": "طلبات الإذن تنتظر دورها",
+            "fr": "Les demandes attendent leur tour",
+            "bn": "অনুমতির অনুরোধ পালা অপেক্ষা করে",
+            "pt-BR": "Os pedidos esperam a vez",
+            "ru": "Запросы ждут своей очереди",
+            "id": "Permintaan izin menunggu giliran",
+            "de": "Anfragen warten, bis sie dran sind",
+            "tr": "İzin istekleri sırasını bekler",
+            "ko": "권한 요청이 차례를 기다려요",
+            "ja": "許可リクエストが順番待ち"
+          },
+          "detail": {
+            "en": "Up to 5 requests queue in the island instead of going back to the terminal.",
+            "zh-Hans": "最多 5 个请求在岛中排队，不再退回终端。",
+            "hi": "5 तक अनुरोध टर्मिनल में लौटने की बजाय आइलैंड में कतार में रहते हैं।",
+            "es": "Hasta 5 solicitudes esperan en la isla en lugar de volver a la terminal.",
+            "ar": "تنتظر حتى 5 طلبات في الجزيرة بدل العودة إلى الطرفية.",
+            "fr": "Jusqu'à 5 demandes font la queue dans l'île au lieu de repartir vers le terminal.",
+            "bn": "৫টি পর্যন্ত অনুরোধ টার্মিনালে না ফিরে আইল্যান্ডে সারিতে থাকে।",
+            "pt-BR": "Até 5 pedidos esperam na ilha em vez de voltar para o terminal.",
+            "ru": "До 5 запросов ждут на острове, а не уходят обратно в терминал.",
+            "id": "Hingga 5 permintaan antre di pulau, tak lagi kembali ke terminal.",
+            "de": "Bis zu 5 Anfragen warten in der Insel, statt zurück ins Terminal zu gehen.",
+            "tr": "En fazla 5 istek terminale dönmek yerine adada sırada bekler.",
+            "ko": "요청 최대 5개가 터미널로 돌아가지 않고 아일랜드에서 대기해요.",
+            "ja": "最大 5 件のリクエストがターミナルに戻らずアイランドで待ちます。"
+          }
+        },
+        {
+          "icon": "eye",
+          "title": {
+            "en": "Plan usage in the compact island",
+            "zh-Hans": "紧凑岛显示套餐用量",
+            "hi": "कॉम्पैक्ट आइलैंड में प्लान उपयोग",
+            "es": "Uso del plan en la isla compacta",
+            "ar": "استخدام الخطة في الجزيرة المصغّرة",
+            "fr": "Ton forfait dans l'île compacte",
+            "bn": "কম্প্যাক্ট আইল্যান্ডে প্ল্যান ব্যবহার",
+            "pt-BR": "Uso do plano na ilha compacta",
+            "ru": "Лимиты тарифа в компактном острове",
+            "id": "Pemakaian paket di pulau ringkas",
+            "de": "Planverbrauch in der kompakten Insel",
+            "tr": "Kompakt adada plan kullanımı",
+            "ko": "컴팩트 아일랜드에 요금제 사용량",
+            "ja": "コンパクトアイランドにプラン使用量"
+          },
+          "detail": {
+            "en": "Turn it on to see your Claude plan percentage next to the agent dots.",
+            "zh-Hans": "开启后，在代理圆点旁显示你的 Claude 套餐百分比。",
+            "hi": "चालू करें और एजेंट बिंदुओं के पास अपने Claude प्लान का प्रतिशत देखें।",
+            "es": "Actívalo para ver el porcentaje de tu plan de Claude junto a los puntos de los agentes.",
+            "ar": "فعّله لترى نسبة خطة Claude بجانب نقاط الوكلاء.",
+            "fr": "Active-le pour voir le pourcentage de ton forfait Claude à côté des points des agents.",
+            "bn": "চালু করলে এজেন্টের বিন্দুর পাশে Claude প্ল্যানের শতাংশ দেখবেন।",
+            "pt-BR": "Ative para ver a porcentagem do seu plano Claude ao lado dos pontos dos agentes.",
+            "ru": "Включите, чтобы видеть процент тарифа Claude рядом с точками агентов.",
+            "id": "Aktifkan untuk melihat persentase paket Claude di samping titik agen.",
+            "de": "Einschalten, um deinen Claude-Plan in Prozent neben den Agentenpunkten zu sehen.",
+            "tr": "Açın, Claude planınızın yüzdesini ajan noktalarının yanında görün.",
+            "ko": "켜면 에이전트 점 옆에 Claude 요금제 사용률이 보여요.",
+            "ja": "オンにすると、エージェントの点の横に Claude プランの割合が表示されます。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "Claude Desktop in the island",
+            "zh-Hans": "岛中的 Claude Desktop",
+            "hi": "आइलैंड में Claude Desktop",
+            "es": "Claude Desktop en la isla",
+            "ar": "Claude Desktop في الجزيرة",
+            "fr": "Claude Desktop dans l'île",
+            "bn": "আইল্যান্ডে Claude Desktop",
+            "pt-BR": "Claude Desktop na ilha",
+            "ru": "Claude Desktop на острове",
+            "id": "Claude Desktop di pulau",
+            "de": "Claude Desktop in der Insel",
+            "tr": "Adada Claude Desktop",
+            "ko": "아일랜드 속 Claude Desktop",
+            "ja": "アイランドに Claude Desktop"
+          },
+          "detail": {
+            "en": "Answer its approvals and questions from the island on Windows; its own pill on Linux.",
+            "zh-Hans": "在 Windows 上从岛中回复它的审批和问题；在 Linux 上有自己的胶囊。",
+            "hi": "Windows पर उसकी मंज़ूरियों और सवालों का जवाब आइलैंड से दें; Linux पर अपनी पिल।",
+            "es": "Responde sus aprobaciones y preguntas desde la isla en Windows; su pastilla en Linux.",
+            "ar": "أجب عن موافقاته وأسئلته من الجزيرة على Windows؛ وحبة خاصة به على Linux.",
+            "fr": "Réponds à ses approbations et questions depuis l'île sur Windows ; sa pill sur Linux.",
+            "bn": "Windows-এ আইল্যান্ড থেকে এর অনুমোদন ও প্রশ্নের উত্তর দিন; Linux-এ নিজস্ব পিল।",
+            "pt-BR": "Responda aprovações e perguntas pela ilha no Windows; pílula própria no Linux.",
+            "ru": "Отвечайте на его запросы и вопросы с острова в Windows; своя пилюля в Linux.",
+            "id": "Jawab persetujuan dan pertanyaannya dari pulau di Windows; pil sendiri di Linux.",
+            "de": "Freigaben und Fragen unter Windows in der Insel beantworten; eigene Pille unter Linux.",
+            "tr": "Windows'ta onaylarını ve sorularını adadan yanıtlayın; Linux'ta kendi hapı var.",
+            "ko": "Windows에서는 승인과 질문에 아일랜드에서 답하고, Linux에서는 전용 필이 생겨요.",
+            "ja": "Windows では承認と質問にアイランドから回答、Linux では専用ピル。"
+          }
+        },
+        {
+          "icon": "heart",
+          "title": {
+            "en": "Thank you, @Ohualtex",
+            "zh-Hans": "感谢 @Ohualtex",
+            "hi": "धन्यवाद, @Ohualtex",
+            "es": "Gracias, @Ohualtex",
+            "ar": "شكرًا، @Ohualtex",
+            "fr": "Merci, @Ohualtex",
+            "bn": "ধন্যবাদ, @Ohualtex",
+            "pt-BR": "Obrigado, @Ohualtex",
+            "ru": "Спасибо, @Ohualtex",
+            "id": "Terima kasih, @Ohualtex",
+            "de": "Danke, @Ohualtex",
+            "tr": "Teşekkürler, @Ohualtex",
+            "ko": "고마워요, @Ohualtex",
+            "ja": "ありがとう、@Ohualtex"
+          },
+          "detail": {
+            "en": "14 fixes and features in this version come from Ohualtex. Thank you!",
+            "zh-Hans": "本版本的 14 项修复和新功能来自 Ohualtex。谢谢！",
+            "hi": "इस संस्करण के 14 सुधार और नई सुविधाएँ Ohualtex से आई हैं। धन्यवाद!",
+            "es": "14 correcciones y novedades de esta versión son de Ohualtex. ¡Gracias!",
+            "ar": "14 إصلاحًا وميزة في هذا الإصدار من Ohualtex. شكرًا!",
+            "fr": "14 correctifs et nouveautés de cette version viennent d'Ohualtex. Merci !",
+            "bn": "এই সংস্করণের ১৪টি সংশোধন ও নতুন ফিচার Ohualtex-এর। ধন্যবাদ!",
+            "pt-BR": "14 correções e novidades desta versão vêm do Ohualtex. Obrigado!",
+            "ru": "14 исправлений и новинок этой версии — от Ohualtex. Спасибо!",
+            "id": "14 perbaikan dan fitur di versi ini dari Ohualtex. Terima kasih!",
+            "de": "14 Korrekturen und Neuerungen dieser Version stammen von Ohualtex. Danke!",
+            "tr": "Bu sürümdeki 14 düzeltme ve özellik Ohualtex'ten geliyor. Teşekkürler!",
+            "ko": "이번 버전의 수정과 기능 14개는 Ohualtex가 만들었어요. 고마워요!",
+            "ja": "このバージョンの 14 件の修正と新機能は Ohualtex によるものです。感謝！"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.7",
+      "items": [
+        {
+          "icon": "bell",
+          "title": {
+            "en": "Mail with classic Outlook",
+            "zh-Hans": "经典 Outlook 邮件",
+            "hi": "क्लासिक Outlook के साथ मेल",
+            "es": "Mail con Outlook clásico",
+            "ar": "البريد مع Outlook الكلاسيكي",
+            "fr": "Mail avec Outlook classique",
+            "bn": "ক্লাসিক Outlook-এ মেল",
+            "pt-BR": "Mail com o Outlook clássico",
+            "ru": "Почта с классическим Outlook",
+            "id": "Mail dengan Outlook klasik",
+            "de": "Mail mit klassischem Outlook",
+            "tr": "Klasik Outlook ile Mail",
+            "ko": "클래식 Outlook 메일",
+            "ja": "クラシック Outlook でメール"
+          },
+          "detail": {
+            "en": "On Windows, search, read and sort your Outlook mail from the Mail pill, with rules and Undo.",
+            "zh-Hans": "在 Windows 上通过 Mail 胶囊搜索、阅读和整理 Outlook 邮件，支持规则和撤销。",
+            "hi": "Windows पर Mail पिल से Outlook मेल खोजें, पढ़ें और छाँटें, नियमों और पूर्ववत् के साथ।",
+            "es": "En Windows, busca, lee y ordena tu correo de Outlook desde la pastilla Mail, con reglas y Deshacer.",
+            "ar": "على Windows، ابحث في بريد Outlook واقرأه ورتّبه من حبة Mail، مع قواعد وتراجع.",
+            "fr": "Sur Windows, cherche, lis et trie tes mails Outlook depuis la pill Mail, avec règles et Annuler.",
+            "bn": "Windows-এ Mail পিল থেকে Outlook মেল খুঁজুন, পড়ুন ও সাজান, নিয়ম ও ফেরানোর সুবিধাসহ।",
+            "pt-BR": "No Windows, pesquise, leia e organize seus e-mails do Outlook na pílula Mail, com regras e Desfazer.",
+            "ru": "В Windows ищите, читайте и сортируйте почту Outlook из пилюли Mail, с правилами и отменой.",
+            "id": "Di Windows, cari, baca, dan sortir email Outlook dari pil Mail, dengan aturan dan Urungkan.",
+            "de": "Unter Windows Outlook-Mails in der Mail-Pille suchen, lesen und sortieren, mit Regeln und Widerrufen.",
+            "tr": "Windows'ta Outlook postalarınızı Mail hapından arayın, okuyun ve sıralayın; kurallar ve geri al ile.",
+            "ko": "Windows에서 Mail 필로 Outlook 메일을 검색하고 읽고 정리하세요. 규칙과 실행 취소도 돼요.",
+            "ja": "Windows で Mail ピルから Outlook のメールを検索・閲覧・整理。ルールと取り消しにも対応。"
+          }
+        },
+        {
+          "icon": "eye",
+          "title": {
+            "en": "Search the settings",
+            "zh-Hans": "搜索设置",
+            "hi": "सेटिंग्स खोजें",
+            "es": "Busca en los ajustes",
+            "ar": "ابحث في الإعدادات",
+            "fr": "Cherche dans les réglages",
+            "bn": "সেটিংসে খুঁজুন",
+            "pt-BR": "Pesquise nos ajustes",
+            "ru": "Поиск по настройкам",
+            "id": "Cari di pengaturan",
+            "de": "Einstellungen durchsuchen",
+            "tr": "Ayarlarda arayın",
+            "ko": "설정 검색",
+            "ja": "設定を検索"
+          },
+          "detail": {
+            "en": "Type in the Coucou window's sidebar to find any setting.",
+            "zh-Hans": "在 Coucou 窗口的侧边栏输入，即可找到任何设置。",
+            "hi": "कोई भी सेटिंग ढूँढने के लिए Coucou विंडो की साइडबार में टाइप करें।",
+            "es": "Escribe en la barra lateral de la ventana de Coucou para encontrar cualquier ajuste.",
+            "ar": "اكتب في الشريط الجانبي لنافذة Coucou لتجد أي إعداد.",
+            "fr": "Tape dans la barre latérale de la fenêtre Coucou pour trouver n'importe quel réglage.",
+            "bn": "যেকোনো সেটিং খুঁজতে Coucou উইন্ডোর সাইডবারে টাইপ করুন।",
+            "pt-BR": "Digite na barra lateral da janela do Coucou para achar qualquer ajuste.",
+            "ru": "Начните печатать в боковой панели окна Coucou, чтобы найти любую настройку.",
+            "id": "Ketik di bilah samping jendela Coucou untuk menemukan pengaturan apa pun.",
+            "de": "Tippe in der Seitenleiste des Coucou-Fensters, um jede Einstellung zu finden.",
+            "tr": "Herhangi bir ayarı bulmak için Coucou penceresinin kenar çubuğuna yazın.",
+            "ko": "Coucou 창의 사이드바에 입력해 원하는 설정을 찾으세요.",
+            "ja": "Coucou ウインドウのサイドバーに入力して、どの設定もすぐ見つかります。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.6",
+      "items": [
+        {
+          "icon": "chat",
+          "title": {
+            "en": "Chat on your AI subscription",
+            "zh-Hans": "用你的 AI 订阅聊天",
+            "hi": "अपनी AI सदस्यता से चैट",
+            "es": "Chat con tu suscripción de IA",
+            "ar": "دردشة باشتراكك في الذكاء الاصطناعي",
+            "fr": "Le chat sur ton abonnement IA",
+            "bn": "আপনার AI সাবস্ক্রিপশনে চ্যাট",
+            "pt-BR": "Chat com sua assinatura de IA",
+            "ru": "Чат по вашей подписке на ИИ",
+            "id": "Chat dengan langganan AI-mu",
+            "de": "Chat mit deinem KI-Abo",
+            "tr": "Yapay zekâ aboneliğinizle sohbet",
+            "ko": "내 AI 구독으로 채팅",
+            "ja": "AI サブスクリプションでチャット"
+          },
+          "detail": {
+            "en": "Claude, Gemini, ChatGPT, Cursor or Copilot, no key: turn it on in Settings → Chat.",
+            "zh-Hans": "Claude、Gemini、ChatGPT、Cursor 或 Copilot，无需密钥：在 设置 → 聊天 中开启。",
+            "hi": "Claude, Gemini, ChatGPT, Cursor या Copilot, बिना कुंजी: सेटिंग्स → चैट में चालू करें।",
+            "es": "Claude, Gemini, ChatGPT, Cursor o Copilot, sin clave: actívalo en Ajustes → Chat.",
+            "ar": "Claude وGemini وChatGPT وCursor وCopilot دون مفتاح: فعّله من الإعدادات ← الدردشة.",
+            "fr": "Claude, Gemini, ChatGPT, Cursor ou Copilot, sans clé : active-le dans Réglages → Chat.",
+            "bn": "Claude, Gemini, ChatGPT, Cursor বা Copilot, কী ছাড়াই: সেটিংস → চ্যাট-এ চালু করুন।",
+            "pt-BR": "Claude, Gemini, ChatGPT, Cursor ou Copilot, sem chave: ative em Ajustes → Chat.",
+            "ru": "Claude, Gemini, ChatGPT, Cursor или Copilot без ключа: включите в Настройки → Чат.",
+            "id": "Claude, Gemini, ChatGPT, Cursor, atau Copilot, tanpa kunci: nyalakan di Pengaturan → Chat.",
+            "de": "Claude, Gemini, ChatGPT, Cursor oder Copilot ohne Schlüssel: in Einstellungen → Chat einschalten.",
+            "tr": "Claude, Gemini, ChatGPT, Cursor veya Copilot, anahtarsız: Ayarlar → Sohbet'ten açın.",
+            "ko": "Claude, Gemini, ChatGPT, Cursor, Copilot을 키 없이: 설정 → 채팅에서 켜세요.",
+            "ja": "Claude、Gemini、ChatGPT、Cursor、Copilot をキーなしで：設定 → チャットでオンに。"
+          }
+        },
+        {
+          "icon": "languages",
+          "title": {
+            "en": "Korean and Japanese",
+            "zh-Hans": "韩语和日语",
+            "hi": "कोरियाई और जापानी",
+            "es": "Coreano y japonés",
+            "ar": "الكورية واليابانية",
+            "fr": "Coréen et japonais",
+            "bn": "কোরিয়ান ও জাপানি",
+            "pt-BR": "Coreano e japonês",
+            "ru": "Корейский и японский",
+            "id": "Bahasa Korea dan Jepang",
+            "de": "Koreanisch und Japanisch",
+            "tr": "Korece ve Japonca",
+            "ko": "한국어와 일본어",
+            "ja": "韓国語と日本語"
+          },
+          "detail": {
+            "en": "Coucou now speaks 14 languages. Korean thanks to @lovyestar.",
+            "zh-Hans": "Coucou 现在支持 14 种语言。韩语由 @lovyestar 贡献。",
+            "hi": "Coucou अब 14 भाषाएँ बोलता है। कोरियाई @lovyestar की बदौलत।",
+            "es": "Coucou ya habla 14 idiomas. El coreano gracias a @lovyestar.",
+            "ar": "يتحدث Coucou الآن 14 لغة. الكورية بفضل @lovyestar.",
+            "fr": "Coucou parle maintenant 14 langues. Le coréen grâce à @lovyestar.",
+            "bn": "Coucou এখন 14টি ভাষায় কথা বলে। কোরিয়ান @lovyestar-এর সৌজন্যে।",
+            "pt-BR": "O Coucou agora fala 14 idiomas. O coreano graças a @lovyestar.",
+            "ru": "Coucou теперь говорит на 14 языках. Корейский — благодаря @lovyestar.",
+            "id": "Coucou kini berbicara 14 bahasa. Bahasa Korea berkat @lovyestar.",
+            "de": "Coucou spricht jetzt 14 Sprachen. Koreanisch dank @lovyestar.",
+            "tr": "Coucou artık 14 dil konuşuyor. Korece @lovyestar sayesinde.",
+            "ko": "Coucou가 이제 14개 언어를 지원합니다. 한국어는 @lovyestar 덕분이에요.",
+            "ja": "Coucou は 14 言語に対応しました。韓国語は @lovyestar のおかげです。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.5",
+      "items": [
+        {
+          "icon": "chat",
+          "title": {
+            "en": "Chat with no API key",
+            "zh-Hans": "无需 API 密钥即可聊天",
+            "hi": "API कुंजी के बिना चैट",
+            "es": "Chat sin clave de API",
+            "ar": "دردشة دون مفتاح API",
+            "fr": "Le chat sans clé API",
+            "bn": "API কী ছাড়াই চ্যাট",
+            "pt-BR": "Chat sem chave de API",
+            "ru": "Чат без API-ключа",
+            "id": "Chat tanpa kunci API",
+            "de": "Chat ohne API-Schlüssel",
+            "tr": "API anahtarı olmadan sohbet",
+            "ko": "API 키 없이 채팅",
+            "ja": "API キーなしでチャット"
+          },
+          "detail": {
+            "en": "No key? Your own Claude Code answers the chat, Flow and your notes, on your plan.",
+            "zh-Hans": "没有密钥？你的 Claude Code 会用你的套餐处理聊天、Flow 和笔记。",
+            "hi": "कुंजी नहीं? आपका Claude Code आपके प्लान पर चैट, Flow और नोट्स संभालता है।",
+            "es": "¿Sin clave? Tu Claude Code responde al chat, a Flow y a tus notas, con tu plan.",
+            "ar": "لا مفتاح؟ يتولى Claude Code الدردشة وFlow والملاحظات ضمن اشتراكك.",
+            "fr": "Pas de clé ? Ton Claude Code répond au chat, à Flow et aux notes, sur ton abonnement.",
+            "bn": "কী নেই? আপনার Claude Code আপনার প্ল্যানে চ্যাট, Flow ও নোট সামলায়।",
+            "pt-BR": "Sem chave? O seu Claude Code responde ao chat, ao Flow e às notas, no seu plano.",
+            "ru": "Нет ключа? Ваш Claude Code отвечает в чате, во Flow и в заметках — по вашему тарифу.",
+            "id": "Tanpa kunci? Claude Code-mu menangani chat, Flow, dan catatan dengan paketmu.",
+            "de": "Kein Schlüssel? Dein Claude Code übernimmt Chat, Flow und Notizen, über dein Abo.",
+            "tr": "Anahtar yok mu? Claude Code’un sohbeti, Flow’u ve notları planınla yanıtlar.",
+            "ko": "키가 없나요? 내 Claude Code가 내 요금제로 채팅, Flow, 노트에 답합니다.",
+            "ja": "キーがなくても、あなたの Claude Code がプランでチャット、Flow、ノートに答えます。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.5.4",
+      "items": [
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Coucou keeps listening",
+            "zh-Hans": "Coucou 始终在线",
+            "hi": "Coucou हमेशा सुनता रहे",
+            "es": "Coucou sigue escuchando",
+            "ar": "Coucou يبقى منصتًا",
+            "fr": "Coucou reste à l’écoute",
+            "bn": "Coucou সবসময় শোনে",
+            "pt-BR": "O Coucou continua ouvindo",
+            "ru": "Coucou всегда на связи",
+            "id": "Coucou terus mendengarkan",
+            "de": "Coucou hört weiter zu",
+            "tr": "Coucou dinlemeye devam eder",
+            "ja": "Coucou は聞き続けます"
+          },
+          "detail": {
+            "en": "One failed connection no longer cuts Claude Code off, and a card goes once the terminal takes over.",
+            "zh-Hans": "一次连接失败不再让 Claude Code 断开；终端接手后卡片会自动消失。",
+            "hi": "एक कनेक्शन फ़ेल होने से अब Claude Code नहीं कटता, और टर्मिनल के संभालते ही कार्ड हट जाता है।",
+            "es": "Una conexión fallida ya no corta Claude Code, y la tarjeta se va cuando la terminal toma el control.",
+            "ar": "لم يعد فشل اتصال واحد يقطع Claude Code، وتختفي البطاقة حين تتولى الطرفية الأمر.",
+            "fr": "Une connexion ratée ne coupe plus Claude Code, et la carte part quand le terminal reprend la main.",
+            "bn": "একটি সংযোগ ব্যর্থ হলে আর Claude Code বিচ্ছিন্ন হয় না, আর টার্মিনাল দায়িত্ব নিলে কার্ডটি সরে যায়।",
+            "pt-BR": "Uma conexão com falha não corta mais o Claude Code, e o cartão some quando o terminal assume.",
+            "ru": "Сбой одного соединения больше не отключает Claude Code, а карточка исчезает, когда управление берёт терминал.",
+            "id": "Satu koneksi gagal tak lagi memutus Claude Code, dan kartu hilang saat terminal mengambil alih.",
+            "de": "Eine fehlgeschlagene Verbindung trennt Claude Code nicht mehr; die Karte geht, wenn das Terminal übernimmt.",
+            "tr": "Tek bir başarısız bağlantı artık Claude Code’u koparmıyor; terminal devraldığında kart kapanır.",
+            "ja": "1 回接続に失敗しても Claude Code が途切れず、ターミナルが引き継ぐとカードは消えます。"
+          }
+        },
+        {
+          "icon": "bug",
+          "title": {
+            "en": "25 community fixes",
+            "zh-Hans": "25 项社区修复",
+            "hi": "समुदाय के 25 सुधार",
+            "es": "25 arreglos de la comunidad",
+            "ar": "25 إصلاحًا من المجتمع",
+            "fr": "25 correctifs de la communauté",
+            "bn": "কমিউনিটির ২৫টি সমাধান",
+            "pt-BR": "25 correções da comunidade",
+            "ru": "25 исправлений от сообщества",
+            "id": "25 perbaikan dari komunitas",
+            "de": "25 Fixes aus der Community",
+            "tr": "Topluluktan 25 düzeltme",
+            "ja": "コミュニティによる 25 の修正"
+          },
+          "detail": {
+            "en": "The Flow pill takes clicks, WhatsApp groups show their names, and truer service pills.",
+            "zh-Hans": "Flow 胶囊可点击，WhatsApp 群组显示名称，服务胶囊更准确。",
+            "hi": "Flow पिल क्लिक लेती है, WhatsApp ग्रुप अपना नाम दिखाते हैं, और सर्विस पिल्स ज़्यादा सटीक।",
+            "es": "La pill de Flow acepta clics, los grupos de WhatsApp muestran su nombre y pills de servicios más precisas.",
+            "ar": "كبسولة Flow تستجيب للنقر، ومجموعات واتساب تظهر بأسمائها، وكبسولات الخدمات أدق.",
+            "fr": "La pill Flow prend les clics, les groupes WhatsApp ont leur nom, et des pills de services plus justes.",
+            "bn": "Flow পিল ক্লিক নেয়, WhatsApp গ্রুপ নিজের নাম দেখায়, আর সার্ভিস পিল আরও সঠিক।",
+            "pt-BR": "A pill do Flow aceita cliques, grupos do WhatsApp mostram o nome e pills de serviços mais precisas.",
+            "ru": "Пилюля Flow принимает клики, группы WhatsApp показывают названия, а пилюли сервисов точнее.",
+            "id": "Pill Flow menerima klik, grup WhatsApp menampilkan namanya, dan pill layanan lebih akurat.",
+            "de": "Die Flow-Pill nimmt Klicks an, WhatsApp-Gruppen zeigen ihre Namen, und genauere Dienst-Pills.",
+            "tr": "Flow hapı tıklamaları alıyor, WhatsApp grupları adlarını gösteriyor, servis hapları daha doğru.",
+            "ja": "Flow のピルがクリックに反応し、WhatsApp のグループ名が表示され、サービスのピルがより正確に。"
+          }
+        }
+      ]
+    },
     {
       "version": "0.5.3",
       "items": [
@@ -18,7 +1304,9 @@
             "ru": "WhatsApp на острове",
             "id": "WhatsApp di pulau",
             "de": "WhatsApp in der Insel",
-            "tr": "Adada WhatsApp"
+            "tr": "Adada WhatsApp",
+            "ko": "아일랜드에서 WhatsApp",
+            "ja": "アイランドに WhatsApp"
           },
           "detail": {
             "en": "Your chats in the island, and replies without opening WhatsApp. Experimental.",
@@ -32,7 +1320,9 @@
             "ru": "Чаты на острове и ответы без открытия WhatsApp. Экспериментально.",
             "id": "Obrolanmu di pulau, dan balas tanpa membuka WhatsApp. Eksperimental.",
             "de": "Deine Chats in der Insel und Antworten, ohne WhatsApp zu öffnen. Experimentell.",
-            "tr": "Sohbetlerin adada; WhatsApp’ı açmadan yanıtla. Deneysel."
+            "tr": "Sohbetlerin adada; WhatsApp’ı açmadan yanıtla. Deneysel.",
+            "ko": "채팅을 아일랜드에서 보고, WhatsApp을 열지 않고도 답장할 수 있어요. 실험적 기능이에요.",
+            "ja": "チャットをアイランドに表示し、WhatsApp を開かずに返信できます。実験的機能。"
           }
         },
         {
@@ -49,7 +1339,9 @@
             "ru": "Настройка в один клик",
             "id": "Siap dalam sekali klik",
             "de": "Eingerichtet mit einem Klick",
-            "tr": "Tek tıkla kurulum"
+            "tr": "Tek tıkla kurulum",
+            "ko": "클릭 한 번으로 설정",
+            "ja": "1 クリックで設定"
           },
           "detail": {
             "en": "Coucou installs the gateway, checks it and shows the QR code to scan.",
@@ -63,7 +1355,9 @@
             "ru": "Coucou ставит шлюз, проверяет его и показывает QR-код.",
             "id": "Coucou memasang gateway, memeriksanya, dan menampilkan kode QR.",
             "de": "Coucou installiert das Gateway, prüft es und zeigt den QR-Code.",
-            "tr": "Coucou ağ geçidini kurar, doğrular ve taranacak QR kodunu gösterir."
+            "tr": "Coucou ağ geçidini kurar, doğrular ve taranacak QR kodunu gösterir.",
+            "ko": "Coucou가 게이트웨이를 설치하고 확인한 다음, 스캔할 QR 코드까지 보여 줘요.",
+            "ja": "Coucou がゲートウェイをインストールして確認し、読み取る QR コードを表示します。"
           }
         },
         {
@@ -80,7 +1374,9 @@
             "ru": "Ничего не покидает компьютер",
             "id": "Tak ada yang keluar dari komputermu",
             "de": "Nichts verlässt deinen Computer",
-            "tr": "Hiçbir şey bilgisayarından çıkmaz"
+            "tr": "Hiçbir şey bilgisayarından çıkmaz",
+            "ko": "내용은 컴퓨터 밖으로 나가지 않아요",
+            "ja": "何もパソコンの外に出ません"
           },
           "detail": {
             "en": "Messages stay in memory and are gone when Coucou quits.",
@@ -94,7 +1390,9 @@
             "ru": "Сообщения хранятся только в памяти и исчезают при выходе из Coucou.",
             "id": "Pesan hanya di memori dan hilang saat Coucou ditutup.",
             "de": "Nachrichten bleiben im Speicher und sind weg, wenn Coucou beendet wird.",
-            "tr": "Mesajlar bellekte kalır, Coucou kapanınca silinir."
+            "tr": "Mesajlar bellekte kalır, Coucou kapanınca silinir.",
+            "ko": "메시지는 메모리에만 남고, Coucou를 끄면 사라져요.",
+            "ja": "メッセージはメモリ上にだけあり、Coucou を終了すると消えます。"
           }
         }
       ]
@@ -116,7 +1414,9 @@
             "bn": "আপডেটে Mochi নীল",
             "id": "Mochi biru saat ada pembaruan",
             "de": "Mochi wird blau bei Updates",
-            "tr": "Güncellemede Mochi maviye döner"
+            "tr": "Güncellemede Mochi maviye döner",
+            "ko": "업데이트가 있으면 모찌가 파랗게 돼요",
+            "ja": "アップデートで Mochi が青に"
           },
           "detail": {
             "en": "A new version turns him blue, in the island and the tray. On Windows, one click installs it.",
@@ -130,7 +1430,9 @@
             "ru": "Новая версия делает его синим — на острове и в области уведомлений. В Windows — в один клик.",
             "id": "Versi baru membuatnya biru, di pulau dan baki sistem. Di Windows, sekali klik untuk memasang.",
             "de": "Eine neue Version macht ihn blau, in der Insel und im Infobereich. Unter Windows reicht ein Klick.",
-            "tr": "Yeni sürüm onu adada ve sistem tepsisinde maviye çevirir. Windows’ta tek tıkla kurulur."
+            "tr": "Yeni sürüm onu adada ve sistem tepsisinde maviye çevirir. Windows’ta tek tıkla kurulur.",
+            "ko": "새 버전이 나오면 모찌가 아일랜드와 트레이에서 파랗게 변해요. Windows에서는 클릭 한 번이면 설치돼요.",
+            "ja": "新しいバージョンが出るとアイランドとトレイで青くなります。Windows では 1 クリックでインストール。"
           }
         },
         {
@@ -147,7 +1449,9 @@
             "bn": "নতুন কী, এখানেই",
             "id": "Yang baru, langsung di sini",
             "de": "Neuigkeiten, direkt hier",
-            "tr": "Yenilikler, tam burada"
+            "tr": "Yenilikler, tam burada",
+            "ko": "새 소식을 여기서 바로",
+            "ja": "新機能をここで"
           },
           "detail": {
             "en": "After each update: what it brings, then your Coucou so far.",
@@ -161,7 +1465,9 @@
             "bn": "প্রতিটি আপডেটের পর: কী নতুন, তারপর এ পর্যন্ত আপনার Coucou।",
             "id": "Setelah tiap pembaruan: isinya, lalu Coucou-mu sejauh ini.",
             "de": "Nach jedem Update: was es bringt, dann dein Coucou bisher.",
-            "tr": "Her güncellemeden sonra: getirdikleri, ardından şimdiye kadar Coucou’n."
+            "tr": "Her güncellemeden sonra: getirdikleri, ardından şimdiye kadar Coucou’n.",
+            "ko": "업데이트할 때마다 새로 뭐가 생겼는지 보여 주고, 지금까지의 Coucou도 알려 줘요.",
+            "ja": "アップデートのたびに、新しい内容とこれまでのあなたの Coucou を表示します。"
           }
         },
         {
@@ -178,7 +1484,9 @@
             "ru": "GitLab и Gitea",
             "id": "GitLab dan Gitea",
             "de": "GitLab und Gitea",
-            "tr": "GitLab ve Gitea"
+            "tr": "GitLab ve Gitea",
+            "ko": "GitLab과 Gitea",
+            "ja": "GitLab と Gitea"
           },
           "detail": {
             "en": "Two new pills with your projects’ activity, like GitHub’s.",
@@ -192,7 +1500,9 @@
             "ru": "Две новые пилюли с активностью ваших проектов, как у GitHub.",
             "id": "Dua pil baru berisi aktivitas proyekmu, seperti pil GitHub.",
             "de": "Zwei neue Pills mit der Aktivität deiner Projekte, wie bei GitHub.",
-            "tr": "Projelerinin etkinliğini gösteren iki yeni araç, GitHub’ınki gibi."
+            "tr": "Projelerinin etkinliğini gösteren iki yeni araç, GitHub’ınki gibi.",
+            "ko": "GitHub처럼 프로젝트 활동을 보여 주는 모찌가 두 개 더 생겼어요.",
+            "ja": "プロジェクトのアクティビティを表示する 2 つの新しいピル。GitHub と同じように。"
           }
         },
         {
@@ -209,7 +1519,9 @@
             "ru": "Итоги недели на Android",
             "id": "Rekap mingguan di Android",
             "de": "Wochenrückblick auf Android",
-            "tr": "Android’de haftalık özet"
+            "tr": "Android’de haftalık özet",
+            "ko": "Android 주간 리캡",
+            "ja": "Android で週間まとめ"
           },
           "detail": {
             "en": "Last week’s numbers on your Android phone, if you turn it on.",
@@ -223,7 +1535,9 @@
             "ru": "Цифры прошлой недели на вашем Android, если включите.",
             "id": "Angka minggu lalu di ponsel Android-mu, kalau kamu nyalakan.",
             "de": "Die Zahlen der letzten Woche auf deinem Android-Handy, wenn du es einschaltest.",
-            "tr": "Geçen haftanın sayıları Android telefonunda, açarsan."
+            "tr": "Geçen haftanın sayıları Android telefonunda, açarsan.",
+            "ko": "켜 두면 지난주 숫자를 Android 폰에서 볼 수 있어요.",
+            "ja": "オンにすると、先週の数字を Android スマートフォンで見られます。"
           }
         }
       ]
@@ -245,7 +1559,8 @@
             "ru": "Новая версия на острове",
             "id": "Versi baru di pulau",
             "de": "Neue Version in der Insel",
-            "tr": "Adada yeni sürüm"
+            "tr": "Adada yeni sürüm",
+            "ja": "アイランドに新バージョン"
           },
           "detail": {
             "en": "Coucou tells you when a new version is out. On Windows, one click installs it.",
@@ -259,7 +1574,8 @@
             "ru": "Coucou сообщит о новой версии. В Windows она ставится одним кликом.",
             "id": "Coucou memberi tahu saat versi baru keluar. Di Windows, sekali klik untuk memasang.",
             "de": "Coucou sagt dir, wenn eine neue Version da ist. Unter Windows installiert sie ein Klick.",
-            "tr": "Yeni sürüm çıkınca Coucou haber verir. Windows'ta tek tıkla kurulur."
+            "tr": "Yeni sürüm çıkınca Coucou haber verir. Windows'ta tek tıkla kurulur.",
+            "ja": "新しいバージョンが出ると Coucou が知らせます。Windows では 1 クリックでインストール。"
           }
         },
         {
@@ -276,7 +1592,8 @@
             "ru": "Немецкий и турецкий",
             "id": "Jerman dan Turki",
             "de": "Deutsch und Türkisch",
-            "tr": "Almanca ve Türkçe"
+            "tr": "Almanca ve Türkçe",
+            "ja": "ドイツ語とトルコ語"
           },
           "detail": {
             "en": "Coucou now speaks 12 languages.",
@@ -290,7 +1607,8 @@
             "ru": "Теперь Coucou говорит на 12 языках.",
             "id": "Coucou kini berbicara 12 bahasa.",
             "de": "Coucou spricht jetzt 12 Sprachen.",
-            "tr": "Coucou artık 12 dil konuşuyor."
+            "tr": "Coucou artık 12 dil konuşuyor.",
+            "ja": "Coucou は 12 言語を話せるようになりました。"
           }
         },
         {
@@ -307,7 +1625,8 @@
             "ru": "Часы на острове",
             "id": "Jam di pulau",
             "de": "Eine Uhr in der Insel",
-            "tr": "Adada saat"
+            "tr": "Adada saat",
+            "ja": "アイランドに時計"
           },
           "detail": {
             "en": "Optional, in the middle of the compact island.",
@@ -321,7 +1640,8 @@
             "ru": "По желанию, в центре компактного острова.",
             "id": "Opsional, di tengah pulau ringkas.",
             "de": "Optional, in der Mitte der kompakten Insel.",
-            "tr": "İsteğe bağlı, kompakt adanın ortasında."
+            "tr": "İsteğe bağlı, kompakt adanın ortasında.",
+            "ja": "コンパクトなアイランドの中央に、オプションで。"
           }
         },
         {
@@ -338,7 +1658,8 @@
             "ru": "Легче на Linux",
             "id": "Lebih ringan di Linux",
             "de": "Leichter unter Linux",
-            "tr": "Linux'ta daha hafif"
+            "tr": "Linux'ta daha hafif",
+            "ja": "Linux でより軽く"
           },
           "detail": {
             "en": "The closed window no longer keeps a processor core busy on KDE.",
@@ -352,7 +1673,8 @@
             "ru": "Закрытое окно больше не занимает ядро процессора в KDE.",
             "id": "Jendela yang ditutup tak lagi menyibukkan satu inti prosesor di KDE.",
             "de": "Das geschlossene Fenster hält unter KDE keinen Prozessorkern mehr beschäftigt.",
-            "tr": "Kapalı pencere KDE'de artık bir işlemci çekirdeğini meşgul etmiyor."
+            "tr": "Kapalı pencere KDE'de artık bir işlemci çekirdeğini meşgul etmiyor.",
+            "ja": "KDE で閉じたウインドウがプロセッサのコアを占有しなくなりました。"
           }
         }
       ]

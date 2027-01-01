@@ -1,12 +1,12 @@
 # Android link (protocol v1)
 
-How *Coucou for Android* talks to a desktop Coucou. The iPhone uses iCloud (CloudKit) and Apple
-push, neither of which exists on Android, so the Android app connects to the desktop directly over
-the local network.
+How *Coucou for Android*, and the iPhone app with a Windows or Linux PC, talk to a desktop Coucou. With a Mac the
+iPhone uses iCloud (CloudKit) and Apple push; neither exists on Android or on a PC, so the phone connects to the
+desktop directly over the local network (see "iPhone notes").
 
-Status: the Android client, `android/tools/dev-desktop.mjs` (a stand-in desktop for testing) and the
-real desktop server of the Windows/Linux app (`windows/src-tauri/src/phone_link/`) implement this.
-The Mac app is left to its author.
+Status: the Android client, `android/tools/dev-desktop.mjs` (a stand-in desktop for testing), the
+real desktop server of the Windows/Linux app (`windows/src-tauri/src/phone_link/`) and the Mac app
+(`NotchBuddy/Sources/App/AndroidLink/`) implement this.
 
 ## Transport
 
@@ -253,6 +253,114 @@ did not choose to leave project names out of the recap. A week with no session, 
 `{"type":"recap"}` means the computer has nothing to show and the phone removes the card. The phone ignores a `recap` on a connection that was
 not offered the capability, and a number that is not a whole number in range makes it drop the card. Nothing goes back.
 
+## Starting a Claude Code session (optional capability `launch`)
+
+The island's "New Claude Code session" card, asked for from the phone. A phone that sends `caps: ["launch"]` in its `hello`, while the
+user has turned on "Let the phone start Claude Code sessions" on the computer (off by default, a switch of its own; re-read for every
+connection **and for every request**; a change disconnects the phones once), is offered `launch` in `welcome.caps`. Any other phone is
+sent nothing about it, and its `launch` messages are an unknown type: ignored and not answered.
+
+| Direction | `type` | fields |
+|---|---|---|
+| computer to phone | `projects` | `projects[]`: `{id, name}`, at most 10, most recent first; `agents[]`: the agents this computer can start, ids among `claude`, `codex`, `cursor`, `antigravity` (the phone's order, each once, `claude` always first; the others only if their program is found on the PATH). An older phone ignores the field, an older computer omits it: then the phone offers no choice |
+| phone to computer | `launch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `project` (an `id` of the list), `prompt` (at most 4000 characters), optional `agent` |
+| computer to phone | `launchResult` | `id`, `ok`; when `ok` is false, `reason` |
+
+- **`agent`** is one of `claude`, `codex`, `cursor`, `antigravity` (the iPhone's ids, `PhoneAgents.swift`). Absent or `null` means `claude`, so
+  an older phone keeps working; anything else (another word, another case, a number, a list) is refused with `reason: "unknown_agent"` and
+  nothing starts. There is no new capability: `launch` carries it. The computer starts that program in the terminal (`claude`, `codex`,
+  `cursor-agent`, `agy`), by its own fixed name, never one the phone typed. Only Claude Code starts in the standard permission mode
+  (`--permission-mode default`); the others follow their own settings on the computer, as on the Mac. If the program is not installed the
+  terminal opens and says so; the computer does not list which agents are installed.
+
+- **The list** is the one of the island's card: the folders Claude Code sessions ran in (and a folder the user chose there). `name` is
+  the **folder name only**, at most 64 characters; `id` is 16 lowercase hex characters, the start of the SHA-256 of a random value made
+  at each start of Coucou and the path. **The path never leaves the computer**, and an id says nothing about it. The list is sent right
+  after the first `sessions` (even when empty) and again whenever it changes.
+- **The phone can only name a project of the list.** `launch` has no field for a path, a command or an option, and the computer reads
+  none. A `project` that is not an id of the list is refused, whatever it looks like.
+- `reason` is one of `off` (the switch was turned off since the phone connected), `empty` or `too_long` (the prompt, after control
+  characters are replaced by spaces and it is trimmed), `unknown_project`, `rate` (6 sessions started from phones in 10 minutes, all
+  phones together), `failed` (the folder is gone or no terminal could be opened).
+- **The computer starts the session with the island's own launcher** (`launch.rs`, `launch_from_phone`): the same terminals, the same
+  check that the folder exists, and the prompt handed over the same way, **never written into a command line** (an environment variable
+  on Linux, a temporary file read and deleted by PowerShell on Windows). There is no second launcher.
+- **Claude Code always starts in the standard permission mode** (`claude --permission-mode default`), whatever the computer's own
+  Claude Code settings say: a phone can never start a session that doesn't ask for approval. On Linux it is started as `command claude`,
+  so an alias or a shell function in the user's .bashrc or .zshrc cannot add a flag of its own; on Windows `Get-Command -CommandType
+  Application` already skips them. The island's own launch is unchanged.
+- The answer goes to the phone that asked. A `launch` whose `id` is not valid is ignored (there is nothing to answer to); the same `id`
+  twice starts one session. The prompt is never logged, on either side, and the phone does not keep it.
+- **The phone asks for its screen lock (fingerprint, pattern, PIN) before it sends**, like Allow; with no screen lock set up it sends
+  nothing. If no `launchResult` comes within 10 seconds the phone says so and does not claim the session started.
+- Old and new together: a computer that does not know `launch` does not offer it and ignores the message, and the phone says "Your
+  computer doesn't offer this yet"; an older phone never asks, so a newer computer sends it nothing new.
+- The Mac (GitHub build) offers it too, behind its own switch, in the same permission mode, with `launchAgents` and `memory`.
+
+### Starting the task with another agent (optional capability `launchAgents`, with `launch`)
+
+The iPhone starts a task with Claude Code, Codex, Cursor Agent or Antigravity (`PhoneAgents.swift`); the phone can too. A phone that sends
+`"launchAgents"` in its `hello.caps`, to a computer that offers it in `welcome.caps` (it must also offer `launch`), shows an agent picker.
+Nothing else changes for the phones that do not ask.
+
+| message | change |
+|---|---|
+| phone to computer `launch` | optional `agent`: `"codex"`, `"cursor"` or `"antigravity"`. **Omitted for Claude Code** (an `agent` of `"claude"` is never sent). |
+| computer to phone `projects` | optional `agents`: the ids it can start, from `claude`, `codex`, `cursor`, `antigravity`. Absent means all four; unknown ids are ignored. |
+
+- The phone never sends an `agent` the computer did not list or when `launchAgents` was not offered (it does not fall back to Claude Code
+  silently: it sends nothing and says so). A computer that receives an unknown `agent` answers `launchResult` with `ok: false` and `reason: "unknown_agent"`.
+- Everything else (the project id from its list, the 4000-character prompt, the screen lock, the answer) is as for `launch`.
+
+## Searching the computer's memory (optional capability `memory`)
+
+A phone that sends `"memory"` in its `hello.caps`, to a computer whose memory search is on, is offered `memory` in `welcome.caps`. Any other phone is
+sent nothing about it, and its `memorySearch` is an unknown type: ignored and not answered.
+
+| direction | type | fields |
+|---|---|---|
+| phone to computer | `memorySearch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `query` (at most 200 characters) |
+| computer to phone | `memoryResults` | `id`, `ok`, `items` (at most 20, each `title`, `snippet` at most 240 characters, `date`, `source`), optional `error` (a short reason) |
+
+- The phone cuts the query to 200 characters, turns control characters into spaces and sends nothing else. The answer goes to the phone that asked.
+- The phone parses defensively: at most 20 items, each field cut (title 120, snippet 240, date and source 40, error 80) with control characters
+  turned into spaces, unknown fields ignored, items that say nothing dropped. An answer for an id that is not waiting is ignored.
+- **Nothing stays on the phone**: the results are shown while the search screen is open, are never written to disk or logged, are not in the saved
+  instance state, and are forgotten when the screen closes or the link drops. The screen is hidden from screenshots and says that the memory stays
+  on the computer. If no `memoryResults` comes within 15 seconds the phone says so.
+
+### Starting the task with another agent (optional capability `launchAgents`, with `launch`)
+
+The iPhone starts a task with Claude Code, Codex, Cursor Agent or Antigravity (`PhoneAgents.swift`); the phone can too. A phone that sends
+`"launchAgents"` in its `hello.caps`, to a computer that offers it in `welcome.caps` (it must also offer `launch`), shows an agent picker.
+Nothing else changes for the phones that do not ask.
+
+| message | change |
+|---|---|
+| phone to computer `launch` | optional `agent`: `"codex"`, `"cursor"` or `"antigravity"`. **Omitted for Claude Code** (an `agent` of `"claude"` is never sent). |
+| computer to phone `projects` | optional `agents`: the ids it can start, from `claude`, `codex`, `cursor`, `antigravity`. Absent means all four; unknown ids are ignored. |
+
+- The phone never sends an `agent` the computer did not list or when `launchAgents` was not offered (it does not fall back to Claude Code
+  silently: it sends nothing and says so). A computer that receives an unknown `agent` answers `launchResult` with `ok: false` and `reason: "unknown_agent"`.
+- Everything else (the project id from its list, the 4000-character prompt, the screen lock, the answer) is as for `launch`.
+
+## Searching the computer's memory (optional capability `memory`)
+
+A phone that sends `"memory"` in its `hello.caps`, to a computer whose memory search is on, is offered `memory` in `welcome.caps`. Any other phone is
+sent nothing about it, and its `memorySearch` is an unknown type: ignored and not answered.
+
+| direction | type | fields |
+|---|---|---|
+| phone to computer | `memorySearch` | `id` (1 to 64 chars of `[A-Za-z0-9_-]`, made by the phone), `query` (at most 200 characters) |
+| computer to phone | `memoryResults` | `id`, `ok`, `items` (at most 20, each `title`, `snippet` at most 240 characters, `date`, `source`), optional `error` (a short reason) |
+
+- The phone cuts the query to 200 characters, turns control characters into spaces and sends nothing else. The answer goes to the phone that asked.
+- The phone parses defensively: at most 20 items, each field cut (title 120, snippet 240, date and source 40, error 80) with control characters
+  turned into spaces, unknown fields ignored, items that say nothing dropped. An answer for an id that is not waiting is ignored.
+- **Nothing stays on the phone**: the results are shown while the search screen is open, are never written to disk or logged, are not in the saved
+  instance state, and are forgotten when the screen closes or the link drops. The screen is hidden from screenshots and says that the memory stays
+  on the computer. If no `memoryResults` comes within 15 seconds the phone says so.
+
 ## Admission (what a flood cannot do)
 
 The server answers the local network before it knows who is calling, so it bounds what a caller who has not yet sent
@@ -282,8 +390,9 @@ after the first `sessions` and again whenever it changes:
 ```
 
 `outfit` is one of `auto`, `none`, `partyHat`, `beanie`, `crown`, `sunglasses`, `roundGlasses`, `bow`, `scarf`, `witchHat`,
-`pumpkin`, `santaHat`, `bunnyEars`: the PC's and the Mac's stored values, nothing else is ever sent (the computer checks the
-list; a test compares it with `windows/src/mochi/wardrobe.ts`). `auto` means "dress for the season": **the phone applies the
+`pumpkin`, `santaHat`, `bunnyEars`, or `skin:<id>`, a skin the user picked on the computer (`<id>` is 1 to 40 characters of
+`[A-Za-z0-9_-]`; the phone wears it if it has that skin, else it keeps what it wore): the PC's and the Mac's stored values, nothing else
+is ever sent (the computer checks the list and the form of a skin; a test compares the list with `windows/src/mochi/wardrobe.ts`). `auto` means "dress for the season": **the phone applies the
 seasons to its own calendar**, the computer sends no date. A phone ignores a value it does not know and keeps what it wore.
 The phone has its own choice too (Settings > Mochi's wardrobe): "Same as my computer" (default) or one outfit, which then wins.
 Nothing goes back to the computer.
@@ -348,9 +457,72 @@ simply keeps using the saved address.**
 - Permission requests (Allow/Deny) go to every phone. A question from Claude Code goes only to a phone with the `answers`
   capability (Settings → Android phone → "Let the phone answer Claude Code's questions", off by default); otherwise its
   options are picked on the island.
+- Sessions from the phone (Settings → Android phone → "Let the phone start Claude Code sessions"): off by default, owned by Rust like
+  the other switches (`phoneLaunch` in settings.json; the webview cannot change it). The island publishes its projects
+  (`phone_link_publish_projects`, the island window only); the hub keeps the paths and tells a phone the names and ids. A request ends
+  in `launch::launch_from_phone`, the launcher behind the island's card, always in the standard permission mode.
 - New crates: `mdns-sd` (+ `flume`, `if-addrs`, `socket-pktinfo`, `spin`; default features off, so no async runtime or logger) announces the computer on the local network while the link is on (`phone_link/discovery.rs`); `rcgen` (+ `yasna`) makes the certificate once, `qrcode` draws the pairing QR; `rustls`,
   `tokio-rustls` and `ring` were already in the dependency tree (through `reqwest`) and are now named
   directly. Hashing, randomness and the constant-time comparison use `ring`; no other crate.
+
+## Mac implementation notes
+
+The Mac app speaks the same protocol v1 as the Windows/Linux one, in Swift with Network.framework, CryptoKit and Security only
+(`NotchBuddy/Sources/App/AndroidLink/`). The phone cannot tell a Mac from a PC (`welcome.os` is `macos`).
+
+- **Settings → Android phone**: off by default (`androidLinkEnabled`). Turning it on starts a TLS listener and a Bonjour announcement;
+  turning it off, or quitting, stops both. While it is off nothing listens and no timer runs; while it is on the work is event driven
+  (island changes are published after a short debounce, a phone's lines are handled as they arrive), with no polling. Not in the
+  App Store build (the sandbox has no server entitlement); that build keeps the iPhone link only.
+- **Transport**: an `NWListener` on port 47821 (else any free port), IPv4 only, TLS 1.2 or 1.3, with the self-signed certificate
+  (ECDSA P-256, valid 2024 to 2124, common name `Coucou phone link`). Peers that are not on the local network are dropped before any byte
+  is read. At most 8 connections, 10 s to say hello (3 s when the pool is filling up), 20 min idle, 64 KiB lines.
+- **Secrets**: the certificate, its key and the pairing token are generic-password items of the Keychain
+  (`android-link-cert`, `android-link-key`, `android-link-token`), never a file and never UserDefaults. Network.framework needs a
+  `SecIdentity`, so the key and certificate are also added to the Keychain as key and certificate items while the link runs and removed
+  when it stops. Without a Keychain the link does not start. "Pair again" replaces the token and disconnects the phone that had the old one.
+- **Pairing code**: shown only after a click, as on the PC: a QR code (CoreImage) and the `coucou://pair` link with this Mac's LAN address.
+- **Approvals**: the island's pending request is published with its queue id as the request id, so the fingerprint is
+  `sha256(pillId, sessionId, tool, command, requestId)` joined by U+001F and asking for the same command twice gives two fingerprints.
+  A phone's decision is applied only to the request still pending with that fingerprint, once, within 115 s, through
+  `HookServer.sendApprovalDecision`, the same path as a click on the Mac's own card; the Mac's card keeps working all along.
+  `allow` for a command cut to 500 characters is ignored (the request stays pending), `deny` works.
+- **Admission**: the same numbers and rules as `admission.rs` (2 silent connections per address, 4 for strangers together, 8 remembered
+  addresses, shorter waits when filling up), in `AndroidLinkAdmission.swift` with the same tests.
+- **Discovery**: `_coucou._tcp` with TXT `v=1` and `fp=<first 16 hex of the certificate SHA-256>`, nothing else, published by the listener
+  itself, so it is withdrawn with it.
+- **Capabilities the Mac offers**, each only to a phone that asked for it and read again for every connection:
+  `details` ("Show session details on the phone"), `answers` ("Let the phone answer Claude Code's questions") and `usage`
+  ("Show my plan usage on the phone"), all off by default. Changing one of these switches disconnects the phones once so they reconnect
+  and are told. Not offered yet: `chat`, `diffs`, `services`, `recap`, `prefs`, `relay` and `launch`; a phone that asks for them is simply not
+  offered them and everything else works.
+- **What differs from the PC**: a question is offered only if it fits the limits above, and only the first such question waiting is
+  offered; the others stay on the Mac. Sessions are the island's agent pills (a session popped out of its pill keeps its own pill id,
+  like `integration_claude#2`). No demo data ever leaves the Mac.
+- **Tests**: `scripts/test-android-link.sh` (CI) checks the fingerprint, pairing link, TXT record, local-network, admission, framing,
+  hub and certificate rules against the vectors of the Rust and Kotlin tests.
+
+## iPhone notes
+
+The iPhone app (Botan) speaks this protocol too, to a **Windows or Linux** PC (`NotchBuddy/Sources/Phone/PCLink.swift`). A Mac
+keeps reaching the iPhone through iCloud; a PC has no iCloud, so its sessions come over the Wi-Fi.
+
+- **Pairing**: the PC's QR code is scanned with the iPhone's Camera app, which opens the `coucou://pair` link in Botan (the
+  app already owns the `coucou` scheme); Botan names the PC and asks before it pairs. The link can also be pasted
+  (Settings > Windows or Linux PC). The token goes to the Keychain (this device only, after first unlock), the host, port,
+  fingerprint and name to UserDefaults. "Forget this PC" deletes both.
+- **Transport**: `NWConnection`, TLS 1.2+, the leaf certificate's SHA-256 checked against the pinned one in the verify block
+  (no authority, no host name). `hello` asks for `details` and `answers`; nothing else yet.
+- **While the app is open only**: iOS does not keep a socket alive in the background. The link opens when Botan comes to the
+  front and closes when the few seconds iOS grants in the background run out (`bye`). A request that comes during those seconds
+  posts a local notification. Away from the app, nothing arrives from the PC (no push): the user approves on the PC.
+- **Finding the PC again**: the saved address first; on failure, a 10 s `NWBrowser` search for `_coucou._tcp` whose `fp`
+  matches the first 16 characters of the pinned fingerprint, then the full certificate check; the new address is saved.
+  `NSLocalNetworkUsageDescription` and `NSBonjourServices` are in the Info.plist (iOS asks for local network access once).
+- **Approvals**: Allow needs Face ID or the passcode (the app's own card) or an unlocked iPhone (a notification's Allow);
+  Deny does not. A `truncated` approval can only be denied. Answers to questions need Face ID too.
+- The PC's sessions join the Mac's in `PhoneLink.sessions`, so the same screens, Botan and the Live Activity show them;
+  a decision or an answer for a fingerprint the PC is waiting on goes back over the link, everything else through iCloud.
 
 ## Android notes
 
@@ -362,6 +534,8 @@ simply keeps using the saved address.**
 
 - `android/tools/dev-desktop.mjs` pretends to be a desktop (needs `node` and `openssl`). With `--fake-chat` it offers
   `chat` with a fake provider (no key, no cost): `/error`, `/auth`, `/slow`, `/long` and `/rewrite` trigger the odd cases.
+  With `--launch` it offers `launch` with three fake projects and starts nothing (`/fail` as the prompt is answered as a
+  terminal that did not open).
 - `DevDesktopInteropTest` runs the Android client against it.
 - `cargo test -p coucou phone_link` also tests the announcement (what is published and when, that no secret can be in it); the real multicast needs a real network and is not in the tests.
 - `cargo test -p coucou phone_link` tests the real server (wrong token, fingerprint mismatch, oversize
@@ -399,9 +573,12 @@ What actually happens when the screen is off, as found and fixed (Galaxy A12s, A
 - **What is not possible**: while Doze restricts the network of an app that is *not* exempt, nothing can reach or leave the app until the
   next maintenance window, whatever the app does. The only reliable fix is the user's: set the app's battery usage to **Unrestricted** (on
   Samsung also: not in Sleeping apps or Deep sleeping apps). The app suggests it, calmly, only after a connection that ended on its own after
-  the screen had been off, and only opens Android's screen: it cannot change the setting itself and does not ask for the permission that
-  would allow a one-tap request (Google restricts it on its store). Push notifications (FCM) would work without this setting, but need Google's
-  servers and a Google account of the app; they are not used (decision D6 of the relay plan).
+  the screen had been off, and from 0.7.0 Settings offers it to every paired phone Android still restricts. Its button shows Android's own
+  "Allow ... to run in the background?" dialog (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, permission `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`;
+  Samsung keeps its two-step route). The app only asks: it cannot change the setting itself. Google restricts that permission on its store, so
+  a store build would drop it and keep the settings route. Push notifications (FCM) would work without this setting, but need Google's servers,
+  a Firebase project of the app's publisher, a gateway that holds its signing key and a change on every computer app; they are not used
+  (decision D6 of the relay plan, still open: see docs/ANDROID_PORTS.md).
 - Home says what happened ("Connection lost 2 min ago, reconnecting", and why: the computer stopped answering / closed the connection /
   the network dropped). **Settings > Computer > "Can't connect?"** checks, in order, the phone's network, the saved address, whether the
   computer announces itself, the pinned certificate, the pairing code and version, and the relay if the pairing has one. Its copyable

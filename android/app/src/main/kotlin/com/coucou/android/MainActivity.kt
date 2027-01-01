@@ -112,6 +112,8 @@ import com.coucou.android.ui.MessagePanel
 import com.coucou.android.ui.PairingScreen
 import com.coucou.android.ui.DiffSheet
 import com.coucou.android.ui.QuestionSheet
+import com.coucou.android.ui.LaunchRow
+import com.coucou.android.ui.LaunchSheet
 import com.coucou.android.ui.ServicesPanel
 import com.coucou.android.ui.UsagePanel
 import com.coucou.android.ui.RecapPanel
@@ -143,6 +145,10 @@ class MainActivity : ComponentActivity() {
     /** The approval the user closed without deciding (the sheet stays down for it), and the session whose question is open. */
     private var closedApproval by mutableStateOf<String?>(null)
     private var questionPill by mutableStateOf<String?>(null)
+    /** The "New Claude Code session" sheet is open. */
+    private var launchOpen by mutableStateOf(false)
+    /** The year's recap story is on screen. */
+    private var recapOpen by mutableStateOf(false)
     private var confirming = false
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.coucou.android.app.AppLanguage.wrap(newBase))
@@ -157,7 +163,7 @@ class MainActivity : ComponentActivity() {
         }
         model.resume()
         setContent {
-            CoucouTheme(model.settings.theme, model.settings.dynamicColour) {
+            CoucouTheme(model.settings.theme, model.settings.dynamicColour, model.settings.customTheme) {
                 // Dark icons on a light page; the camera screen is black in both themes, so its icons are light.
                 val lightPage = !tokens().isDark && screen != Screen.SCAN
                 SideEffect {
@@ -181,6 +187,8 @@ class MainActivity : ComponentActivity() {
                             )
                             Screen.CHAT -> ChatScreen(model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS })
                             Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
+                            // Only reachable while the computer offers `memory`: if that stops, the screen leaves by itself (and forgets).
+                            Screen.MEMORY -> if (model.memoryOffered) com.coucou.android.ui.MemoryScreen(model, onBack = { screen = Screen.HOME }) else SideEffect { screen = Screen.HOME }
                             Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
                             Screen.SETTINGS -> SettingsScreen(
                                 model, onHistory = { screen = Screen.HISTORY },
@@ -196,13 +204,30 @@ class MainActivity : ComponentActivity() {
                                 onSession = { detailPill = it; screen = Screen.SESSION },
                                 onScan = { screen = Screen.SCAN }, onReview = { closedApproval = null }, onQuestion = { questionPill = it },
                                 onHistory = { screen = Screen.HISTORY }, onDiagnostics = { screen = Screen.DIAGNOSTICS },
+                                onLaunch = { model.launchReset(); launchOpen = true },
+                                onMemory = { screen = Screen.MEMORY },
+                                onRecap = { recapOpen = true },
                             )
                         }
+                        // Winter theme (23 Dec to 5 Jan): light snow and a frost tint over every screen but the camera,
+                        // under the bar and the sheets. It takes no touches.
+                        if (screen != Screen.SCAN && model.winterShows() && !(screen == Screen.HOME && model.partyDue(com.coucou.android.ui.reducedMotion()) != null)) com.coucou.android.ui.WinterSnow(Modifier.fillMaxSize())
                         }
-                        if (barVisible) {
+                        // While the greeting is up it is a splash over everything, the bar included.
+                        if (barVisible && !(screen == Screen.HOME && model.partyDue(com.coucou.android.ui.reducedMotion()) != null)) {
                             BottomBar(
                                 tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
                                 alert = model.approvals.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                            )
+                        }
+                        // The year's story covers Home and the bar; the sheets below still rise over it, and it waits for them.
+                        val story = model.yearRecap?.takeIf { recapOpen && screen == Screen.HOME }
+                        if (story != null) {
+                            BackHandler { recapOpen = false }
+                            com.coucou.android.ui.RecapStoryScreen(
+                                story, model::agentName,
+                                paused = ApprovalSheetPlan.next(model.approvals, closedApproval) != null || questionPill != null,
+                                onClose = { recapOpen = false },
                             )
                         }
                         // A request for permission rises over whatever is on screen until it is decided or closed.
@@ -210,13 +235,19 @@ class MainActivity : ComponentActivity() {
                         if (pending != null && screen != Screen.SCAN) ApprovalSheet(model, pending, onAllow = ::approve, onDismiss = { closedApproval = pending.fingerprint })
                         questionPill?.let { QuestionSheet(model, it, onDismiss = { questionPill = null }, onSend = ::sendAnswer) }
                         DiffSheet(model)
+                        if (launchOpen && screen == Screen.HOME && model.mode == Mode.PAIRED) {
+                            LaunchSheet(model, onDismiss = { launchOpen = false; model.launchReset() }, onSend = ::sendLaunch)
+                        }
                         // Pairing, chat, an approval and a question never show in screenshots or in the recent-apps card.
                         val secure = SecureScreens.needed(
                             screen, pairing = model.mode == Mode.NONE, approvalSheetShown = pending != null && screen != Screen.SCAN,
                             questionSheetShown = questionPill != null, pairConfirmShown = model.pairRequest != null,
+                            launchSheetShown = launchOpen && screen == Screen.HOME && model.mode == Mode.PAIRED,
                         )
                         SideEffect {
                             if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            window.decorView.filterTouchesWhenObscured = secure
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(secure)
                         }
                         // A scanned code or a link from the camera app: the user decides before anything is paired.
                         model.pairRequest?.let { PairConfirm(model, it) }
@@ -310,6 +341,21 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /**
+     * A new Claude Code session on the computer: only after the same screen-lock check as Allow. The lock prompt shows the project and
+     * the start of the words; nothing about them is logged or stored.
+     */
+    private fun sendLaunch(project: com.coucou.android.link.LaunchProject, prompt: String) {
+        if (confirming) return
+        confirming = true
+        BiometricGate.confirm(
+            this, getString(if (model.launchAgentsOffered) R.string.launch_confirm_title_any else R.string.launch_confirm_title),
+            com.coucou.android.core.LaunchFlow.summary(project, prompt, model.launchAgent), getString(R.string.msg_need_lock),
+            onSuccess = { confirming = false; model.launchSend(project.id, prompt) },
+            onFail = { confirming = false; if (it.isNotBlank()) model.message = it },
+        )
+    }
+
     /** Allow: only after the biometric / screen-lock check. */
     private fun approve(r: ApprovalRequest) {
         if (confirming) return // a second tap must not open a second prompt
@@ -327,6 +373,7 @@ class MainActivity : ComponentActivity() {
 private fun Home(
     model: AppModel, onApprove: (ApprovalRequest) -> Unit, onOverlay: (Boolean) -> Unit, onSession: (String) -> Unit,
     onScan: () -> Unit, onHistory: () -> Unit, onReview: () -> Unit, onQuestion: (String) -> Unit, onDiagnostics: () -> Unit,
+    onLaunch: () -> Unit, onMemory: () -> Unit, onRecap: () -> Unit,
 ) {
     val engines = remember { HashMap<String, MochiEngine>() }
     val miniEngines = remember { HashMap<String, MochiEngine>() }
@@ -355,14 +402,16 @@ private fun Home(
 
     // The hero wears what the computer says, or what the user picked here (a new engine starts dressed, a change animates).
     val dressed = remember { HashSet<MochiEngine>() }
-    model.dress().let { outfit -> if (dressed.add(engine)) engine.setOutfit(outfit, animated = false) else engine.setOutfit(outfit) }
+    model.wear().let { w -> engine.setWorn(w.outfit, w.skin, animated = !dressed.add(engine)) }
 
     // The hero's Mochi wears its agent's colour, like the small ones (never white by default).
     engine.bodyColor = focus?.let { HomePanel.colorHex(it) }?.let { HomePanel.rgb(it) }
 
+    val party = model.partyDue(com.coucou.android.ui.reducedMotion())
     val pair = HomePanel.link(model.isPaired, model.mode == Mode.DEMO, hasApproval = model.approvals.isNotEmpty())
     // Items, in order: the hero, [message], then the other agents, ask, recent.
     val others = HomePanel.others(model.sessions, focus)
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -371,7 +420,7 @@ private fun Home(
     ) {
         item {
             HeroCard(
-                focus, engine, touch.modifier, pair, HomeText.running(model.sessions),
+                focus, engine, touch.modifier, pair, HomeText.running(model.sessions), winter = model.winterShows(),
                 linkDot = linkDotColor(model), linkText = linkStatusText(model),
                 onDetails = if (focus != null && HomePanel.hasDetails(focus)) ({ onSession(focus.pillId) }) else null,
                 onQuestion = if (focus != null && focus.state == BotState.QUESTION) ({ onQuestion(focus.pillId) }) else null,
@@ -388,6 +437,11 @@ private fun Home(
         // The link had worked and ended: what happened and how long ago, instead of a silent state. And, only if it would help, the battery setting.
         if (model.mode == Mode.PAIRED && model.linkState != LinkState.CONNECTED) {
             item { Box(Modifier.padding(horizontal = Gutter)) { LinkHealthPanel(model, onDiagnostics) } }
+        }
+        // The year's recap, from 29 December to 5 January: the card opens the story. Closed once, never again for that year.
+        // On the greeting's day the recap follows it: Home holds it back while the greeting is up.
+        model.yearRecap?.takeIf { party == null }?.let { recap ->
+            item { Box(Modifier.padding(horizontal = Gutter)) { com.coucou.android.ui.YearRecapCard(recap, onPlay = onRecap, onClose = { model.dismissYearRecap() }) } }
         }
         if (model.batteryHintVisible) item { Box(Modifier.padding(horizontal = Gutter)) { BatteryCard(model) } }
         // The saved address failed and a search found nothing: a calm hint with two ways out.
@@ -421,6 +475,19 @@ private fun Home(
             }
         }
 
+        // Mochi's room (Settings, off by default): the same Mochi on the bed, at the desk or at the door.
+        if (model.settings.room) item {
+            Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.coucou.android.ui.SectionHeading(stringResource(R.string.room_title))
+                Panel { com.coucou.android.ui.RoomHome(model, onApprove = onReview, onQuestion = onQuestion) }
+            }
+        }
+
+        // A paired computer: start a Claude Code session there. The sheet says what is missing when the computer does not offer it.
+        if (model.mode == Mode.PAIRED) item { Box(Modifier.padding(horizontal = Gutter)) { LaunchRow(onLaunch, anyAgent = model.launchAgentsOffered) } }
+        // Search the computer's memory: only a row, and only while the computer offers it.
+        if (model.mode == Mode.PAIRED && model.memoryOffered) item { Box(Modifier.padding(horizontal = Gutter)) { com.coucou.android.ui.MemoryRow(onMemory) } }
+
         if (model.recap != null) item { Box(Modifier.padding(horizontal = Gutter)) { RecapPanel(model.recap) } }
         if (model.usage != null) item { Box(Modifier.padding(horizontal = Gutter)) { UsagePanel(model.usage) } }
         if (model.services.isNotEmpty()) item { Box(Modifier.padding(horizontal = Gutter)) { ServicesPanel(model.services) } }
@@ -429,6 +496,9 @@ private fun Home(
         // Only when the switch is on but Android still refuses: the one thing Home must say about it.
         if (model.overlayWished && !model.overlayPermission) item { Box(Modifier.padding(horizontal = Gutter)) { OverlayHint(onOverlay) } }
         item { Spacer(Modifier.height(Gutter)) }
+    }
+    // Party time (24 and 25 Dec; 31 Dec from 18:00 and 1 Jan; unless turned off or animations are off): a short greeting, once a day.
+    if (party != null) com.coucou.android.ui.PartyOverlay(party, santa = model.santaFlies(), onDone = { model.partyShown() })
     }
     // After the list, so it draws over it.
     if (addressOpen) AddressSheet(model) { addressOpen = false }

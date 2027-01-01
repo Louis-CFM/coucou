@@ -1,0 +1,35 @@
+# coucou-brain: the memory and the Mochis. The whole suite on Linux; on Windows, what Windows users run
+# through the Coucou app (build, reading other agents, plugging the memory into them, claude.cmd).
+name: brain
+on:
+  push:
+    branches: [main]
+    paths: ["brain/**", ".github/workflows/brain.yml"]
+  pull_request:
+    paths: ["brain/**", ".github/workflows/brain.yml"]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: brain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps
+      - run: npx tsc --noEmit -p .
+      # security.test.ts needs a real, logged-in Claude Code.
+      - name: Tests (all)
+        if: runner.os == 'Linux'
+        run: npx vitest run --exclude tests/security.test.ts
+      - name: Tests (Windows)
+        if: runner.os == 'Windows'
+        run: npx vitest run tests/others.test.ts tests/connect.test.ts
+      - name: The CLI starts
+        run: node dist/cli.js connect --json || (npm run build && node dist/cli.js connect --json)

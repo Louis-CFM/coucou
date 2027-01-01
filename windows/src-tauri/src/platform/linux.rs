@@ -92,6 +92,7 @@ fn xdg_user_dir(text: &str, key: &str, home: &Path) -> Option<PathBuf> {
 /// every launch, so each launch would rewrite the system's registry with
 /// plugin paths that vanish once Coucou quits. Give ours its own file.
 pub fn prepare_environment() {
+    let _ = INHERITED.set(OWN_OVERRIDES.iter().map(|k| (*k, std::env::var_os(k))).collect());
     prefer_x11_on_gnome();
     follow_gnome_text_scaling();
     if std::env::var_os("APPIMAGE").is_none() || std::env::var_os("GST_REGISTRY").is_some() {
@@ -234,17 +235,107 @@ pub fn user_full_name() -> Option<String> {
 
 // ── Processes ─────────────────────────────────────────────────────────────────
 
-/// Nothing to hide: a spawned process only gets a terminal if it asks for one.
+/// Outlook (the Mail pill) is a Windows program: nothing to look for here.
+pub fn process_running(_exe: &str) -> bool {
+    false
+}
+
+/// What the variables Coucou sets for itself (prepare_environment) were when it
+/// started, so its children get the user's own values back.
+static INHERITED: std::sync::OnceLock<Vec<(&'static str, Option<std::ffi::OsString>)>> = std::sync::OnceLock::new();
+/// Set or changed by prepare_environment for this process only.
+const OWN_OVERRIDES: [&str; 3] = ["GDK_BACKEND", "GDK_DPI_SCALE", "GST_REGISTRY"];
+/// Set by the AppImage's launcher for its bundled GStreamer: dropped when they
+/// point inside the AppImage, which a child cannot use.
+const APPIMAGE_GST: [&str; 3] = ["GST_REGISTRY_1_0", "GST_PLUGIN_SYSTEM_PATH", "GST_PLUGIN_SYSTEM_PATH_1_0"];
+
+/// The changes a child's environment needs: `Some` sets the value back, `None`
+/// removes the variable. Nothing for a variable Coucou left as it found it.
+fn child_env(
+    inherited: &[(&str, Option<std::ffi::OsString>)],
+    current: impl Fn(&str) -> Option<std::ffi::OsString>,
+    appdir: Option<&std::ffi::OsStr>,
+) -> Vec<(String, Option<std::ffi::OsString>)> {
+    let mut out = Vec::new();
+    for (key, was) in inherited {
+        if current(key) != *was {
+            out.push((key.to_string(), was.clone()));
+        }
+    }
+    if let Some(dir) = appdir.and_then(|d| d.to_str()).filter(|d| !d.is_empty()) {
+        for key in APPIMAGE_GST {
+            if current(key).is_some_and(|v| v.to_string_lossy().contains(dir)) {
+                out.push((key.to_string(), None));
+            }
+        }
+    }
+    out
+}
+
+/// Prepares a command to launch a child process: Coucou's own GDK and
+/// GStreamer settings (GDK_BACKEND=x11 on GNOME, GDK_DPI_SCALE, the AppImage's
+/// GStreamer paths) go back to what the user had, so they do not leak into the
+/// browser, the editor or the apps it opens (#859).
 pub fn no_console(cmd: &mut Command) -> &mut Command {
+    let inherited = INHERITED.get().map(Vec::as_slice).unwrap_or(&[]);
+    let appdir = std::env::var_os("APPDIR");
+    for (key, value) in child_env(inherited, |k| std::env::var_os(k), appdir.as_deref()) {
+        match value {
+            Some(v) => cmd.env(key, v),
+            None => cmd.env_remove(key),
+        };
+    }
     cmd
 }
 
 pub fn open_url(url: &str) {
-    let _ = Command::new("xdg-open").arg(url).spawn();
+    let mut cmd = Command::new("xdg-open");
+    cmd.arg(url);
+    let _ = no_console(&mut cmd).spawn();
+}
+
+/// Whether a desktop app handles the URL scheme (`whatsapp`…): the default
+/// `x-scheme-handler` xdg-mime knows for it.
+pub fn handles_scheme(scheme: &str) -> bool {
+    let handler = format!("x-scheme-handler/{scheme}");
+    let mut cmd = Command::new("xdg-mime");
+    cmd.arg("query").arg("default").arg(&handler);
+    no_console(&mut cmd)
+        .output()
+        .is_ok_and(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim().is_empty())
 }
 
 pub fn reveal_folder(path: &str) {
-    let _ = Command::new("xdg-open").arg(path).spawn();
+    let mut cmd = Command::new("xdg-open");
+    cmd.arg(path);
+    let _ = no_console(&mut cmd).spawn();
+}
+
+/// "Choose a folder…" for a new Claude Code session: the desktop's own folder
+/// picker, through zenity (GNOME and most desktops) or kdialog (KDE). None
+/// when it was cancelled or neither is installed.
+pub fn pick_folder(_app: &AppHandle, start: Option<&str>, title: &str) -> Option<String> {
+    let start = start.map(str::to_string).unwrap_or_else(|| home_dir().to_string_lossy().to_string());
+    let pickers: [(&str, Vec<String>); 2] = [
+        (
+            "zenity",
+            vec!["--file-selection".into(), "--directory".into(), format!("--title={title}"), format!("--filename={start}/")],
+        ),
+        ("kdialog", vec!["--title".into(), title.into(), "--getexistingdirectory".into(), start.clone()]),
+    ];
+    for (name, args) in pickers {
+        let Some(program) = find_on_path(name) else { continue };
+        let mut cmd = Command::new(program);
+        cmd.args(&args);
+        let out = no_console(&mut cmd).output().ok()?;
+        // Cancelled: no other picker after it.
+        if !out.status.success() {
+            return None;
+        }
+        let path = String::from_utf8_lossy(&out.stdout).trim_end_matches(['\n', '\r']).to_string();
+        return (!path.is_empty()).then_some(path);
+    }
+    None
 }
 
 /// Our own `which`: the first executable file named `stem` on $PATH.
@@ -261,30 +352,74 @@ pub fn find_on_path(stem: &str) -> Option<PathBuf> {
 
 // ── Session windows ("Open terminal") ─────────────────────────────────────────
 //
-// Finding and raising a session's window lives in linux_focus.rs. There is no
-// Claude desktop app for Linux.
+// Finding and raising a session's window lives in linux_focus.rs.
 
+/// The Claude desktop app on Linux: launched via its desktop entry
+/// (installed by Anthropic's official .deb package as claude-desktop.desktop),
+/// directly by executable, or via its registered claude:// scheme handler.
 pub fn open_claude_desktop() -> bool {
-    false
+    open_claude_with(
+        || {
+            // gtk-launch itself starts fine whether the entry exists or not:
+            // look for the entry first, or the fallbacks below never run.
+            desktop_entry_exists("claude-desktop.desktop")
+                && no_console(Command::new("gtk-launch").arg("claude-desktop")).spawn().is_ok()
+        },
+        || {
+            let candidates = [
+                find_on_path("claude-desktop"),
+                Some(PathBuf::from("/usr/bin/claude-desktop")),
+                Some(PathBuf::from("/opt/Claude/claude-desktop")),
+                Some(PathBuf::from("/opt/Claude/claude")),
+                Some(home_dir().join(".local/bin/claude-desktop")),
+            ];
+            for path in candidates.into_iter().flatten() {
+                if path.is_file() && no_console(&mut Command::new(path)).spawn().is_ok() {
+                    return true;
+                }
+            }
+            false
+        },
+        || no_console(Command::new("xdg-open").arg("claude://")).spawn().is_ok(),
+    )
 }
 
-/// Where the Codex CLI may be, best first: $PATH, then the usual per-user
-/// install folders, which a desktop launch often leaves out of $PATH (npm's
-/// global prefix, Volta, Bun, pnpm, and nvm with its newest Node first).
-pub fn codex_candidates() -> Vec<PathBuf> {
+/// A desktop entry with this file name in the system's or the user's
+/// applications folders (XDG_DATA_HOME, then XDG_DATA_DIRS).
+fn desktop_entry_exists(file: &str) -> bool {
+    let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
+    let system = if dirs.trim().is_empty() { "/usr/local/share:/usr/share".to_string() } else { dirs };
+    std::iter::once(xdg("XDG_DATA_HOME", ".local/share"))
+        .chain(std::env::split_paths(&system))
+        .any(|dir| dir.join("applications").join(file).is_file())
+}
+
+fn open_claude_with(
+    desktop: impl FnOnce() -> bool,
+    binary: impl FnOnce() -> bool,
+    protocol: impl FnOnce() -> bool,
+) -> bool {
+    desktop() || binary() || protocol()
+}
+
+/// Where a CLI such as `codex` or `claude` may be, best first: $PATH, then the
+/// usual per-user install folders, which a desktop launch often leaves out of
+/// $PATH (the native installers' ~/.local/bin, npm's global prefix, Volta, Bun,
+/// pnpm, and nvm with its newest Node first).
+pub fn cli_candidates(name: &str) -> Vec<PathBuf> {
     let home = home_dir();
-    let mut out: Vec<PathBuf> = find_on_path("codex").into_iter().collect();
+    let mut out: Vec<PathBuf> = find_on_path(name).into_iter().collect();
     for dir in [".local/bin", ".npm-global/bin", ".volta/bin", ".bun/bin", ".local/share/pnpm"] {
-        out.push(home.join(dir).join("codex"));
+        out.push(home.join(dir).join(name));
     }
-    out.push(PathBuf::from("/usr/local/bin/codex"));
-    out.push(PathBuf::from("/usr/bin/codex"));
+    out.push(PathBuf::from("/usr/local/bin").join(name));
+    out.push(PathBuf::from("/usr/bin").join(name));
     let nvm = home.join(".nvm/versions/node");
     if let Ok(entries) = std::fs::read_dir(&nvm) {
         let mut versions: Vec<String> =
             entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
         versions.sort_by(|a, b| crate::codex_plan::compare_versions(b, a));
-        out.extend(versions.iter().map(|v| nvm.join(v).join("bin/codex")));
+        out.extend(versions.iter().map(|v| nvm.join(v).join("bin").join(name)));
     }
     out.retain(|p| {
         std::fs::metadata(p)
@@ -322,6 +457,7 @@ mod layer {
     pub const EDGE_TOP: c_int = 2;
     pub const EDGE_BOTTOM: c_int = 3;
     pub const KEYBOARD_NONE: c_int = 0;
+    pub const KEYBOARD_EXCLUSIVE: c_int = 1;
     pub const KEYBOARD_ON_DEMAND: c_int = 2;
 
     #[link(name = "gtk-layer-shell")]
@@ -345,6 +481,10 @@ fn layer_shell_wanted() -> bool {
 
 /// True once the island window is a layer-shell surface.
 static LAYER_SURFACE: AtomicBool = AtomicBool::new(false);
+
+pub fn is_layer_surface() -> bool {
+    LAYER_SURFACE.load(Ordering::Relaxed)
+}
 
 /// The input region last asked for, re-applied whenever the window is mapped:
 /// GTK resets it to the whole window on map. Until the page reports the island
@@ -460,6 +600,45 @@ static WATCH_RUNNING: AtomicBool = AtomicBool::new(false);
 fn watch_pointer_leave(win: &WebviewWindow) {
     let _ = POINTER_WIN.set(win.clone());
     start_pointer_watch();
+    watch_global_pointer(win);
+}
+
+/// X11 only: the pointer anywhere on screen, so Mochi's eyes follow it off the
+/// island too, as on the Mac. Wayland gives no app the pointer outside its own
+/// windows, so there the eyes keep following only over the island.
+fn watch_global_pointer(win: &WebviewWindow) {
+    if global_shortcuts_blocked().is_some() {
+        return;
+    }
+    use tauri::Emitter;
+    let win = win.clone();
+    let last = std::cell::Cell::new((i32::MIN, i32::MIN));
+    let tick = std::cell::Cell::new(0u32);
+    // 20 times a second while the island is open; folded, four times a second,
+    // as Windows glances at the cursor then (island.rs, spawn_cursor_poll).
+    gtk::glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+        tick.set(tick.get().wrapping_add(1));
+        if !WATCH_WANTED.load(Ordering::Relaxed) && tick.get() % 5 != 0 {
+            return gtk::glib::ControlFlow::Continue;
+        }
+        let pos = ISLAND_GTK.with(|cell| {
+            let gw = cell.borrow().clone()?;
+            let ours = gw.window()?;
+            let pointer = gtk::gdk::Display::default()?.default_seat()?.pointer()?;
+            let (_, px, py) = pointer.position();
+            let (_, ox, oy) = ours.origin();
+            Some((px - ox, py - oy))
+        });
+        if let Some((x, y)) = pos {
+            if last.replace((x, y)) != (x, y) {
+                let _ = win.emit(
+                    "cursor-global",
+                    crate::island::CursorPayload { x: x as f64, y: y as f64 },
+                );
+            }
+        }
+        gtk::glib::ControlFlow::Continue
+    });
 }
 
 /// Starts or parks the pointer watch. Called with the island's collapsed state;
@@ -536,6 +715,11 @@ pub fn pin_to_monitor(win: &WebviewWindow, x: i32, y: i32) {
 /// Temporarily allow keyboard focus so a text field inside the island can be
 /// typed in.
 pub fn set_activating(win: &WebviewWindow, activating: bool) {
+    // A grab outlasts the clicks that follow it: on-demand would hand the keyboard back.
+    if activating && KEYBOARD_GRABBED.load(Ordering::Relaxed) {
+        return;
+    }
+    KEYBOARD_GRABBED.store(false, Ordering::Relaxed);
     let Ok(gw) = win.gtk_window() else { return };
     // The island is created `focusable: false` (tauri.linux.conf.json), so GTK
     // refuses focus until we say otherwise — on a layer surface too.
@@ -543,6 +727,20 @@ pub fn set_activating(win: &WebviewWindow, activating: bool) {
     if LAYER_SURFACE.load(Ordering::Relaxed) {
         let mode = if activating { layer::KEYBOARD_ON_DEMAND } else { layer::KEYBOARD_NONE };
         unsafe { layer::gtk_layer_set_keyboard_mode(gtk_window_ptr(&gw), mode) };
+    }
+}
+
+static KEYBOARD_GRABBED: AtomicBool = AtomicBool::new(false);
+
+/// A keyboard shortcut opened the island. A compositor gives an on-demand layer
+/// surface the keyboard only on a click, so the island takes it outright until
+/// it folds (`set_activating(false)`).
+pub fn grab_keyboard(win: &WebviewWindow) {
+    let Ok(gw) = win.gtk_window() else { return };
+    gw.set_accept_focus(true);
+    if LAYER_SURFACE.load(Ordering::Relaxed) {
+        KEYBOARD_GRABBED.store(true, Ordering::Relaxed);
+        unsafe { layer::gtk_layer_set_keyboard_mode(gtk_window_ptr(&gw), layer::KEYBOARD_EXCLUSIVE) };
     }
 }
 
@@ -765,6 +963,11 @@ pub fn layer_display(island: &WebviewWindow, mochi: &WebviewWindow) -> Option<(f
     Some((g.width() as f64, g.height() as f64))
 }
 
+/// Click-through on or off (Windows needs more; see platform/windows.rs).
+pub fn set_click_through(win: &WebviewWindow, ignore: bool) {
+    let _ = win.set_ignore_cursor_events(ignore);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -842,6 +1045,33 @@ mod tests {
         assert_eq!(xdg_user_dir("XDG_PICTURES_DIR=\"pics\"", "XDG_PICTURES_DIR", home), None);
         assert_eq!(xdg_user_dir("", "XDG_PICTURES_DIR", home), None);
     }
+
+    #[test]
+    fn children_get_the_users_own_gdk_and_gstreamer_settings_back() {
+        use std::ffi::{OsStr, OsString};
+        let current = |k: &str| -> Option<OsString> {
+            match k {
+                "GDK_BACKEND" => Some("x11".into()),
+                "GDK_DPI_SCALE" => Some("0.8".into()),
+                "GST_REGISTRY" => Some("/home/u/.cache/coucou/gstreamer-registry.bin".into()),
+                "GST_PLUGIN_SYSTEM_PATH_1_0" => Some("/tmp/.mount_CoucouX/usr/lib/gstreamer-1.0".into()),
+                "GST_PLUGIN_SYSTEM_PATH" => Some("/usr/lib/gstreamer-1.0".into()),
+                _ => None,
+            }
+        };
+        // Coucou forced x11 over the user's wayland, and set the other two itself.
+        let inherited = [("GDK_BACKEND", Some(OsString::from("wayland"))), ("GDK_DPI_SCALE", None), ("GST_REGISTRY", None)];
+        let fixes = child_env(&inherited, current, Some(OsStr::new("/tmp/.mount_CoucouX")));
+        assert_eq!(fixes, vec![
+            ("GDK_BACKEND".to_string(), Some(OsString::from("wayland"))),
+            ("GDK_DPI_SCALE".to_string(), None),
+            ("GST_REGISTRY".to_string(), None),
+            ("GST_PLUGIN_SYSTEM_PATH_1_0".to_string(), None),
+        ]);
+        // Values the user set and Coucou kept (an explicit GDK_DPI_SCALE) stay.
+        let kept = [("GDK_BACKEND", Some(OsString::from("x11"))), ("GDK_DPI_SCALE", Some(OsString::from("0.8")))];
+        assert!(child_env(&kept, current, None).is_empty());
+    }
 }
 
 // ── Flow dictation's pill ─────────────────────────────────────────────────────
@@ -908,10 +1138,13 @@ pub fn prepare_pill_window(win: &WebviewWindow, mode: super::DesktopMode) -> boo
 pub fn set_pill_edge(win: &WebviewWindow, edge: &str) {
     let Ok(gw) = win.gtk_window() else { return };
     let ptr = gtk_window_ptr(&gw);
+    let bottom = edge == "bottom" || edge == "bottom-left" || edge == "bottom-right";
+    let left = edge == "left" || edge == "bottom-left";
+    let right = edge == "right" || edge == "bottom-right";
     unsafe {
-        layer::gtk_layer_set_anchor(ptr, layer::EDGE_BOTTOM, (edge == "bottom") as i32);
-        layer::gtk_layer_set_anchor(ptr, layer::EDGE_LEFT, (edge == "left") as i32);
-        layer::gtk_layer_set_anchor(ptr, layer::EDGE_RIGHT, (edge == "right") as i32);
+        layer::gtk_layer_set_anchor(ptr, layer::EDGE_BOTTOM, bottom as i32);
+        layer::gtk_layer_set_anchor(ptr, layer::EDGE_LEFT, left as i32);
+        layer::gtk_layer_set_anchor(ptr, layer::EDGE_RIGHT, right as i32);
         layer::gtk_layer_set_anchor(ptr, layer::EDGE_TOP, 0);
     }
 }
@@ -936,4 +1169,38 @@ fn apply_rects(gw: &impl IsA<gtk::Widget>, rects: &[(f64, f64, f64, f64)]) {
         ));
     }
     gdk_window.input_shape_combine_region(&region, 0, 0);
+}
+
+#[cfg(test)]
+mod claude_launch_tests {
+    use super::open_claude_with;
+    use std::cell::RefCell;
+
+    #[test]
+    fn tries_launchers_in_order_and_stops_after_success() {
+        for (desktop, binary, protocol, expected, calls) in [
+            (true, true, true, true, vec!["desktop"]),
+            (false, true, true, true, vec!["desktop", "binary"]),
+            (false, false, true, true, vec!["desktop", "binary", "protocol"]),
+            (false, false, false, false, vec!["desktop", "binary", "protocol"]),
+        ] {
+            let seen = RefCell::new(Vec::new());
+            let result = open_claude_with(
+                || {
+                    seen.borrow_mut().push("desktop");
+                    desktop
+                },
+                || {
+                    seen.borrow_mut().push("binary");
+                    binary
+                },
+                || {
+                    seen.borrow_mut().push("protocol");
+                    protocol
+                },
+            );
+            assert_eq!(result, expected);
+            assert_eq!(seen.into_inner(), calls);
+        }
+    }
 }

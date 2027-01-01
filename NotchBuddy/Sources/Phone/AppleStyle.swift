@@ -1,8 +1,37 @@
 import SwiftUI
 
-// The pieces that make Coucou feel like an Apple app: Liquid Glass on iOS 26
+// The pieces that make Botan feel like an Apple app: Liquid Glass on iOS 26
 // (a frosted material before), the agent's color moving softly behind a
 // session, Apple Pay's drawn checkmark, and symbols that move with the state.
+// Botan's own touches stay few: its orange, its sign and wordmark, and Mochi.
+
+extension Color {
+    /// Botan orange (#FF5A24), also the app's accent color (PhoneAssets, AccentColor).
+    static let botan = Color(red: 1, green: 90 / 255, blue: 36 / 255)
+}
+
+extension BotState {
+    /// The color of the moment, as on Botan's screen: blue at work, violet thinking, amber waiting
+    /// for your OK, cyan with a question, red when it failed, green once done. None at rest.
+    var tint: Color? {
+        switch self {
+        case .working, .searching: Color(red: 0.23, green: 0.62, blue: 1)
+        case .thinking: Color(red: 0.55, green: 0.36, blue: 0.96)
+        case .approval: Color(red: 0.96, green: 0.65, blue: 0.14)
+        case .question: Color(red: 0.13, green: 0.83, blue: 0.93)
+        case .error, .ratelimit, .dizzy: Color(red: 0.96, green: 0.31, blue: 0.37)
+        case .finished: Color(red: 0.2, green: 0.83, blue: 0.6)
+        default: nil
+        }
+    }
+}
+
+/// The Botan sign (the ring, the eye and the button), in the color around it.
+struct BotanSign: View {
+    var body: some View {
+        Image("BotanSign").resizable().scaledToFit().accessibilityLabel("Botan")
+    }
+}
 
 extension View {
     /// A card in glass (iOS 26) or the dark material Coucou used before.
@@ -50,7 +79,7 @@ struct AgentBackdrop: View {
 
     /// White and grey agents (VS Code, Cursor) would make a dull grey haze:
     /// they glow in a deep blue instead.
-    static func glowHex(for hex: String) -> String {
+    nonisolated static func glowHex(for hex: String) -> String {
         let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard digits.count == 6, let value = Int(digits, radix: 16) else { return "#3B5BDB" }
         let r = Double((value >> 16) & 0xFF) / 255, g = Double((value >> 8) & 0xFF) / 255, b = Double(value & 0xFF) / 255
@@ -117,6 +146,48 @@ struct DrawnCheckmark: View {
             path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.12))
             return path
         }
+    }
+}
+
+/// The checkmark alone, drawing itself (no ring): for small confirmations next to a word.
+struct DrawnTick: View {
+    var size: CGFloat = 12
+    var color: Color = .green
+    @State private var tick: CGFloat = 0
+
+    var body: some View {
+        CheckShape()
+            .trim(from: 0, to: tick)
+            .stroke(color, style: StrokeStyle(lineWidth: max(1.8, size * 0.17), lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size * 0.8)
+            .onAppear { withAnimation(.easeOut(duration: 0.35).delay(0.08)) { tick = 1 } }
+    }
+
+    private struct CheckShape: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY + rect.height * 0.05))
+            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.38, y: rect.maxY - rect.height * 0.05))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.05))
+            return path
+        }
+    }
+}
+
+/// "✓ Allowed" in the corner of Mochi's card, where Botan's antenna sits, right after an Allow.
+struct AllowedBadge: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            DrawnTick(size: 11)
+            Text("Allowed")
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.green)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.green.opacity(0.16), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Allowed")
     }
 }
 

@@ -20,7 +20,7 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt", "macros", "process"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 # Phone link (phone_link/): a TLS server for the Android app, off unless the user
 # turns it on. Every crate here is justified in docs/ANDROID_LINK.md.
@@ -53,6 +53,10 @@ cpal = "0.18"
 # the raw DEFLATE decoder only, already in the tree through png (the same 0.8.9), so nothing new is
 # downloaded or compiled. MIT/Zlib/Apache-2.0.
 miniz_oxide = "0.8"
+# The chat's mail merge cuts a PDF into one page per recipient and reads each page's text
+# (mail/pdf.rs), as the Mac does with PDFKit; Windows has no PDF library of its own. MIT, pure
+# Rust, default features (clock, rayon) off.
+lopdf = { version = "0.46", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
@@ -84,12 +88,16 @@ windows = { version = "0.61", features = [
   "Win32_System_Threading",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
   # Flow dictation's keyboard hook.
   "Win32_System_LibraryLoader",
 ] }
 # The clipboard for Flow dictation, kept out of the clipboard history. MIT/Apache-2.0.
 arboard = { version = "3.6", default-features = false }
+# Memory → Copies: the clipboard's sequence number and the formats password managers set to stay
+# unwatched. The version arboard already uses, so nothing new is compiled.
+clipboard-win = { version = "5.3.1", features = ["std"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Secret Service (GNOME Keyring, KWallet) over D-Bus, encrypted in transit.

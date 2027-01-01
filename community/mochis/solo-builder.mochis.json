@@ -1,0 +1,49 @@
+{
+  "format": "coucou-mochis",
+  "version": 1,
+  "mochis": [
+    {
+      "id": "memory-gardener",
+      "name": "Memory Gardener",
+      "kind": "brief",
+      "on": "schedule",
+      "color": "#C4B5FD",
+      "outfit": "gardenHat",
+      "schedule": "weekly sun 18:00",
+      "level": "lire",
+      "budget": 1,
+      "model": "sonnet",
+      "instructions": "Tend my memory from what it holds below.\n\n## Duplicates\nMemories that say the same thing: quote them and propose the version to keep.\n\n## Contradictions\nMemories that contradict each other: quote them, say which looks more recent.\n\n## Lessons to keep\nLessons and decisions that come back and deserve a line in their project's CLAUDE.md: propose the exact line, with the project.\n\n## Outdated\nWhat no longer seems true.\n\nBe short; if a section is empty, write \"Nothing\".",
+      "team": "Solo builder",
+      "preset": "memory-gardener"
+    },
+    {
+      "id": "morning-brief",
+      "name": "Morning brief",
+      "kind": "brief",
+      "on": "schedule",
+      "color": "#FACC15",
+      "outfit": "beanie",
+      "schedule": "weekdays 08:30",
+      "level": "lire",
+      "budget": 3,
+      "model": "sonnet",
+      "instructions": "Every morning, in a few lines: what moved yesterday in my projects, what I left unfinished, and the one thing to start with today. Short, no filler.",
+      "team": "Solo builder"
+    },
+    {
+      "id": "friday-wrap-up",
+      "name": "Friday wrap-up",
+      "kind": "brief",
+      "on": "schedule",
+      "color": "#F472B6",
+      "outfit": "partyHat",
+      "schedule": "weekly fri 17:30",
+      "level": "lire",
+      "budget": 3,
+      "model": "sonnet",
+      "instructions": "Every Friday evening: what I shipped this week, what stalled and why, and three things for next week. A short list, in plain words.",
+      "team": "Solo builder"
+    }
+  ]
+}

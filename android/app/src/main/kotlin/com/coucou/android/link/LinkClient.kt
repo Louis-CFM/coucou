@@ -52,6 +52,14 @@ interface LinkListener {
     fun onConnectFailed(consecutive: Int) {}
     /** A link that had been working ended without the user asking for it (not for a wrong token or version: see [onError]). */
     fun onLinkLost(reason: LostReason) {}
+    /** The projects a new Claude Code session can start in (only with the `launch` capability); may be empty. */
+    fun onProjects(projects: List<LaunchProject>) {}
+    /** With `launchAgents`: the agents the computer can start (known ids only); null when its list did not say, which means all four. */
+    fun onLaunchAgents(agents: List<String>?) {}
+    /** The computer's answer to a memory search this phone sent (only with the `memory` capability). Never stored or logged by the client. */
+    fun onMemoryResults(id: String, ok: Boolean, items: List<MemoryItem>, error: String?) {}
+    /** The computer's answer to a `launch` this phone sent: started ([ok]) or refused with a [reason] word. */
+    fun onLaunchResult(id: String, ok: Boolean, reason: String) {}
     fun onChatModels(models: List<ChatModel>) {}
     fun onChatDelta(id: String, text: String) {}
     fun onChatDone(id: String, text: String?) {}
@@ -78,6 +86,15 @@ interface DesktopLink {
 
     /** Asks for the lines of a file in a session's list; false if the link is down or the computer did not offer `diffs`. */
     fun getDiff(pillId: String, fileId: Long): Boolean = false
+
+    /**
+     * Asks the computer for a new Claude Code session in [project] (an id of the list it sent) with [prompt]; false if the link is down
+     * or the computer did not offer `launch`. The answer arrives through the listener. The lock check is the caller's, before this.
+     */
+    fun launch(id: String, project: String, prompt: String, agent: String? = null): Boolean = false
+
+    /** Asks the computer to search its memory for [query] (already cleaned and cut); false if the link is down or `memory` was not offered. */
+    fun memorySearch(id: String, query: String): Boolean = false
 
     // Chat through the computer (docs/ANDROID_LINK.md). Not offered by the demo.
     fun chatModels() {}
@@ -147,6 +164,12 @@ class LinkClient(
     @Volatile private var servicesOffered = false
     /** The computer's welcome offered `relay` on this connection. */
     @Volatile private var relayOffered = false
+    /** The computer offered `launch` on this connection. */
+    @Volatile private var launchOffered = false
+    /** The computer offered `launchAgents` on this connection. */
+    @Volatile private var launchAgentsOffered = false
+    /** The computer offered `memory` on this connection. */
+    @Volatile private var memoryOffered = false
     @Volatile private var socket: Socket? = null
     /** When the last line arrived (the clock of [clockMs]); a liveness check compares it with the moment it asked. */
     @Volatile private var lastInboundMs = 0L
@@ -246,6 +269,17 @@ class LinkClient(
     override fun answer(fingerprint: String, picks: List<List<String>>): Boolean =
         answersOffered && Protocol.CAP_ANSWERS in caps && queue(ClientMsg.Answer(fingerprint, picks))
 
+    override fun memorySearch(id: String, query: String): Boolean =
+        memoryOffered && Protocol.CAP_MEMORY in caps && queue(ClientMsg.MemorySearch(id, query))
+
+    override fun launch(id: String, project: String, prompt: String, agent: String?): Boolean {
+        if (!(launchOffered && Protocol.CAP_LAUNCH in caps)) return false
+        // Another agent than Claude Code only when the computer offered the picker: never guessed, never sent to one that cannot read it.
+        val other = agent?.takeIf { it.isNotEmpty() && it != "claude" }
+        if (other != null && !(launchAgentsOffered && Protocol.CAP_LAUNCH_AGENTS in caps)) return false
+        return queue(ClientMsg.Launch(id, project, prompt, other))
+    }
+
     override fun chatModels() { queue(ClientMsg.ChatModels) }
     override fun chatSend(id: String, model: String, text: String) = queue(ClientMsg.ChatSend(id, model, text))
     override fun chatCancel(id: String) { queue(ClientMsg.ChatCancel(id)) }
@@ -298,6 +332,9 @@ class LinkClient(
                 recapOffered = false
                 servicesOffered = false
                 relayOffered = false
+                launchOffered = false
+                launchAgentsOffered = false
+                memoryOffered = false
                 runCatching { socket?.close() }
                 socket = null
                 approvals.clear()
@@ -345,6 +382,9 @@ class LinkClient(
                     recapOffered = Protocol.CAP_RECAP in msg.caps
                     servicesOffered = Protocol.CAP_SERVICES in msg.caps
                     relayOffered = Protocol.CAP_RELAY in msg.caps
+                    launchOffered = Protocol.CAP_LAUNCH in msg.caps
+                    launchAgentsOffered = launchOffered && Protocol.CAP_LAUNCH_AGENTS in msg.caps
+                    memoryOffered = Protocol.CAP_MEMORY in msg.caps
                     listener.onState(LinkState.CONNECTED)
                     listener.onWelcome(msg.desktopName, msg.os)
                     listener.onCaps(msg.caps)
@@ -365,6 +405,14 @@ class LinkClient(
                 is ServerMsg.RelayAccess -> if (relayOffered && Protocol.CAP_RELAY in caps) listener.onRelayAccess(msg.access)
                 is ServerMsg.Prefs -> if (prefsOffered && Protocol.CAP_PREFS in caps) listener.onPrefs(msg.outfit)
                 ServerMsg.Pong -> {}
+                // Only on a connection that was offered `launch`: a computer that did not offer it cannot fill the list.
+                is ServerMsg.Projects -> if (launchOffered && Protocol.CAP_LAUNCH in caps) {
+                    listener.onProjects(msg.projects)
+                    if (launchAgentsOffered && Protocol.CAP_LAUNCH_AGENTS in caps) listener.onLaunchAgents(msg.agents)
+                }
+                // Only on a connection that was offered `memory`, and only after the phone asked: a computer that did not offer it cannot fill the screen.
+                is ServerMsg.MemoryResults -> if (memoryOffered && Protocol.CAP_MEMORY in caps) listener.onMemoryResults(msg.id, msg.ok, msg.items, msg.error)
+                is ServerMsg.LaunchResult -> if (launchOffered && Protocol.CAP_LAUNCH in caps) listener.onLaunchResult(msg.id, msg.ok, msg.reason)
                 is ServerMsg.ChatModels -> listener.onChatModels(msg.models)
                 is ServerMsg.ChatDelta -> listener.onChatDelta(msg.id, msg.text)
                 is ServerMsg.ChatDone -> listener.onChatDone(msg.id, msg.text)

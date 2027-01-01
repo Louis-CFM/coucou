@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: this file is merged into the debug variant and into no other, so a release build has no preview receiver. -->
+<!-- Debug builds only: this file is merged into the debug variant and into no other, so a release build has no preview receivers. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <!-- Exported so that `adb shell am broadcast` can reach it. It only redraws the Widgets with a made-up state. -->
         <receiver android:name=".app.WidgetPreviewReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="com.coucou.android.debug.WIDGET_STATE" />
+            </intent-filter>
+        </receiver>
+        <!-- An `adb shell am broadcast` with a date draws the winter and party screens on a chosen day. -->
+        <receiver android:name=".app.DatePreviewReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="com.coucou.android.debug.PREVIEW_DATE" />
             </intent-filter>
         </receiver>
     </application>

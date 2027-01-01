@@ -38,6 +38,12 @@ struct PillDefinition {
         PillColors.color(for: id, catalogColor: defaultColor, in: PillColors.stored)
     }
 
+    /// Can be the always-on main pill: a place you code, or Claude Desktop for people who run
+    /// Claude Code only from the Claude app and use no editor.
+    var canBeMain: Bool {
+        !comingSoon && (category == .workspace || id == "agent_claude-desktop")
+    }
+
     init(id: String, name: String, color: String, category: PillCategory, subtitle: String,
          source: AgentSource, comingSoon: Bool = false, githubOnly: Bool = false) {
         self.id = id
@@ -124,14 +130,21 @@ enum PillCatalog {
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         .init(id: "integration_spotify", name: "Spotify",     color: "#1DB954",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
+        .init(id: "integration_yandex_music", name: "Yandex Music", color: "#FFEE00",
+              category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         .init(id: "integration_mail",    name: "Mail",        color: "#2F8CFF",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         .init(id: "integration_whatsapp", name: "WhatsApp",  color: "#25D366",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
         .init(id: "integration_crypto",    name: "Crypto",      color: "#F7931A",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
-        .init(id: "integration_portfolio", name: "Portfolio",   color: "#FFD700",
+        // Local countdown: work, then rest, until the user stops. No account, no network.
+        .init(id: "integration_coucoudoro", name: "Coucoudoro", color: "#0EA5E9",
               category: .service,   subtitle: String(localized: "Integration"),  source: .n8n),
+        // GitHub build only, as intended when it was added (exchange API keys: not worth an
+        // App Review question for the store build).
+        .init(id: "integration_portfolio", name: "Portfolio",   color: "#FFD700",
+              category: .service,   subtitle: String(localized: "Integration"),  source: .n8n, githubOnly: true),
     ]
 
     /// Pills available in the current build target.
@@ -146,8 +159,17 @@ enum PillCatalog {
     /// Default ID for the always-on main workspace pill.
     static let defaultMainPillId = "integration_claude"
 
-    /// Looks up a definition by task ID (nil if not in catalog).
+    /// The catalog pill an ID stands for. A second session's own pill ("integration_claude#2",
+    /// SessionPillMap) and the iPhone record of a second question behind a pill
+    /// ("integration_claude#q2", QueuedQuestion.phoneRecordId) read as that pill; pill IDs
+    /// themselves never contain "#".
+    static func basePillId(_ id: String) -> String {
+        id.firstIndex(of: "#").map { String(id[..<$0]) } ?? id
+    }
+
+    /// Looks up a definition by task ID (nil if not in catalog), see `basePillId`.
     static func definition(for id: String) -> PillDefinition? {
-        all.first { $0.id == id }
+        let pill = basePillId(id)
+        return all.first { $0.id == pill }
     }
 }

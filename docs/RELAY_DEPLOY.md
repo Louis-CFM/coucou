@@ -12,6 +12,10 @@ Coucou for Android (`cd android && ./gradlew assembleDebug`, then `adb install -
 
 ## 1. Deploy the relay
 
+**One click:** [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Louis-CFM/coucou/tree/main/android/relay) Cloudflare copies `android/relay` to your GitHub account, asks for the access key (make it with the
+`openssl` line below and keep it) and deploys the relay to your Cloudflare account. Then go to section 2. The terminal
+route below does the same thing by hand.
+
 ```
 cd android/relay
 npm install
@@ -43,6 +47,9 @@ Notes:
 - `wrangler.toml` contains no secret. Never add the access key to it, to `.dev.vars`, or to any file you commit.
 
 ## 2. Set up the computer (Windows or Linux)
+
+The **Away from home Wi-Fi** block is in Settings > Android phone (since Coucou for Android 0.7.0 it is always shown; it used to
+need `COUCOU_RELAY_SETTINGS=1`, which is no longer read).
 
 1. Settings > **Android phone**. Turn **Phone link** on.
 2. In the block **Away from home Wi-Fi**:

@@ -17,7 +17,16 @@ struct CoucouPhoneApp: App {
                 .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await PhoneLink.shared.refresh() } }
+            switch phase {
+            case .active:
+                Task { await PhoneLink.shared.refresh() }
+                // A paired Windows or Linux PC: its link lives while the app is open.
+                PCLink.shared.appCameBack()
+            case .background:
+                PCLink.shared.appWentToBackground()
+            default:
+                break
+            }
         }
     }
 }
@@ -28,6 +37,9 @@ final class PhoneAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         UNUserNotificationCenter.current().delegate = self
         NotificationActions.register()
         LiveActivityLink.shared.start()
+        // Botan, the little screen on the back of the iPhone (off unless turned on in Settings).
+        // At launch, so iOS can hand back the Bluetooth link when it relaunches the app for Botan.
+        BotanBridge.shared.startIfEnabled()
         application.registerForRemoteNotifications()
         Task { await PhoneLink.shared.start() }
         return true

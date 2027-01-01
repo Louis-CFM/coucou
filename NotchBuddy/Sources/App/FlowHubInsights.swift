@@ -78,7 +78,7 @@ struct HubInsightsPage: View {
     }
 }
 
-private struct HubStatCard: View {
+struct HubStatCard: View {
     let label: String
     let value: String
     let note: String?
@@ -107,8 +107,8 @@ private struct HubStatCard: View {
     }
 }
 
-/// Words per day, today in full orange.
-private struct HubBars: View {
+/// Words per day, today in full orange (also the uses per day of Memory › Usage).
+struct HubBars: View {
     let days: [(date: Date, words: Int)]
 
     var body: some View {
@@ -142,15 +142,16 @@ private struct HubBars: View {
     }
 }
 
-/// The apps where you dictate the most.
-private struct HubAppBars: View {
+/// The apps where you dictate the most (also the projects of Memory › Usage).
+struct HubAppBars: View {
     let apps: [String: Int]
+    var empty: LocalizedStringKey = "hub.stat.apps-empty"
 
     var body: some View {
         let total = max(1, apps.values.reduce(0, +))
         let top = apps.sorted { $0.value > $1.value }.prefix(6)
         if top.isEmpty {
-            Text("hub.stat.apps-empty")
+            Text(empty)
                 .font(.system(size: 13))
                 .foregroundColor(HubTheme.secondary)
         }

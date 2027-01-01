@@ -3,7 +3,7 @@
 // controller.ts, the card in views/whatsnew.ts.
 //
 // The entries come from whats-new.json, one per Windows and Linux release, in
-// the 12 languages (scripts/test-whats-new.py refuses a release without its
+// the 14 languages (scripts/test-whats-new.py refuses a release without its
 // entry). Nothing here goes out: the numbers are the ones this computer kept.
 
 import { isBusy, type UpdateStatus } from "../core/update";
@@ -191,6 +191,9 @@ export function releasePage(platform: "windows" | "linux", version: string): str
 
 /** Buy Mochi a coffee: the same Stripe link as the Coucou page (docs/index.html). */
 export const COFFEE_URL = "https://buy.stripe.com/dRm6oGbfa7Kqcqs0hxes003";
+
+/** Botan, Mochi out of the notch: the founders list (same link as the Coucou page and the Mac). */
+export const BOTAN_URL = "https://louisraille.fr/botan";
 
 /** The blue of an update, and of the arrow badge. */
 export const UPDATE_BLUE = "#3B82F6";

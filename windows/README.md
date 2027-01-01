@@ -50,14 +50,18 @@ You can also [build it yourself](#build-it-yourself).
 
 | What you do | What happens |
 |---|---|
-| Move the mouse to the very top-centre of the screen | Mochi peeks out |
+| Look at the top-centre of the screen | The closed island: a small black island that stays there while Coucou runs, where a Mac has its notch. It shows Mochi, as on a Mac without a notch, or the time, the date and the time, your Claude usage or what's playing (**Settings → General → Closed island shows**). **Hide the island** keeps nothing there: move the pointer to the very top-centre of the screen instead |
+| Move the pointer onto the closed island | Mochi peeks out: the compact island |
 | Click the small island | It opens. With **Settings → General → Open on hover**, resting the pointer on it is enough, and it folds again shortly after the pointer leaves (click inside to keep it open) |
+| The **✕** at the top right of the open island | Folds it back to the compact island now, without waiting for the auto-close |
 | Click Mochi | It gets annoyed. Three times in a row and it goes dizzy |
 | Rest the pointer on Mochi for two seconds | Hearts |
 | Right-click Mochi | The wardrobe: rest the pointer on an outfit to try it on, click to keep it. **Auto** dresses him for the season (witch hat in October, Santa hat in December…) |
 | Drag Mochi out of the island | He moves onto your desktop and hangs out there, in his outfit, watching your cursor. Drop him back on the island to bring him home |
 | On the desktop: click / right-click / double-click Mochi | Poke him / the wardrobe / he flies home. Drag him to move him |
 | Drag a file onto the island | Mochi turns into a box, swallows it, then offers to answer questions about it |
+| Drag a file onto the island and let go on one of the sessions listed on the right ("Or into a session") | That session's terminal or editor comes forward and the file's path is pasted into Claude Code's prompt, as a drag onto the terminal would write it. When its window can't be found, the path is copied instead |
+| The terminal tab in the island's header | **New Claude Code session**: pick a project (the folders your sessions ran in, or **Choose a folder…**), type what Claude should do, and your terminal opens there running `claude` with it |
 | Click a file in the session ticker | Its diff opens in the island; ↗ opens the file in VS Code, ‹ or `Esc` goes back |
 | `Esc` | Closes the island |
 | Put a file named like one of Mochi's sounds (`finish.wav`, `approval.mp3`, `greet.m4a`…) in the sounds folder | It replaces that sound after **Settings → General → Reload sounds**. **Open sounds folder** shows the folder: `~/.config/coucou/sounds` on Linux, `%APPDATA%\Coucou\sounds` on Windows |
@@ -140,7 +144,7 @@ against its SHA-256, kept in Coucou's data folder under `Models`).
 | What you do | What happens |
 |---|---|
 | Hold **right Ctrl** anywhere, speak, let go | Your words are pasted where you type. Pick another key in Flow → Settings: right Alt, right Shift, Ctrl + Win (Ctrl + Super on Linux) |
-| Tap the key twice | Hands-free: speak as long as you like, tap once to paste. `Esc` cancels |
+| Tap the key twice (once with **Hands-free with one press** on, in Flow → Settings) | Hands-free: speak as long as you like, tap once to paste. `Esc` cancels |
 | Hover the pill at the bottom of the screen | Dictate, record a call, open Coucou. Put the pill on the left or right edge in Flow → Settings |
 | Click **Record a call** | Your microphone and what the computer plays, transcribed live, then written person by person with a summary and to-dos by Claude (your key). The audio is deleted once the transcript is written |
 | Say **« OK Coucou »**, then ask | Claude (your key) answers in the pill and out loud: pills, Spotify, your services' numbers, your agents, web search, open an app, an email prepared in your mail app. Turn it on in Notch → OK Coucou |
@@ -191,7 +195,7 @@ reset times. Both are off by default; turn them on in **Settings… → Plan usa
   `%USERPROFILE%\.claude\settings.json`, takes a dated backup and writes only
   after your click, with the same writer as the hooks: the status line becomes `coucou-hook --statusline`, which
   passes only the limits on (300 ms at most) and runs the status line you had
-  before — kept in `statusline-previous.json` next to the relay — with the same
+  before — kept in `statusline-previous.json` outside `bin` in Coucou's data folder — with the same
   input, printing what it prints. On Windows that one runs through Git Bash, as
   Claude Code runs it (`CLAUDE_CODE_GIT_BASH_PATH`, then the Git for Windows that
   `git.exe` on `PATH` belongs to, then the usual install folders); it gets 10 s
@@ -249,6 +253,21 @@ side (tray, errors) embeds the same two files.
 Credential Manager**, never on disk and never in the interface — the island can
 only ask whether a key exists. Same for every integration key.
 
+**No key? Use your subscription.** **Settings… → Chat → Your AI
+subscriptions** has one switch per provider: on, the chat goes through the
+provider's official terminal tool, signed in with your own account — Claude
+Code (Claude plan), Antigravity CLI or Gemini CLI (Google AI plan), Codex CLI
+(ChatGPT plan), Cursor CLI and GitHub Copilot CLI (`cli_relay.rs`). Each row
+says whether the tool is installed (on PATH or in the usual install folders),
+links to its install page and gives the command to sign in once. Coucou reads
+no credential: the tool answers exactly as it does in a terminal. Each run is
+read-only (plan or ask modes, no shell, no edits), loads none of your hooks,
+MCP servers or extensions where the tool can turn them off, saves no session,
+and searches the web for the chat only; a dropped file is read with no web at
+all. Through npm's `.cmd` shims the prompt goes in on stdin. Flow's clean-up
+and the notes of a call use Claude Code when no Anthropic key is saved;
+« OK Coucou » still needs the key: its tools are Coucou's own.
+
 The chat also talks to **Google AI (Gemini)**, **OpenAI** and **OpenRouter**:
 add their keys in **Settings… → Chat providers**, then click the model name
 above the chat box to switch provider and model, as on the Mac. The model list
@@ -288,7 +307,10 @@ about new versions (see [New versions](#new-versions)).
 
 With a token in **Settings… → Integrations → GitHub** — a classic token with
 the `repo` scope, or a fine-grained one with read access to Pull requests,
-Commit statuses and Actions — the GitHub pill shows:
+Commit statuses and Actions — the GitHub pill shows the list below. A
+fine-grained token can't read check runs (GitHub offers no Checks permission
+for these tokens), so a CI that runs on GitHub Actions shows its status only
+with a classic token:
 
 - **My PRs**: your open pull requests and their CI status.
 - **To review**: the pull requests waiting for your review.
@@ -304,6 +326,52 @@ someone requests your review. Pull requests are checked every 5 minutes, every
 minute while a CI is running, and as soon as you open the card on data older
 than a minute; contributions every 30 minutes. Nothing is fetched while the pill
 is off or Coucou is paused.
+
+## Mail (classic Outlook, Windows)
+
+Turn the **Mail** pill on in Notch → Active pills. Coucou reads the Outlook already open on
+your PC — the classic Outlook of Microsoft 365, through its own COM objects — with no sign-in,
+no app to register at Microsoft and no admin consent. It never starts Outlook, and a closed
+Outlook costs nothing. The new Outlook for Windows has no COM objects, so it is not reached
+this way. Linux has no Outlook: the pill is Windows only.
+
+| What you do | What happens |
+|---|---|
+| Open the Mail pill | Your newest messages, unread ones tinted, a ⚑ on the flagged ones. The magnifier searches every inbox: free words, `from:anne`, `subject:"May quote"`. Filters: All, Unread, Important, Today |
+| Click a message | Its sender, subject and the start of its text. **Open in Outlook**, **Reply** (Outlook's own window: nothing is sent from Coucou), **Mark as read**, **Important**, **Junk**, and in ⋯ **Always important (VIP)** or **Always ignore this sender** |
+| Coucou → Mail → Overview | **Sort new messages automatically** (off by default): only what arrives after you turn it on, each message once. VIPs are flagged, banned words send to Junk, then the first rule that matches acts. A journal of every action, each with **Undo** |
+| Coucou → Mail → Rules, Banned words, VIP | "If the sender / domain / subject / text / account contains … then Junk / important / read / move to a folder". Banned words are whole words: "sale" does not catch "Salesforce". A VIP is an address or a whole domain (`@client.com`) |
+| Turn on **Mail** next to the model in the chat | The AI gets your 40 newest messages (text and attachments for the newest and for the ones you name) and may answer with a plan: sort, reply drafts, sends, a mail merge that gives each recipient their page of a PDF, saving attachments. The plan shows as a card: the mails to send, the ones that can't be sent in red, **Send me a test**, and **Run**, which waits 5 seconds (Cancel) before anything happens |
+
+Coucou never deletes a message, and never sends one without your click on Run. Your mail
+goes only to the chat's AI you picked (your key or your subscription), and only while the
+chat's Mail switch is on. On some company PCs, Outlook may ask whether to let a program use
+it: that is Outlook's own security prompt, set by your IT department.
+
+## Memory and the Mochis
+
+Memory and the Mochis are the Mac's, run by the same engine,
+[coucou-brain](../brain). The first time you open Memory or the Mochis, Coucou installs it
+with npm on your click (it needs Node.js 20 or later: Coucou installs it with winget, or
+opens its download page), then reads your conversations once. While Coucou runs, it wakes
+brain every 15 minutes: new conversations go in, and the Mochis whose time has come run
+(Memory › Sources › *Keep the memory and the Mochis up to date*; there is no scheduled task
+in Windows).
+
+| Where | What |
+|---|---|
+| Memory → Search | Everything you did with Claude Code, claude.ai, Codex, Gemini CLI, Qwen Code, and ChatGPT or DeepSeek exports, with a filter per source and the conversation beside the results |
+| Memory → Graph | Your memory as a galaxy around a black hole: drag to turn around it, scroll to zoom, click a project to fly into it, click a star to open its page. Home sums it up |
+| Memory → Copies | What you copy, kept at hand: the last 30 copies in memory only, Keep saves one on the PC, Claude sums it up or corrects it. The clipboard is glanced at once a second (on Windows only its counter, nothing read until it changes); what password managers mark as not to be watched is left out on Windows. Turn it off with *Watch the clipboard* |
+| Memory → Patterns, Usage | The topics and errors that come back, what Claude created, and which memories your agents actually use |
+| Settings → Memory → Sources | Plug the memory into Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Windsurf, OpenCode and VS Code. Coucou shows the change to the AI's settings file and writes it only after your click, with a dated backup. Import a claude.ai, ChatGPT or DeepSeek export (the zip, or its unzipped folder) |
+| Mochis → Team, Results, Cloud | Hire ready-made Mochis, turn them on and run them; approve or discard what they propose (nothing is posted without your click); move them to Coucou Cloud so they work while the PC sleeps |
+| Plans | The offers, compared; payment goes through Stripe in your browser |
+
+The Mochis use your Claude plan through Claude Code, or an Anthropic key you give them in
+Mochis → Team. That key and the Cloud's sign-in stay in the system's keystore (Windows
+Credential Manager, the Secret Service on Linux) and reach brain only through its
+environment, never a file. Everything else stays in `~/CoucouBrain`.
 
 ## WhatsApp (experimental)
 
@@ -359,8 +427,10 @@ API key), and change the port of Coucou's webhook (47823).
 
 - There is no macOS Focus to follow, so "Stay quiet during a Focus" is not
   offered.
-- The card's ↗ opens WhatsApp Web, as there is no WhatsApp app here to bring
-  forward.
+- The card's ↗ opens WhatsApp Desktop (the Microsoft Store app) at the
+  conversation open in the card, when it is a person's. Without an app for
+  `whatsapp:` links (on Linux, the default `x-scheme-handler/whatsapp`), it
+  opens WhatsApp Web in the browser, at the same chat.
 - You type the path to your own GOWA binary instead of picking it.
 
 ## New versions
@@ -422,8 +492,9 @@ npm run pack           # builds the installer and drops it in windows/release/
 to work on the island's looks. It also serves `dev/upload-preview.html`, which
 replays the whole file-drop choreography on a loop — the one part of the UI that
 otherwise needs a real drag from Explorer to see — and `dev/recap-preview.html`,
-the weekly recap card and its shared image on a sample week. None of these pages
-ships in the app.
+the weekly recap card and its shared image on a sample week, and
+`dev/room-preview.html`, Mochi's room on made-up data (`?mochi=idle|working|asking|question`,
+`&weather=sun|cloudy|rain|storm|clear`, `&night=1`). None of these pages ships in the app.
 
 `npm run pack` leaves two files in `windows/release/`, the same names the release
 workflow publishes:
@@ -485,9 +556,9 @@ Linux.
 | GitHub Copilot CLI | `.copilot\hooks\coucou.json` | Allow / Deny in the island |
 | Muse Code | `.config\muse\settings.json` | Allow / Deny in the island |
 | Gemini CLI | `.gemini\settings.json` | asked in Gemini CLI |
-| Antigravity | `.gemini\config\hooks.json` (a `coucou` hook group) | asked in Antigravity |
+| Antigravity | `.gemini\config\hooks.json` (a `coucou` hook group) | asked in Antigravity; or, with **Approve commands from the notch** on, Allow / Deny / Reply in terminal in the island for the shell commands none of its rules covers |
 | Cursor Agent | `.cursor\hooks.json` — Claude Code in Cursor's terminal also goes on the Cursor pill, through the Claude Code hooks | asked in Cursor |
-| Claude Desktop (Windows) | nothing to install: Claude Code sessions from the Claude app are tagged by the relay | asked in the Claude app |
+| Claude Desktop | nothing to install: Claude Code sessions from the Claude app are tagged by the relay | asked in the Claude app |
 | OpenCode | plugin `.config\opencode\plugins\coucou.js` | asked in OpenCode |
 | Amp | plugin `.config\amp\plugins\coucou.ts` | asked in Amp |
 | Hermes Agent | plugin `.hermes\plugins\coucou\` — then `hermes plugins enable coucou` once | asked in Hermes |
@@ -499,6 +570,19 @@ answers each agent the way it expects. It never lets anything through on its
 own: with no click it prints no decision at all (`{}` for the agents that need
 JSON, `"ask"` for Copilot, which is fail-closed), so the agent asks in its own
 terminal exactly as without Coucou — including when Coucou is closed.
+
+**Antigravity** has no permission request: it runs its `PreToolUse` hook before
+its own permission check and waits for the hook's decision. The relay answers
+`{"decision":"ask"}`, so Antigravity's rules and prompt decide — unless
+**Approve commands from the notch** is on (Settings → Agents → Antigravity, off
+by default, shown once the hooks are installed). Then a `run_command` that none
+of Antigravity's `command(...)` rules covers waits on the island's card, as on
+the Mac: **Allow** prints `{"decision":"allow"}`, **Deny**
+`{"decision":"deny","reason":"Denied from Coucou"}`, and **Reply in terminal**,
+no click within 110 s, a full card or Coucou closed print `{"decision":"ask"}`.
+Coucou reads those rules from the files the Mac reads, under `.gemini`. The
+`PreToolUse` hook is installed with a 120 s timeout: hooks written by an older
+Coucou (10 s) must be installed again, and Settings says so.
 
 The plugins start the relay directly, with no shell in between, and never wait
 for it. Amp's steps appear as each tool finishes: its "before" hook must return
@@ -517,8 +601,8 @@ the same check as Settings → Agents (for Claude Code: a SessionStart hook
 running Coucou's relay; the Cursor pill also counts Claude Code's hooks).
 Coucou only reads these files, each time the island opens. Permission requests
 get the island's card for Claude Code (in any terminal, and in Cursor's),
-Codex, Copilot CLI and Muse Code; other agents and Claude Desktop ask in their
-own window.
+Codex, Copilot CLI and Muse Code, and Antigravity's commands when that is turned
+on; other agents and Claude Desktop ask in their own window.
 
 ## What's different from the Mac version
 
@@ -556,11 +640,34 @@ own window.
   ancestor — conhost owns that window — so its folder opens in VS Code instead,
   as it does when `code` is on your `PATH` and nothing was found. Linux walks
   the same tree; what it can bring forward depends on the desktop (see Linux).
+- For a session in [herdr](https://herdr.dev), "Open terminal" also selects
+  the session's pane with `herdr agent focus`, and never falls back to VS
+  Code. The relay reads `HERDR_PANE_ID`, `HERDR_BIN_PATH` and, in WSL,
+  `WSL_DISTRO_NAME`. In WSL, a Windows program only sees the variables that
+  `WSLENV` names, so the hook command in the distro's
+  `~/.claude/settings.json` passes them on:
+  `WSLENV=$WSLENV:HERDR_PANE_ID:HERDR_BIN_PATH:WSL_DISTRO_NAME /mnt/c/Users/<you>/AppData/Local/Coucou/bin/coucou-hook.exe`.
 - Global keyboard shortcuts are hot keys on Windows, key grabs on Linux under
   X11, and go through the desktop's GlobalShortcuts portal under Wayland (see
   [Linux](#linux)). A waiting card is also folded with its **⌃** or `Esc` in
   the island, and reopened by clicking the island, Open in the tray or **Go to
   alert**.
+- **New Claude Code session** opens Windows Terminal (`wt.exe`) in the
+  project, or PowerShell in a console of its own without it; on Linux
+  `$TERMINAL`, `x-terminal-emulator`, GNOME Terminal, Ptyxis, Konsole, kitty,
+  Alacritty, WezTerm, foot or xterm, whichever is found first, with your login
+  shell. The prompt never goes into a command line: on Linux it is in
+  `COUCOU_PROMPT`, set on the terminal; on Windows it goes through a file in
+  your temp folder that PowerShell reads and deletes, since Windows Terminal
+  starts its tabs without wt.exe's environment. A double quote in it becomes a
+  single quote there (npm's `claude.cmd` would read it as the end of the
+  argument). **Choose a folder…** is the system's folder picker on Windows,
+  zenity or kdialog on Linux. There is no dictation button (the chat here
+  has none either) and no global shortcut yet: the header's terminal tab
+  opens it.
+- A file let go on a session in the drop card is pasted with `Ctrl+V` on
+  Windows and `Ctrl+Shift+V` on Linux, through Flow's paste (and its clipboard
+  restore), instead of the Mac's ⌘V with Accessibility.
 - Apple Music, the one pill from the Mac catalog with nothing behind it here,
   is left out.
 - **Spotify** (Settings → Integrations) is read from the system media
@@ -573,6 +680,12 @@ own window.
   its `spotify:` link, and without Spotify **Get Spotify** opens its download
   page. Windows gives no Spotify link for the track, so an ad is told apart by
   having a title and no artist or album.
+- **Yandex Music** (Settings → Integrations) is read the same way, from the
+  system media controls: title, artist, progress bar with seek, play/pause,
+  previous, next, the cover and the Windows mixer volume (no shuffle or
+  repeat), and Mochi dances while it plays. **Open Yandex Music** goes through
+  its `yandexmusic:` link, and without it **Get Yandex Music** opens its
+  download page. Not on Linux: there is no official client.
 - Not in this version: sending a dropped file by email and dragging Mochi onto
   a window to attach it as context. On the Mac, email goes through Resend or
   Apple Mail's scripting; neither has a safe equivalent that attaches a file
@@ -603,6 +716,9 @@ own window.
   MultiEdit and Write, on whichever pill its session is on (VS Code, Cursor,
   Claude Desktop); other agents' edits show as plain steps.
 - There is no iPhone to keep fetching the GitHub lists while the pill is off.
+- The iPhone (Botan) reaches a PC through Settings › Phone, over the Wi-Fi, like Coucou for Android, and only while
+  Botan is open: a PC has no iCloud, so there is no push to the iPhone. The Mac's iPhone link goes through iCloud
+  and works with the app closed.
 - Keyboard shortcuts use `Ctrl+Alt` where the Mac uses `⌃⌥`, with different
   keys (see [Keyboard shortcuts](#keyboard-shortcuts)), and `Ctrl` where the
   Mac uses `⌘` inside the island. "Bring the terminal forward" is "Open
@@ -632,6 +748,23 @@ own window.
     leaves to the image. A turn cut short by the session ending still counts.
   - Tray → Pause doesn't stop the history (it stays on the machine anyway);
     switch it off in Settings → General.
+- Mochi's room (Coucou window → Notch → Mochi's room, off by default) is the
+  Mac's, on the same picture and logos, with these differences:
+  - The room and its card read the island's state, which the island sends to
+    the Coucou window only while the room is on screen. Deny and Allow under the
+    room are the island's own buttons; there is no **Always**, as there is none
+    in the island yet. Antigravity also gets **Reply in terminal**, as in the
+    island. Questions are answered in the island (**Open the island**).
+  - n8n's frame shows the latest execution (its workflow and whether it
+    worked), not the runs of the day: the n8n poller here only reports the
+    latest one.
+  - Vercel's poller keeps finished deploys only, so a deploy in progress doesn't
+    cloud the window; a pending CI on a main branch does.
+  - The numbers in the frames come from the pills' pollers, which run for
+    declared pills only: a tool connected but not declared shows its frame with
+    a dash.
+  - Time coded, approvals and the streak come from the weekly recap's history,
+    so they stay at zero while it is turned off.
 - The wardrobe opens with a right-click on Mochi, from the tray menu, or with
   its global shortcut (`Ctrl+Alt+G` by default). In the compact island a tall hat
   is cut by the top edge of the screen, as it is by the notch on a Mac.
@@ -647,13 +780,19 @@ own window.
 
 ## Linux
 
+To check toolbar collapse even when WebKitGTK loses the pointer-leave event,
+run `python3 scripts/test-linux-pill-hover.py target/release/coucou` from
+`windows/` after building. This native regression test uses a separate Xvfb
+display and temporary preferences; it requires Xvfb, xdotool, xwd, a C compiler
+and GTK3 development headers. It leaves captures under `target/pill-hover-test/`.
+
 The same app builds for Linux: everything that differs lives in
 `src-tauri/src/platform/`, and the relay's transport in `hook/src/unix.rs`.
 
 ```bash
 sudo apt install build-essential pkg-config \
   libwebkit2gtk-4.1-dev libgtk-layer-shell-dev libayatana-appindicator3-dev \
-  librsvg2-dev libssl-dev libdbus-1-dev patchelf \
+  librsvg2-dev libssl-dev libdbus-1-dev libasound2-dev patchelf \
   gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 npm install
 npm run tauri dev      # live-reloading development build
@@ -772,10 +911,17 @@ What changes on Linux:
   - **KDE Plasma on Wayland**: a few lines of KWin script, loaded over D-Bus
     from `$XDG_RUNTIME_DIR`, activate the window by process ID and are unloaded
     right after; Plasma 5 and 6.
+  - **Hyprland**: `hyprctl -j clients` lists every window with its process ID,
+    native Wayland ones included (Zed, kitty, Alacritty, foot…); the nearest
+    ancestor's window gets a `hyprctl dispatch focuswindow`, which switches to
+    its workspace. `hyprctl` must be on the `PATH` of Coucou's session.
   - **kitty**, anywhere: its tab is selected too when remote control listens on
     a socket (`allow_remote_control` and `listen_on` in kitty.conf).
-  - **GNOME on Wayland** and other Wayland compositors let no app bring another
+  - **GNOME on Wayland** and other Wayland compositors without one of these let no app bring another
     app's native window forward (an XWayland one, such as VS Code's by default,
     still can be). There, and for a session under tmux, screen or ssh, whose
-    terminal is no ancestor, the folder opens in VS Code as before.
-- No **Claude Desktop** pill: the Claude app has no Linux build.
+    terminal is no ancestor, the folder opens in VS Code as before — or in Zed
+    when there is no `code` but a `zeditor` (or `zed`, from Zed's own installer
+    in your home folder) on the `PATH`. The diff card's ↗ does the same.
+- The **Claude Desktop** pill opens Anthropic's Linux app (its `.deb`): through
+  its `claude-desktop.desktop` entry, else its binary, else the `claude://` link.

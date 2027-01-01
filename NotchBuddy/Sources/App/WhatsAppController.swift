@@ -451,6 +451,10 @@ final class WhatsAppController: ObservableObject {
         for message in messages {
             let key = WAJID.normalized(message.chat)
             let outcome = inbox.add(message, filters: filters)
+            // what you write from your own account may be for your Mochis (Mochis → Telegram & WhatsApp)
+            if announce, message.fromMe, outcome != .duplicate, !message.text.isEmpty {
+                TelegramLink.shared.fromWhatsApp(message)
+            }
             nameGroupIfNeeded(key)
             if key == openChat {
                 // Read on screen: no unread, no Mochi. The receipt waits for a reply (or the
@@ -552,6 +556,23 @@ final class WhatsAppController: ObservableObject {
             return false
         }
     }
+
+    /// A Mochi writes in the chat paired with them (your own): sent like a reply, a few a minute,
+    /// kept in the inbox so its echo isn't read back as yours.
+    func sendMochi(_ text: String, to chat: String) async -> Bool {
+        let key = WAJID.normalized(chat)
+        guard let provider, rateLimit.allow() else { return false }
+        let gen = generation
+        let id: String?
+        do { id = try await provider.send(text: text, to: key) } catch { return false }
+        guard gen == generation else { return true }
+        let mine = WAMessage(id: id ?? "coucou-\(UUID().uuidString)", chat: key, sender: me ?? "", senderName: "", text: text, date: Date(), fromMe: true)
+        inbox.add(mine, filters: filters)
+        return true
+    }
+
+    /// Linked and running: the Mochis can use it.
+    var ready: Bool { link == .connected && provider != nil }
 
     private func clearBadge() {
         let state = AppState.shared

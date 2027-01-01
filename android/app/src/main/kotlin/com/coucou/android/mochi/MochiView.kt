@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.coucou.android.core.FramePolicy
 import com.coucou.android.mochi.MochiPainter.drawMochi
 
 private const val IDLE_STEP_S = 0.25
@@ -38,6 +39,8 @@ fun MochiView(engine: MochiEngine, modifier: Modifier = Modifier) {
                     continue
                 }
                 androidx.compose.runtime.withFrameNanos { ns ->
+                    // A 120 Hz screen would have him redrawn 120 times a second: frames that come too soon are skipped (FramePolicy).
+                    if (last != 0L && !FramePolicy.shouldDraw((ns - last) / 1e9)) return@withFrameNanos
                     val dt = if (last == 0L) 1.0 / 60 else ((ns - last) / 1e9).coerceIn(0.0, 0.1)
                     last = ns
                     engine.update(dt)

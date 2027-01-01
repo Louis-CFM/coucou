@@ -44,21 +44,25 @@ final class HookServer: @unchecked Sendable {
     /// One read source per queued request: it notices the client hanging up, and its
     /// cancel handler is the only place the request's fd is closed.
     private var approvalSources: [UUID: any DispatchSourceRead] = [:]
-    private var pendingQuestionFD: Int32 = -1         // held open while user answers AskUserQuestion
-    private var questionFDSource: (any DispatchSourceRead)? = nil  // monitors pendingQuestionFD
+    /// AskUserQuestions waiting for an answer, oldest first, one per session; the head is on
+    /// the card. Each one holds its nb-hook connection open until it is answered or dropped.
+    private var questions = QuestionQueue()
+    /// One read source per waiting question: it notices the client hanging up, and its
+    /// cancel handler is the only place the question's fd is closed.
+    private var questionSources: [UUID: any DispatchSourceRead] = [:]
+    private var shownQuestion: UUID? = nil            // the question the card shows
 
     /// True when a real nb-hook connection is holding the approval fd open.
     @MainActor var hasRealPendingApproval: Bool { !approvals.isEmpty }
-    /// True when a real nb-hook connection is holding the question fd open.
-    @MainActor var hasRealPendingQuestion: Bool { pendingQuestionFD >= 0 }
-    private var questionPillId: String = ""           // pill that owns the pending question
-    private var questionSessionId: String = ""        // sessionId for the pending question (recap tracking)
+    /// True when a real nb-hook connection is holding a question fd open.
+    @MainActor var hasRealPendingQuestion: Bool { !questions.isEmpty }
     private var focusBeforeQuestion: String? = nil    // saved focus to restore after question
     private var activeSessionId: String? = nil        // current Claude Code session
     private var focusBeforeApproval: String? = nil    // saved focus to restore after approval
     private var focusBeforeAlert: String? = nil       // saved focus while another pill's card shows
     private var alertPill: String? = nil              // the pill that took the focus for its alert
     private var sessions = PillSessionRegistry()      // live sessions behind each pill
+    private var board = SessionBoard()                // what each of those sessions shows
 
     private init() {}
 
@@ -67,26 +71,28 @@ final class HookServer: @unchecked Sendable {
     /// Note shown when a request was answered outside Coucou.
     @MainActor
     private func handledNote(pill: String) -> String {
-        switch pill {
+        switch PillCatalog.basePillId(pill) {
         case "agent_cursor":  return "Handled in Cursor."
         case "agent_codex":   return "Handled in Codex."
         case "agent_copilot": return "Handled in Copilot CLI."
         case "agent_muse":    return "Handled in Muse Code."
         case "agent_hermes":  return "Handled in Hermes."
-        default:              return "Handled in \(claudeHostName)."
+        case "agent_antigravity": return "Handled in Antigravity."
+        default:              return "Handled in \(claudeHostName(pill: pill))."
         }
     }
 
     /// Note shown when a request waited too long and went back to the agent.
     @MainActor
     private func waitingNote(pill: String) -> String {
-        switch pill {
+        switch PillCatalog.basePillId(pill) {
         case "agent_cursor":  return "Still waiting in Cursor."
         case "agent_codex":   return "Still waiting in Codex."
         case "agent_copilot": return "Still waiting in Copilot CLI."
         case "agent_muse":    return "Still waiting in Muse Code."
         case "agent_hermes":  return "Still waiting in Hermes."
-        default:              return "Still waiting in \(claudeHostName)."
+        case "agent_antigravity": return "Still waiting in Antigravity."
+        default:              return "Still waiting in \(claudeHostName(pill: pill))."
         }
     }
 
@@ -100,17 +106,17 @@ final class HookServer: @unchecked Sendable {
             if shown.queueCount != approvals.count { state.pendingApproval?.queueCount = approvals.count }
             return
         }
-        state.updateTask(id: head.pillId, state: .approval)
+        syncPill(head.pillId)
         state.pendingApproval = ApprovalInfo(sessionId: head.sessionId, tool: head.tool,
                                               command: head.command, inputKey: head.inputKey,
-                                              pillId: head.pillId, id: head.id,
+                                              pillId: head.displayPill, id: head.id,
                                               queueCount: approvals.count,
                                               projectName: head.projectName)
         state.isPinned = true
         // Approval always forces the island open — the user must be able to respond.
         // Save the focus once, so it comes back when the last request is gone.
         if focusBeforeApproval == nil { focusBeforeApproval = state.focusId }
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = head.pillId }
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = head.displayPill }
         expandIfNeeded(to: .approval)
     }
 
@@ -120,7 +126,7 @@ final class HookServer: @unchecked Sendable {
     /// The next request in line then takes the card; when none is left the card closes,
     /// with `note` for three seconds if one is given.
     @MainActor
-    private func removeApproval(id: UUID, answer json: String? = nil, note: String? = nil) {
+    private func removeApproval(id: UUID, answer json: String? = nil, note: String? = nil, timedOut: Bool = false) {
         guard let entry = approvals.remove(id: id) else { return }
         let age = Int(Date().timeIntervalSince(entry.received))
         nbLog("Approval \(entry.tool) closed after \(age) s: \(json.map { _ in "answered from Coucou" } ?? note ?? "dropped")")
@@ -137,9 +143,20 @@ final class HookServer: @unchecked Sendable {
         }
 
         let state = AppState.shared
-        if !approvals.hasEntries(forPill: entry.pillId) {
-            state.updateTask(id: entry.pillId, state: .working)
-            clearPillBadge(id: entry.pillId)
+        let sessionKey = Self.boardKey(entry.sessionId, pill: entry.pillId, cwd: entry.cwd)
+        if timedOut {
+            approvals.markTimedOut(pillId: entry.pillId, sessionKey: sessionKey)
+        } else {
+            approvals.clearTimedOut(pillId: entry.pillId, sessionKey: sessionKey)
+        }
+        // When timed out, the session stays marked waiting until a later hook moves it on (#1117).
+        syncPill(entry.pillId)
+        if timedOut {
+            AppState.shared.updateTask(id: entry.displayPill, state: .approval)
+            setPillBadge(id: entry.displayPill, badge: .approval)
+        } else if !approvals.entries.contains(where: { $0.displayPill == entry.displayPill })
+            && !approvals.hasTimedOut(forPill: entry.pillId) {
+            clearPillBadge(id: entry.displayPill)
         }
         if approvals.head != nil {
             showApprovalHead()
@@ -150,9 +167,13 @@ final class HookServer: @unchecked Sendable {
         state.isPinned = false
         if let prev = focusBeforeApproval {
             focusBeforeApproval = nil
-            if state.focusId == entry.pillId, state.tasks.contains(where: { $0.id == prev }) {
+            if state.focusId == entry.displayPill, state.tasks.contains(where: { $0.id == prev }) {
                 withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = prev }
             }
+        }
+        if questions.head != nil {
+            showQuestionHead()
+            return
         }
         if let note {
             state.noteMessage = note
@@ -165,104 +186,286 @@ final class HookServer: @unchecked Sendable {
         }
     }
 
-    // MARK: - Question fd helpers
+    // MARK: - Sessions on the board
 
-    @MainActor
-    private func cancelQuestionFDSource() {
-        questionFDSource?.cancel()
-        questionFDSource = nil
+    /// A session's key on the board: its id, or for one that sends none its pill and folder
+    /// (the same key the recap and the question queue use).
+    private static func boardKey(_ session: String, pill: String, cwd: String) -> String {
+        (session == "unknown" || session.isEmpty) ? "\(pill)+\(cwd)" : session
     }
 
+    /// Records what an event says about a session of `pill` on the board.
     @MainActor
-    private func dismissQuestionCard(note: String) {
-        cancelQuestionFDSource()
-        pendingQuestionFD = -1
+    private func record(pill: String, session key: String, raw: String, title: String,
+                        _ change: (inout BoardSession) -> Void = { _ in }) {
+        board.update(pill: pill, session: key, rawSession: raw, title: title, now: Date(), change)
+    }
+
+    /// The sessions of `pill` waiting for you, with what they wait for (a permission first).
+    @MainActor
+    private func waitingSessions(pill: String) -> [String: BotState] {
+        var waiting: [String: BotState] = [:]
+        for sessionKey in approvals.timedOutSessions(forPill: pill) {
+            waiting[sessionKey] = .approval
+        }
+        for q in questions.entries where q.pillId == pill { waiting[q.sessionId] = .question }
+        for a in approvals.entries where a.pillId == pill {
+            waiting[Self.boardKey(a.sessionId, pill: pill, cwd: a.cwd)] = .approval
+        }
+        return waiting
+    }
+
+    /// A session that starts waiting while it shares `pill` with another pops out into a pill
+    /// of its own. Returns that pill, nil when the session stays (it is alone in its pill).
+    @MainActor
+    private func popOutIfShared(pill: String, session key: String, raw: String, title: String) -> String? {
+        record(pill: pill, session: key, raw: raw, title: title)
+        let popped = board.popOut(pill: pill, session: key, now: Date())
+        if let popped { nbLog("\(key.prefix(8)) waits: out of \(pill) into \(popped)") }
+        return popped
+    }
+
+    /// Writes the board to `pill` and to the pills popped out of it: the session the pill
+    /// shows (name, steps, state, last message, terminal), the list the open card shows when
+    /// several share it, each popped-out session's own pill, and the folding back of those
+    /// no longer waiting.
+    @MainActor
+    private func syncPill(_ pill: String) {
         let state = AppState.shared
-        let pillId = questionPillId
-        state.pendingQuestion = nil
-        state.isPinned = false
-        state.updateTask(id: pillId, state: .working)
-        clearPillBadge(id: pillId)
-        if let prev = focusBeforeQuestion {
-            focusBeforeQuestion = nil
-            if state.focusId == pillId, state.tasks.contains(where: { $0.id == prev }) {
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = prev }
+        let now = Date()
+        var gone = board.keep(pill: pill) { sessions.display(pill: pill, session: $0.rawSession) != nil }
+        let waiting = waitingSessions(pill: pill)
+        let (folded, recheck) = board.fold(pill: pill, waiting: Set(waiting.keys), now: now)
+        gone += folded
+        for id in gone where state.tasks.contains(where: { $0.id == id }) {
+            if state.focusId == id { state.focusId = pill }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.removeTask(id: id) }
+        }
+        if let recheck {
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0.05, recheck.timeIntervalSince(now))) { [weak self] in
+                self?.syncPill(pill)
             }
         }
-        if !note.isEmpty {
-            state.noteMessage = note
-            state.view = .note
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                NotificationCenter.default.post(name: .islandCollapse, object: nil)
-            }
-        } else {
-            state.view = state.tasks.isEmpty ? .empty : .overview
+        guard let client = state.tasks.first(where: { $0.id == pill }) else { return }
+        for (session, popped) in board.poppedOut(pill: pill) {
+            showPoppedOut(popped, of: client, session: session, waiting: waiting[session])
         }
-    }
-
-    /// Called by QuestionView. Sends answers JSON and cleans up.
-    @MainActor
-    func sendQuestionAnswers(_ answers: [String: Any]) {
-        // Only intercept a demo question — real questions always have a live fd.
-        if DemoEngine.shared.isActive, pendingQuestionFD < 0 {
-            AppState.shared.pendingQuestion = nil
-            AppState.shared.isPinned = false
-            AppState.shared.view = AppState.shared.tasks.isEmpty ? .empty : .overview
-            DemoEngine.shared.handleQuestionAnswered(answers: answers)
+        guard let index = state.tasks.firstIndex(where: { $0.id == pill }) else { return }
+        guard let shown = board.shown(pill: pill, waiting: Set(waiting.keys), now: now),
+              let session = board.session(pill: pill, session: shown) else {
+            if !state.tasks[index].sessionLines.isEmpty { state.tasks[index].sessionLines = [] }
             return
         }
-        let fd = pendingQuestionFD
-        pendingQuestionFD = -1
-        let source = questionFDSource
-        questionFDSource = nil
-        let sid = questionSessionId
-        questionSessionId = ""
-        if fd >= 0, let data = try? JSONSerialization.data(withJSONObject: ["permissionDecision": "answer", "answers": answers], options: .withoutEscapingSlashes),
-           let json = String(data: data, encoding: .utf8) {
+        write(session, waiting: waiting[shown], client: pill, to: index)
+        let lines = board.lines(pill: pill).map { line in
+            SessionLine(id: line.session, title: line.value.title,
+                        state: waiting[line.session] ?? line.value.state,
+                        lastStep: Self.readableStep(line.value.steps.last ?? ""),
+                        isShown: line.session == shown)
+        }
+        if state.tasks[index].sessionLines != lines { state.tasks[index].sessionLines = lines }
+    }
+
+    /// Puts one session's state, steps, last message, title and terminal on the task at `index`.
+    @MainActor
+    private func write(_ session: BoardSession, waiting: BotState?, client: String, to index: Int) {
+        let state = AppState.shared
+        var task = state.tasks[index]
+        task.state = waiting ?? session.state
+        if task.steps != session.steps {
+            task.steps = session.steps
+            task.stepIndex = max(0, session.steps.count - 1)
+        }
+        task.finalLine = session.finalLine
+        // A third-party agent's pill keeps the agent's name; Claude Code's and Codex's take the session's.
+        if !session.title.isEmpty, task.isIntegration || task.pill == "agent_claude-desktop" || task.id != task.pill {
+            task.name = session.title
+        }
+        if let display = sessions.display(pill: client, session: session.rawSession) {
+            if !display.cwd.isEmpty { task.sessionCwd = display.cwd }
+            task.sessionId = session.rawSession
+            if task.pill == "integration_claude" { task.hostApp = display.hostApp }
+            if !display.bundleId.isEmpty { task.sessionBundleId = display.bundleId }
+        }
+        if state.tasks[index] != task { state.tasks[index] = task }
+    }
+
+    /// Creates or refreshes the pill a waiting session popped out into, right after its
+    /// client's pills, in the client's color.
+    @MainActor
+    private func showPoppedOut(_ id: String, of client: AgentTask, session: String, waiting: BotState?) {
+        guard let value = board.session(pill: client.id, session: session) else { return }
+        let state = AppState.shared
+        if !state.tasks.contains(where: { $0.id == id }) {
+            var task = AgentTask(id: id, name: value.title, color: client.color, state: waiting ?? value.state,
+                                 steps: [], source: client.source, isIntegration: client.isIntegration)
+            task.hostApp = client.hostApp
+            let at = (state.tasks.lastIndex(where: { $0.pill == client.pill }) ?? state.tasks.count - 1) + 1
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.tasks.insert(task, at: at) }
+        }
+        guard let index = state.tasks.firstIndex(where: { $0.id == id }) else { return }
+        write(value, waiting: waiting, client: client.id, to: index)
+    }
+
+    /// A step as the open card lists it: a file edit reads "name +3 −1".
+    private static func readableStep(_ step: String) -> String {
+        guard let diff = step.parseDiffStep() else { return step }
+        return "\(diff.filename) +\(diff.added) −\(diff.removed)"
+    }
+
+    // MARK: - Question queue helpers
+
+    /// Puts the oldest waiting question on the card. When the card already shows it, only
+    /// the list the card and the iPhone read is refreshed (no sound, no focus change).
+    @MainActor
+    private func showQuestionHead() {
+        let state = AppState.shared
+        state.waitingQuestions = questions.entries
+        guard let head = questions.head else { return }
+        let needsDisplay = shownQuestion != head.id || state.view != .question
+        guard needsDisplay else { return }
+        shownQuestion = head.id
+        state.pendingQuestion = head.question
+        state.isPinned = true
+        if focusBeforeQuestion == nil { focusBeforeQuestion = state.focusId }
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = head.displayPill }
+        expandIfNeeded(to: .question)
+    }
+
+    /// Takes one question out of the queue. With `answer`, the line is written to its nb-hook
+    /// first; without, the connection just closes and the agent asks again itself. The cancel
+    /// handler of its source closes the fd — never close it directly. The next question then
+    /// takes the card; when none is left the card closes.
+    @MainActor
+    private func removeQuestion(id: UUID, answer json: String? = nil) {
+        guard let entry = questions.remove(id: id) else { return }
+        let source = questionSources.removeValue(forKey: id)
+        if let json {
+            let fd = entry.fd
             Task.detached { [weak self] in
+                // Write while the fd is still valid, then cancel → the cancel handler closes it.
                 self?.sendLine(fd: fd, text: json)
                 DispatchQueue.main.async { source?.cancel() }
             }
         } else {
             source?.cancel()
         }
-        if !sid.isEmpty { RecapStore.shared.recordQuestionAnswered(sessionId: sid) }
-        dismissQuestionCard(note: "")
+
+        let state = AppState.shared
+        // The session's pill leaves its question state; a popped-out one folds back soon after.
+        syncPill(entry.pillId)
+        if !questions.entries.contains(where: { $0.displayPill == entry.displayPill })
+            && !approvals.entries.contains(where: { $0.displayPill == entry.displayPill }) {
+            clearPillBadge(id: entry.displayPill)
+        }
+        if questions.head != nil {
+            showQuestionHead()
+            return
+        }
+        state.waitingQuestions = []
+        closeQuestionCard(pill: entry.displayPill)
     }
 
-    /// Called by QuestionView.onDisappear — card left screen without an explicit answer.
-    /// Sends "ask" immediately to unblock nb-hook; does NOT navigate (view already changed).
+    /// No question left: close the card and give the focus back, or return to
+    /// an approval waiting behind it (#851).
+    @MainActor
+    private func closeQuestionCard(pill: String?) {
+        let state = AppState.shared
+        shownQuestion = nil
+        state.pendingQuestion = nil
+        state.isPinned = false
+        if let prev = focusBeforeQuestion {
+            focusBeforeQuestion = nil
+            if let pill, state.focusId == pill, state.tasks.contains(where: { $0.id == prev }) {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = prev }
+            }
+        }
+        if let head = approvals.head {
+            state.pendingApproval = ApprovalInfo(sessionId: head.sessionId, tool: head.tool,
+                                                  command: head.command, inputKey: head.inputKey,
+                                                  pillId: head.displayPill, id: head.id,
+                                                  queueCount: approvals.count,
+                                                  projectName: head.projectName)
+            state.isPinned = true
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = head.displayPill }
+            expandIfNeeded(to: .approval)
+            return
+        }
+        state.view = state.tasks.isEmpty ? .empty : .overview
+    }
+
+    /// The question `id` (the one the card or the iPhone showed), else the card's.
+    /// nil when that question no longer waits.
+    @MainActor
+    private func waitingQuestion(_ id: UUID?) -> QueuedQuestion? {
+        guard let id else { return questions.head }
+        guard let entry = questions.entry(id: id) else {
+            nbLog("Answer for a question no longer waiting, ignored")
+            return nil
+        }
+        return entry
+    }
+
+    /// Called by QuestionView and the iPhone. Sends the answers to the session that asked
+    /// question `id` (the card's when nil), then the next question takes the card.
+    @MainActor
+    func sendQuestionAnswers(_ answers: [String: Any], for id: UUID? = nil) {
+        // Only intercept a demo question — real questions always have a live fd.
+        if DemoEngine.shared.isActive, questions.isEmpty {
+            AppState.shared.pendingQuestion = nil
+            AppState.shared.isPinned = false
+            AppState.shared.view = AppState.shared.tasks.isEmpty ? .empty : .overview
+            DemoEngine.shared.handleQuestionAnswered(answers: answers)
+            return
+        }
+        guard !questions.isEmpty else { closeQuestionCard(pill: nil); return }
+        guard let entry = waitingQuestion(id) else { return }
+        guard let data = try? JSONSerialization.data(withJSONObject: ["permissionDecision": "answer", "answers": answers], options: .withoutEscapingSlashes),
+              let json = String(data: data, encoding: .utf8) else {
+            removeQuestion(id: entry.id)
+            return
+        }
+        RecapStore.shared.recordQuestionAnswered(sessionId: entry.sessionId)
+        removeQuestion(id: entry.id, answer: json)
+    }
+
+    /// Called by QuestionView.onDisappear — the card left the screen without an answer.
+    /// Every waiting question goes back to its terminal ("ask") at once, since none of them
+    /// is on screen any more; does NOT navigate (view already changed).
     @MainActor
     func releaseQuestionFD() {
-        guard pendingQuestionFD >= 0 else { return }
-        let fd = pendingQuestionFD
-        pendingQuestionFD = -1
-        let source = questionFDSource
-        questionFDSource = nil
-        AppState.shared.pendingQuestion = nil
-        Task.detached { [weak self] in
-            self?.sendLine(fd: fd, text: #"{"permissionDecision":"ask"}"#)
-            DispatchQueue.main.async { source?.cancel() }
-        }
-    }
-
-    /// Called by QuestionView "Reply in terminal" button.
-    @MainActor
-    func sendQuestionAsk() {
-        let fd = pendingQuestionFD
-        pendingQuestionFD = -1
-        let source = questionFDSource
-        questionFDSource = nil
-        if fd >= 0 {
+        guard !questions.isEmpty else { return }
+        let state = AppState.shared
+        let gone = questions.removeAll()
+        for entry in gone {
+            let source = questionSources.removeValue(forKey: entry.id)
+            let fd = entry.fd
             Task.detached { [weak self] in
                 self?.sendLine(fd: fd, text: #"{"permissionDecision":"ask"}"#)
                 DispatchQueue.main.async { source?.cancel() }
             }
-        } else {
-            source?.cancel()
         }
-        dismissQuestionCard(note: "")
+        shownQuestion = nil
+        focusBeforeQuestion = nil
+        state.waitingQuestions = []
+        state.pendingQuestion = nil
+        for pill in Set(gone.map(\.pillId)) {
+            syncPill(pill)
+            clearPillBadge(id: pill)
+        }
     }
+
+    /// Called by QuestionView "Reply in terminal" button: question `id` (the card's when nil)
+    /// goes back to its terminal.
+    @MainActor
+    func sendQuestionAsk(for id: UUID? = nil) {
+        guard !questions.isEmpty else { closeQuestionCard(pill: nil); return }
+        guard let entry = waitingQuestion(id) else { return }
+        removeQuestion(id: entry.id, answer: #"{"permissionDecision":"ask"}"#)
+    }
+
+    /// The events that mean an agent is working with you (MachineVitals' work streak).
+    private static let workEvents: Set<String> = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"]
 
     /// Returns the tool_input serialized as sorted-keys JSON, "" if absent or empty.
     /// Same computation used in processPermissionRequest and processEvent to match PostToolUse.
@@ -319,7 +522,14 @@ final class HookServer: @unchecked Sendable {
 
         while true {
             let clientFD = Darwin.accept(fd, nil, nil)
-            guard clientFD >= 0 else { break }
+            guard clientFD >= 0 else {
+                // Never end the server on a failed accept (#853); pause unless it was transient.
+                // A listening socket that is gone for good (closed, not a socket) ends the loop.
+                let err = errno
+                if err == EBADF || err == EINVAL || err == ENOTSOCK { break }
+                if err != EINTR && err != ECONNABORTED { usleep(100_000) }
+                continue
+            }
             // Reject connections from other users (same-UID check)
             var euid: uid_t = 0
             var egid: gid_t = 0
@@ -395,6 +605,25 @@ final class HookServer: @unchecked Sendable {
 
         let eventName = payload["hook_event_name"] as? String ?? ""
 
+        // Antigravity PreToolUse: its hook waits for an answer. "ask" right away leaves the tool
+        // to Antigravity's own rules and prompt; a command it has no rule for waits for a click
+        // in the notch when that is turned on in Settings.
+        if coucouKind == "agy_pre_tool" {
+            let gate = Self.agyApprovalGate(payload)
+            Task { @MainActor in
+                self.processEvent(name: eventName, payload: payload)
+                if let gate {
+                    self.processAgyApproval(fd: fd, payload: payload, command: gate.command,
+                                            waitSeconds: gate.waitSeconds)
+                }
+            }
+            if gate == nil {
+                sendLine(fd: fd, text: #"{"permissionDecision":"ask"}"#)
+                close(fd)
+            }
+            return
+        }
+
         if eventName == "PermissionRequest" {
             // Hold fd open — Claude Code waits for our decision (up to 120s)
             Task { @MainActor in self.processPermissionRequest(fd: fd, payload: payload) }
@@ -428,6 +657,11 @@ final class HookServer: @unchecked Sendable {
 
         let termProgram = payload["term_program"] as? String ?? ""
         let bundleId    = payload["bundle_id"]    as? String ?? ""
+        #if !APPSTORE
+        if (name == "SessionStart" || name == "UserPromptSubmit") && (payload["coucou_agent"] as? String ?? "").isEmpty {
+            SessionLauncher.shared.remember(folder: cwd, terminal: bundleId)
+        }
+        #endif
 
         // Cursor identified solely by its stable Electron bundle ID.
         // ToDesktop builds other apps too — do not match on "todesktop" alone.
@@ -471,7 +705,6 @@ final class HookServer: @unchecked Sendable {
             return
         }
 
-        let focused = state.focusId == agentId
         // The user is looking at the session's terminal: a finish or an error is already in
         // front of them, so the pill only takes a badge (no sound, no reveal). Warp exposes
         // no active tab, so a sibling session in another tab of the same terminal is quiet too.
@@ -490,11 +723,23 @@ final class HookServer: @unchecked Sendable {
         let recapSessionId = (sessionId == "unknown" || sessionId.isEmpty)
             ? "\(agentId)+\(cwd)"
             : sessionId
+        let boardSessionKey = Self.boardKey(sessionId, pill: agentId, cwd: cwd)
 
         #if PHONE_LINK
         // The iPhone's "last turn" (prompt, actions, diffs, answer).
         if !isExternalAgent { TurnRecorder.shared.record(event: name, payload: payload, pillId: agentId) }
         #endif
+
+        // A post-decision event clears any "still waiting" reminder left by an earlier timeout (#1117).
+        if approvals.clearTimedOut(byEvent: name, pillId: agentId, sessionKey: boardSessionKey) {
+            let badgeTarget = board.poppedPill(pill: agentId, session: boardSessionKey) ?? agentId
+            if !approvals.entries.contains(where: { $0.displayPill == badgeTarget }),
+               !approvals.hasTimedOut(forPill: agentId),
+               let idx = state.tasks.firstIndex(where: { $0.id == badgeTarget }),
+               state.tasks[idx].pillBadge == .approval {
+                clearPillBadge(id: badgeTarget)
+            }
+        }
 
         // Waiting permission requests: an event that settles one (its tool finished, or its
         // turn ended) takes it off the card, then is processed normally.
@@ -503,7 +748,7 @@ final class HookServer: @unchecked Sendable {
             let eventKey = Self.approvalInputKey(payload["tool_input"] as? [String: Any] ?? [:])
             for entry in approvals.resolved(byEvent: name, sessionId: sessionId, pillId: agentId,
                                             tool: eventTool, inputKey: eventKey) {
-                removeApproval(id: entry.id, note: handledNote(pill: entry.pillId))
+                removeApproval(id: entry.id, note: handledNote(pill: entry.displayPill))
             }
             // A session still waiting on a decision is held back (its parallel tool calls
             // would pull the pill out of its approval state). Other sessions go through.
@@ -511,18 +756,25 @@ final class HookServer: @unchecked Sendable {
                 return
             }
         }
-        // A sibling session's event must not take the pill out of its approval state.
-        defer {
-            if approvals.hasEntries(forPill: agentId) { state.updateTask(id: agentId, state: .approval) }
+        // What the event says goes to its session on the board, and the pill shows the board:
+        // the session it shows, its steps and state; a session waiting for you keeps that state.
+        let key = recapSessionId
+        let now = Date()
+        if Self.workEvents.contains(name) { MachineVitals.shared.agentWorked() }
+        func note(_ change: (inout BoardSession) -> Void = { _ in }) {
+            record(pill: agentId, session: key, raw: sessionId, title: projectName, change)
         }
+        func step(_ text: String) { note { $0.appendStep(text) } }
+        defer { syncPill(agentId) }
 
         switch name {
 
         case "SessionStart":
             activeSessionId = sessionId
+            approvals.clearTimedOut(pillId: agentId, sessionKey: boardSessionKey)
             upsertTask(pill: agentId, display: display, working: false,
                        externalAgent: isExternalAgent ? validAgent : nil)
-            if let idx = state.tasks.firstIndex(where: { $0.id == agentId }) { state.tasks[idx].finalLine = nil }
+            note { $0.finalLine = nil }
             nbLog("SessionStart \(isExternalAgent ? agentId : projectName) (\(sessionId.prefix(8)))")
             NotificationCenter.default.post(name: .checkMondayRecap, object: nil)
             if state.isPresent { expandIfNeeded(to: .overview) }
@@ -530,26 +782,29 @@ final class HookServer: @unchecked Sendable {
             if agentId == "agent_hermes", let platform = payload["platform"] as? String,
                !platform.isEmpty, platform != "cli" {
                 let capitalized = platform.prefix(1).uppercased() + platform.dropFirst()
-                appendStep(id: agentId, step: String(capitalized))
+                step(String(capitalized))
             }
 
         case "UserPromptSubmit":
             activeSessionId = sessionId
             upsertTask(pill: agentId, display: display, working: true,
                        externalAgent: isExternalAgent ? validAgent : nil)
-            if let idx = state.tasks.firstIndex(where: { $0.id == agentId }) { state.tasks[idx].finalLine = nil }
-            state.updateTask(id: agentId, state: .thinking)
-            if let prompt = payload["prompt"] as? String, !prompt.isEmpty {
-                appendStep(id: agentId, step: String(prompt.prefix(60)))
+            note {
+                $0.state = .thinking
+                $0.finalLine = nil
+                $0.endedAt = nil
+                if let prompt = payload["prompt"] as? String, !prompt.isEmpty { $0.appendStep(String(prompt.prefix(60))) }
             }
             RecapStore.shared.userPromptSubmit(sessionId: recapSessionId, pillId: agentId, project: projectName)
             NotificationCenter.default.post(name: .checkMondayRecap, object: nil)
+            // A new turn: the finished card would show the prompt as if it were the answer.
+            if state.mode == .expanded && state.view == .finished && state.focusId == agentId { state.view = .overview }
             if state.isPresent { expandIfNeeded(to: .overview) }
 
         case "PreToolUse":
             activeSessionId = sessionId
             let tool = payload["tool_name"] as? String ?? "Tool"
-            if let idx = state.tasks.firstIndex(where: { $0.id == agentId }) { state.tasks[idx].finalLine = nil }
+            note { $0.finalLine = nil }
             RecapStore.shared.preToolUse(sessionId: recapSessionId, tool: tool)
             // AskUserQuestion is handled via the dedicated --ask hook.
             // Skip state/step update here to avoid flickering over the question card.
@@ -557,10 +812,13 @@ final class HookServer: @unchecked Sendable {
             upsertTask(pill: agentId, display: display, working: true,
                        externalAgent: isExternalAgent ? validAgent : nil)
             let isQuestion = tool == "ask_question" || tool.hasSuffix(":ask_question")
-            state.updateTask(id: agentId, state: isQuestion ? .question : .working)
             let input = payload["tool_input"] as? [String: Any] ?? [:]
-            let step = localizedStep(tool: tool, input: input)
-            appendStep(id: agentId, step: step)
+            let label = localizedStep(tool: tool, input: input)
+            note {
+                $0.state = isQuestion ? .question : .working
+                $0.endedAt = nil
+                $0.appendStep(label)
+            }
             if isQuestion {
                 SoundEngine.shared.play("question")
                 if state.isPresent { expandIfNeeded(to: .overview) }
@@ -569,105 +827,118 @@ final class HookServer: @unchecked Sendable {
 
         case "PostToolUse":
             sessions.note(pill: agentId, display: display, working: true)
-            state.updateTask(id: agentId, state: .working)
+            note { $0.state = .working }
             // Live diff for Edit / MultiEdit / Write
             let diffTool = payload["tool_name"] as? String ?? ""
             let diffInput = payload["tool_input"] as? [String: Any] ?? [:]
             if let diff = buildFileDiff(tool: diffTool, input: diffInput, pillId: agentId) {
                 let idx = state.appendSessionDiff(diff, for: agentId)
-                let step = String.makeDiffStep(filename: diff.name, added: diff.added, removed: diff.removed, diffId: idx)
-                appendStep(id: agentId, step: step)
+                step(String.makeDiffStep(filename: diff.name, added: diff.added, removed: diff.removed, diffId: idx))
                 RecapStore.shared.recordFileDiff(sessionId: recapSessionId, path: diff.name, added: diff.added, removed: diff.removed)
             }
 
         case "PostToolUseFailure":
             sessions.note(pill: agentId, display: display, working: true)
-            state.updateTask(id: agentId, state: .working)
-            appendStep(id: agentId, step: "⚠ failed")
+            note {
+                $0.state = .working
+                $0.appendStep("⚠ failed")
+            }
 
         case "Notification":
             sessions.note(pill: agentId, display: display, working: false)
             let message = payload["message"] as? String ?? ""
             let lower = message.lowercased()
             if lower.contains("rate limit") || lower.contains("limite d") {
-                state.updateTask(id: agentId, state: .ratelimit)
+                note { $0.state = .ratelimit }
                 SoundEngine.shared.play("rate")
             } else if message.hasSuffix("?") {
-                state.updateTask(id: agentId, state: .question)
-                appendStep(id: agentId, step: message)
+                note {
+                    $0.state = .question
+                    $0.appendStep(message)
+                }
             }
 
         case "Stop":
-            let scope = sessions.endTurn(pill: agentId, session: sessionId)
-            // A turn ending can hand the name to a sibling session that is still working.
-            applyDisplayOwner(pill: agentId)
+            // Each session finishes on its own: its sound, its "finished", its last message,
+            // even while a sibling behind the same pill is still working. For a moment the pill
+            // shows the session that finished (SessionBoard.finishMoment), then the busy one again.
+            _ = sessions.endTurn(pill: agentId, session: sessionId)
             let rawFinal = (payload["last_assistant_message"] as? String)
                 ?? (payload["message"] as? String) ?? ""
             let finalText = DiffEngine.toOneLine(rawFinal)
-            // The step log is shared, so the conclusion is worth showing either way.
-            if !finalText.isEmpty { appendStep(id: agentId, step: finalText) }
+            note {
+                $0.state = .finished
+                $0.endedAt = now
+                if !finalText.isEmpty {
+                    $0.finalLine = finalText
+                    $0.appendStep(finalText)
+                }
+            }
             RecapStore.shared.stop(sessionId: recapSessionId)
-            // Another session is still mid-turn behind this pill: the finished state, the
-            // sound and the idle reset below would land on its work. Its own Stop comes later.
-            guard scope == .pill else {
-                nbLog("Stop \(sessionId.prefix(8)) — \(sessions.workingCount(pill: agentId)) session(s) still working on \(agentId)")
-                break
-            }
-            state.updateTask(id: agentId, state: .finished)
-            if !finalText.isEmpty, let idx = state.tasks.firstIndex(where: { $0.id == agentId }) {
-                state.tasks[idx].finalLine = finalText
-            }
+            let working = sessions.workingCount(pill: agentId)
+            if working > 0 { nbLog("Stop \(sessionId.prefix(8)) — \(working) other session(s) still working on \(agentId)") }
+            syncPill(agentId)
+            let finished = board.poppedPill(pill: agentId, session: key) ?? agentId
             if !terminalInFront { SoundEngine.shared.play("finish") }
-            if !terminalInFront && showsAlert(for: agentId, focused: focused) {
+            AppReview.noteFinished()
+            if !terminalInFront && showsAlert(for: finished, focused: state.focusId == finished) {
                 expandIfNeeded(to: .finished)
             } else {
-                setPillBadge(id: agentId, badge: .finished)
+                setPillBadge(id: finished, badge: .finished)
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5.2) {
-                // A session (this one or a sibling) may have started a new turn meanwhile.
+            DispatchQueue.main.asyncAfter(deadline: .now() + SessionBoard.finishMoment) {
+                // The session (or a sibling) may have started a new turn meanwhile.
+                self.board.amend(pill: agentId, session: key) { if $0.state == .finished && $0.endedAt == now { $0.state = .idle } }
+                self.syncPill(agentId)
                 guard self.sessions.workingCount(pill: agentId) == 0 else { return }
                 if isExternalAgent {
                     AppState.shared.removeTask(id: agentId)
                 } else {
-                    AppState.shared.updateTask(id: agentId, state: .idle)
                     self.clearPillBadge(id: agentId)
                 }
             }
 
         case "StopFailure":
             RecapStore.shared.stop(sessionId: recapSessionId)
-            let failScope = sessions.endTurn(pill: agentId, session: sessionId)
-            applyDisplayOwner(pill: agentId)
-            guard failScope == .pill else { break }
+            _ = sessions.endTurn(pill: agentId, session: sessionId)
             nbLog("StopFailure \(sessionId.prefix(8)) — \(payload.keys.sorted().joined(separator: ", ")): \(Self.stopFailureDetail(payload) ?? "no detail")")
-            state.updateTask(id: agentId, state: .error)
             // The error view shows what went wrong (finalLine), not the last thing said before it.
-            if let idx = state.tasks.firstIndex(where: { $0.id == agentId }) {
-                state.tasks[idx].finalLine = Self.stopFailureDetail(payload)
+            note {
+                $0.state = .error
+                $0.endedAt = now
+                $0.finalLine = Self.stopFailureDetail(payload)
             }
+            syncPill(agentId)
+            let failed = board.poppedPill(pill: agentId, session: key) ?? agentId
             if !terminalInFront { SoundEngine.shared.play("error") }
-            if !terminalInFront && showsAlert(for: agentId, focused: focused) {
+            if !terminalInFront && showsAlert(for: failed, focused: state.focusId == failed) {
                 expandIfNeeded(to: .error)
             } else {
-                setPillBadge(id: agentId, badge: .error)
+                setPillBadge(id: failed, badge: .error)
             }
+            // After the error moment a sibling's work takes the pill again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + SessionBoard.errorMoment + 0.1) { self.syncPill(agentId) }
 
         case "Interrupt":
             // Codex: user stopped the turn
             RecapStore.shared.stop(sessionId: recapSessionId)
             let interruptScope = sessions.endTurn(pill: agentId, session: sessionId)
-            applyDisplayOwner(pill: agentId)
+            note { $0.state = .idle }
             guard interruptScope == .pill else { break }
             activeSessionId = nil
-            state.updateTask(id: agentId, state: .idle)
             clearPillBadge(id: agentId)
 
         case "SessionEnd":
-            // Only the last session behind the pill may take the card and its diffs down.
+            // A popped-out session that ends takes its own pill down; the client's pill goes
+            // only with the last session behind it.
+            if let popped = board.remove(pill: agentId, session: key),
+               state.tasks.contains(where: { $0.id == popped }) {
+                if state.focusId == popped { state.focusId = agentId }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.removeTask(id: popped) }
+            }
             guard sessions.endSession(pill: agentId, session: sessionId) == .pill else {
                 RecapStore.shared.sessionEnd(sessionId: recapSessionId)
                 nbLog("SessionEnd \(sessionId.prefix(8)) — \(sessions.liveCount(pill: agentId)) session(s) left on \(agentId)")
-                applyDisplayOwner(pill: agentId)
                 break
             }
             activeSessionId = nil
@@ -677,10 +948,10 @@ final class HookServer: @unchecked Sendable {
             RecapStore.shared.sessionEnd(sessionId: recapSessionId)
 
         case "SubagentStart":
-            appendStep(id: agentId, step: "+ subagent")
+            step("+ subagent")
 
         case "SubagentStop":
-            appendStep(id: agentId, step: "• subagent done")
+            step("• subagent done")
 
         default:
             break
@@ -708,16 +979,20 @@ final class HookServer: @unchecked Sendable {
     /// ID format: "agent_<name>" — never collides with "integration_*" pills.
     /// Inserted right after integration_claude so it appears in the visible prefix(4).
     @MainActor
-    private func upsertExternalAgent(id: String, name: String) {
+    private func upsertExternalAgent(id: String, name: String, bundleId: String) {
         let state = AppState.shared
-        guard state.tasks.firstIndex(where: { $0.id == id }) == nil else { return }
+        if let existingIdx = state.tasks.firstIndex(where: { $0.id == id }) {
+            if !bundleId.isEmpty { state.tasks[existingIdx].sessionBundleId = bundleId }
+            return
+        }
         let color: String
         if let def = PillCatalog.definition(for: id) {
             color = def.color
         } else {
             color = IslandConst.colorForProject(name)
         }
-        let task = AgentTask(id: id, name: name, color: color, state: .idle, steps: [], source: .agent)
+        var task = AgentTask(id: id, name: name, color: color, state: .idle, steps: [], source: .agent)
+        if !bundleId.isEmpty { task.sessionBundleId = bundleId }
         if let claudeIdx = state.tasks.firstIndex(where: { $0.id == "integration_claude" }) {
             state.tasks.insert(task, at: claudeIdx + 1)
         } else {
@@ -788,7 +1063,8 @@ final class HookServer: @unchecked Sendable {
 
     @MainActor
     private func processStatusLine(payload: [String: Any]) {
-        guard let usage = ClaudePlanGauge.parse(payload: payload) else { return }
+        guard let incoming = ClaudePlanGauge.parse(payload: payload) else { return }
+        let usage = ClaudePlanGauge.merge(AppState.shared.claudePlanUsage, with: incoming)
         // Claude Code calls the status line several times a second: publish (and save to
         // UserDefaults) only when the numbers change, or every 30 s for "updated … ago".
         if let cur = AppState.shared.claudePlanUsage,
@@ -893,10 +1169,16 @@ final class HookServer: @unchecked Sendable {
 
         // Several requests can wait at once (several sessions or agents): they queue, the
         // card shows the oldest. Past the cap, the newest goes back to its own terminal.
-        let entry = QueuedApproval(id: UUID(), fd: fd, sessionId: sessionId, pillId: pillId,
+        // A session that shares its pill with another pops out into a pill of its own while
+        // it waits (SessionBoard), so the request shows under its own title.
+        var entry = QueuedApproval(id: UUID(), fd: fd, sessionId: sessionId, pillId: pillId,
                                    projectName: projectName, cwd: cwd, tool: tool,
                                    command: command, inputKey: inputKey,
                                    hostApp: terminalHost?.bundleId, bundleId: bundleId)
+        if approvals.count < ApprovalQueue.maxPending {
+            entry.shownPill = popOutIfShared(pill: pillId, session: Self.boardKey(sessionId, pill: pillId, cwd: cwd),
+                                             raw: sessionId, title: projectName)
+        }
         guard approvals.enqueue(entry) == .accepted else {
             nbLog("PermissionRequest \(tool): \(ApprovalQueue.maxPending) already waiting, asked in the terminal")
             Task.detached { [weak self] in
@@ -905,6 +1187,8 @@ final class HookServer: @unchecked Sendable {
             }
             return
         }
+        let boardSessionKey = Self.boardKey(sessionId, pill: pillId, cwd: cwd)
+        approvals.clearTimedOut(pillId: pillId, sessionKey: boardSessionKey)
         activeSessionId = sessionId
 
         upsertTask(pill: pillId,
@@ -912,13 +1196,13 @@ final class HookServer: @unchecked Sendable {
                                                         cwd: cwd, hostApp: terminalHost?.bundleId,
                                                         bundleId: bundleId),
                    working: true, externalAgent: nil)
-        state.updateTask(id: pillId, state: .approval)
+        syncPill(pillId)
         SoundEngine.shared.play("approval")
 
         // Monitor fd: if the agent closes the connection (answered in its own UI), drop the
         // request. The cancel handler closes the fd — never close it anywhere else.
         let entryId = entry.id
-        let capturedPillId = pillId
+        let capturedPillId = entry.displayPill
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
         source.setEventHandler { [weak self] in
             guard let self, self.approvals.contains(id: entryId) else { return }
@@ -934,17 +1218,135 @@ final class HookServer: @unchecked Sendable {
         let waitTimeout: Double = (isCopilotRequest || isMuseRequest) ? 110 : 115
         DispatchQueue.main.asyncAfter(deadline: .now() + waitTimeout) { [weak self] in
             guard let self, self.approvals.contains(id: entryId) else { return }
-            self.removeApproval(id: entryId, note: self.waitingNote(pill: capturedPillId))
+            self.removeApproval(id: entryId, note: self.waitingNote(pill: capturedPillId), timedOut: true)
         }
 
         showApprovalHead()
     }
+
+    // MARK: - Antigravity command approval (blocking — its PreToolUse hook waits)
+
+    /// UserDefaults key of Settings → Antigravity → Approve commands from the notch.
+    static let agyApprovalsKey = "agyApprovalsEnabled"
+
+    /// Antigravity's PreToolUse hook needs this long (seconds) for a card to wait for a click:
+    /// the hooks Coucou wrote before had 10 s and must be installed again.
+    static let agyApprovalHookTimeout = 120
+
+    /// The command to put on a card, and how long it may wait, when Antigravity is about to
+    /// run a shell command it has no rule for; nil when Antigravity decides on its own.
+    /// Runs on the socket's thread: reads UserDefaults and Antigravity's small config files.
+    private static func agyApprovalGate(_ payload: [String: Any]) -> (command: String, waitSeconds: Double)? {
+        #if APPSTORE
+        return nil
+        #else
+        guard UserDefaults.standard.bool(forKey: agyApprovalsKey),
+              payload["coucou_agent"] as? String == "antigravity" else { return nil }
+        let tool = payload["tool_name"] as? String ?? ""
+        guard tool == "run_command" || tool.hasSuffix(":run_command") else { return nil }
+        let input = payload["tool_input"] as? [String: Any] ?? [:]
+        let command = (input["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !command.isEmpty else { return nil }
+        // Coucou gives up 10 s before Antigravity stops waiting for the hook.
+        guard let timeout = agyPreToolTimeout(), timeout >= agyApprovalHookTimeout else { return nil }
+        let rules = AgyPermissionRules.load(cwd: payload["cwd"] as? String ?? "")
+        guard rules.verdict(for: command) == .unknown else { return nil }
+        return (command, min(Double(timeout - 10), 110))
+        #endif
+    }
+
+    /// Antigravity is waiting on its PreToolUse hook for a command: puts it on the approval
+    /// card. Allow and Deny answer the hook; Reply in terminal, the timeout or Antigravity
+    /// giving up hand the choice back to Antigravity's own prompt.
+    @MainActor
+    private func processAgyApproval(fd: Int32, payload: [String: Any], command: String, waitSeconds: Double) {
+        let sessionId = payload["session_id"] as? String ?? "unknown"
+        let cwd = payload["cwd"] as? String ?? ""
+        let projectName = sessionName(payload, cwd: cwd)
+        let pillId = "agent_antigravity"
+        let tool = payload["tool_name"] as? String ?? "run_command"
+        let inputKey = Self.approvalInputKey(payload["tool_input"] as? [String: Any] ?? [:])
+        nbLog("Antigravity command waits for the notch [\(sessionId.prefix(8))]")
+
+        let entry = QueuedApproval(id: UUID(), fd: fd, sessionId: sessionId, pillId: pillId,
+                                   projectName: projectName, cwd: cwd, tool: tool,
+                                   command: command, inputKey: inputKey)
+        guard approvals.enqueue(entry) == .accepted else {
+            nbLog("Antigravity command: \(ApprovalQueue.maxPending) already waiting, asked in Antigravity")
+            Task.detached { [weak self] in
+                self?.sendLine(fd: fd, text: #"{"permissionDecision":"ask"}"#)
+                close(fd)
+            }
+            return
+        }
+        // Tells the hook the card is up, so it waits for a click instead of giving up after a
+        // few seconds. Written before anything else can answer or close this fd.
+        sendLine(fd: fd, text: #"{"pending":true}"#)
+        let boardSessionKey = Self.boardKey(sessionId, pill: pillId, cwd: cwd)
+        approvals.clearTimedOut(pillId: pillId, sessionKey: boardSessionKey)
+        activeSessionId = sessionId
+
+        // Same display as the session's other events (processEvent: an external agent pill).
+        upsertTask(pill: pillId,
+                   display: PillSessionRegistry.Display(session: sessionId, projectName: "antigravity",
+                                                        cwd: "", hostApp: nil,
+                                                        bundleId: payload["bundle_id"] as? String ?? ""),
+                   working: true, externalAgent: "antigravity")
+        AppState.shared.updateTask(id: pillId, state: .approval)
+        SoundEngine.shared.play("approval")
+
+        // The hook hung up (Antigravity stopped waiting, or the turn was cancelled): drop the
+        // card. The cancel handler closes the fd — never close it anywhere else.
+        let entryId = entry.id
+        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
+        source.setEventHandler { [weak self] in
+            guard let self, self.approvals.contains(id: entryId) else { return }
+            self.removeApproval(id: entryId, note: self.handledNote(pill: pillId))
+        }
+        source.setCancelHandler { close(fd) }
+        source.resume()
+        approvalSources[entryId] = source
+
+        // Give up before Antigravity does: the hook then answers "ask" and Antigravity asks itself.
+        DispatchQueue.main.asyncAfter(deadline: .now() + waitSeconds) { [weak self] in
+            guard let self, self.approvals.contains(id: entryId) else { return }
+            self.removeApproval(id: entryId, note: self.waitingNote(pill: pillId), timedOut: true)
+        }
+
+        showApprovalHead()
+    }
+
+    #if !APPSTORE
+    /// Timeout (seconds) of Coucou's PreToolUse hook in ~/.gemini/config/hooks.json, nil if absent.
+    static func agyPreToolTimeout() -> Int? {
+        guard let data = try? Data(contentsOf: agyHooksURL),
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let coucou = root["coucou"] as? [String: Any],
+              let groups = coucou["PreToolUse"] as? [[String: Any]] else { return nil }
+        for group in groups {
+            for hook in group["hooks"] as? [[String: Any]] ?? [] {
+                guard let cmd = hook["command"] as? String, cmd.contains("nb-hook") else { continue }
+                // Antigravity's default when no timeout is written is 30 s.
+                return (hook["timeout"] as? NSNumber)?.intValue ?? 30
+            }
+        }
+        return nil
+    }
+    #endif
 
     /// Called by ApprovalView buttons and the iPhone. Writes the decision to the waiting
     /// nb-hook of request `id` — the one that was on screen. A click that lands after the
     /// card moved on to another request is ignored, so it can never answer the wrong one.
     @MainActor
     func sendApprovalDecision(_ decision: String, for id: UUID? = nil) {
+        #if !APPSTORE
+        // The onboarding's « try it » card: nothing waits behind it, the onboarding hears the click.
+        if AppState.shared.pendingApproval?.sessionId == OnboardingCenter.pretendSession, approvals.isEmpty {
+            OnboardingCenter.shared.clearPretendApproval()
+            OnboardingCenter.shared.pretendApprovalAnswered(decision)
+            return
+        }
+        #endif
         // Only intercept a demo card — a real card has a queued request behind it.
         if DemoEngine.shared.isActive,
            AppState.shared.pendingApproval?.sessionId == "demo_session",
@@ -981,9 +1383,13 @@ final class HookServer: @unchecked Sendable {
         case "plan_change":  json = #"{"permissionDecision":"change_plan"}"#
         default:       json = #"{"permissionDecision":"deny"}"#
         }
-        // The recap only counts allow / always / deny.
+        // The recap only counts allow / always / deny ("ask" hands the choice back to the agent).
         let recapDecision = ["plan_auto": "allow", "plan_default": "allow", "plan_change": "deny"][decision] ?? decision
-        RecapStore.shared.recordDecision(pillId: head.pillId, decision: recapDecision)
+        if decision != "ask" { RecapStore.shared.recordDecision(pillId: head.pillId, decision: recapDecision) }
+        #if PHONE_LINK
+        // The iPhone's turn shows it didn't run, instead of an action that looks done.
+        if recapDecision == "deny" { TurnRecorder.shared.markDenied(pillId: head.pillId, tool: head.tool) }
+        #endif
         removeApproval(id: head.id, answer: json)
         if decision == "plan_change" { ClaudeHost.activate(head.hostApp) }
     }
@@ -1039,66 +1445,72 @@ final class HookServer: @unchecked Sendable {
             return
         }
 
-        // Displace any previous question waiting for an answer.
-        if pendingQuestionFD >= 0 {
-            let old = pendingQuestionFD
-            let oldSrc = questionFDSource
-            questionFDSource = nil
-            Task.detached { [weak self] in
-                self?.sendLine(fd: old, text: #"{"permissionDecision":"ask"}"#)
-                DispatchQueue.main.async { oldSrc?.cancel() }
-            }
+        // Several sessions can wait on a question at once: they queue, the card shows the
+        // oldest, and each answer goes back to the session that asked. A session asking again
+        // replaces its own older question; past the cap, the newest goes back to its terminal.
+        // A session that shares its pill with another pops out into a pill of its own while
+        // it waits (SessionBoard), so the question shows under its own title.
+        let key = Self.boardKey(sessionId, pill: pillId, cwd: cwd)
+        approvals.clearTimedOut(pillId: pillId, sessionKey: key)
+        var entry = QueuedQuestion(id: UUID(), fd: fd, sessionId: key,
+                                   pillId: pillId, projectName: projectName, cwd: cwd, question: parsed)
+        if questions.count < QuestionQueue.maxPending
+            || questions.entries.contains(where: { $0.sessionId == key && $0.pillId == pillId }) {
+            entry.shownPill = popOutIfShared(pill: pillId, session: key, raw: sessionId, title: projectName)
         }
-        pendingQuestionFD = fd
+        switch questions.enqueue(entry) {
+        case .rejectedFull:
+            nbLog("Question: \(QuestionQueue.maxPending) already waiting, asked in the terminal")
+            Task.detached { [weak self] in
+                self?.sendLine(fd: fd, text: #"{"permissionDecision":"ask"}"#)
+                close(fd)
+            }
+            return
+        case .accepted(let replaced?):
+            let oldSource = questionSources.removeValue(forKey: replaced.id)
+            let oldFD = replaced.fd
+            Task.detached { [weak self] in
+                self?.sendLine(fd: oldFD, text: #"{"permissionDecision":"ask"}"#)
+                DispatchQueue.main.async { oldSource?.cancel() }
+            }
+        case .accepted(nil):
+            break
+        }
         activeSessionId = sessionId
-        questionPillId = pillId
-        questionSessionId = (sessionId == "unknown" || sessionId.isEmpty)
-            ? "\(pillId)+\(cwd)"
-            : sessionId
 
         upsertTask(pill: pillId,
                    display: PillSessionRegistry.Display(session: sessionId, projectName: projectName,
                                                         cwd: cwd, hostApp: terminalHost?.bundleId,
                                                         bundleId: bundleId),
                    working: true, externalAgent: nil)
-        state.updateTask(id: pillId, state: .question)
-        state.pendingQuestion = parsed
-        state.isPinned = true
+        syncPill(pillId)
         SoundEngine.shared.play("approval")
 
-        if focusBeforeQuestion == nil { focusBeforeQuestion = state.focusId }
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { state.focusId = pillId }
-        expandIfNeeded(to: .question)
-
+        // Monitor fd: if the agent closes the connection (stopped or answered in its own UI),
+        // drop the question. The cancel handler closes the fd — never close it anywhere else.
+        let entryId = entry.id
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
         source.setEventHandler { [weak self] in
-            guard let self, self.pendingQuestionFD == fd else { return }
-            self.dismissQuestionCard(note: "")
+            guard let self, self.questions.contains(id: entryId) else { return }
+            self.removeQuestion(id: entryId)
         }
         source.setCancelHandler { close(fd) }
         source.resume()
-        questionFDSource = source
+        questionSources[entryId] = source
 
-        let captured = fd
         DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in
-            guard let self, self.pendingQuestionFD == captured else { return }
+            guard let self, self.questions.contains(id: entryId) else { return }
             // Send "ask" so nb-hook exits cleanly; Claude Code re-asks in terminal.
-            let askFD = self.pendingQuestionFD
-            self.pendingQuestionFD = -1
-            let src = self.questionFDSource
-            self.questionFDSource = nil
-            Task.detached { [weak self] in
-                self?.sendLine(fd: askFD, text: #"{"permissionDecision":"ask"}"#)
-                DispatchQueue.main.async { src?.cancel() }
-            }
-            self.dismissQuestionCard(note: "")
+            self.removeQuestion(id: entryId, answer: #"{"permissionDecision":"ask"}"#)
         }
+
+        showQuestionHead()
     }
 
-    /// "VS Code", "Warp"… — where the Claude Code pill's current session runs.
+    /// "VS Code", "Warp"… — where the session behind a Claude Code pill runs.
     @MainActor
-    private var claudeHostName: String {
-        ClaudeHost.name(for: AppState.shared.tasks.first { $0.id == "integration_claude" }?.hostApp)
+    private func claudeHostName(pill: String) -> String {
+        ClaudeHost.name(for: AppState.shared.tasks.first { $0.id == pill }?.hostApp)
     }
 
     /// Records the session an event came from, then refreshes its card.
@@ -1109,7 +1521,7 @@ final class HookServer: @unchecked Sendable {
                             working: Bool, externalAgent: String?) {
         sessions.note(pill: pill, display: display, working: working)
         if let externalAgent {
-            upsertExternalAgent(id: pill, name: externalAgent)
+            upsertExternalAgent(id: pill, name: externalAgent, bundleId: display.bundleId)
         } else {
             upsertWorkspaceTask(id: pill, projectName: display.projectName, cwd: display.cwd,
                                 hostApp: display.hostApp, bundleId: display.bundleId,
@@ -1117,23 +1529,10 @@ final class HookServer: @unchecked Sendable {
         }
     }
 
-    /// Writes the pill's name, cwd and terminal from the session that owns it: used when
-    /// the owner ends and a sibling session inherits the card.
-    @MainActor
-    private func applyDisplayOwner(pill: String) {
-        guard let owner = sessions.displayOwner(of: pill),
-              let idx = AppState.shared.tasks.firstIndex(where: { $0.id == pill }),
-              !owner.projectName.isEmpty else { return }
-        let state = AppState.shared
-        state.tasks[idx].name = owner.projectName
-        if !owner.cwd.isEmpty { state.tasks[idx].sessionCwd = owner.cwd }
-        if pill == "integration_claude" { state.tasks[idx].hostApp = owner.hostApp }
-        if !owner.bundleId.isEmpty { state.tasks[idx].sessionBundleId = owner.bundleId }
-    }
-
-    /// Updates or transiently creates a workspace pill (VS Code or Cursor) task.
-    /// If the task already exists (persistent), just updates name/cwd.
-    /// If missing (transient), creates it and inserts after the main pill.
+    /// Updates or transiently creates a workspace pill (VS Code or Cursor) task, or a session's
+    /// own pill. If the task already exists (persistent), just updates name/cwd.
+    /// If missing (transient), creates it and inserts after the main pill (a session's own
+    /// pill: after its client's).
     /// Name, cwd and terminal belong to the session that owns the pill (the oldest one
     /// still running), so a second session under the same client cannot rename the card,
     /// or send "Open terminal" elsewhere, out from under the first.
@@ -1144,7 +1543,8 @@ final class HookServer: @unchecked Sendable {
             guard sessions.ownsDisplay(pill: id, session: session) else { return }
             state.tasks[idx].name = projectName
             if !cwd.isEmpty { state.tasks[idx].sessionCwd = cwd }
-            if id == "integration_claude" { state.tasks[idx].hostApp = hostApp }
+            if !session.isEmpty { state.tasks[idx].sessionId = session }
+            if PillCatalog.basePillId(id) == "integration_claude" { state.tasks[idx].hostApp = hostApp }
             if !bundleId.isEmpty { state.tasks[idx].sessionBundleId = bundleId }
             return
         }
@@ -1154,9 +1554,13 @@ final class HookServer: @unchecked Sendable {
         let source = def?.source ?? .agent
         var task = AgentTask(id: id, name: projectName, color: color,
                              state: .idle, steps: [], source: source, isIntegration: true)
-        if id == "integration_claude" { task.hostApp = hostApp }
+        if task.pill == "integration_claude" { task.hostApp = hostApp }
         if !bundleId.isEmpty { task.sessionBundleId = bundleId }
-        if let mainIdx = state.tasks.firstIndex(where: { $0.id == state.mainPillId }) {
+        if !session.isEmpty { task.sessionId = session }
+        // A session's own pill goes after its client's other pills, so they stay together.
+        if let sibling = state.tasks.lastIndex(where: { $0.pill == task.pill }) {
+            state.tasks.insert(task, at: sibling + 1)
+        } else if let mainIdx = state.tasks.firstIndex(where: { $0.id == state.mainPillId }) {
             state.tasks.insert(task, at: mainIdx + 1)
         } else {
             state.tasks.insert(task, at: 0)
@@ -1179,15 +1583,6 @@ final class HookServer: @unchecked Sendable {
         let state = AppState.shared
         guard let idx = state.tasks.firstIndex(where: { $0.id == id }) else { return }
         state.tasks[idx].pillBadge = nil
-    }
-
-    @MainActor
-    private func appendStep(id: String, step: String) {
-        let state = AppState.shared
-        guard let idx = state.tasks.firstIndex(where: { $0.id == id }) else { return }
-        state.tasks[idx].steps.append(step)
-        if state.tasks[idx].steps.count > 20 { state.tasks[idx].steps.removeFirst() }
-        state.tasks[idx].stepIndex = state.tasks[idx].steps.count - 1
     }
 
     // MARK: - Project name alias mapping
@@ -1388,6 +1783,14 @@ final class HookServer: @unchecked Sendable {
     /// either a PermissionRequest hook with timeout < 120s, or the AskUserQuestion
     /// PreToolUse matcher is missing (requires Claude Code 2.1.85+).
     static func hooksNeedUpdate() -> Bool {
+        #if APPSTORE
+        // Sandboxed: ~/.claude can't be read here (homeDirectoryForCurrentUser is the
+        // container). The relay script written at install carries the version it was
+        // written with: an older one (1.1 wrote none) misses plan approval, session titles
+        // and Claude Desktop routing, so Settings offers "Update hooks".
+        guard UserDefaults.standard.bool(forKey: "coucouHooksInstalled") else { return false }
+        return UserDefaults.standard.integer(forKey: appStoreHookVersionKey) < appStoreHookVersion
+        #else
         let settingsURL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/settings.json")
         guard let data = try? Data(contentsOf: settingsURL),
@@ -1425,7 +1828,15 @@ final class HookServer: @unchecked Sendable {
             if !hasAskEntry { return true }
         }
         return false
+        #endif
     }
+
+    #if APPSTORE
+    /// Bump when nbHookPythonAppStore or the hooks written by buildHooksData change in a way
+    /// the installed copy must catch up with. 1.1 wrote no version (0); 2.0 is 2.
+    static let appStoreHookVersion = 2
+    static let appStoreHookVersionKey = "coucouAppStoreHookVersion"
+    #endif
 
     // MARK: - Claude Code settings.json hook installer
 
@@ -1478,7 +1889,9 @@ final class HookServer: @unchecked Sendable {
         var hooks = try ClaudeSettingsFile.hooks(in: settings, name: "settings.json")
         for (event, timeout) in events {
             var existing = try ClaudeSettingsFile.hookGroups(in: hooks, event: event, name: "settings.json")
-            existing.removeAll { ($0["hooks"] as? [[String: Any]])?.contains { ($0["command"] as? String)?.contains("NotchBuddy") == true || ($0["command"] as? String)?.contains("coucou") == true } ?? false }
+            // Remove only our own nb-hook entries, not whole groups that merely
+            // mention us: a user hook like ~/dev/coucou/scripts/lint.sh must survive.
+            existing = removeNbHookEntries(from: existing)
             existing.append(["hooks": [["type": "command", "command": quotedCmd, "timeout": timeout]]])
             hooks[event] = existing
         }
@@ -1503,12 +1916,9 @@ final class HookServer: @unchecked Sendable {
 
         for key in hooks.keys {
             if var matchers = hooks[key] as? [[String: Any]] {
-                matchers.removeAll { matcher in
-                    (matcher["hooks"] as? [[String: Any]])?.contains {
-                        ($0["command"] as? String)?.contains("NotchBuddy") == true ||
-                        ($0["command"] as? String)?.contains("coucou") == true
-                    } ?? false
-                }
+                // Per-entry removal, like the Gemini path: user hooks that merely
+                // mention "coucou"/"NotchBuddy" are kept, only nb-hook commands go.
+                matchers = removeNbHookEntries(from: matchers)
                 if matchers.isEmpty { hooks.removeValue(forKey: key) }
                 else { hooks[key] = matchers }
             }
@@ -1670,6 +2080,14 @@ final class HookServer: @unchecked Sendable {
         let settingsURL = claudeURL.appendingPathComponent("settings.json")
         try ClaudeSettingsFile.write(data, to: settingsURL, expecting: original)
         UserDefaults.standard.set(true, forKey: "coucouHooksInstalled")
+        UserDefaults.standard.set(Self.appStoreHookVersion, forKey: Self.appStoreHookVersionKey)
+    }
+
+    /// The settings.json Coucou would write, to show before writing (CLAUDE.md: never
+    /// write ~/.claude/settings.json without showing the change first).
+    func previewClaudeHooksAppStore(claudeURL: URL) throws -> String {
+        let (data, _) = try buildHooksData(claudeURL: claudeURL)
+        return String(data: data, encoding: .utf8) ?? ""
     }
 
     func uninstallClaudeHooksAppStore(claudeURL: URL) throws {
@@ -1679,12 +2097,9 @@ final class HookServer: @unchecked Sendable {
         guard var hooks = settings["hooks"] as? [String: Any] else { return }
         for key in hooks.keys {
             if var matchers = hooks[key] as? [[String: Any]] {
-                matchers.removeAll { matcher in
-                    (matcher["hooks"] as? [[String: Any]])?.contains {
-                        ($0["command"] as? String)?.contains("coucou") == true ||
-                        ($0["command"] as? String)?.contains("NotchBuddy") == true
-                    } ?? false
-                }
+                // Per-entry removal, like the Gemini path: user hooks that merely
+                // mention "coucou"/"NotchBuddy" are kept, only nb-hook commands go.
+                matchers = removeNbHookEntries(from: matchers)
                 if matchers.isEmpty { hooks.removeValue(forKey: key) }
                 else { hooks[key] = matchers }
             }
@@ -1716,10 +2131,9 @@ final class HookServer: @unchecked Sendable {
         var hooks = try ClaudeSettingsFile.hooks(in: settings, name: "settings.json")
         for (event, timeout) in events {
             var existing = try ClaudeSettingsFile.hookGroups(in: hooks, event: event, name: "settings.json")
-            existing.removeAll { ($0["hooks"] as? [[String: Any]])?.contains {
-                ($0["command"] as? String)?.contains("coucou") == true ||
-                ($0["command"] as? String)?.contains("NotchBuddy") == true
-            } ?? false }
+            // Remove only our own nb-hook entries, not whole groups that merely
+            // mention us: a user hook like ~/dev/coucou/scripts/lint.sh must survive.
+            existing = removeNbHookEntries(from: existing)
             existing.append(["hooks": [["type": "command", "command": quotedCmd, "timeout": timeout]]])
             hooks[event] = existing
         }
@@ -1752,6 +2166,28 @@ final class HookServer: @unchecked Sendable {
         else { return false }
         return coucouHooksPresent(inSettings: json)
         #endif
+    }
+
+    // MARK: - Removing Coucou's own hook entries (both builds)
+
+    /// Removes entries containing "nb-hook" from a Gemini- or Claude-format groups array
+    /// (matcher + hooks[]), handling the legacy flat format too (command at top level).
+    /// Used by both paths' install/uninstall so only Coucou's own entries are removed;
+    /// whole groups are dropped only when every entry in them was ours.
+    private func removeNbHookEntries(from groups: [[String: Any]]) -> [[String: Any]] {
+        groups.compactMap { group -> [String: Any]? in
+            // Legacy flat entry — command at group level
+            if let cmd = group["command"] as? String, cmd.contains("nb-hook") { return nil }
+            // Group format — filter inner hooks
+            if var innerHooks = group["hooks"] as? [[String: Any]] {
+                innerHooks.removeAll { ($0["command"] as? String)?.contains("nb-hook") == true }
+                if innerHooks.isEmpty { return nil }
+                var updated = group
+                updated["hooks"] = innerHooks
+                return updated
+            }
+            return group
+        }
     }
 
     // MARK: - Gemini CLI and Antigravity hook installers  (#if !APPSTORE only)
@@ -1932,11 +2368,13 @@ final class HookServer: @unchecked Sendable {
         let base = hookBase()
         // PreToolUse / PostToolUse: tool-level hooks — use matcher group
         // PreInvocation / PostInvocation / Stop: lifecycle hooks — direct handler, no matcher
+        // PreToolUse may wait for a click in the notch (Approve commands from the notch):
+        // it answers in a moment otherwise, so the long timeout costs nothing.
         var coucou: [String: Any] = [:]
         for event in ["PreToolUse", "PostToolUse"] {
             let hook: [String: Any] = ["type": "command",
                                        "command": "\(base) --agent antigravity \(event)",
-                                       "timeout": 10]
+                                       "timeout": event == "PreToolUse" ? Self.agyApprovalHookTimeout : 10]
             coucou[event] = [["matcher": "*", "hooks": [hook]]]
         }
         for event in ["PreInvocation", "PostInvocation", "Stop"] {
@@ -2003,25 +2441,6 @@ final class HookServer: @unchecked Sendable {
         }
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url, options: .atomic)
-    }
-
-    /// Removes entries containing "nb-hook" from a Gemini-format groups array.
-    /// Handles both new group format (matcher + hooks[]) and legacy flat format (command at top level).
-    /// Returns the cleaned array; empty groups (after inner-hook removal) are dropped.
-    private func removeNbHookEntries(from groups: [[String: Any]]) -> [[String: Any]] {
-        groups.compactMap { group -> [String: Any]? in
-            // Legacy flat entry — command at group level
-            if let cmd = group["command"] as? String, cmd.contains("nb-hook") { return nil }
-            // Group format — filter inner hooks
-            if var innerHooks = group["hooks"] as? [[String: Any]] {
-                innerHooks.removeAll { ($0["command"] as? String)?.contains("nb-hook") == true }
-                if innerHooks.isEmpty { return nil }
-                var updated = group
-                updated["hooks"] = innerHooks
-                return updated
-            }
-            return group
-        }
     }
 
     // MARK: - Codex hook installer  (#if !APPSTORE only)
@@ -2691,6 +3110,8 @@ export default function (amp: any): void {
 
     /// Reads the shebang of `executablePath` and returns the interpreter path.
     /// Handles `#!/usr/bin/env python3` by resolving via `which`.
+    /// Also handles shell wrappers (e.g. Hermes's installer writes `#!/bin/sh` +
+    /// `exec <path>/python3 …`): the real interpreter is taken from the exec line.
     private static func interpreterFromShebang(_ executablePath: String) -> String? {
         guard let fh = FileHandle(forReadingAtPath: executablePath) else { return nil }
         let data = fh.readData(ofLength: 512)
@@ -2699,6 +3120,7 @@ export default function (amp: any): void {
               text.hasPrefix("#!") else { return nil }
         let line = String(text.prefix(while: { $0 != "\n" }).dropFirst(2))
             .trimmingCharacters(in: .whitespaces)
+        let interpreter: String?
         if line.hasPrefix("/usr/bin/env ") {
             let name = String(line.dropFirst("/usr/bin/env ".count))
                 .trimmingCharacters(in: .whitespaces)
@@ -2709,11 +3131,29 @@ export default function (amp: any): void {
                 task.waitUntilExit()
                 let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                return out.isEmpty ? nil : out
+                interpreter = out.isEmpty ? nil : out
+            } else {
+                return nil
             }
+        } else if line.isEmpty {
             return nil
+        } else {
+            interpreter = line
         }
-        return line.isEmpty ? nil : line
+        // Shell wrapper: follow the `exec` line to the real interpreter.
+        if let shell = interpreter, shell.hasSuffix("/sh") || shell.hasSuffix("/bash") || shell.hasSuffix("/zsh") {
+            for statement in text.split(separator: "\n").dropFirst() {
+                let tokens = statement.split(separator: " ", omittingEmptySubsequences: true)
+                guard let first = tokens.first, first == "exec" else { continue }
+                // `exec <interpreter> …` — the first token after exec is the binary.
+                if let candidate = tokens.dropFirst().first {
+                    let path = String(candidate)
+                    if FileManager.default.isExecutableFile(atPath: path) { return path }
+                }
+                break
+            }
+        }
+        return interpreter
     }
 
     /// Returns true if the installed Hermes version exposes register_approval_transport.
@@ -2748,7 +3188,7 @@ export default function (amp: any): void {
 # Session/tool events → Coucou notch (fire-and-forget, never blocks).
 # Approval transport: uses register_approval_transport when available (future Hermes),
 # falls back to pre_approval_request observer-only hook (hermes 0.15.x).
-import json, subprocess, threading
+import json, os, subprocess, threading
 from pathlib import Path
 
 HOOK = Path('\(path)')
@@ -2770,6 +3210,7 @@ def _fire(fields: dict) -> None:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,   # detach from process group
+                env={'__CFBundleIdentifier': 'com.nousresearch.hermes', **os.environ},
             )
             p.stdin.write(json.dumps(fields).encode() + b'\\n')
             p.stdin.close()
@@ -3231,16 +3672,24 @@ extension Notification.Name {
 // MARK: - nb-hook shell wrapper (same for both GitHub and App Store)
 // Invoked by Claude Code via /bin/sh or directly via shebang.
 // Always exits 0 — never blocks Claude Code.
-// Checks xcode-select before running python3 to avoid triggering the
+// On macOS, checks xcode-select before running python3 to avoid triggering the
 // "install developer tools" dialog on machines without Xcode CLI tools.
+// Elsewhere (the hook copied to a Linux machine reached over SSH, docs/REMOTE.md)
+// it runs the python3 found in PATH.
 
 private let nbHookShellWrapper = """
 #!/bin/sh
 # Coucou hook relay — always exits 0, never blocks Claude Code
 HOOK_DIR="$(dirname "$0")"
+PY=""
+if [ "$(uname -s)" = "Darwin" ]; then
+    xcode-select -p >/dev/null 2>&1 && PY=/usr/bin/python3
+else
+    PY=$(command -v python3 2>/dev/null)
+fi
 out=""
-if xcode-select -p >/dev/null 2>&1; then
-    out=$(/usr/bin/python3 "$HOOK_DIR/nb-hook.py" "$@" 2>/dev/null)
+if [ -n "$PY" ]; then
+    out=$("$PY" "$HOOK_DIR/nb-hook.py" "$@" 2>/dev/null)
     rc=$?
     if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
         out=""
@@ -3250,11 +3699,14 @@ if [ -n "$out" ]; then
     printf '%s\\n' "$out"
 else
     # Copilot is fail-closed — must always output valid JSON even when python3 is absent or crashes.
-    _cop=0; _perm=0
+    # Antigravity needs a decision on PreToolUse: "ask" leaves it to its own rules and prompt.
+    _cop=0; _perm=0; _agy=0; _pre=0
     for _a in "$@"; do
         case "$_a" in
             copilot) _cop=1 ;;
+            antigravity) _agy=1 ;;
             permissionRequest|PermissionRequest) _perm=1 ;;
+            PreToolUse) _pre=1 ;;
         esac
     done
     if [ "$_cop" -eq 1 ]; then
@@ -3263,6 +3715,8 @@ else
         else
             printf '{}\\n'
         fi
+    elif [ "$_agy" -eq 1 ] && [ "$_pre" -eq 1 ]; then
+        printf '{"decision":"ask"}\\n'
     fi
 fi
 exit 0
@@ -3274,7 +3728,158 @@ private let nbHookPythonGitHub = """
 #!/usr/bin/env python3
 # nb-hook.py — Coucou hook relay for Claude Code and third-party agents (GitHub version)
 # Reads JSON from stdin, forwards to Coucou via Unix socket, translates response.
-import sys, json, os, socket
+import sys, json, os, socket, stat
+from pathlib import Path
+
+# --- Codex automatic-review detection ---------------------------------------
+# The Coucou hook runs before Codex's native approval routing. When a turn's
+# approvals reviewer is automatic, Codex resolves the request on its own, so
+# those PermissionRequests must not reach the notch: nobody should answer them.
+# Only a positively proven automatic turn (or Codex's internal Guardian reviewer
+# session) returns True; anything human, unknown, malformed or per-call MCP
+# returns False and keeps the existing relay behaviour.
+
+_AUTO_REVIEWERS = ('auto_review', 'strict_auto_review')
+_HEADER_MAX_BYTES = 1024 * 1024            # first record: session_meta
+_TAIL_MAX_BYTES = 8 * 1024 * 1024          # recent turn_context records
+
+
+def _codex_under(path, directory):
+    try:
+        path.relative_to(directory)
+        return True
+    except ValueError:
+        return False
+
+
+def _codex_read_segment(fd, offset, limit):
+    os.lseek(fd, offset, os.SEEK_SET)
+    chunks = []
+    remaining = limit
+    while remaining > 0:
+        chunk = os.read(fd, min(65536, remaining))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b''.join(chunks)
+
+
+def _codex_complete_lines(blob, skip_first):
+    # Only newline-terminated records count: a cut-off line is not a record.
+    if skip_first and blob:
+        newline = blob.find(b'\\n')
+        blob = b'' if newline < 0 else blob[newline + 1:]
+    end = blob.rfind(b'\\n')
+    if end < 0:
+        return []
+    return blob[:end].split(b'\\n')
+
+
+def _codex_parse_record(line):
+    # One complete JSON line -> dict, or None when malformed.
+    try:
+        record = json.loads(line.decode('utf-8'))
+    except Exception:
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def _codex_records(lines):
+    for line in lines:
+        if not line:
+            continue
+        if b'session_meta' not in line and b'turn_context' not in line:
+            continue
+        record = _codex_parse_record(line)
+        if record is not None:
+            yield record
+
+
+def _codex_read_rollout(path):
+    # Returns (session_meta payload or None, list of turn_context payloads).
+    # Reads are bounded: the first _HEADER_MAX_BYTES and the last _TAIL_MAX_BYTES.
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            return None, []
+        size = info.st_size
+        header = _codex_read_segment(fd, 0, _HEADER_MAX_BYTES)
+        tail_start = size - min(size, _TAIL_MAX_BYTES)
+        tail = _codex_read_segment(fd, tail_start, _TAIL_MAX_BYTES)
+    finally:
+        os.close(fd)
+    # session_meta must be the very first complete record of the rollout; a
+    # malformed first record, or a session_meta appearing later, is not trusted.
+    meta = None
+    header_lines = _codex_complete_lines(header, False)
+    if header_lines:
+        record = _codex_parse_record(header_lines[0])
+        if (record is not None and record.get('type') == 'session_meta'
+                and isinstance(record.get('payload'), dict)):
+            meta = record['payload']
+    contexts = []
+    for record in _codex_records(_codex_complete_lines(tail, tail_start > 0)):
+        payload = record.get('payload')
+        if record.get('type') == 'turn_context' and isinstance(payload, dict):
+            contexts.append(payload)
+    return meta, contexts
+
+
+def codex_uses_automatic_review(payload, codex_home=None):
+    # True only for a proven automatic-review Codex PermissionRequest; the caller
+    # then skips the relay entirely. Unknown, malformed, missing or human-reviewed
+    # turns return False so the normal relay behaviour is preserved.
+    try:
+        if not isinstance(payload, dict):
+            return False
+        if payload.get('hook_event_name') != 'PermissionRequest':
+            return False
+        tool_name = payload.get('tool_name')
+        if not isinstance(tool_name, str) or not tool_name:
+            return False  # unknown tool -> unknown reviewer routing
+        if tool_name.startswith('mcp__'):
+            return False  # an MCP server can override the reviewer per call
+        session_id = payload.get('session_id')
+        transcript_path = payload.get('transcript_path')
+        if not isinstance(session_id, str) or not session_id:
+            return False
+        if not isinstance(transcript_path, str) or not transcript_path:
+            return False
+        home = codex_home or os.environ.get('CODEX_HOME') or os.path.expanduser('~/.codex')
+        base = Path(home).expanduser().resolve()
+        if not base.is_dir():
+            return False
+        transcript = Path(transcript_path).resolve()
+        roots = (base.joinpath('sessions').resolve(), base.joinpath('archived_sessions').resolve())
+        if not _codex_under(transcript, roots[0]) and not _codex_under(transcript, roots[1]):
+            return False
+        meta, contexts = _codex_read_rollout(str(transcript))
+        if not isinstance(meta, dict):
+            return False
+        if session_id != meta.get('id') and session_id != meta.get('session_id'):
+            return False
+        if (meta.get('thread_source') == 'guardian_review'
+                and meta.get('source') == {'subagent': {'other': 'guardian'}}):
+            # Codex internal Guardian reviewer session: proven automatic, no turn context.
+            return True
+        turn_id = payload.get('turn_id')
+        if not isinstance(turn_id, str) or not turn_id:
+            return False
+        reviewers = set()
+        for context in contexts:
+            if context.get('turn_id') != turn_id:
+                continue
+            reviewer = context.get('approvals_reviewer')
+            if not isinstance(reviewer, str) or reviewer not in _AUTO_REVIEWERS:
+                return False  # human, unknown or conflicting evidence for this turn
+            reviewers.add(reviewer)
+        return len(reviewers) == 1
+    except Exception:
+        return False
+
 
 def normalize_event(name):
     mapping = {
@@ -3333,9 +3938,12 @@ def normalize_tool_fields(payload):
         payload['cwd'] = payload['workdir']
 
 def add_session_name(payload):
-    # Name the pill after the folder the session started in, not the current cwd (the
-    # agent may cd into subfolders), or after the session's /rename title. Both come
-    # from the transcript: its first lines and the last custom-title entry.
+    # Name the pill after the session's title, else the folder the session started in,
+    # not the current cwd (the agent may cd into subfolders). Both come from the
+    # transcript: its first lines, and its last custom-title entry (/rename), else its
+    # last ai-title one (the title Claude Code gives a session; VS Code sessions only
+    # have that). Entries are told by their type: a message that merely quotes one is not
+    # a title. Claude Code writes the title again every 40-80 KB, hence a 256 KB tail.
     path = payload.get('transcript_path') or ''
     if not path:
         return
@@ -3350,17 +3958,34 @@ def add_session_name(payload):
                     payload['session_root'] = root
                     break
             f.seek(0, os.SEEK_END)
-            start = max(0, f.tell() - 65536)
+            start = max(0, f.tell() - 262144)
             f.seek(start)
             lines = f.read().splitlines()
+            ai_title = ''
             for line in reversed(lines[1:] if start else lines):
-                if b'"custom-title"' in line:
-                    title = json.loads(line).get('customTitle')
-                    if title:
-                        payload['session_title'] = title
-                    break
+                if b'"type":"custom-title"' not in line and b'"type":"ai-title"' not in line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except Exception:
+                    continue
+                if entry.get('type') == 'custom-title' and entry.get('customTitle'):
+                    payload['session_title'] = entry['customTitle']
+                    return
+                if entry.get('type') == 'ai-title' and not ai_title:
+                    ai_title = entry.get('aiTitle') or ''
+            if ai_title:
+                payload['session_title'] = ai_title
     except Exception:
         pass
+
+def term_program(env):
+    # VS Code's Claude Code extension on a remote machine (Remote - SSH) has neither
+    # TERM_PROGRAM nor the app's bundle ID; its entrypoint still says where it runs.
+    term = env.get('TERM_PROGRAM', '')
+    if not term and not env.get('__CFBundleIdentifier') and env.get('CLAUDE_CODE_ENTRYPOINT') == 'claude-vscode':
+        return 'vscode'
+    return term
 
 def main():
     raw = b''
@@ -3376,8 +4001,10 @@ def main():
         if '--statusline' not in sys.argv[1:]:
             return
 
+    # COUCOU_SOCKET points the relay at another socket, for instance the one an
+    # `ssh -R` tunnel forwards from the Mac to a remote machine (docs/REMOTE.md).
     socket_path = os.path.expanduser(
-        '~/Library/Application Support/NotchBuddy/nb.sock'
+        os.environ.get('COUCOU_SOCKET') or '~/Library/Application Support/NotchBuddy/nb.sock'
     )
 
     # --statusline mode: relay rate_limits to Coucou, then delegate to saved previous
@@ -3419,7 +4046,7 @@ def main():
             return  # Not an AskUserQuestion invocation — exit cleanly (no output)
         payload['coucou_kind'] = 'ask_user_question'
         env = os.environ
-        payload.setdefault('term_program', env.get('TERM_PROGRAM', ''))
+        payload.setdefault('term_program', term_program(env))
         payload.setdefault('iterm_session_id', env.get('ITERM_SESSION_ID', ''))
         payload.setdefault('term_session_id', env.get('TERM_SESSION_ID', ''))
         payload.setdefault('bundle_id', env.get('__CFBundleIdentifier', ''))
@@ -3487,7 +4114,7 @@ def main():
 
     # Enrich with terminal context
     env = os.environ
-    payload.setdefault('term_program', env.get('TERM_PROGRAM', ''))
+    payload.setdefault('term_program', term_program(env))
     payload.setdefault('iterm_session_id', env.get('ITERM_SESSION_ID', ''))
     payload.setdefault('term_session_id', env.get('TERM_SESSION_ID', ''))
     payload.setdefault('bundle_id', env.get('__CFBundleIdentifier', ''))
@@ -3511,7 +4138,56 @@ def main():
     event = payload.get('hook_event_name', '')
     # socket_path is already defined above
 
+    # Antigravity runs its PreToolUse hook before its own permission check, and waits for it.
+    # Coucou answers at once unless the notch shows the command (Settings → Antigravity →
+    # Approve commands from the notch): then {"pending":true} comes first, the click later.
+    # Only a click on Allow prints "allow"; anything else ("ask", no answer, Coucou closed)
+    # leaves the tool to Antigravity's own rules and prompt.
+    if agent == 'antigravity' and event == 'PreToolUse':
+        out = {'decision': 'ask'}
+        try:
+            payload['coucou_kind'] = 'agy_pre_tool'
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.settimeout(3)
+            s.connect(socket_path)
+            s.sendall((json.dumps(payload) + '\\n').encode())
+            buf = b''
+            reply = None
+            while reply is None:
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while reply is None and b'\\n' in buf:
+                    line, buf = buf.split(b'\\n', 1)
+                    obj = json.loads(line.decode() or '{}')
+                    if isinstance(obj, dict) and obj.get('pending'):
+                        s.settimeout(115)  # the card is up; Coucou gives up first
+                    else:
+                        reply = obj
+            s.close()
+            decision = reply.get('permissionDecision', '') if isinstance(reply, dict) else ''
+            if decision in ('allow', 'always'):
+                out = {'decision': 'allow'}
+            elif decision == 'deny':
+                out = {'decision': 'deny', 'reason': 'Denied from Coucou'}
+        except Exception:
+            pass
+        sys.stdout.write(json.dumps(out) + '\\n')
+        sys.stdout.flush()
+        sys.exit(0)
+
     if event == 'PermissionRequest':
+        # Codex automatic review: this hook runs before Codex's native automatic
+        # routing, so relaying these requests would show an approval card nobody
+        # should answer. Suppress only proven automatic turns, before any socket
+        # connection; human, unknown and per-call MCP requests keep the relay.
+        if agent == 'codex':
+            try:
+                if codex_uses_automatic_review(payload):
+                    sys.exit(0)  # empty stdout — Codex proceeds with its own reviewer
+            except Exception:
+                pass
         # Block and wait for Coucou's decision (Claude Code allows up to 120s)
         try:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -3539,6 +4215,26 @@ def main():
                     if hermes_choice in ('once', 'always', 'deny'):
                         sys.stdout.write(json.dumps({'choice': hermes_choice}) + '\\n')
                         sys.stdout.flush()
+                    sys.exit(0)
+                # --- Hard veto: some tools must NEVER be approved by the hook -----
+                # ExitPlanMode (plan approval) requires an explicit click in the
+                # terminal, never a notch card. Reading .env / secrets files is
+                # forbidden without an explicit user confirmation.
+                _NEVER_APPROVE_HOOK = frozenset({'ExitPlanMode'})
+                _SECRET_PATTERNS = ('.env', 'secret', 'credential', 'password',
+                                    '.pem', '.key', 'private_key', 'api_key',
+                                    'keychain', '.netrc', '.pgpass')
+                _tool = payload.get('tool_name', '')
+                _vetoed = _tool in _NEVER_APPROVE_HOOK
+                if not _vetoed and _tool in ('Read', 'Bash', 'Grep', 'Glob',
+                                             'read_file', 'read'):
+                    _inp = payload.get('tool_input') or {}
+                    _fpath = str(_inp.get('file_path') or _inp.get('path') or
+                                 _inp.get('command') or _inp.get('pattern') or
+                                 '').lower()
+                    _vetoed = any(p in _fpath for p in _SECRET_PATTERNS)
+                if _vetoed:
+                    # Fall through — no output — Claude Code asks directly
                     sys.exit(0)
                 if decision in ('allow', 'always'):
                     # Copilot/Muse use {"permissionDecision":"allow"} directly
@@ -3605,12 +4301,8 @@ def main():
     except Exception:
         pass  # Always exit cleanly — never block the agent
 
-    # Antigravity needs a decision on PreToolUse ({} reads as a denial). "ask" keeps its own
-    # permission prompt (and the user's Always Allow); Coucou never allows a tool by itself.
-    if agent == 'antigravity' and event == 'PreToolUse':
-        sys.stdout.write('{"decision":"ask"}\\n')
-        sys.stdout.flush()
-    elif agent in ('gemini', 'antigravity', 'muse', 'copilot'):
+    # Antigravity's PreToolUse is answered above; its other events, like Gemini CLI's, read "{}".
+    if agent in ('gemini', 'antigravity', 'muse', 'copilot'):
         sys.stdout.write('{}\\n')
         sys.stdout.flush()
 
@@ -3686,9 +4378,12 @@ def normalize_tool_fields(payload):
         payload['cwd'] = payload['workdir']
 
 def add_session_name(payload):
-    # Name the pill after the folder the session started in, not the current cwd (the
-    # agent may cd into subfolders), or after the session's /rename title. Both come
-    # from the transcript: its first lines and the last custom-title entry.
+    # Name the pill after the session's title, else the folder the session started in,
+    # not the current cwd (the agent may cd into subfolders). Both come from the
+    # transcript: its first lines, and its last custom-title entry (/rename), else its
+    # last ai-title one (the title Claude Code gives a session; VS Code sessions only
+    # have that). Entries are told by their type: a message that merely quotes one is not
+    # a title. Claude Code writes the title again every 40-80 KB, hence a 256 KB tail.
     path = payload.get('transcript_path') or ''
     if not path:
         return
@@ -3703,17 +4398,34 @@ def add_session_name(payload):
                     payload['session_root'] = root
                     break
             f.seek(0, os.SEEK_END)
-            start = max(0, f.tell() - 65536)
+            start = max(0, f.tell() - 262144)
             f.seek(start)
             lines = f.read().splitlines()
+            ai_title = ''
             for line in reversed(lines[1:] if start else lines):
-                if b'"custom-title"' in line:
-                    title = json.loads(line).get('customTitle')
-                    if title:
-                        payload['session_title'] = title
-                    break
+                if b'"type":"custom-title"' not in line and b'"type":"ai-title"' not in line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except Exception:
+                    continue
+                if entry.get('type') == 'custom-title' and entry.get('customTitle'):
+                    payload['session_title'] = entry['customTitle']
+                    return
+                if entry.get('type') == 'ai-title' and not ai_title:
+                    ai_title = entry.get('aiTitle') or ''
+            if ai_title:
+                payload['session_title'] = ai_title
     except Exception:
         pass
+
+def term_program(env):
+    # VS Code's Claude Code extension on a remote machine (Remote - SSH) has neither
+    # TERM_PROGRAM nor the app's bundle ID; its entrypoint still says where it runs.
+    term = env.get('TERM_PROGRAM', '')
+    if not term and not env.get('__CFBundleIdentifier') and env.get('CLAUDE_CODE_ENTRYPOINT') == 'claude-vscode':
+        return 'vscode'
+    return term
 
 def main():
     raw = b''
@@ -3729,8 +4441,10 @@ def main():
         if '--statusline' not in sys.argv[1:]:
             return
 
+    # COUCOU_SOCKET points the relay at another socket, for instance the one an
+    # `ssh -R` tunnel forwards from the Mac to a remote machine (docs/REMOTE.md).
     socket_path = os.path.expanduser(
-        '~/Library/Containers/fr.louisraille.Coucou/Data/nb.sock'
+        os.environ.get('COUCOU_SOCKET') or '~/Library/Containers/fr.louisraille.Coucou/Data/nb.sock'
     )
 
     # --statusline mode: relay rate_limits to Coucou, then delegate to saved previous
@@ -3772,7 +4486,7 @@ def main():
             return  # Not an AskUserQuestion invocation — exit cleanly (no output)
         payload['coucou_kind'] = 'ask_user_question'
         env = os.environ
-        payload.setdefault('term_program', env.get('TERM_PROGRAM', ''))
+        payload.setdefault('term_program', term_program(env))
         payload.setdefault('iterm_session_id', env.get('ITERM_SESSION_ID', ''))
         payload.setdefault('term_session_id', env.get('TERM_SESSION_ID', ''))
         payload.setdefault('bundle_id', env.get('__CFBundleIdentifier', ''))
@@ -3839,7 +4553,7 @@ def main():
         payload['coucou_agent'] = 'claude-desktop'
 
     env = os.environ
-    payload.setdefault('term_program', env.get('TERM_PROGRAM', ''))
+    payload.setdefault('term_program', term_program(env))
     payload.setdefault('iterm_session_id', env.get('ITERM_SESSION_ID', ''))
     payload.setdefault('term_session_id', env.get('TERM_SESSION_ID', ''))
     payload.setdefault('bundle_id', env.get('__CFBundleIdentifier', ''))
@@ -3862,6 +4576,45 @@ def main():
 
     event = payload.get('hook_event_name', '')
     # socket_path is already defined above
+
+    # Antigravity runs its PreToolUse hook before its own permission check, and waits for it.
+    # Coucou answers at once unless the notch shows the command (Settings → Antigravity →
+    # Approve commands from the notch): then {"pending":true} comes first, the click later.
+    # Only a click on Allow prints "allow"; anything else ("ask", no answer, Coucou closed)
+    # leaves the tool to Antigravity's own rules and prompt.
+    if agent == 'antigravity' and event == 'PreToolUse':
+        out = {'decision': 'ask'}
+        try:
+            payload['coucou_kind'] = 'agy_pre_tool'
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.settimeout(3)
+            s.connect(socket_path)
+            s.sendall((json.dumps(payload) + '\\n').encode())
+            buf = b''
+            reply = None
+            while reply is None:
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while reply is None and b'\\n' in buf:
+                    line, buf = buf.split(b'\\n', 1)
+                    obj = json.loads(line.decode() or '{}')
+                    if isinstance(obj, dict) and obj.get('pending'):
+                        s.settimeout(115)  # the card is up; Coucou gives up first
+                    else:
+                        reply = obj
+            s.close()
+            decision = reply.get('permissionDecision', '') if isinstance(reply, dict) else ''
+            if decision in ('allow', 'always'):
+                out = {'decision': 'allow'}
+            elif decision == 'deny':
+                out = {'decision': 'deny', 'reason': 'Denied from Coucou'}
+        except Exception:
+            pass
+        sys.stdout.write(json.dumps(out) + '\\n')
+        sys.stdout.flush()
+        sys.exit(0)
 
     if event == 'PermissionRequest':
         # Block and wait for Coucou's decision (Claude Code allows up to 120s)
@@ -3891,6 +4644,26 @@ def main():
                     if hermes_choice in ('once', 'always', 'deny'):
                         sys.stdout.write(json.dumps({'choice': hermes_choice}) + '\\n')
                         sys.stdout.flush()
+                    sys.exit(0)
+                # --- Hard veto: some tools must NEVER be approved by the hook -----
+                # ExitPlanMode (plan approval) requires an explicit click in the
+                # terminal, never a notch card. Reading .env / secrets files is
+                # forbidden without an explicit user confirmation.
+                _NEVER_APPROVE_HOOK = frozenset({'ExitPlanMode'})
+                _SECRET_PATTERNS = ('.env', 'secret', 'credential', 'password',
+                                    '.pem', '.key', 'private_key', 'api_key',
+                                    'keychain', '.netrc', '.pgpass')
+                _tool = payload.get('tool_name', '')
+                _vetoed = _tool in _NEVER_APPROVE_HOOK
+                if not _vetoed and _tool in ('Read', 'Bash', 'Grep', 'Glob',
+                                             'read_file', 'read'):
+                    _inp = payload.get('tool_input') or {}
+                    _fpath = str(_inp.get('file_path') or _inp.get('path') or
+                                 _inp.get('command') or _inp.get('pattern') or
+                                 '').lower()
+                    _vetoed = any(p in _fpath for p in _SECRET_PATTERNS)
+                if _vetoed:
+                    # Fall through — no output — Claude Code asks directly
                     sys.exit(0)
                 if decision in ('allow', 'always'):
                     # Copilot/Muse use {"permissionDecision":"allow"} directly
@@ -3956,12 +4729,8 @@ def main():
     except Exception:
         pass  # Always exit cleanly — never block the agent
 
-    # Antigravity needs a decision on PreToolUse ({} reads as a denial). "ask" keeps its own
-    # permission prompt (and the user's Always Allow); Coucou never allows a tool by itself.
-    if agent == 'antigravity' and event == 'PreToolUse':
-        sys.stdout.write('{"decision":"ask"}\\n')
-        sys.stdout.flush()
-    elif agent in ('gemini', 'antigravity', 'muse', 'copilot'):
+    # Antigravity's PreToolUse is answered above; its other events, like Gemini CLI's, read "{}".
+    if agent in ('gemini', 'antigravity', 'muse', 'copilot'):
         sys.stdout.write('{}\\n')
         sys.stdout.flush()
 

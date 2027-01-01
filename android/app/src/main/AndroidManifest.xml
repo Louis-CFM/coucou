@@ -10,14 +10,27 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Held for at most 15 seconds, only while the periodic alarm checks that the link to the computer is alive. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Lets the battery card show Android's one-tap "Allow Coucou to run in the background?" dialog, which keeps the link
+         (and so a permission request) reaching a locked phone. The app only asks; the user answers, and can undo it in Android's
+         settings. Google restricts this permission on its store: a store build would drop it and keep the settings route. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Asked only when the user taps "Scan QR code" to read the pairing code; used on that screen only. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- A phone without a camera can still pair by pasting the link. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Optional, asked only when the user turns on the pill that drops from the top of the screen. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Hides non-system overlays over sensitive approval, question, chat, and pairing screens (API 31+). -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- Spoken alerts (off by default): lets the app find the phone's own text-to-speech engine. Nothing is sent to it but one short line. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".app.CoucouApp"
@@ -174,5 +187,13 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+        <!-- Only for the year recap's picture: not exported, and another app can read it only when the person shares it there. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
     </application>
 </manifest>

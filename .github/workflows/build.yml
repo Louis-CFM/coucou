@@ -5,9 +5,24 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # A pull request that only changes Android, Windows, Linux, the relay or docs doesn't build the Mac:
+    # this job builds and tests NotchBuddy/ (Mac and iPhone) with scripts/ and tests/, ~30 min on macOS. A push to main still always builds it.
+    paths:
+      - 'NotchBuddy/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
+
+# Only the newest build of a branch or a pull request is worth its ~30 min on macOS: a new push
+# cancels the one still waiting or running for the same ref (GitHub gives 5 macOS runners at once).
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    # The Mac build runs only in the main repository: a fork keeps its CI to Android.
+    if: github.repository == 'Louis-CFM/coucou'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,20 +39,59 @@ jobs:
       - name: Test Claude hook detection
         run: bash scripts/test-claude-hooks.sh
 
+      - name: Test the nb-hook relay (socket, decisions, remote sessions)
+        run: python3 scripts/test-nb-hook.py
+
       - name: Test display choice
         run: bash scripts/test-display-choice.sh
+
+      - name: Test island placement (notch and the four corners)
+        run: bash scripts/test-island-placement.sh
 
       - name: Test parallel Claude Code sessions
         run: bash scripts/test-session-registry.sh
 
+      - name: Test dropped files (one, several, a file gone since)
+        run: bash scripts/test-dropped-file.sh
+
       - name: Test approval queue
         run: bash scripts/test-approval-queue.sh
+
+      - name: Test question queue
+        run: bash scripts/test-question-queue.sh
+
+      - name: Test the session board (sessions behind a pill, popping out, places)
+        run: bash scripts/test-session-board.sh
+
+      - name: Test session titles in the relay
+        run: python3 scripts/test-session-title.py
+
+      - name: Test the chat on your subscription (Claude Code, Antigravity, Gemini, Codex, Cursor, Copilot)
+        run: bash scripts/test-cli-relay.sh
+
+      - name: Test a subscription run on stand-in tools (stdin, no thinking, signed out, time limit)
+        run: bash scripts/test-cli-relay-run.sh
+
+      - name: Test Mail triage (rules, banned words, VIPs, search)
+        run: bash scripts/test-mail-triage.sh
+
+      - name: Test the settings search (accents, words, labels)
+        run: bash scripts/test-settings-search.sh
+
+      - name: Test Antigravity permission rules
+        run: bash scripts/test-agy-permissions.sh
 
       - name: Test Flow dictation keys
         run: bash scripts/test-flow-keys.sh
 
       - name: Test Flow text (snippets, dictionary, numbers)
         run: bash scripts/test-flow-text.sh
+
+      - name: Test the work streak (Mochi sleepy after long work, fresh after a break)
+        run: bash scripts/test-work-streak.sh
+
+      - name: Test Mochi's room (where Mochi stands, the weather, the streak plant)
+        run: bash scripts/test-mochi-room.sh
 
       - name: Test Notetaker transcript (speakers, echo, summary, Markdown)
         run: bash scripts/test-notetaker.sh
@@ -104,6 +158,9 @@ jobs:
       - name: Test link filter
         run: bash scripts/test-safe-links.sh
 
+      - name: Test Yandex Music Now Playing
+        run: bash scripts/test-yandex-music.sh
+
       - name: Test Claude response text
         run: bash scripts/test-claude-response.sh
 
@@ -115,6 +172,18 @@ jobs:
 
       - name: Test ask question
         run: bash scripts/test-ask-question.sh
+
+      - name: Test the App Store review moments
+        run: bash scripts/test-review-policy.sh
+
+      - name: Test the new-session launcher
+        run: bash scripts/test-session-launch.sh
+
+      - name: Test the Android link (pairing, framing, admission, approvals, certificate)
+        run: bash scripts/test-android-link.sh
+
+      - name: Test the Botan link (screen, fields, button decisions)
+        run: bash scripts/test-botan-link.sh
 
       - name: Diff engine tests
         run: bash scripts/test-diff-engine.sh
@@ -134,6 +203,12 @@ jobs:
       - name: Claude settings file tests
         run: bash scripts/test-claude-settings.sh
 
+      - name: Test memory settings protection
+        run: bash scripts/test-memory-settings.sh
+
+      - name: Find brain in nvm
+        run: bash scripts/test-nvm-brain.sh
+
       - name: Turn end policy tests
         run: bash scripts/test-turn-end-policy.sh
 
@@ -145,6 +220,9 @@ jobs:
 
       - name: Conversation context tests
         run: bash scripts/test-conversation-context.sh
+
+      - name: Codex automatic-review filter tests
+        run: bash scripts/test-codex-auto-review.sh
 
       - name: Build
         run: |

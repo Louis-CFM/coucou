@@ -29,7 +29,9 @@ struct DesktopBotView: View {
     @ObservedObject var viewState: DesktopBotViewState
 
     var body: some View {
-        TimelineView(.animation(paused: viewState.paused)) { timeline in
+        // 60 fps like the open island (see MochiFrameClock, #1116).
+        TimelineView(.animation(minimumInterval: MochiFrameClock.interval(fps: 60),
+                                paused: viewState.paused)) { timeline in
             Canvas { ctx, size in
                 _ = timeline.date   // force redraw every tick (see BotCanvasView)
 
@@ -47,7 +49,9 @@ struct DesktopBotView: View {
                     let music = appState.musicPlaying && appState.activeIntegrations.contains("integration_music")
                     let spotify = SpotifyController.shared.isPlaying
                         && appState.activeIntegrations.contains(SpotifyController.pillId)
-                    guard music || spotify else { return false }
+                    let yandex = YandexMusicController.shared.isPlaying
+                        && appState.activeIntegrations.contains(YandexMusicController.pillId)
+                    guard music || spotify || yandex else { return false }
                     let allowed: Set<BotState> = [.idle, .working, .thinking, .searching, .finished]
                     return allowed.contains(appState.effectiveState)
                     #else
@@ -199,8 +203,7 @@ final class DesktopMochiController {
         hosting.autoresizingMask = [.width, .height]
         p.contentView = hosting
 
-        p.level = .floating
-        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        floatAboveWindows(p)
         p.ignoresMouseEvents = true
         if !p.isVisible { p.orderFront(nil) }
 
@@ -260,8 +263,7 @@ final class DesktopMochiController {
 
         phase = .flyingOut
         let s = DesktopMochiController.panelSize
-        let screen = IslandWindowController.islandScreen()
-        let startOrigin = NSPoint(x: screen.frame.midX - s/2, y: screen.frame.maxY - s)
+        let startOrigin = IslandWindowController.homeOrigin(size: s)
         let target = loadSavedPosition()
 
         let p = makeBlankPanel()
@@ -332,8 +334,7 @@ final class DesktopMochiController {
         cancellables.removeAll()
         isSleeping = false
         let s = DesktopMochiController.panelSize
-        let screen = IslandWindowController.islandScreen()
-        let targetOrigin = NSPoint(x: screen.frame.midX - s/2, y: screen.frame.maxY - s)
+        let targetOrigin = IslandWindowController.homeOrigin(size: s)
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.45
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -360,8 +361,7 @@ final class DesktopMochiController {
         isSleeping = false
 
         let s = DesktopMochiController.panelSize
-        let screen = IslandWindowController.islandScreen()
-        let targetOrigin = NSPoint(x: screen.frame.midX - s/2, y: screen.frame.maxY - s)
+        let targetOrigin = IslandWindowController.homeOrigin(size: s)
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.45
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -417,7 +417,17 @@ final class DesktopMochiController {
         p.backgroundColor = .clear
         p.isOpaque = false
         p.hasShadow = false
+        floatAboveWindows(p)
         return p
+    }
+
+    /// Keeps the desktop panel above ordinary app windows, on every Space and while another
+    /// app is active. Every path that puts Mochi on the desktop goes through it: the drag-out
+    /// (which may reuse the island's ghost panel) and the fly-out on launch or after an alert.
+    private func floatAboveWindows(_ p: NSPanel) {
+        p.level = .floating
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        p.hidesOnDeactivate = false
     }
 
     // MARK: - Lifecycle observation (active while panel is live on desktop)

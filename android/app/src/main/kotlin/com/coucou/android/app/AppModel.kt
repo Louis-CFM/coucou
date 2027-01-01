@@ -64,6 +64,9 @@ enum class Mode { NONE, DEMO, PAIRED }
 
 /** The one place the UI, the service and the notification actions share. Created by [CoucouApp]. */
 class AppModel(private val context: Context) : LinkListener {
+    // The wardrobe's skins first: a stored or received `skin:<id>` is read below, and reads as "auto" if its skin is not known yet.
+    init { com.coucou.android.mochi.skin.SkinCatalog.ensureLoaded(context) }
+
     private val main = Handler(Looper.getMainLooper())
     private val store = SecureStore(context)
     val sounds = SoundPlayer(context)
@@ -86,6 +89,41 @@ class AppModel(private val context: Context) : LinkListener {
 
     /** Agent tasks finished today, for the Today widget. Kept on this phone only (see [TodayStore]). */
     private val todayCounter = com.coucou.android.core.TodayCounter(TodayStore(context))
+
+    /** The year's running totals (counts only, on this phone only; see [com.coucou.android.core.YearRecapLedger]). Starting it fixes the day counting began. */
+    private val yearLedger = com.coucou.android.core.YearRecapLedger(YearRecapStore(context)).also { it.start() }
+
+    /** The year's recap to show now (29 December to 5 January only, once, if anything was counted), or null. */
+    var yearRecap by mutableStateOf(yearLedger.due()); private set
+
+    /** Made-up totals a debug build shows while it previews a day (see [preview]); never stored. Null in every other case. */
+    private var recapPreview: com.coucou.android.core.YearTotals? = null
+
+    private fun recapNow() = recapPreview ?: yearLedger.due()
+
+    /** The recap goes on the island (the user has it on); otherwise Home shows it. */
+    val recapOnIsland: Boolean
+        get() = com.coucou.android.core.YearRecapPlan.where(yearRecap != null, overlayOn && !(settings.hideIslandInDnd && dndOn())) ==
+            com.coucou.android.core.YearRecapPlan.Where.ISLAND
+
+    /** Closed, in the app or on the island: it never comes back for that year. */
+    fun dismissYearRecap() {
+        // A previewed card is made up: closing it must not close the real one.
+        if (recapPreview == null) yearRecap?.let { yearLedger.dismiss(it.year) }
+        recapPreview = null
+        yearRecap = null
+        refreshIsland()
+    }
+
+    /** The recap as the island shows it, when the island may show now (it is on, allowed, and Coucou is not on screen). */
+    private fun recapSpec(): com.coucou.android.core.IslandSpec? {
+        val t = yearRecap ?: return null
+        if (!recapOnIsland) return null
+        val silenced = OverlayPolicy.silenced(settings.hideIslandInDnd, settings.hideIslandInDnd && dndOn())
+        if (OverlayPolicy.blocker(choice.wished, overlay.permitted(), inForeground, silenced) != null) return null
+        val w = com.coucou.android.ui.yearRecapWords(context, t, this::agentName)
+        return com.coucou.android.core.IslandSpec(com.coucou.android.core.IslandSpec.Kind.RECAP, "recap", w.title, BotState.FINISHED, w.lines().joinToString("\n"))
+    }
 
     var mode by mutableStateOf(Mode.NONE); private set
     var linkState by mutableStateOf(LinkState.DISCONNECTED); private set
@@ -157,6 +195,7 @@ class AppModel(private val context: Context) : LinkListener {
         notifier.forgetOngoing()
         WidgetHub.refreshAll(context)
         pushGlance()
+        spoken.checkVoice()
     }
 
     /** What the user chose in Settings (sound, notices, quiet hours). */
@@ -164,6 +203,7 @@ class AppModel(private val context: Context) : LinkListener {
 
     fun updateSettings(next: UserSettings) {
         val relayChanged = next.useRelay != settings.useRelay
+        val dndChoiceChanged = next.hideIslandInDnd != settings.hideIslandInDnd
         settings = next
         UserSettings.save(kv, next)
         applySound()
@@ -171,6 +211,70 @@ class AppModel(private val context: Context) : LinkListener {
         com.coucou.android.core.MotionState.choice = settings.motion
         // Switching the relay on or off rebuilds the connection with the right routes.
         if (relayChanged) currentPairing?.let { restartLink(it) }
+        if (dndChoiceChanged) {
+            watchDnd()
+            refreshIsland()
+        }
+        spoken.setEnabled(settings.spokenAlerts)
+    }
+
+    // ── Spoken alerts (Settings > Sound, off by default) ────────────────────────
+    // One short line in the phone's own voice when an agent needs the user or finishes. The rules are in SpokenAlertPolicy;
+    // the engine exists only while the switch is on.
+
+    /** The switch is on but the phone has no voice of its own for the app's language: Settings says so. */
+    var spokenNoVoice by mutableStateOf(false); private set
+    private val spoken = SpokenAlerts(context) { missing -> main.post { spokenNoVoice = missing } }
+    private val spokenBook = com.coucou.android.core.SpokenAlertBook()
+
+    /** Looks again whether there is a voice (the Settings screen opened, or the language changed). */
+    fun refreshSpokenVoice() = spoken.checkVoice()
+
+    private fun speakAlert(previous: BotState?, s: SessionInfo, minuteOfDay: Int) {
+        // A real computer only: the demo loops through every state.
+        if (mode != Mode.PAIRED || !settings.spokenAlerts) return
+        val kind = com.coucou.android.core.SpokenAlertPolicy.kind(previous, s.state) ?: return
+        val line = com.coucou.android.core.SpokenAlertPolicy.decide(
+            settings.spokenAlerts, previous, s.state, s.pillId, s.agent, settings, minuteOfDay,
+        ) { spoken.phone(dndOn()) } ?: return
+        if (spokenBook.firstTime(s.pillId, kind, android.os.SystemClock.elapsedRealtime())) spoken.say(line)
+    }
+
+    // ── Do Not Disturb ──────────────────────────────────────────────────────────
+    // "Hide the island in Do Not Disturb": the island follows the phone's mode. The system tells us when the mode
+    // changes, and only while the user wants this: nothing is registered, and nothing runs, otherwise.
+
+    private val notificationManager = context.getSystemService(android.app.NotificationManager::class.java)
+
+    /** The phone is in Do Not Disturb: any mode but "all interruptions". An unknown mode counts as off. */
+    private fun dndOn(): Boolean = when (notificationManager?.currentInterruptionFilter) {
+        android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY,
+        android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS,
+        android.app.NotificationManager.INTERRUPTION_FILTER_NONE -> true
+        else -> false
+    }
+
+    private val dndChanged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, intent: android.content.Intent?) { main.post { refreshIsland() } }
+    }
+    private var watchingDnd = false
+
+    /** Listens for Do Not Disturb turning on or off while the choice is on, and stops when it is off. */
+    private fun watchDnd() {
+        val want = settings.hideIslandInDnd
+        if (want == watchingDnd) return
+        runCatching {
+            if (want) {
+                androidx.core.content.ContextCompat.registerReceiver(
+                    context, dndChanged,
+                    android.content.IntentFilter(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED),
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+                )
+            } else {
+                context.unregisterReceiver(dndChanged)
+            }
+            watchingDnd = want
+        }
     }
 
     private fun applySound() {
@@ -182,6 +286,8 @@ class AppModel(private val context: Context) : LinkListener {
         applySound()
         notifier.applyApprovalSettings(settings.vibration, settings.keepScreenOff)
         com.coucou.android.core.MotionState.choice = settings.motion
+        watchDnd()
+        spoken.setEnabled(settings.spokenAlerts)
     }
 
     /** What the computer says Mochi wears ("auto" or an outfit); the last one it told, kept for when it is away. */
@@ -193,8 +299,48 @@ class AppModel(private val context: Context) : LinkListener {
         get() = com.coucou.android.mochi.outfit.Wardrobe.choose(settings.outfit, computerOutfit)
 
     /** What Mochi wears today ("auto" resolved with the phone's calendar). */
-    fun dress(today: java.time.LocalDate = java.time.LocalDate.now()): com.coucou.android.mochi.outfit.Outfit =
-        com.coucou.android.mochi.outfit.Wardrobe.resolve(outfitSelection, today)
+    fun dress(today: java.time.LocalDate = nowOrPreview().toLocalDate()): com.coucou.android.mochi.outfit.Outfit =
+        com.coucou.android.mochi.outfit.Wardrobe.winterOutfit(outfitSelection, today, winterShows(today))
+
+    /** The day the party greeting was last shown (a day key, "" for never); kept so it shows once a day. */
+    private var partySeenDay by mutableStateOf(kv.getString("party_seen", ""))
+
+    /**
+     * A date to pretend it is, for looking at the seasonal screens (winter, party) outside their days. Only a debug build ever sets it
+     * (the debug-only `DatePreviewReceiver` in src/debug is the only caller); null means the phone's own clock.
+     */
+    var previewAt: java.time.LocalDateTime? by mutableStateOf(null)
+        private set
+
+    /** Set (or with null clear) the pretend date. Nothing is saved: the next start of the app is back on the real clock. */
+    fun preview(at: java.time.LocalDateTime?, recap: com.coucou.android.core.YearTotals? = null) {
+        previewAt = at
+        recapPreview = recap
+        yearRecap = recapNow()
+    }
+
+    private fun nowOrPreview(): java.time.LocalDateTime = previewAt ?: java.time.LocalDateTime.now()
+
+    /** The greeting to show now on Home, or null (see [com.coucou.android.core.PartyTime.shows]). [reducedMotion] is the screen's own reading. */
+    fun partyDue(reducedMotion: Boolean, now: java.time.LocalDateTime = nowOrPreview()): com.coucou.android.core.PartyTime.Kind? =
+        com.coucou.android.core.PartyTime.shows(settings.party, reducedMotion, now, partySeenDay)
+
+    /** The greeting was shown (or tapped away): not again today. While previewing, only for this run: the real record stays as it is. */
+    fun partyShown(today: java.time.LocalDate = nowOrPreview().toLocalDate()) {
+        partySeenDay = com.coucou.android.core.PartyTime.dayKey(today)
+        if (previewAt == null) kv.put("party_seen", partySeenDay)
+    }
+
+    /** Santa's sleigh flies in today's Christmas greeting (25 December only). */
+    fun santaFlies(now: java.time.LocalDate = nowOrPreview().toLocalDate()) = com.coucou.android.core.PartyTime.santaFlies(now)
+
+    /** The winter theme shows today: inside 23 December to 5 January, with no switch (reduced motion makes the snow a still picture). */
+    fun winterShows(today: java.time.LocalDate = nowOrPreview().toLocalDate()): Boolean =
+        com.coucou.android.core.WinterSeason.shows(true, today)
+
+    /** What Mochi wears today, skins included (the engine takes it with `setWorn`). */
+    internal fun wear(today: java.time.LocalDate = nowOrPreview().toLocalDate()): com.coucou.android.mochi.outfit.Wardrobe.Worn =
+        com.coucou.android.mochi.outfit.Wardrobe.wear(outfitSelection, today, winterShows(today))
 
     /** The phone's own list of decisions. Never sent anywhere. */
     private val decisionLog = DecisionLog(kv)
@@ -207,6 +353,8 @@ class AppModel(private val context: Context) : LinkListener {
 
     fun recordDecision(d: Decision) {
         decisionLog.add(d)
+        // The year's totals count a real computer's requests only (the demo loops), and only allowed or denied, never what it was.
+        if (mode == Mode.PAIRED) yearLedger.decision(d.allowed)
         decisions = decisionLog.all()
     }
 
@@ -295,7 +443,122 @@ class AppModel(private val context: Context) : LinkListener {
         chatChanged(save = false)
     }
 
+    // ── Starting a Claude Code session on the computer (cap `launch`; rules in core/LaunchFlow.kt) ──
+
+    /** The computer lets this phone start sessions right now (its switch is on and we are connected). */
+    var launchOffered by mutableStateOf(false); private set
+    /** The computer also offers to start other agents (`launchAgents`): the sheet then shows the picker. */
+    var launchAgentsOffered by mutableStateOf(false); private set
+    /** The agents the picker lists: what the computer said, in the app's order; all four when it did not say. In memory only. */
+    var launchAgents by mutableStateOf(com.coucou.android.core.PhoneAgent.entries.toList()); private set
+    /** The agent picked in the sheet; Claude Code until the user picks another. Not stored. */
+    var launchAgent by mutableStateOf(com.coucou.android.core.PhoneAgent.CLAUDE)
+    /** The projects the computer offers: folder names and its own ids, never a path. Held in memory only. */
+    var launchProjects by mutableStateOf<List<com.coucou.android.link.LaunchProject>>(emptyList()); private set
+    /** What became of the request that was sent. Nothing about it is stored or logged. */
+    var launchOutcome by mutableStateOf<com.coucou.android.core.LaunchOutcome>(com.coucou.android.core.LaunchOutcome.Idle); private set
+
+    val launchAvailability: com.coucou.android.core.LaunchAvailability
+        get() = com.coucou.android.core.LaunchFlow.availability(linkState == LinkState.CONNECTED, launchOffered, launchProjects)
+
+    private val launchRandom = java.security.SecureRandom()
+    private val launchTimeout = Runnable { launchOutcome = com.coucou.android.core.LaunchFlow.onSilence(launchOutcome) }
+
+    /**
+     * Sends the request; the lock check has already happened in the UI (BiometricGate). Only a project of the computer's list and the
+     * cleaned words go out. The words are not kept, not logged and not put in the history.
+     */
+    fun launchSend(projectId: String, prompt: String) {
+        if (launchOutcome is com.coucou.android.core.LaunchOutcome.Sending) return
+        val (project, text) = com.coucou.android.core.LaunchFlow.request(launchProjects, projectId, prompt) ?: return
+        val id = com.coucou.android.core.LaunchFlow.newId(launchRandom)
+        // The agent field: omitted for Claude Code; another agent only if the computer listed it (else nothing is sent).
+        val agent = when (val c = com.coucou.android.core.PhoneAgent.wire(launchAgentsOffered, launchAgents, launchAgent)) {
+            is com.coucou.android.core.PhoneAgent.Choice.Send -> c.agent
+            com.coucou.android.core.PhoneAgent.Choice.Refused -> { launchOutcome = com.coucou.android.core.LaunchOutcome.NotSent; return }
+        }
+        main.removeCallbacks(launchTimeout)
+        if (link?.launch(id, project.id, text, agent) == true) {
+            launchOutcome = com.coucou.android.core.LaunchOutcome.Sending(id, project.name, launchAgent)
+            main.postDelayed(launchTimeout, com.coucou.android.core.LaunchFlow.ANSWER_WAIT_MS)
+        } else {
+            launchOutcome = com.coucou.android.core.LaunchOutcome.NotSent
+        }
+    }
+
+    /** The sheet closed, or the user starts over: the last outcome is forgotten. A request on its way is not recalled. */
+    fun launchReset() {
+        if (launchOutcome !is com.coucou.android.core.LaunchOutcome.Sending) launchOutcome = com.coucou.android.core.LaunchOutcome.Idle
+    }
+
+    override fun onProjects(projects: List<com.coucou.android.link.LaunchProject>) {
+        main.post { launchProjects = projects }
+    }
+
+    override fun onLaunchAgents(agents: List<String>?) {
+        main.post {
+            launchAgents = agents?.let { com.coucou.android.core.PhoneAgent.known(it) } ?: com.coucou.android.core.PhoneAgent.entries.toList()
+            if (launchAgent !in launchAgents) launchAgent = com.coucou.android.core.PhoneAgent.CLAUDE
+        }
+    }
+
+    // ── Searching the computer's memory (cap `memory`; rules in core/MemoryFlow.kt). In memory only: nothing is stored or logged. ──
+
+    /** The computer offers memory search right now. */
+    var memoryOffered by mutableStateOf(false); private set
+    /** What the search screen shows; `Idle` whenever the screen is closed. */
+    var memoryState by mutableStateOf<com.coucou.android.core.MemoryState>(com.coucou.android.core.MemoryState.Idle); private set
+    private val memoryRandom = java.security.SecureRandom()
+    private val memoryTimeout = Runnable { memoryState = com.coucou.android.core.MemoryFlow.onSilence(memoryState) }
+
+    /** Sends the search. [query] is cleaned and cut here; what was typed is not kept, not logged and not put in the history. */
+    fun memorySearch(query: String) {
+        val words = com.coucou.android.core.MemoryFlow.clean(query)
+        if (!com.coucou.android.core.MemoryFlow.canSearch(linkState == LinkState.CONNECTED, memoryOffered, words, memoryState)) return
+        val id = com.coucou.android.core.MemoryFlow.newId(memoryRandom)
+        main.removeCallbacks(memoryTimeout)
+        if (link?.memorySearch(id, words) == true) {
+            memoryState = com.coucou.android.core.MemoryState.Searching(id)
+            main.postDelayed(memoryTimeout, com.coucou.android.core.MemoryFlow.ANSWER_WAIT_MS)
+        } else {
+            memoryState = com.coucou.android.core.MemoryState.Failed(com.coucou.android.core.MemoryProblem.NOT_SENT)
+        }
+    }
+
+    /** The screen closed: the results are forgotten. */
+    fun memoryClear() {
+        main.removeCallbacks(memoryTimeout)
+        memoryState = com.coucou.android.core.MemoryState.Idle
+    }
+
+    override fun onMemoryResults(id: String, ok: Boolean, items: List<com.coucou.android.link.MemoryItem>, error: String?) {
+        main.post {
+            val next = com.coucou.android.core.MemoryFlow.onResults(memoryState, id, ok, items, error)
+            if (next != memoryState) main.removeCallbacks(memoryTimeout)
+            memoryState = next
+        }
+    }
+
+    override fun onLaunchResult(id: String, ok: Boolean, reason: String) {
+        main.post {
+            val next = com.coucou.android.core.LaunchFlow.onResult(launchOutcome, id, ok, reason)
+            if (next != launchOutcome) main.removeCallbacks(launchTimeout)
+            launchOutcome = next
+        }
+    }
+
+    private fun launchLinkLost() {
+        launchOffered = false
+        launchAgentsOffered = false
+        memoryOffered = false
+        memoryClear()
+        launchProjects = emptyList()
+        main.removeCallbacks(launchTimeout)
+        launchOutcome = com.coucou.android.core.LaunchFlow.onSilence(launchOutcome)
+    }
+
     private fun chatLinkLost() {
+        launchLinkLost()
         detailsOffered = false
         chatOffered = false
         chatModels = emptyList()
@@ -321,6 +584,7 @@ class AppModel(private val context: Context) : LinkListener {
     var inForeground = false
         set(value) {
             field = value
+            yearRecap = recapNow() // a new day may have begun while the process lived
             if (value) {
                 overlay.hide()
                 notifier.cancelAllStatus()
@@ -334,7 +598,21 @@ class AppModel(private val context: Context) : LinkListener {
         onAllow = { notifier.openAllow(it) },
         onDeny = { decide(it, allow = false) },
         onOpen = { notifier.openApp() },
+        onSwiped = { shadeAfterSwipe(it) },
     )
+
+    /** The island went up: leave what it showed in the notification shade (quietly), so nothing is lost with the swipe. */
+    private fun shadeAfterSwipe(spec: com.coucou.android.core.IslandSpec) {
+        if (spec.kind == com.coucou.android.core.IslandSpec.Kind.RECAP) dismissYearRecap()
+        when (IslandPlan.shadeFor(spec.kind)) {
+            IslandPlan.Shade.STATUS_NOTE -> notifier.showStatus(spec.pillId, spec.agent, spec.state, spec.text)
+            IslandPlan.Shade.REQUEST_NOTE ->
+                approvals.firstOrNull { it.fingerprint == spec.fingerprint }
+                    ?.let { notifier.showApproval(it, agentName(it.pillId), OverlayPolicy.ApprovalAlert.QUIET) }
+            IslandPlan.Shade.ONGOING -> Unit // the ongoing notification already says who is working
+            IslandPlan.Shade.NONE -> Unit
+        }
+    }
 
     fun overlayPermitted() = overlay.permitted()
 
@@ -353,7 +631,8 @@ class AppModel(private val context: Context) : LinkListener {
 
     private fun islandAllowed(): Boolean {
         val connected = mode != Mode.PAIRED || linkState == LinkState.CONNECTED
-        val why = OverlayPolicy.blocker(choice.wished, overlay.permitted(), inForeground)
+        val silenced = OverlayPolicy.silenced(settings.hideIslandInDnd, settings.hideIslandInDnd && dndOn())
+        val why = OverlayPolicy.blocker(choice.wished, overlay.permitted(), inForeground, silenced)
             ?: if (!connected) "not connected to a computer" else null
         if (why != null) Log.d("CoucouOverlay", "no island: $why")
         return why == null
@@ -383,11 +662,13 @@ class AppModel(private val context: Context) : LinkListener {
 
     private fun refreshIsland() {
         pushGlance()
+        val recap = recapSpec()
         if (!islandAllowed()) {
-            overlay.hide()
+            // Not connected (or the like): the year's recap needs no computer, so it may still show.
+            if (recap != null) overlay.setActive(recap) else overlay.hide()
             return
         }
-        overlay.setActive(IslandPlan.active(sessions, approvals, allowed = true, this::agentName))
+        overlay.setActive(IslandPlan.active(sessions, approvals, allowed = true, this::agentName, recap))
     }
 
     /**
@@ -408,6 +689,8 @@ class AppModel(private val context: Context) : LinkListener {
 
     /** Called at launch and by the service: reconnects to the stored desktop, if any. */
     fun resume() {
+        yearRecap = recapNow()
+        refreshIsland()
         if (mode == Mode.DEMO || link != null) return
         val p = store.loadPairing() ?: return
         connect(p)
@@ -427,6 +710,8 @@ class AppModel(private val context: Context) : LinkListener {
         return true
     }
 
+    @Volatile private var verifyGeneration = 0
+
     fun confirmPairing() {
         val link = pairRequest ?: return
         pairRequest = null
@@ -438,9 +723,28 @@ class AppModel(private val context: Context) : LinkListener {
     fun pair(text: String): Boolean {
         val p = PairingPayload.parse(text)
         if (p == null) { message = context.getString(R.string.msg_bad_link); return false }
-        stopLink()
-        store.savePairing(p)
-        connect(p)
+        if (!isPaired) {
+            stopLink()
+            store.savePairing(p)
+            connect(p)
+            return true
+        }
+        val gen = ++verifyGeneration
+        val useRelay = settings.useRelay
+        val modelName = Build.MODEL ?: "Android"
+        probeExecutor.execute {
+            val result = com.coucou.android.link.PairingVerifier.verify(p, useRelay = useRelay, deviceName = modelName)
+            main.post {
+                if (gen != verifyGeneration) return@post
+                if (result is com.coucou.android.link.PairingVerifier.Result.Verified) {
+                    stopLink()
+                    store.savePairing(p)
+                    connect(p)
+                } else {
+                    message = context.getString(R.string.msg_pair_verify_failed)
+                }
+            }
+        }
         return true
     }
 
@@ -531,6 +835,11 @@ class AppModel(private val context: Context) : LinkListener {
         batteryTick // read so a change of the setting redraws Home
         return BatteryHint.shouldShow(mode == Mode.PAIRED, health, power?.isIgnoringBatteryOptimizations(context.packageName) == true, batterySnoozedAt, System.currentTimeMillis())
     }
+    /** Settings: offered to every paired phone Android still restricts (see [BatteryHint.shouldOffer]). */
+    val batteryOfferVisible: Boolean get() {
+        batteryTick
+        return BatteryHint.shouldOffer(mode == Mode.PAIRED, power?.isIgnoringBatteryOptimizations(context.packageName) == true, batterySnoozedAt, System.currentTimeMillis())
+    }
     val batterySteps: List<String> get() = BatteryHint.steps(BatteryHint.isSamsung(Build.MANUFACTURER))
     /** The user may have changed the setting in Android's screen: look again when the app comes back. */
     fun refreshBattery() { batteryTick++ }
@@ -615,6 +924,7 @@ class AppModel(private val context: Context) : LinkListener {
     fun stopDemo() = stopLink()
 
     private fun stopLink() {
+        verifyGeneration++
         closeDiff()
         usage = null
         recap = null
@@ -640,6 +950,7 @@ class AppModel(private val context: Context) : LinkListener {
         chatLinkLost()
         wantAllow = null
         lastState.clear()
+        spokenBook.clear()
         notifier.cancelAllStatus()
     }
 
@@ -709,6 +1020,12 @@ class AppModel(private val context: Context) : LinkListener {
             chatOffered = Protocol.CAP_CHAT in caps
             detailsOffered = Protocol.CAP_DETAILS in caps
             diffsOffered = Protocol.CAP_DIFFS in caps
+            launchOffered = Protocol.CAP_LAUNCH in caps
+            launchAgentsOffered = launchOffered && Protocol.CAP_LAUNCH_AGENTS in caps
+            memoryOffered = Protocol.CAP_MEMORY in caps
+            if (!memoryOffered) memoryClear()
+            if (!launchAgentsOffered) launchAgent = com.coucou.android.core.PhoneAgent.CLAUDE
+            if (!launchOffered) launchProjects = emptyList()
             if (Protocol.CAP_USAGE !in caps) usage = null
             if (Protocol.CAP_RECAP !in caps) recap = null
             pushGlance() // the Usage Ring says to turn it on
@@ -768,12 +1085,14 @@ class AppModel(private val context: Context) : LinkListener {
                 val prev = lastState.put(s.pillId, s.state)
                 // A task just finished (not one already finished when the link came back), on a real computer: the demo loops and never counts.
                 if (mode == Mode.PAIRED && prev != null && prev != BotState.FINISHED && s.state == BotState.FINISHED) todayCounter.increment()
+                if (mode == Mode.PAIRED && prev != null && prev != BotState.FINISHED && s.state == BotState.FINISHED) yearLedger.taskFinished(s.pillId)
                 val name = agentName(s.pillId)
                 val sound = com.coucou.android.mochi.MochiConst.STATE_SOUND[s.state]
                 if (sound != null && StatusPolicy.stateSoundWanted(prev, s.state, settings)) sounds.play(sound)
                 val a = StatusPolicy.announce(prev, s.state, settings, minute, inForeground, s.pillId)
                 if (a.sound && sound != null) sounds.play(sound)
                 if (a.notify) notifier.showStatus(s.pillId, name, s.state, s.statusText)
+                speakAlert(prev, s, minute)
                 IslandPlan.flash(prev, s, settings, minute, islandAllowed(), this::agentName)?.let { overlay.flash(it) }
                 // The agent moved on: the notice about the last state is stale.
                 if (prev != s.state && s.state !in NEWSWORTHY) notifier.cancelStatus(s.pillId)
