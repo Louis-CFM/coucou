@@ -36,6 +36,12 @@ const APPLE_MUSIC_AUMID: &str = "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App";
 const APPLE_MUSIC_PACKAGE: &str = "AppleInc.AppleMusicWin_nzyj5cx40ttqa";
 const SPOTIFY_PACKAGE: &str = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0";
 const ARTWORK_LIMIT: u64 = 3 * 1024 * 1024;
+/// Thumbnail reads allowed for one track before its art is given up on.
+const ART_TRIES: u8 = 6;
+/// Gap between those reads.
+const ART_RETRY_MS: f64 = 400.0;
+/// Gap before the confirming read that catches a late thumbnail.
+const ART_SETTLE_MS: f64 = 700.0;
 /// 1601 → 1970, in 100 ns ticks.
 const TICKS_TO_UNIX: i64 = 116_444_736_000_000_000;
 
@@ -53,8 +59,37 @@ struct Shared {
     manager: Option<Manager>,
     aumid: Option<String>,
     state: PlayerState,
+    /// The track whose artwork the page is showing.
     art_key: Option<String>,
+    /// Hash of the bytes last sent, so a re-read that returns the same image
+    /// is not sent again.
+    art_hash: u64,
+    /// The track `art_tries` and `art_next` belong to.
+    art_wanted: Option<String>,
+    /// Reads already spent on it.
+    art_tries: u8,
+    /// Earliest time for the next read of it.
+    art_next: f64,
+    /// When to read once more, after a read that may have caught a thumbnail
+    /// published a moment too late.
+    art_settle: Option<f64>,
     tx: Option<Sender<Msg>>,
+}
+
+impl Shared {
+    /// True while the current track still owes the page an artwork read. The
+    /// worker only arms its timeout while this holds, so a quiet player costs
+    /// nothing.
+    fn art_waiting(&self) -> bool {
+        let wanted = self.state.track.as_ref().and_then(|t| t.art_url.as_deref());
+        match wanted {
+            None => false,
+            Some(key) => {
+                (self.art_key.as_deref() != Some(key) && self.art_tries < ART_TRIES)
+                    || self.art_settle.is_some()
+            }
+        }
+    }
 }
 
 static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
@@ -139,10 +174,23 @@ fn run(app: &AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) -> windows::core::Re
     loop {
         let first = match pending.take() {
             Some(m) => m,
-            None => match rx.recv() {
-                Ok(m) => m,
-                Err(_) => break,
-            },
+            None => {
+                // While artwork is still owed, wake on a short timeout so the
+                // retry and the confirming read happen even when the player
+                // goes quiet. Otherwise block on events, as before.
+                if SHARED.lock().unwrap().art_waiting() {
+                    match rx.recv_timeout(std::time::Duration::from_millis(ART_RETRY_MS as u64)) {
+                        Ok(m) => m,
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Msg::Read,
+                        Err(_) => break,
+                    }
+                } else {
+                    match rx.recv() {
+                        Ok(m) => m,
+                        Err(_) => break,
+                    }
+                }
+            }
         };
         // Coalesce a burst into one read.
         let (mut rescan, mut stop) = (false, false);
@@ -348,24 +396,104 @@ fn refresh_from(app: &AppHandle, manager: &Manager) {
         }
     };
     let art = state.track.as_ref().and_then(|t| t.art_url.clone());
-    let new_art = {
+    let now = now_ms();
+    let step = {
         let mut s = SHARED.lock().unwrap();
         s.state = state.clone();
-        let new = art.is_some() && s.art_key != art;
-        if new {
-            s.art_key = art.clone();
+        if s.art_wanted != art {
+            // A different track, or none: its reads start from the beginning.
+            s.art_wanted = art.clone();
+            s.art_tries = 0;
+            s.art_next = 0.0;
+            s.art_settle = None;
         }
-        new
+        let step = art_step(
+            art.as_deref(),
+            s.art_key.as_deref(),
+            s.art_tries,
+            s.art_next,
+            s.art_settle,
+            now,
+        );
+        if step == ArtStep::Read {
+            s.art_tries += 1;
+            s.art_next = now + ART_RETRY_MS;
+        }
+        if step == ArtStep::Settle {
+            s.art_settle = None;
+        }
+        step
     };
     emit(app, &state);
-    if let (true, Some(key), Some(session)) = (new_art, art, session) {
-        if let Some(data) = read_artwork(&session) {
-            let _ = app.emit_to(
-                crate::island::WINDOW_LABEL,
-                "spotify-artwork",
-                serde_json::json!({ "artUrl": key, "dataUrl": data }),
-            );
+    if step == ArtStep::Idle {
+        return;
+    }
+    let (Some(key), Some(session)) = (art, session) else { return };
+    let Some(data) = read_artwork(&session) else { return };
+    let hash = fnv(&data);
+    let send = {
+        let mut s = SHARED.lock().unwrap();
+        // Reading a thumbnail is slow enough for the track to change under it.
+        let current = s.state.track.as_ref().and_then(|t| t.art_url.clone());
+        if current.as_deref() != Some(key.as_str()) {
+            false
+        } else {
+            let changed = s.art_key.as_deref() != Some(key.as_str()) || s.art_hash != hash;
+            s.art_key = Some(key.clone());
+            s.art_hash = hash;
+            if step == ArtStep::Read {
+                // Read once more shortly. A player publishes the new title
+                // before the new thumbnail, so the image read at the title
+                // change can still be the one from the track before it.
+                s.art_settle = Some(now + ART_SETTLE_MS);
+            }
+            changed
         }
+    };
+    if send {
+        let _ = app.emit_to(
+            crate::island::WINDOW_LABEL,
+            "spotify-artwork",
+            serde_json::json!({ "artUrl": key, "dataUrl": data }),
+        );
+    }
+}
+
+/// What a refresh should do about the artwork.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum ArtStep {
+    /// The page already has the right image for this track.
+    Idle,
+    /// Read the thumbnail for this track and send it if it differs.
+    Read,
+    /// Read once more, after a read that may have caught the previous track's
+    /// thumbnail.
+    Settle,
+}
+
+/// The artwork decision, kept free of Windows types so the retry and settle
+/// rules can be exercised anywhere.
+fn art_step(
+    wanted: Option<&str>,
+    have: Option<&str>,
+    tries: u8,
+    next_at: f64,
+    settle_at: Option<f64>,
+    now: f64,
+) -> ArtStep {
+    let Some(wanted) = wanted else {
+        return ArtStep::Idle;
+    };
+    if have != Some(wanted) {
+        return if tries < ART_TRIES && now >= next_at {
+            ArtStep::Read
+        } else {
+            ArtStep::Idle
+        };
+    }
+    match settle_at {
+        Some(at) if now >= at => ArtStep::Settle,
+        _ => ArtStep::Idle,
     }
 }
 
