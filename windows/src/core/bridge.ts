@@ -8,7 +8,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { Settings } from "./state";
 import type { RecapHistory, RecapPrefs } from "../recap/summary";
 import type { SpotifyState } from "./spotify";
-import type { YandexMusicState } from "./yandex-music";
+import type { MusicState } from "./music";
 import type { UpdateStatus } from "./update";
 import type { WaIslandView, WaSettingsView, WaTestResult } from "./whatsapp";
 
@@ -33,8 +33,6 @@ export interface BootInfo {
   hookPath: string;
   /** False where the OS has no global cursor (Wayland): see Island.followPageCursor. */
   cursorPoll: boolean;
-  /** GNOME's top panel height, logical px (0 elsewhere): see Island.setTopPanel. */
-  topPanel?: number;
 }
 
 /** The phone link (src-tauri/src/phone_link): how it is, never its secrets. */
@@ -58,17 +56,10 @@ export interface PhoneRelayStatus {
   url: string;
   hasAccess: boolean;
   state: PhoneRelayState;
-  /** The relay settings are shown (the computer decides; since Android 0.7.0 it always does). */
-  shown: boolean;
 }
 
 /** Session details for the phone: the switch (off by default). */
 export interface PhoneDetailsStatus {
-  enabled: boolean;
-}
-
-/** Starting a Claude Code session from the phone: the switch (off by default). */
-export interface PhoneLaunchStatus {
   enabled: boolean;
 }
 
@@ -213,10 +204,6 @@ export interface PhoneAnswersStatus {
   enabled: boolean;
 }
 
-export interface PhoneMemoryStatus {
-  enabled: boolean;
-}
-
 export const Bridge = {
   boot: () => call<BootInfo>("boot"),
   /** The system's languages as the webview sees them, for Rust's own texts (i18n.rs). */
@@ -225,9 +212,7 @@ export const Bridge = {
   saveSettings: (settings: Settings) => call<void>("save_settings", { settings }),
 
   /** Shrink the window down to the invisible wake strip (hidden) or back to full. */
-  /** Folds the window to `width`×`height` (the closed island) or grows it back to the panel. */
-  setCollapsed: (collapsed: boolean, width?: number, height?: number) =>
-    call<void>("set_collapsed", { collapsed, width: width ?? null, height: height ?? null }),
+  setCollapsed: (collapsed: boolean) => call<void>("set_collapsed", { collapsed }),
 
   /**
    * Pushes the island shape in window coordinates. Rust flips click-through from
@@ -238,8 +223,6 @@ export const Bridge = {
 
   /** Give the window keyboard focus (chat field) and take it away again. */
   focusWindow: (focused: boolean) => call<void>("focus_window", { focused }),
-  /** A keyboard shortcut opened the island: it keeps the keyboard until it folds. */
-  grabKeyboard: () => call<void>("grab_keyboard"),
 
   reposition: () => call<void>("reposition"),
   fitZoom: (dpr: number) => call<boolean>("fit_zoom", { dpr }),
@@ -276,22 +259,6 @@ export const Bridge = {
   /** The Claude desktop app, for the Claude Desktop pill (Windows only). */
   openClaudeDesktop: () => call<boolean>("open_claude_desktop"),
 
-  /**
-   * A new Claude Code session: the user's terminal in `folder`, running
-   * Claude Code with the prompt (src-tauri/src/launch.rs). False when it couldn't.
-   */
-  launchSession: (folder: string, prompt: string) => call<boolean>("launch_session", { folder, prompt }),
-
-  /** The system's folder picker, `start` open in it; null when cancelled. */
-  pickFolder: (start: string | null) => call<string | null>("pick_folder", { start }),
-
-  /**
-   * A file dropped on a session: its window comes forward and the paths are
-   * pasted into it. "pasted", "copied" (on the clipboard only) or "failed".
-   */
-  dropIntoSession: (sessionId: string, path: string | null, paths: string[]) =>
-    call<"pasted" | "copied" | "failed">("drop_into_session", { sessionId, path, paths }),
-
   /** The diff card's ↗: an existing file, in VS Code; never launched by its type. */
   openFileInVSCode: (path: string) => call<boolean>("open_file_in_vscode", { path }),
 
@@ -326,11 +293,6 @@ export const Bridge = {
    */
   agentHooksApply: (agent: string, install: boolean, fingerprint: string) =>
     callOrThrow<string>("agent_hooks_apply", { agent, install, fingerprint }),
-  /** Settings → Agents → Antigravity → Approve commands from the notch, and whether its hooks can wait. */
-  agyApprovalsStatus: () => call<AgyApprovalsStatus>("agy_approvals_status"),
-  /** Off by default; only from the switch in Settings. */
-  agyApprovalsSetEnabled: (enabled: boolean) =>
-    callOrThrow<AgyApprovalsStatus>("agy_approvals_set_enabled", { enabled }),
   // ── Plan usage: the status line relay, installed apart from the hooks ──────
   /** Diff of the status line change. `install: false` previews taking the relay out. */
   statusLinePreview: (install: boolean) => callOrThrow<HookPreview>("status_line_preview", { install }),
@@ -368,9 +330,6 @@ export const Bridge = {
   phoneAnswersStatus: () => call<PhoneAnswersStatus>("phone_answers_status"),
   /** Off by default; only from the switch in Settings. Phones are reconnected so they learn about it. */
   phoneAnswersSetEnabled: (enabled: boolean) => callOrThrow<PhoneAnswersStatus>("phone_answers_set_enabled", { enabled }),
-  phoneMemoryStatus: () => call<PhoneMemoryStatus>("phone_memory_status"),
-  /** Off by default; only from the switch in Settings. Phones are reconnected so they learn about it. */
-  phoneMemorySetEnabled: (enabled: boolean) => callOrThrow<PhoneMemoryStatus>("phone_memory_set_enabled", { enabled }),
   phoneDiffsStatus: () => call<PhoneDiffsStatus>("phone_diffs_status"),
   /** Off by default; only from the switch in Settings. Phones are reconnected so they learn about it. */
   phoneDiffsSetEnabled: (enabled: boolean) => callOrThrow<PhoneDiffsStatus>("phone_diffs_set_enabled", { enabled }),
@@ -392,11 +351,6 @@ export const Bridge = {
   phoneRecapStatus: () => call<PhoneRecapStatus>("phone_recap_status"),
   phoneRecapSetEnabled: (enabled: boolean) => callOrThrow<PhoneRecapStatus>("phone_recap_set_enabled", { enabled }),
   phoneLinkPublishRecap: (recap: PhoneLinkRecap | null) => call<void>("phone_link_publish_recap", { recap: recap ?? {} }),
-  phoneLaunchStatus: () => call<PhoneLaunchStatus>("phone_launch_status"),
-  /** "Let the phone start Claude Code sessions" (settings window only). */
-  phoneLaunchSetEnabled: (enabled: boolean) => callOrThrow<PhoneLaunchStatus>("phone_launch_set_enabled", { enabled }),
-  /** The island's projects, as paths: Rust tells a phone their folder names only, and keeps the paths. */
-  phoneLinkPublishProjects: (projects: string[]) => call<void>("phone_link_publish_projects", { projects }),
   phoneChatStatus: () => call<PhoneChatStatus>("phone_chat_status"),
   /** Off by default; only from the switch in Settings. Phones are reconnected so they learn about it. */
   phoneChatSetEnabled: (enabled: boolean) => callOrThrow<PhoneChatStatus>("phone_chat_set_enabled", { enabled }),
@@ -409,15 +363,14 @@ export const Bridge = {
 
   // ── Chat, files, secrets ──────────────────────────────────────────────────
   /** One chat turn. The API key and any file bytes never leave Rust. */
-  chatSend: (query: string, context: ChatContext | null, mail = false) =>
-    callOrThrow<{ text: string }>("chat_send", { query, context, mail }),
+  chatSend: (query: string, context: ChatContext | null) =>
+    callOrThrow<{ text: string }>("chat_send", { query, context }),
   chatReset: () => call<void>("chat_reset"),
   /**
    * The models a provider offers, for the picker in the chat view. Rust asks
    * the provider only when it has a key (or a server address).
    */
   chatModels: (provider: string) => callOrThrow<ModelInfo[]>("chat_models", { provider }),
-  claudeApiModels: () => callOrThrow<ModelInfo[]>("claude_api_models"),
   /** Settings → Local models → Connect: does the server answer, and with which models? */
   /** The custom server's key, bound to the address it is entered for. */
   localSetKey: (url: string, key: string) => call<void>("local_set_key", { url, key }),
@@ -428,20 +381,6 @@ export const Bridge = {
   ingestFile: (path: string) => callOrThrow<DroppedFile>("ingest_file", { path }),
   /** Only ever tells you whether a key exists — never its value. */
   secretPresent: (key: string) => call<boolean>("secret_present", { key }),
-  /** The user's own skin files (<config>/skins/*.json), as text. */
-  userSkins: () => call<string[]>("user_skins"),
-  /** Opens the user's skins folder in the file manager. */
-  openSkinsFolder: () => call<void>("open_skins_folder"),
-  /** Whether Claude can answer: the API key, or else the user's own Claude Code. */
-  claudeReady: () => call<boolean>("claude_ready"),
-  /** Settings → Chat → Your AI subscriptions: each switch and whether its tool is installed. */
-  subscriptionStatus: () => call<SubscriptionStatus[]>("subscription_status"),
-  /** Moves a switch; returns the rows as they are now. */
-  subscriptionSet: (provider: string, on: boolean) =>
-    call<SubscriptionStatus[]>("subscription_set", { provider, on }),
-  /** Whether a provider can answer with this key: Claude Code stands in for a missing Anthropic one. */
-  keyReady: (key: string) =>
-    key === "anthropic-api-key" ? call<boolean>("claude_ready") : call<boolean>("secret_present", { key }),
   secretSet: (key: string, value: string) => callOrThrow<void>("secret_set", { key, value }),
   secretClear: (key: string) => callOrThrow<void>("secret_clear", { key }),
 
@@ -506,14 +445,46 @@ export const Bridge = {
   /** Whether there is a Spotify to launch (Settings). */
   spotifyInstalled: () => call<boolean>("spotify_installed"),
 
+  // ── Apple Music (src-tauri/src/apple_music.rs) ────────────────────────────
+  /** Reads the player again (the card came on screen) and reports it. */
+  musicRefresh: () => call<MusicState | null>("music_refresh"),
+  /** True when Apple Music took it. `value`: seconds for seek, 0/1 for shuffle and repeat, 0…100 for volume. */
+  musicControl: (action: MusicAction, value?: number) =>
+    call<boolean>("music_control", { action, value: value ?? null }),
+  /** Brings Apple Music forward or starts it; without it, its download page. */
+  musicOpen: () => call<boolean>("music_open"),
+  /** Whether there is an Apple Music to launch. */
+  musicInstalled: () => call<boolean>("music_installed"),
+
+  // ── Email ─────────────────────────────────────────────────────────────────
+  sendEmail: (req: { to: string; subject: string; body: string; filePath?: string }) =>
+    callOrThrow<{ method: string; sent: boolean }>("send_email", { req }),
+
+  // ── Discord ───────────────────────────────────────────────────────────────
+  discordGetStatus: () =>
+    call<{
+      enabled: boolean;
+      clientId?: string;
+      mode: string;
+      customDetails: string;
+      customState: string;
+      connectedUser?: string | null;
+    }>("discord_get_status"),
+  discordSetStatus: (status: {
+    enabled: boolean;
+    clientId?: string;
+    mode: string;
+    customDetails: string;
+    customState: string;
+    connectedUser?: string | null;
+  }) => callOrThrow<void>("discord_set_status", { status }),
+
   // ── WhatsApp (src-tauri/src/whatsapp) ─────────────────────────────────────
   /** The island's copy, asked once at start (then the "whatsapp" event). Island only. */
   whatsappIsland: () => call<WaIslandView>("whatsapp_island"),
   /** A conversation opened in the card: its latest messages, the receipt if Settings says so. */
   whatsappOpen: (chat: string) => call<void>("whatsapp_open", { chat }),
   whatsappClose: (chat: string) => call<void>("whatsapp_close", { chat }),
-  /** The card's ↗: WhatsApp Desktop at the open conversation, or WhatsApp Web without it. */
-  whatsappOpenApp: () => call<boolean>("whatsapp_open_app"),
   /** Enter or the send button only. True once the gateway took it. */
   whatsappSend: (chat: string, text: string) => call<boolean>("whatsapp_send", { chat, text }),
   /** A chat id, or (Settings) a phone number. */
@@ -530,16 +501,6 @@ export const Bridge = {
   whatsappTest: () => call<WaTestResult>("whatsapp_test"),
   /** "Install WhatsApp" / "Update": GOWA from its GitHub releases, on this click only. */
   whatsappInstall: () => call<void>("whatsapp_install"),
-  // ── Yandex Music (src-tauri/src/yandex_music.rs) ──────────────────────────
-  /** Reads the player again (the card came on screen) and reports it. */
-  yandexMusicRefresh: () => call<YandexMusicState | null>("yandex_music_refresh"),
-  /** True when Yandex Music took it. `value`: seconds for seek, 0…100 for volume. */
-  yandexMusicControl: (action: YandexMusicAction, value?: number) =>
-    call<boolean>("yandex_music_control", { action, value: value ?? null }),
-  /** Brings Yandex Music forward or starts it; without it, its download page. */
-  yandexMusicOpen: () => call<boolean>("yandex_music_open"),
-  /** Whether there is a Yandex Music to launch (Settings). */
-  yandexMusicInstalled: () => call<boolean>("yandex_music_installed"),
 
   // ── New versions (src-tauri/src/update.rs) ────────────────────────────────
   updateStatus: () => call<UpdateStatus>("update_status"),
@@ -562,8 +523,7 @@ export const Bridge = {
 };
 
 export type SpotifyAction = "playPause" | "next" | "previous" | "seek" | "shuffle" | "repeat" | "volume";
-
-export type YandexMusicAction = "playPause" | "next" | "previous" | "seek" | "volume";
+export type MusicAction = "playPause" | "next" | "previous" | "seek" | "shuffle" | "repeat" | "volume";
 
 export type ShortcutStatus =
   | "active" | "off" | "inUse" | "duplicate" | "invalid"
@@ -617,19 +577,6 @@ export interface ModelInfo {
   label: string;
 }
 
-/** One row of Settings → Chat → Your AI subscriptions (cli_relay.rs `Status`). */
-export interface SubscriptionStatus {
-  provider: string;
-  /** The terminal tool that answers, or would once installed. */
-  tool: string;
-  installed: boolean;
-  on: boolean;
-  /** What to type once in a terminal to sign in. */
-  signIn: string;
-  installUrl: string;
-  subscriptionOnly: boolean;
-}
-
 export interface LocalServer {
   /** The address as it is stored. */
   url: string;
@@ -651,16 +598,9 @@ export interface HookStatus {
   settingsPath: string;
   hookPath: string;
   hookReady: boolean;
-  relayError?: string | null;
 }
 
 /** One agent other than Claude Code, as agents.rs reports it. */
-export interface AgyApprovalsStatus {
-  enabled: boolean;
-  /** Coucou's PreToolUse hook can wait for a click (120 s); older hooks (10 s) must be installed again. */
-  hooksReady: boolean;
-}
-
 export interface AgentHookStatus {
   /** The `--agent` name; its pill is `agent_<id>`. */
   id: string;
@@ -706,8 +646,6 @@ export type BridgeEvent =
 export interface DragDropPayload {
   type: "enter" | "over" | "drop" | "leave";
   paths?: string[];
-  /** Where the pointer is, in physical pixels of the webview (Tauri's own drag events, Linux). */
-  position?: { x: number; y: number };
 }
 
 interface WebView2Bridge {

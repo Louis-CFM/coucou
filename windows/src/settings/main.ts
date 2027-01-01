@@ -4,14 +4,13 @@
 // island's settings are drawn here, one Notch page at a time.
 
 import "./settings.css";
-import { Bridge, onEvent, type HookPreview, type HookStatus, type ShortcutsReport, type SubscriptionStatus } from "../core/bridge";
+import { Bridge, onEvent, type HookPreview, type HookStatus, type ShortcutsReport } from "../core/bridge";
 import { CUSTOM_SERVER_KEY, providerDef, urlExposure } from "../core/providers";
 import {
   ISLAND_SHORTCUTS, SHORTCUTS, SHORTCUT_TEXT, activeKeys, displayKeys, duplicates, effective,
   recordPress, type Binding,
 } from "../core/shortcuts";
 import { DEFAULT_SETTINGS, type Settings } from "../core/state";
-import { closedIsland } from "../core/closed";
 import type { UpdateStatus } from "../core/update";
 import { SOUND_NAMES } from "../core/sound";
 import {
@@ -19,16 +18,8 @@ import {
   sanitizeDeclared, toggleDeclared, type PillDefinition,
 } from "../core/pills";
 import { h, clear } from "../views/dom";
-import { drawWardrobeIcon } from "../mochi/skin-outfits";
-import { loadUserSkins } from "../mochi/skin-loader";
-import { isSkinSelection, onSkinsChange, skinLabel, skinSelections } from "../mochi/skins";
-import {
-  OUTFIT_KEYS, OUTFIT_SELECTIONS, WARDROBE_STRINGS, parseOutfit, seasonalOutfit, wardrobeHeader,
-  type OutfitSelection,
-} from "../mochi/wardrobe";
 import { startHub, type PageId } from "../hub/shell";
 import { FLOW_PAGE_RENDERERS } from "../hub/pages";
-import { claudeModelControl } from "./claude-models";
 import { agentsSection } from "./agents";
 import { phoneSection } from "./phone";
 import { whatsappSection } from "./whatsapp";
@@ -73,12 +64,6 @@ function toggle(on: boolean, onChange: (v: boolean) => void): HTMLElement {
     onChange(next);
   });
   return el;
-}
-
-/** Shows a switch made by toggle() as on or off, without calling its onChange. */
-function setSwitch(el: HTMLElement, on: boolean) {
-  el.classList.toggle("on", on);
-  el.setAttribute("aria-pressed", String(on));
 }
 
 // ── Changes to Claude Code's settings.json ────────────────────────────────────
@@ -226,12 +211,6 @@ function claudeSection(status: HookStatus): HTMLElement {
         text: t("coucou-hook.exe is not in place yet. Restart Coucou; if it still fails, build it with `cargo build -p coucou-hook`."),
       }));
     }
-    if (status.relayError) {
-      body.append(h("div", {
-        class: "notice warn",
-        text: t("The hook relay could not start ({error}). Hooks will not reach Coucou.", { error: status.relayError }),
-      }));
-    }
 
     const actions = h("div", { class: "row" });
     const install = h("button", {
@@ -257,11 +236,6 @@ function claudeSection(status: HookStatus): HTMLElement {
   }
 
   draw();
-  void onEvent<string | null>("pipe-error", (err) => {
-    if (!section.isConnected) return;
-    status.relayError = err ?? null;
-    redraw();
-  });
   return section;
 }
 
@@ -277,7 +251,6 @@ const PLAN_SETTINGS_TEXT = {
   get claude() { return t("Shows your Claude plan usage (5-hour and weekly limits) in the island's header. Coucou adds a status line relay in ~/.claude/settings.json. If you already have a status line, it keeps working as before. Pro and Max plans only."); },
   get claudeCli() { return t("The numbers come from the Claude Code command-line tool. The Claude desktop app does not report them, so the gauge stays empty if you only use the desktop app."); },
   get showClaude() { return t("Show in notch"); },
-  get showClaudeCompact() { return t("Show in compact island"); },
   get codex() { return t("Shows your Codex plan usage (weekly limit and free resets left) in the island's header. Coucou asks the Codex CLI (codex app-server) when the pill shows; nothing is installed. Codex must be signed in with ChatGPT."); },
   get showCodex() { return t("Show Codex plan in the notch"); },
 };
@@ -295,10 +268,7 @@ function planSection(status: HookStatus): HTMLElement {
     if (fresh) Object.assign(status, fresh);
     settings.planRelayInstalled = status.planRelayInstalled;
     // Cancelled or failed: a switch that was waiting for the install falls back.
-    if (!status.planRelayInstalled) {
-      settings.showPlanInNotch = false;
-      settings.showPlanInCompactIsland = false;
-    }
+    if (!status.planRelayInstalled) settings.showPlanInNotch = false;
     redraw();
   };
 
@@ -320,21 +290,6 @@ function planSection(status: HookStatus): HTMLElement {
         });
       }
     });
-    const swCompact = toggle(settings.showPlanInCompactIsland, (on) => {
-      if (!on) {
-        settings.showPlanInCompactIsland = false;
-        void save();
-      } else if (status.planRelayInstalled) {
-        settings.showPlanInCompactIsland = true;
-        void save();
-      } else {
-        void reviewChange(body, STATUS_LINE_CHANGE, true, () => void rebuild(), () => {
-          settings.planRelayInstalled = true;
-          settings.showPlanInCompactIsland = true;
-          void save().then(rebuild);
-        });
-      }
-    });
     body.append(
       h("div", {
         class: "hint",
@@ -342,7 +297,6 @@ function planSection(status: HookStatus): HTMLElement {
       }),
       h("div", { class: "hint", text: PLAN_SETTINGS_TEXT.claudeCli }),
       h("div", { class: "row" }, h("label", { text: PLAN_SETTINGS_TEXT.showClaude }), sw),
-      h("div", { class: "row" }, h("label", { text: PLAN_SETTINGS_TEXT.showClaudeCompact }), swCompact),
       h("div", { class: "row" },
         h("label", { text: t("Relay") }),
         statusDot(status.planRelayInstalled),
@@ -375,81 +329,17 @@ function planSection(status: HookStatus): HTMLElement {
   return section;
 }
 
-// ── Your AI subscriptions ─────────────────────────────────────────────────────
-
-/** The plan people know, by provider. */
-const SUBSCRIPTION_NAMES: Record<string, string> = {
-  anthropic: "Claude", google: "Google Gemini", openai: "ChatGPT", cursor: "Cursor", copilot: "GitHub Copilot",
-};
-
-/**
- * One switch per provider (cli_relay.rs): on, the chat goes through its
- * official terminal tool, signed in with the user's own account; off, through
- * its API key. Says whether the tool is installed and how to sign in.
- */
-function subscriptionsSection(): HTMLElement {
-  const list = h("div", { style: "display:flex;flex-direction:column;gap:12px" });
-  const draw = (rows: SubscriptionStatus[]) => {
-    clear(list);
-    for (const row of rows) {
-      const p = providerDef(row.provider);
-      const sw = toggle(row.on, (on) => {
-        void Bridge.subscriptionSet(row.provider, on).then((next) => {
-          if (next) draw(next);
-        });
-      });
-      const lines: HTMLElement[] = [];
-      if (row.installed) {
-        lines.push(h("div", { class: "hint", style: "color:#22c55e", text: t("{tool} found ✓", { tool: row.tool }) }));
-        lines.push(h("div", {
-          class: "hint",
-          text: t("Not signed in yet? Run this once in a terminal: {command}", { command: row.signIn }),
-        }));
-      } else {
-        lines.push(h("div", { class: "row" },
-          h("span", { class: "hint", text: t("{tool} not found.", { tool: row.tool }) }),
-          h("button", { text: t("Install it"), onclick: () => void Bridge.openUrl(row.installUrl) }),
-        ));
-      }
-      if (!row.subscriptionOnly && !row.on) {
-        lines.push(h("div", { class: "hint", text: t("Off: the chat uses your API key below.") }));
-      }
-      list.append(h("div", {},
-        h("div", { class: "row" },
-          h("i", { class: "dot", style: `background:${p.accent}` }),
-          h("label", { text: SUBSCRIPTION_NAMES[row.provider] ?? p.name }),
-          sw,
-        ),
-        ...lines,
-      ));
-    }
-  };
-  void Bridge.subscriptionStatus().then((rows) => draw(rows ?? []));
-  return h(
-    "section",
-    {},
-    h("h2", { text: t("Your AI subscriptions") }),
-    h("div", {
-      class: "hint",
-      text: t("Chat on the plan you already pay for. Coucou asks your AI's official terminal tool, signed in with your own account: it never sees your password or your key."),
-    }),
-    list,
-  );
-}
-
 // ── Claude API section ────────────────────────────────────────────────────────
 
-/** The state line under Claude: the key, else Claude Code (switched on above), else what is missing. */
-function apiState(hasKey: boolean, relay: boolean): string {
-  if (hasKey) return t("Key saved in the {store}.", { store: KEY_STORE });
-  return relay
-    ? t("No key: the chat can go through your Claude subscription above.")
-    : t("No key yet — the chat needs one.");
-}
+const MODELS: [string, string][] = [
+  ["claude-opus-5", "Claude Opus 5"],
+  ["claude-sonnet-5", "Claude Sonnet 5"],
+  ["claude-haiku-4-5", "Claude Haiku 4.5"],
+];
 
-function apiSection(hasKey: boolean, relay: boolean): HTMLElement {
-  const dot = statusDot(hasKey || relay);
-  const state = h("span", { class: "hint", text: apiState(hasKey, relay) });
+function apiSection(hasKey: boolean): HTMLElement {
+  const dot = statusDot(hasKey);
+  const state = h("span", { class: "hint", text: hasKey ? t("Key saved in the {store}.", { store: KEY_STORE }) : t("No key yet — the chat needs one.") });
 
   const field = h("input", {
     type: "password",
@@ -465,12 +355,12 @@ function apiSection(hasKey: boolean, relay: boolean): HTMLElement {
 
   async function refresh() {
     const present = (await Bridge.secretPresent("anthropic-api-key")) ?? false;
-    const ready = (await Bridge.claudeReady()) ?? false;
-    dot.style.background = ready ? "#22c55e" : "#f4505e";
-    state.textContent = apiState(present, ready && !present);
+    dot.style.background = present ? "#22c55e" : "#f4505e";
+    state.textContent = present
+      ? t("Key saved in the {store}.", { store: KEY_STORE })
+      : t("No key yet — the chat needs one.");
     field.placeholder = present ? `••••••••••••  ${t("(stored)")}` : "sk-ant-...";
     clearBtn.style.display = present ? "" : "none";
-    void model.reload(present);
   }
 
   saveBtn.addEventListener("click", async () => {
@@ -498,11 +388,16 @@ function apiSection(hasKey: boolean, relay: boolean): HTMLElement {
     }
   });
 
-  const model = claudeModelControl(() => settings.model, async (value) => {
-    await Bridge.saveSettings({ ...settings, model: value });
-    settings.model = value;
+  const model = h("select", {}) as HTMLSelectElement;
+  for (const [id, label] of MODELS) model.append(h("option", { value: id, text: label }));
+  if (!MODELS.some(([id]) => id === settings.model)) {
+    model.append(h("option", { value: settings.model, text: settings.model }));
+  }
+  model.value = settings.model;
+  model.addEventListener("change", () => {
+    settings.model = model.value;
+    void save();
   });
-  void model.reload(hasKey);
 
   clearBtn.style.display = hasKey ? "" : "none";
 
@@ -512,7 +407,7 @@ function apiSection(hasKey: boolean, relay: boolean): HTMLElement {
     h("h2", {}, dot, h("span", { text: "Claude" })),
     state,
     h("div", { class: "row" }, h("label", { text: t("API key") }), field, saveBtn, clearBtn),
-    model.element,
+    h("div", { class: "row" }, h("label", { text: t("Model") }), model),
     feedback,
   );
 }
@@ -902,10 +797,9 @@ const INTEGRATIONS: IntegrationDef[] = [
     fields: [{ key: "notion-api-key", label: N_("Integration token"), placeholder: "ntn_…", secret: true }] },
   { id: "integration_calcom", name: "Cal.com", color: "#C9956A",
     fields: [{ key: "calcom-api-key", label: N_("API key"), placeholder: "cal_…", secret: true }] },
-  // Nothing to enter: Spotify is read from the OS (src-tauri/src/spotify.rs).
+  // Nothing to enter: Apple Music and Spotify are read from the OS.
+  { id: "integration_music", name: "Apple Music", color: "#FA2D48", fields: [] },
   { id: "integration_spotify", name: "Spotify", color: "#1DB954", fields: [] },
-  // Nothing to enter: Yandex Music is read from the OS (src-tauri/src/yandex_music.rs).
-  { id: "integration_yandex_music", name: N_("Yandex Music"), color: "#FFEE00", fields: [] },
 ];
 
 const MAX_ACTIVE = MAX_DECLARED;
@@ -976,19 +870,18 @@ function integrationsSection(present: Record<string, boolean>): HTMLElement {
     }
 
     if (def.hint) rows.append(h("div", { class: "hint", text: t(def.hint) }));
+    if (def.id === "integration_music") {
+      const hint = h("div", { class: "hint", style: "padding-top:5px" });
+      rows.append(hint);
+      void Bridge.musicInstalled().then((ok) => {
+        hint.textContent = ok === false ? t("Not installed") : "";
+      });
+    }
     if (def.id === "integration_spotify") {
       // As on the Mac's row: said only when there is no Spotify to launch.
       const hint = h("div", { class: "hint", style: "padding-top:5px" });
       rows.append(hint);
       void Bridge.spotifyInstalled().then((ok) => {
-        hint.textContent = ok === false ? t("Not installed") : "";
-      });
-    }
-    if (def.id === "integration_yandex_music") {
-      // Same as Spotify's row: said only when there is no Yandex Music to launch.
-      const hint = h("div", { class: "hint", style: "padding-top:5px" });
-      rows.append(hint);
-      void Bridge.yandexMusicInstalled().then((ok) => {
         hint.textContent = ok === false ? t("Not installed") : "";
       });
     }
@@ -1030,13 +923,149 @@ function whatsappSections(): HTMLElement[] {
   })];
 }
 
-// ── General section ───────────────────────────────────────────────────────────
+function discordSection(): HTMLElement {
+  let status: {
+    enabled: boolean;
+    clientId?: string;
+    mode: string;
+    customDetails: string;
+    customState: string;
+    connectedUser?: string | null;
+  } = { enabled: false, clientId: "", mode: "mochi", customDetails: "", customState: "", connectedUser: null };
 
-/**
- * Puts the General fields back in line with the settings after a change made
- * elsewhere (the island's own settings change sound, volume and auto-close).
- */
-let generalSync: (() => void) | null = null;
+  const card = h("div", { class: "setting-card" });
+  const sw = h("button", { class: "switch" });
+  const statusBadge = h("span", { class: "badge", style: "font-size:11px;opacity:0.8;" });
+
+  const modeSelect = h("select", { style: "padding: 5px 8px; border-radius: 6px; background: rgba(255,255,255,0.06); color: var(--ink); border: 1px solid rgba(255,255,255,0.1);" },
+    h("option", { value: "mochi", text: t("Chilling with Mochi") }),
+    h("option", { value: "code", text: t("Coding Session") }),
+    h("option", { value: "focus", text: t("Focus Mode") }),
+    h("option", { value: "music", text: t("Listening to Music") }),
+    h("option", { value: "custom", text: t("Custom status") }),
+  ) as HTMLSelectElement;
+
+  const clientIdInput = h("input", {
+    type: "text",
+    placeholder: t("Application ID (optional, default if empty)"),
+    style: "width:100%;font-size:12px;margin-top:4px;",
+  }) as HTMLInputElement;
+
+  const customRows = h("div", { style: "display:none;flex-direction:column;gap:8px;margin-top:8px;" });
+  const detailsInput = h("input", { type: "text", placeholder: t("Details"), style: "width:100%" }) as HTMLInputElement;
+  const stateInput = h("input", { type: "text", placeholder: t("State"), style: "width:100%" }) as HTMLInputElement;
+  customRows.append(detailsInput, stateInput);
+
+  function syncMode() {
+    customRows.style.display = modeSelect.value === "custom" ? "flex" : "none";
+  }
+
+  function updateBadge() {
+    if (!status.enabled) {
+      statusBadge.textContent = t("Off");
+      statusBadge.style.color = "var(--dim-2)";
+    } else if (status.connectedUser) {
+      statusBadge.textContent = `🟢 ${t("Connected")}: ${status.connectedUser}`;
+      statusBadge.style.color = "#22C55E";
+    } else {
+      statusBadge.textContent = `🟡 ${t("Waiting for Discord Desktop…")}`;
+      statusBadge.style.color = "#F5A524";
+    }
+  }
+
+  const saveAll = () => {
+    status.mode = modeSelect.value;
+    status.clientId = clientIdInput.value.trim();
+    status.customDetails = detailsInput.value || "Coucou";
+    status.customState = stateInput.value || "Windows";
+    void Bridge.discordSetStatus(status);
+    updateBadge();
+  };
+
+  let saveTimer: number | null = null;
+  const debouncedSave = () => {
+    if (saveTimer) window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveAll, 500);
+  };
+
+  modeSelect.addEventListener("change", () => {
+    syncMode();
+    saveAll();
+  });
+  clientIdInput.addEventListener("input", debouncedSave);
+  clientIdInput.addEventListener("change", saveAll);
+  detailsInput.addEventListener("input", debouncedSave);
+  detailsInput.addEventListener("change", saveAll);
+  stateInput.addEventListener("input", debouncedSave);
+  stateInput.addEventListener("change", saveAll);
+
+  sw.addEventListener("click", () => {
+    status.enabled = !status.enabled;
+    sw.classList.toggle("on", status.enabled);
+    saveAll();
+  });
+
+  let initialLoaded = false;
+  const pollStatus = () => {
+    void Bridge.discordGetStatus().then((s) => {
+      if (s) {
+        status.connectedUser = s.connectedUser;
+        updateBadge();
+
+        if (!initialLoaded) {
+          initialLoaded = true;
+          status = s;
+          sw.classList.toggle("on", s.enabled);
+          modeSelect.value = s.mode;
+          clientIdInput.value = s.clientId || "";
+          detailsInput.value = s.customDetails;
+          stateInput.value = s.customState;
+          syncMode();
+          updateBadge();
+        }
+      }
+    });
+  };
+  pollStatus();
+  const pollTimer = window.setInterval(pollStatus, 3000);
+  window.addEventListener("unload", () => {
+    window.clearInterval(pollTimer);
+    if (saveTimer) window.clearTimeout(saveTimer);
+  });
+
+  const header = h("div", { style: "display:flex;align-items:center;justify-content:space-between;" },
+    h("div", { style: "display:flex;align-items:center;gap:8px;" },
+      h("span", { style: "font-weight:600;", text: t("Discord Rich Presence") }),
+      statusBadge,
+    ),
+    sw,
+  );
+
+  const desc = h("div", {
+    class: "hint",
+    text: t("Broadcasts your status to the Discord desktop app via local IPC without needing any tokens or login."),
+  });
+
+  const clientRow = h("div", { style: "margin-top:10px;" },
+    h("span", { class: "label", style: "font-size:12px;opacity:0.8;", text: t("Application ID") }),
+    clientIdInput,
+    h("div", {
+      class: "hint",
+      style: "font-size:11px;margin-top:2px;opacity:0.65;",
+      text: t("Leave empty for default app, or create one at discord.com/developers/applications"),
+    }),
+  );
+
+  const row = h("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-top:10px;" },
+    h("span", { class: "label", text: t("Status mode") }),
+    modeSelect,
+  );
+
+  card.append(header, desc, clientRow, row, customRows);
+  return card;
+}
+
+// ── General section ───────────────────────────────────────────────────────────
 
 function generalSection(): HTMLElement {
   const volume = h("input", {
@@ -1073,23 +1102,6 @@ function generalSection(): HTMLElement {
     void save();
   });
 
-  // The closed island (core/closed.ts): what stays at the top of the screen.
-  const closed = h("select", {}) as HTMLSelectElement;
-  closed.append(
-    h("option", { value: "mochi", text: t("Mochi, as on a Mac without a notch") }),
-    h("option", { value: "time", text: t("The time") }),
-    h("option", { value: "datetime", text: t("The date and the time") }),
-    h("option", { value: "claude", text: t("Claude usage") }),
-    h("option", { value: "music", text: t("What's playing") }),
-    h("option", { value: "empty", text: t("Nothing, just the island") }),
-    h("option", { value: "hidden", text: t("Hide the island") }),
-  );
-  closed.value = closedIsland(settings.closedIsland);
-  closed.addEventListener("change", () => {
-    settings.closedIsland = closed.value;
-    void save();
-  });
-
   const screen = h("select", {}) as HTMLSelectElement;
   screen.append(
     h("option", { value: "primary", text: t("Main display") }),
@@ -1116,58 +1128,27 @@ function generalSection(): HTMLElement {
     void save();
   });
 
-  const sound = toggle(settings.soundEnabled, (v) => { settings.soundEnabled = v; void save(); });
-  const openOnHover = toggle(settings.openOnHover, (v) => { settings.openOnHover = v; void save(); });
-  const autostart = toggle(settings.autostart, (v) => { settings.autostart = v; void save(); });
-  generalSync = () => {
-    setSwitch(sound, settings.soundEnabled);
-    setSwitch(openOnHover, settings.openOnHover);
-    setSwitch(autostart, settings.autostart);
-    // A field being edited keeps what is in it; it catches up when it is left.
-    if (document.activeElement !== volume) volume.value = String(settings.soundVolume);
-    if (document.activeElement !== autoClose) {
-      autoClose.value = String(Math.round(settings.autoCloseInterval));
-    }
-  };
-  volume.addEventListener("blur", () => generalSync?.());
-  autoClose.addEventListener("blur", () => generalSync?.());
-
   return h(
     "section",
     {},
     h("h2", {}, h("span", { text: t("General") })),
     h("div", { class: "row" },
       h("label", { text: t("Sound") }),
-      sound,
+      toggle(settings.soundEnabled, (v) => { settings.soundEnabled = v; void save(); }),
       volume,
     ),
     h("div", { class: "row" }, soundsFolder, reloadSounds, customCount),
     h("div", { class: "hint", text: t("Drop a file named like one of Mochi's sounds (finish.wav, approval.mp3, greet.m4a…) in the sounds folder to replace it, then Reload.") }),
     h("div", { class: "row" },
       h("label", { text: t("Open on hover") }),
-      openOnHover,
+      toggle(settings.openOnHover, (v) => { settings.openOnHover = v; void save(); }),
     ),
     h("div", { class: "hint", text: t("Hovering the island opens it; it folds again shortly after the pointer leaves. Click inside to keep it open.") }),
-    h("div", { class: "row" },
-      h("label", { text: t("Open for every pill’s alerts") }),
-      toggle(settings.alertsFromAllPills, (v) => { settings.alertsFromAllPills = v; void save(); }),
-    ),
-    h("div", { class: "hint", text: t("When a pill other than the one shown finishes or hits an error, the notch shows it for a moment, then the pill you had comes back.") }),
-    h("div", { class: "row" },
-      h("label", { text: t("Clicking an agent opens its window") }),
-      toggle(settings.clickOpensWindow, (v) => { settings.clickOpensWindow = v; void save(); }),
-    ),
-    h("div", { class: "hint", text: t("A click on a session's pill brings its terminal or editor forward, as Open terminal does.") }),
     h("div", { class: "row" },
       h("label", { text: t("Show clock in the island") }),
       toggle(settings.showClock, (v) => { settings.showClock = v; void save(); }),
     ),
     h("div", { class: "hint", text: t("The date and the time in the middle of the island when it is compact.") }),
-    h("div", { class: "row" },
-      h("label", { text: t("Closed island shows") }),
-      closed,
-    ),
-    h("div", { class: "hint", text: t("A PC has no notch: once closed, a small island stays at the top of the screen. Hover it to bring Coucou back. Hidden, move the pointer to the very top of the screen.") }),
     h("div", { class: "row" },
       h("label", { text: t("Auto-close") }),
       autoClose,
@@ -1179,113 +1160,12 @@ function generalSection(): HTMLElement {
     ),
     h("div", { class: "row" },
       h("label", { text: t("Launch at startup") }),
-      autostart,
+      toggle(settings.autostart, (v) => { settings.autostart = v; void save(); }),
     ),
     ...recapRows(),
     ...updateRows(toggle, version),
     languageRow(),
   );
-}
-
-/**
- * Settings → Wardrobe: what Mochi wears. The built-in outfits and every skin (the
- * shipped ones and the user's folder), a click keeps one. The island learns of it
- * through the saved settings, like any other preference.
- */
-let wardrobeOff: (() => void) | null = null;
-
-/**
- * Paints an icon on `canvas` so that it is whole and inside it, `margin` pixels from
- * every edge. The icon is first drawn on a canvas twice as large (a tall hat, wide
- * wings, a scarf's tail, or a body the icon code itself would cut at its own edge all
- * come out complete), then scaled down and moved only as far as needed.
- */
-function paintFitted(canvas: HTMLCanvasElement, dpr: number, margin: number, paint: (ctx: CanvasRenderingContext2D) => void) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const { width: W, height: H } = canvas;
-  const big = document.createElement("canvas");
-  big.width = W * 2;
-  big.height = H * 2;
-  const bctx = big.getContext("2d", { willReadFrequently: true });
-  if (!bctx) return;
-  // The icon's own origin lands half a canvas inside the large one, so it can overflow on every side.
-  bctx.setTransform(dpr, 0, 0, dpr, W / 2, H / 2);
-  paint(bctx);
-  const px = bctx.getImageData(0, 0, W * 2, H * 2).data;
-  let [x0, y0, x1, y1] = [W * 2, H * 2, -1, -1];
-  for (let y = 0; y < H * 2; y++) {
-    for (let x = 0; x < W * 2; x++) {
-      if (px[(y * W * 2 + x) * 4 + 3] > 8) {
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-    }
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  if (x1 < 0) return;
-  // The picture's edges in the icon's own coordinates, then after shrinking about the middle.
-  const [l, r, t, b] = [x0 - W / 2, x1 + 1 - W / 2, y0 - H / 2, y1 + 1 - H / 2];
-  const s = Math.min(1, (W - 2 * margin) / (r - l), (H - 2 * margin) / (b - t));
-  const [sl, sr] = [W / 2 + (l - W / 2) * s, W / 2 + (r - W / 2) * s];
-  const [st, sb] = [H / 2 + (t - H / 2) * s, H / 2 + (b - H / 2) * s];
-  const dx = sl < margin ? margin - sl : sr > W - margin ? W - margin - sr : 0;
-  const dy = st < margin ? margin - st : sb > H - margin ? H - margin - sb : 0;
-  ctx.setTransform(s, 0, 0, s, W / 2 - s * W + dx, H / 2 - s * H + dy);
-  ctx.drawImage(big, 0, 0);
-}
-
-function wardrobeSection(): HTMLElement {
-  const ICON = 72;
-  const note = h("span", { class: "hint" });
-  const grid = h("div", { class: "wardrobe-set" });
-  const buttons = new Map<OutfitSelection, HTMLButtonElement>();
-
-  const nameOf = (sel: OutfitSelection) => (isSkinSelection(sel) ? skinLabel(sel) : t(OUTFIT_KEYS[sel]));
-  const refresh = () => {
-    const current = parseOutfit(settings.mochiOutfit);
-    for (const [sel, button] of buttons) button.classList.toggle("on", sel === current);
-    note.textContent = wardrobeHeader(null, current, new Date());
-  };
-  const draw = () => {
-    clear(grid);
-    buttons.clear();
-    const season = seasonalOutfit(new Date());
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const all = [...new Set<OutfitSelection>([...OUTFIT_SELECTIONS, ...(skinSelections() as OutfitSelection[])])];
-    for (const sel of all) {
-      const canvas = h("canvas") as HTMLCanvasElement;
-      canvas.width = canvas.height = Math.round(ICON * dpr);
-      paintFitted(canvas, dpr, Math.round(3 * dpr), (ctx) => {
-        drawWardrobeIcon(ctx, ICON, sel, season, WARDROBE_STRINGS.autoBadge);
-      });
-      const button = h("button", { class: "wardrobe-pick", title: nameOf(sel), "aria-label": nameOf(sel) },
-        canvas, h("span", { text: nameOf(sel) }));
-      button.addEventListener("click", () => {
-        settings.mochiOutfit = sel;
-        void save();
-        refresh();
-      });
-      buttons.set(sel, button);
-      grid.append(button);
-    }
-    refresh();
-  };
-
-  wardrobeOff?.();
-  wardrobeOff = onSkinsChange(draw);
-  void loadUserSkins();
-  declaredViews.push(refresh);
-  draw();
-  const folder = h("div", { class: "row" },
-    h("label", { text: t("Your own skins") }),
-    h("button", { text: t("Open skins folder"), onclick: () => void Bridge.openSkinsFolder() }),
-    h("span", { class: "hint", text: t("Drop a skin file (.json) in it: it shows up here by itself.") }),
-  );
-  return h("section", {}, h("h2", {}, h("span", { text: t("Wardrobe") }), note), grid, folder);
 }
 
 /**
@@ -1614,7 +1494,6 @@ async function main() {
     const before = `${settings.chatProvider}|${settings.ollamaUrl}|${settings.lmstudioUrl}|${settings.customUrl}`;
     settings = { ...settings, ...s };
     shortcutsListener?.settingsChanged();
-    generalSync?.();
     for (const redraw of declaredViews) redraw();
     const after = `${settings.chatProvider}|${settings.ollamaUrl}|${settings.lmstudioUrl}|${settings.customUrl}`;
     if (before !== after) localRedraw?.();
@@ -1633,7 +1512,6 @@ async function render() {
   const agents = await Bridge.agentHooksList();
 
   const hasKey = (await Bridge.secretPresent("anthropic-api-key")) ?? false;
-  const claudeRelay = !hasKey && ((await Bridge.claudeReady()) ?? false);
   const shortcutReport = await Bridge.shortcutsStatus();
 
   const keys = [
@@ -1648,7 +1526,7 @@ async function render() {
   const connected: Record<string, boolean> = { ...((await Bridge.agentHooksStatus()) ?? {}) };
   for (const def of availablePills()) {
     if (def.connect.kind === "key") {
-      connected[def.id] = present[def.connect.key] ?? (await Bridge.keyReady(def.connect.key)) ?? false;
+      connected[def.id] = present[def.connect.key] ?? (await Bridge.secretPresent(def.connect.key)) ?? false;
     }
   }
   /** A chat provider's key was saved or removed: its pill's row says so at once. */
@@ -1668,15 +1546,13 @@ async function render() {
   declaredViews.length = 0;
   localRedraw = null;
   shortcutsListener = null;
-  generalSync = null;
   clear(root);
   const sections: Partial<Record<PageId, () => HTMLElement[]>> = {
     general: () => [generalSection()],
-    wardrobe: () => [wardrobeSection()],
     pills: () => [activePillsSection(connected)],
     agents: () => [claudeSection(status), agentsSection(agents), planSection(status)],
-    chat: () => [subscriptionsSection(), apiSection(hasKey, claudeRelay), chatProvidersSection(chatKeys, keyChanged), localSection(customKey)],
-    integrations: () => [integrationsSection(present), ...whatsappSections()],
+    chat: () => [apiSection(hasKey), chatProvidersSection(chatKeys, keyChanged), localSection(customKey)],
+    integrations: () => [integrationsSection(present), discordSection(), ...whatsappSections()],
     phone: () => [phoneSection(settings.phoneLink ?? false, toggle, settings)],
     shortcuts: () => [shortcutsSection(shortcutReport)],
   };

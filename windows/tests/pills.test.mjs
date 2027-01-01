@@ -45,9 +45,7 @@ test("the catalog holds the Mac's pills with the Claude Code label for Windows a
     ["integration_stripe", "Stripe", "#0570DE", "service", "Integration"],
     ["integration_music", "Apple Music", "#FA2D48", "service", "Integration"],
     ["integration_spotify", "Spotify", "#1DB954", "service", "Integration"],
-    ["integration_mail", "Mail", "#2F8CFF", "service", "Integration"],
     ["integration_whatsapp", "WhatsApp", "#25D366", "service", "Integration"],
-    ["integration_yandex_music", "Yandex Music", "#FFEE00", "service", "Integration"],
   ];
   assert.deepEqual(
     PILL_CATALOG.filter((p) => !["integration_gitlab", "integration_gitea"].includes(p.id))
@@ -96,13 +94,12 @@ test("IDs are unique", () => {
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test("this build leaves out what only macOS has", () => {
+test("this build leaves out what only macOS has, and Claude Desktop/Apple Music on Linux", () => {
   const windows = availablePills("windows").map((p) => p.id);
   const linux = availablePills("linux").map((p) => p.id);
-  for (const id of ["integration_music"]) {
-    assert.ok(!windows.includes(id), id);
-    assert.ok(!linux.includes(id), id);
-  }
+  // Apple Music is now supported on Windows via GSMTC, but not on Linux
+  assert.ok(windows.includes("integration_music"));
+  assert.ok(!linux.includes("integration_music"));
   // Their plugins are written from Settings → Agents, and the chat talks to
   // every provider (port/chat-providers), on both systems.
   for (const id of ["agent_opencode", "agent_amp", "agent_hermes", "ai_google", "ai_openai", "ai_ollama", "ai_lmstudio"]) {
@@ -110,31 +107,27 @@ test("this build leaves out what only macOS has", () => {
     assert.ok(linux.includes(id), id);
   }
   assert.ok(windows.includes("agent_claude-desktop"));
-  assert.ok(linux.includes("agent_claude-desktop"));
-  // Mail is Outlook's, and Outlook is a Windows program.
-  assert.ok(windows.includes("integration_mail"));
-  assert.ok(!linux.includes("integration_mail"));
+  assert.ok(!linux.includes("agent_claude-desktop"));
   // Spotify: MPRIS on Linux, the system media controls on Windows.
   assert.ok(linux.includes("integration_spotify"));
   assert.ok(windows.includes("integration_spotify"));
-  // Yandex Music: the Windows media controls only; it has no Linux client.
-  assert.ok(windows.includes("integration_yandex_music"));
-  assert.ok(!linux.includes("integration_yandex_music"));
-  assert.deepEqual(linux, windows.filter((id) => id !== "integration_mail" && id !== "integration_yandex_music"));
+  assert.deepEqual(linux, windows.filter((id) => id !== "agent_claude-desktop" && id !== "integration_music"));
 });
 
-test("Yandex Music: a Windows-only service with nothing to set up", () => {
-  const def = pillDefinition("integration_yandex_music");
+test("Apple Music: a service on Windows with nothing to set up", () => {
+  const def = pillDefinition("integration_music");
   assert.equal(def.support, "windows");
   assert.deepEqual(def.connect, { kind: "none" });
   assert.equal(def.category, "service");
-  assert.equal(def.color, "#FFEE00");
-  assert.ok(!isComingSoon("integration_yandex_music"));
-  assert.ok(!isHookPill("integration_yandex_music"));
-  assert.ok(!mainPillChoices("windows").some((p) => p.id === "integration_yandex_music"));
+  assert.ok(!isComingSoon("integration_music"));
+  assert.ok(!isHookPill("integration_music"));
+  assert.ok(!mainPillChoices("windows").some((p) => p.id === "integration_music"));
+});
+
+test("Apple Music can be declared on Windows, but not Linux", () => {
   const empty = { mainPill: "integration_claude", activeIntegrations: [] };
-  assert.deepEqual(toggleDeclared(empty, "integration_yandex_music", "windows"), ["integration_yandex_music"]);
-  assert.equal(toggleDeclared(empty, "integration_yandex_music", "linux"), null);
+  assert.equal(toggleDeclared(empty, "integration_music", "linux"), null);
+  assert.deepEqual(toggleDeclared(empty, "integration_music", "windows"), ["integration_music"]);
 });
 
 test("Spotify: a service on both systems with nothing to set up", () => {
@@ -148,15 +141,15 @@ test("Spotify: a service on both systems with nothing to set up", () => {
   assert.ok(!mainPillChoices("windows").some((p) => p.id === "integration_spotify"));
 });
 
-test("Spotify and Claude Desktop can be declared on both systems", () => {
+test("Spotify can be declared on both systems; Claude Desktop only on Windows", () => {
   const d = { mainPill: "integration_claude", activeIntegrations: ["integration_spotify", "integration_n8n"] };
   assert.deepEqual(sanitizeDeclared(d, "linux").activeIntegrations, ["integration_spotify", "integration_n8n"]);
   assert.deepEqual(sanitizeDeclared(d, "windows").activeIntegrations, ["integration_spotify", "integration_n8n"]);
   const empty = { mainPill: "integration_claude", activeIntegrations: [] };
   assert.deepEqual(toggleDeclared(empty, "integration_spotify", "linux"), ["integration_spotify"]);
   assert.deepEqual(toggleDeclared(empty, "integration_spotify", "windows"), ["integration_spotify"]);
-  // Claude Desktop is available on both Linux and Windows.
-  assert.deepEqual(toggleDeclared(empty, "agent_claude-desktop", "linux"), ["agent_claude-desktop"]);
+  // Claude Desktop stays Windows only.
+  assert.equal(toggleDeclared(empty, "agent_claude-desktop", "linux"), null);
   assert.deepEqual(toggleDeclared(empty, "agent_claude-desktop", "windows"), ["agent_claude-desktop"]);
 });
 
@@ -224,7 +217,7 @@ test("up to four pills next to the main one, never the main one itself", () => {
   assert.equal(toggleDeclared({ ...d, activeIntegrations: four }, "ai_anthropic", "linux"), null);
   assert.equal(toggleDeclared(d, "integration_claude", "linux"), null);
   assert.equal(toggleDeclared(d, "integration_music", "linux"), null);
-  assert.ok(toggleDeclared(d, "agent_claude-desktop", "linux").includes("agent_claude-desktop"));
+  assert.equal(toggleDeclared(d, "agent_claude-desktop", "linux"), null);
   assert.ok(toggleDeclared(d, "agent_claude-desktop", "windows").includes("agent_claude-desktop"));
   assert.deepEqual(toggleDeclared(d, "integration_github", "linux"), ["integration_n8n", "integration_stripe"]);
   // Every chat provider can be declared now that the chat talks to it.

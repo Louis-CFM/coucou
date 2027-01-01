@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { calls, emit, sent } from "./tauri.mjs";
-import { registerHookHandlers, restoreAlertFocus } from "../src/island/hooks.ts";
+import { registerHookHandlers } from "../src/island/hooks.ts";
 import { DEFAULT_SETTINGS, State } from "../src/core/state.ts";
 import { Sound } from "../src/core/sound.ts";
 import { setLanguage } from "../src/i18n/i18n.ts";
@@ -38,8 +38,6 @@ beforeEach(() => {
   State.paused = false;
   State.isPinned = false;
   State.pendingApproval = null;
-  State.approvalQueue = [];
-  State.focusBeforeApproval = null;
   State.settings = { ...DEFAULT_SETTINGS };
   State.loadIntegrationTasks();
 });
@@ -79,16 +77,6 @@ test("a session names the pill after its folder and reveals the island", () => {
   assert.equal(task().name, "proj");
   assert.equal(task().sessionCwd, "C:\\Users\\me\\proj\\");
   assert.deepEqual(asked, ["reveal"]);
-});
-
-test("a prompt sent while the finished card shows takes the card back to the overview", () => {
-  hook({ hook_event_name: "SessionStart", cwd: "/p/proj" });
-  State.setFocus(CLAUDE);
-  State.mode = "expanded";
-  State.view = "finished";
-  asked = [];
-  hook({ hook_event_name: "UserPromptSubmit", cwd: "/p/proj", prompt: "one more thing" });
-  assert.ok(asked.includes("setView:overview"));
 });
 
 test("known project folders get their display name, and no folder is a Session", () => {
@@ -191,29 +179,6 @@ test("a session finishing behind another pill only badges its own, for 5.2 s", (
   assert.equal(task().pillBadge, null);
 });
 
-test("alertsFromAllPills: unfocused pill alert opens the island and restores focus after 5.2 s", () => {
-  State.settings.alertsFromAllPills = true;
-  State.setFocus("integration_n8n");
-  hook({ hook_event_name: "Stop" });
-  assert.equal(State.focusId, "integration_claude");
-  assert.deepEqual(asked, ["alert:finished"]);
-  seconds(5.2);
-  assert.equal(State.focusId, "integration_n8n");
-  State.settings.alertsFromAllPills = false;
-});
-
-test("alertsFromAllPills: while the island is open the alert's pill keeps the front", () => {
-  State.settings.alertsFromAllPills = true;
-  State.setFocus("integration_n8n");
-  hook({ hook_event_name: "Stop" });
-  State.mode = "expanded";
-  seconds(5.2);
-  // The finished card still names the pill that finished; closing gives n8n back.
-  assert.equal(State.focusId, "integration_claude");
-  restoreAlertFocus();
-  assert.equal(State.focusId, "integration_n8n");
-});
-
 test("a failed stop shows the error view, or the error badge behind another pill", () => {
   hook({ hook_event_name: "StopFailure" });
   assert.equal(task().state, "error");
@@ -280,7 +245,7 @@ test("an agent's pill goes away when its session ends, or 5.2 s after it stops",
 });
 
 test("an agent's permission request is declined, never shown as Claude Code's", () => {
-  for (const agent of ["gemini", "antigravity", "cursor", "amp", "hermes", "my-tool"]) {
+  for (const agent of ["gemini", "cursor", "opencode", "amp", "hermes", "my-tool"]) {
     calls.length = 0;
     hook({ hook_event_name: "PermissionRequest", request_id: "r1", coucou_agent: agent, tool_name: "Bash" });
     assert.deepEqual(sent("approval_decline"), [{ requestId: "r1" }], agent);
@@ -289,31 +254,8 @@ test("an agent's permission request is declined, never shown as Claude Code's", 
   }
 });
 
-test("an Antigravity command Coucou puts on the card waits there on its own pill", () => {
-  State.focusId = CLAUDE;
-  // The event itself comes first, as for any agent; then the card (pipe.rs).
-  const payload = {
-    session_id: "s1", coucou_agent: "antigravity", coucou_kind: "agy_pre_tool",
-    tool_name: "run_command", tool_input: { command: "npm install" },
-  };
-  hook({ ...payload, hook_event_name: "PreToolUse" });
-  assert.equal(State.pendingApproval, null);
-  hook({ ...payload, hook_event_name: "PermissionRequest", request_id: "a1" });
-  assert.deepEqual(State.pendingApproval, {
-    requestId: "a1", sessionId: "s1", pillId: "agent_antigravity", tool: "run_command",
-    command: "run_command · npm install",
-  });
-  assert.deepEqual(sent("approval_ack"), [{ requestId: "a1" }]);
-  assert.deepEqual(sent("approval_decline"), []);
-  assert.equal(task("agent_antigravity").state, "approval");
-  assert.equal(State.focusId, "agent_antigravity");
-  // Antigravity gave up, or Coucou's wait ran out: the card goes.
-  emit("approval-expired", "a1");
-  assert.equal(State.pendingApproval, null);
-});
-
-test("Codex, Copilot CLI, Muse Code and OpenCode get the card on their own pill", () => {
-  for (const agent of ["codex", "copilot", "muse", "opencode"]) {
+test("Codex, Copilot CLI, Muse Code and Antigravity get the card on their own pill", () => {
+  for (const agent of ["codex", "copilot", "muse", "antigravity"]) {
     State.pendingApproval = null;
     State.focusId = CLAUDE;
     calls.length = 0;
@@ -362,14 +304,29 @@ test("an agent's card comes up at once when its pill has the focus", () => {
   assert.deepEqual(asked, ["alert:approval"]);
 });
 
-test("only Claude Code's questions become a question card", () => {
+test("Antigravity's ask_question becomes a question card with string options", () => {
   hook({
-    hook_event_name: "PermissionRequest", request_id: "r1", session_id: "s1", coucou_agent: "codex",
-    tool_name: "AskUserQuestion",
-    tool_input: { questions: [{ question: "Which?", options: [{ label: "A" }, { label: "B" }] }] },
+    hook_event_name: "PermissionRequest", request_id: "r1", session_id: "s1", coucou_agent: "antigravity",
+    tool_name: "ask_question",
+    tool_input: { questions: [{ question: "Pilih?", options: ["Opsi A", "Opsi B"], is_multi_select: false }] },
+  });
+  assert.deepEqual(State.pendingApproval.questions, [
+    { question: "Pilih?", options: [{ label: "Opsi A", description: "" }, { label: "Opsi B", description: "" }], multiSelect: false },
+  ]);
+  assert.equal(task("agent_antigravity").state, "question");
+  assert.deepEqual(asked, ["alert:question"]);
+});
+
+test("Antigravity's run_command becomes an approval card", () => {
+  hook({
+    hook_event_name: "PermissionRequest", request_id: "r2", session_id: "s1", coucou_agent: "antigravity",
+    tool_name: "run_command",
+    tool_input: { command: "cargo test" },
   });
   assert.equal(State.pendingApproval.questions, undefined);
-  assert.equal(task("agent_codex").state, "approval");
+  assert.equal(State.pendingApproval.command, "run_command · cargo test");
+  assert.equal(task("agent_antigravity").state, "approval");
+  assert.deepEqual(asked, ["alert:approval"]);
 });
 
 test("the end of the turn takes a waiting card down and releases the relay", () => {
@@ -385,21 +342,6 @@ test("the end of the turn takes a waiting card down and releases the relay", () 
     assert.deepEqual(sent("approval_decline"), [{ requestId: "r1" }], end);
     mock.timers.runAll();
   }
-});
-
-test("a card the relay stopped waiting for goes, and the next request gets its card (#857)", () => {
-  hook({ hook_event_name: "PermissionRequest", request_id: "r1", session_id: "s1", tool_name: "Bash" });
-  // Another request's expiry leaves this card alone.
-  emit("approval-expired", "r0");
-  assert.equal(State.pendingApproval?.requestId, "r1");
-  emit("approval-expired", "r1");
-  assert.equal(State.pendingApproval, null);
-  hook({ hook_event_name: "PermissionRequest", request_id: "r2", session_id: "s1", tool_name: "Bash" });
-  assert.equal(State.pendingApproval?.requestId, "r2");
-  assert.deepEqual(sent("approval_decline"), []);
-  // r1's 110 s timer was cancelled: it doesn't take r2's card down.
-  seconds(100);
-  assert.equal(State.pendingApproval?.requestId, "r2");
 });
 
 test("Codex's Interrupt puts its pill back to idle", () => {
@@ -429,33 +371,9 @@ test("a Claude Desktop session gets the Claude Desktop pill, in its colour (Mac 
   assert.equal(desktop.color, "#D97757");
   assert.equal(desktop.sessionId, "d1");
   assert.equal(task().state, "idle");
-  // Its permission requests get an approval card on the island (#328).
-  hook({ hook_event_name: "PermissionRequest", request_id: "r1", coucou_agent: "claude-desktop", tool_name: "Bash", tool_input: { command: "npm test" } });
-  assert.equal(State.pendingApproval?.requestId, "r1");
-  assert.equal(State.pendingApproval?.pillId, "agent_claude-desktop");
-  assert.equal(sent("approval_ack").length, 1);
-});
-
-test("Claude Desktop AskUserQuestion gets a question card on the island (#328)", () => {
-  hook({ hook_event_name: "SessionStart", cwd: "C:\\p\\proj", session_id: "d2", coucou_agent: "claude-desktop" });
-  hook({
-    hook_event_name: "PermissionRequest",
-    request_id: "q1",
-    coucou_agent: "claude-desktop",
-    tool_name: "AskUserQuestion",
-    tool_input: {
-      questions: [
-        {
-          question: "Proceed?",
-          options: [{ label: "Yes" }, { label: "No" }],
-        },
-      ],
-    },
-  });
-  assert.equal(State.pendingApproval?.requestId, "q1");
-  assert.equal(State.pendingApproval?.pillId, "agent_claude-desktop");
-  assert.ok(State.pendingApproval?.questions);
-  assert.equal(sent("approval_ack").length, 1);
+  // Its permission requests are answered in the app, as on macOS.
+  hook({ hook_event_name: "PermissionRequest", request_id: "r1", coucou_agent: "claude-desktop", tool_name: "Bash" });
+  assert.deepEqual(sent("approval_decline"), [{ requestId: "r1" }]);
 });
 
 // ── Main tool and Cursor ──────────────────────────────────────────────────────
@@ -601,74 +519,13 @@ test("a request from Claude Code in Cursor's terminal goes on the Cursor pill", 
   assert.equal(task().state, "idle");
 });
 
-test("a second request is queued in line: it waits for the first card to finish (#870)", () => {
+test("a second request never replaces the card: it goes back to the terminal", () => {
   ask("r1");
   ask("r2", { tool_name: "Bash", tool_input: { command: "ls" } });
   assert.equal(State.pendingApproval.requestId, "r1");
   assert.equal(State.pendingApproval.tool, "Write");
-  assert.equal(State.approvalQueue.length, 1);
-  assert.equal(State.approvalQueue[0].requestId, "r2");
-  assert.deepEqual(sent("approval_decline"), []);
-  assert.deepEqual(sent("approval_ack"), [{ requestId: "r1" }, { requestId: "r2" }]);
-
-  // When r1 finishes, r2 takes the card
-  State.endApproval();
-  assert.equal(State.pendingApproval.requestId, "r2");
-  assert.equal(State.pendingApproval.tool, "Bash");
-  assert.equal(State.approvalQueue.length, 0);
-
-  // Beyond maxPending (5 total), new requests are declined
-  ask("r3"); ask("r4"); ask("r5"); ask("r6");
-  assert.equal(State.approvalQueue.length, 4); // r2 active + r3..r6 queued = 5 total
-  ask("r7");
-  assert.deepEqual(sent("approval_decline"), [{ requestId: "r7" }]);
-});
-
-test("a request waiting in line leaves the card on screen as it is, and sounds once", (context) => {
-  const sound = context.mock.method(Sound, "play", () => {});
-  ask("r1");
-  assert.deepEqual(sound.mock.calls.map((call) => call.arguments), [["approval"]]);
-  hook({ hook_event_name: "SessionStart", session_id: "d2", coucou_agent: "codex" });
-  asked = [];
-  hook({
-    hook_event_name: "PermissionRequest", request_id: "q1", session_id: "s2", tool_name: "AskUserQuestion",
-    tool_input: { questions: [{ question: "Which?", options: [{ label: "A" }, { label: "B" }] }] },
-  });
-  hook({ hook_event_name: "PermissionRequest", request_id: "c1", session_id: "d2", coucou_agent: "codex", tool_name: "Bash" });
-  // No alert: the island stays on r1's approval card, not on the question's view.
-  assert.deepEqual(asked, []);
-  assert.equal(State.pendingApproval.requestId, "r1");
-  assert.equal(task("agent_codex").pillBadge, "approval");
-  assert.deepEqual(sound.mock.calls.map((call) => call.arguments), [["approval"], ["work"], ["question"], ["approval"]]);
-});
-
-test("the next request in line comes up when the card is dropped, and keeps its own clock", () => {
-  ask("r1");
-  seconds(60);
-  ask("r2", { session_id: "s2", tool_name: "Bash", tool_input: { command: "ls" } });
-  emit("approval-expired", "r1");
-  assert.equal(State.pendingApproval.requestId, "r2");
-  assert.deepEqual(asked.at(-1), "alert:approval");
-  // r1's 110 s run out: r2, which arrived 60 s later, is still on the card.
-  seconds(50);
-  assert.equal(State.pendingApproval?.requestId, "r2");
-  seconds(60);
-  assert.equal(State.pendingApproval, null);
-});
-
-test("a turn that ends takes its requests out of the line and releases them", () => {
-  ask("r1");
-  ask("r2", { session_id: "s2", tool_name: "Bash", tool_input: { command: "ls" } });
-  ask("r3", { session_id: "s2", tool_name: "Bash", tool_input: { command: "pwd" } });
-  hook({ hook_event_name: "Stop", session_id: "s2" });
-  assert.deepEqual(State.approvalQueue, []);
-  assert.deepEqual(sent("approval_decline"), [{ requestId: "r2" }, { requestId: "r3" }]);
-  assert.equal(State.pendingApproval.requestId, "r1");
-  // And when the card's own turn ends, nothing of it is left to come up.
-  ask("r4", { tool_name: "Bash", tool_input: { command: "ls" } });
-  hook({ hook_event_name: "Stop", session_id: "s1" });
-  assert.equal(State.pendingApproval, null);
-  assert.deepEqual(State.approvalQueue, []);
+  assert.deepEqual(sent("approval_decline"), [{ requestId: "r2" }]);
+  assert.deepEqual(sent("approval_ack"), [{ requestId: "r1" }]);
 });
 
 test("the same request arriving twice is acknowledged again, not declined", () => {
@@ -850,9 +707,9 @@ test("a declined permission request leaves the stop timer running", () => {
     { coucou_agent: "gemini" },
   );
   assert.equal(task("agent_gemini"), undefined);
-  // So is a request from an agent that doesn't take approvals.
+  // So is a second request while a card is already up.
   ask("r1");
-  afterStop(() => hook({ hook_event_name: "PermissionRequest", request_id: "r2", coucou_agent: "gemini", tool_name: "Bash" }));
+  afterStop(() => ask("r2"));
   assert.deepEqual(sent("approval_decline"), [{ requestId: "r1" }, { requestId: "r2" }]);
   assert.equal(task().state, "idle");
 });

@@ -13,7 +13,7 @@ import type { Bindings } from "./shortcuts";
 import { DEFAULT_OUTFIT, type Outfit } from "../mochi/wardrobe";
 import { pillColor } from "./pill-colors";
 import { Spotify, musicPlaying } from "./spotify";
-import { YandexMusic, yandexMusicPlaying } from "./yandex-music";
+import { Music, appleMusicPlaying } from "./music";
 
 export type AgentSource = "claudeCode" | "n8n" | "agent";
 export type PillBadge = "approval" | "finished" | "error";
@@ -104,14 +104,8 @@ export interface Settings {
   autoCloseInterval: number;
   /** Hovering the island opens it all the way (off: hovering only peeks). */
   openOnHover: boolean;
-  /** Open the island for a moment when any pill finishes or hits an error. */
-  alertsFromAllPills: boolean;
   /** Date and time in the middle of the compact island. */
   showClock: boolean;
-  /** A click on an agent's pill brings its terminal or editor forward too. */
-  clickOpensWindow: boolean;
-  /** What the closed island shows at the top of the screen (see core/closed.ts). */
-  closedIsland: string;
   absenceInterval: number;
   /** Declared pills next to the main one (at most 4), in the order they were added. */
   activeIntegrations: string[];
@@ -125,8 +119,6 @@ export interface Settings {
   model: string;
   /** Show the Claude plan pill (5 h and weekly limits) in the island's header. */
   showPlanInNotch: boolean;
-  /** Show the Claude plan percentage in the compact island next to the agent dots. */
-  showPlanInCompactIsland: boolean;
   /** Coucou's status line relay is installed in Claude Code's settings. */
   planRelayInstalled: boolean;
   /** Show the Codex plan pill in the island's header. */
@@ -135,8 +127,6 @@ export interface Settings {
   chatProvider: ProviderId;
   /** The model picked for each provider other than Anthropic, by provider id. */
   chatModels: Record<string, string>;
-  /** Settings → Chat → Your AI subscriptions: each provider's switch (cli_relay.rs). */
-  chatSubscriptions: Record<string, boolean>;
   /** Model server addresses once connected; empty means not connected. */
   ollamaUrl: string;
   lmstudioUrl: string;
@@ -164,8 +154,6 @@ export interface Settings {
    * Settings → Android phone turns it on): whatever the page sends back is ignored.
    */
   phoneLink?: boolean;
-  /** Coucou wakes coucou-brain every 15 minutes (Memory › Sources); Rust owns it. */
-  brainWake?: boolean;
   /** The phone may chat through this computer's API keys. Rust owns it too. */
   phoneChat?: boolean;
   /** The phone may see session details (steps, last line, folder name, colour). Rust owns it too. */
@@ -184,10 +172,7 @@ export const DEFAULT_SETTINGS: Settings = {
   soundVolume: 0.12,
   autoCloseInterval: 15,
   openOnHover: false,
-  alertsFromAllPills: false,
   showClock: false,
-  clickOpensWindow: false,
-  closedIsland: "mochi",
   absenceInterval: 180,
   activeIntegrations: [
     "integration_resend", "integration_n8n", "integration_vercel", "integration_github",
@@ -198,12 +183,10 @@ export const DEFAULT_SETTINGS: Settings = {
   hooksInstalled: false,
   model: "claude-opus-5",
   showPlanInNotch: false,
-  showPlanInCompactIsland: false,
   planRelayInstalled: false,
   showCodexPlanInNotch: false,
   chatProvider: "anthropic",
   chatModels: {},
-  chatSubscriptions: {},
   ollamaUrl: "",
   lmstudioUrl: "",
   customUrl: "",
@@ -240,8 +223,6 @@ class AppState {
   uploadProgress = 0;
   uploadDuration = 2.4;
   fileDragOver = false;
-  /** The session pill a dragged file is over on the drop card (Mac dropSessionTarget). */
-  dropSessionTarget: string | null = null;
 
   promptContext: PromptContext | null = null;
   droppedFile: { name: string; path: string } | null = null;
@@ -249,8 +230,6 @@ class AppState {
   searchResult: SearchResult | null = null;
   chatHistory: ChatMessage[] = [];
   pendingApproval: ApprovalInfo | null = null;
-  /** Requests waiting in line when another card is already up (Mac ApprovalQueue). */
-  approvalQueue: ApprovalInfo[] = [];
   /** The pill that was in front when the card came up; it comes back after. */
   focusBeforeApproval: string | null = null;
 
@@ -309,14 +288,18 @@ class AppState {
     return this.stateOverride ?? this.focusTask?.state ?? "idle";
   }
 
-  /** Spotify plays on a declared pill: Mochi dances (Linux; never on Windows yet). */
+  /** Spotify plays on a declared pill: Mochi dances. */
   get spotifyPlaying(): boolean {
     return musicPlaying(Spotify.state, sanitizeDeclared(this.settings, this.os).activeIntegrations);
   }
 
-  /** Yandex Music plays on a declared pill: Mochi dances (Windows only). */
-  get yandexMusicPlaying(): boolean {
-    return yandexMusicPlaying(YandexMusic.state, sanitizeDeclared(this.settings, this.os).activeIntegrations);
+  /** Apple Music plays on a declared pill: Mochi dances. */
+  get appleMusicPlaying(): boolean {
+    return appleMusicPlaying(Music.state, sanitizeDeclared(this.settings, this.os).activeIntegrations);
+  }
+
+  get musicPlaying(): boolean {
+    return this.spotifyPlaying || this.appleMusicPlaying;
   }
 
   get otherTasks(): AgentTask[] {
@@ -354,16 +337,6 @@ class AppState {
     this.isPinned = false;
     this.updateTask(req.pillId, "working");
     this.setPillBadge(req.pillId, null);
-
-    // If another request is waiting in line, promote it next
-    const next = this.approvalQueue.shift();
-    if (next) {
-      this.beginApproval(next);
-      this.updateTask(next.pillId, next.questions ? "question" : "approval");
-      this.notify();
-      return;
-    }
-
     const previous = this.focusBeforeApproval;
     this.focusBeforeApproval = null;
     if (previous && this.focusId === req.pillId && this.tasks.some((t) => t.id === previous)) {

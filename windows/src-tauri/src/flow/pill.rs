@@ -252,6 +252,13 @@ pub fn update(app: &AppHandle, change: impl FnOnce(&mut PillState)) {
     }
 }
 
+pub fn hide(app: &AppHandle) {
+    if let Some(pill) = get(app) {
+        pill.shown.store(false, Ordering::Relaxed);
+        show(app, &pill, false);
+    }
+}
+
 fn show(app: &AppHandle, pill: &Pill, visible: bool) {
     let Some(win) = window(app) else { return };
     crate::webview_memory::set_low(&win, !visible);

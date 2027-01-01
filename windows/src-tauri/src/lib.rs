@@ -2,34 +2,26 @@
 
 mod agent_hooks;
 mod agents;
-mod agy_approvals;
-mod agy_rules;
-mod brain;
-mod clips;
+mod apple_music;
 mod chat;
 mod claude;
-mod claude_code;
-mod cli_relay;
 mod codex_plan;
 mod config_file;
 mod desktop;
+mod discord;
+mod email;
 mod files;
 mod flow;
 mod github;
-mod herdr;
 mod hooks;
 mod i18n;
 mod identity;
 mod integrations;
-mod calcom;
 mod island;
-mod launch;
 mod local_chat;
 mod log;
-mod mail;
 mod net;
 mod notes;
-mod phone_memory;
 mod openai_compat;
 mod phone_link;
 mod pipe;
@@ -47,10 +39,8 @@ mod spotify;
 mod tray;
 mod update;
 mod voice;
-mod yandex_music;
 #[cfg(windows)]
 mod webview_drop;
-mod webview_memory;
 mod whatsapp;
 
 use std::process::Command;
@@ -83,8 +73,6 @@ pub struct BootInfo {
     /// False where the OS has no global cursor (Wayland): the page then reports
     /// the cursor from its own mouse events.
     cursor_poll: bool,
-    /// GNOME's top panel height (logical px), 0 elsewhere: see island::top_panel.
-    top_panel: f64,
 }
 
 #[tauri::command]
@@ -95,20 +83,18 @@ fn boot(app: AppHandle, shared: State<Shared>) -> BootInfo {
     settings.hooks_installed = hooks_status.installed;
     settings.plan_relay_installed = hooks_status.plan_relay_installed;
     let screen = island::screen_info(&app, &settings.screen);
-    let top_panel = island::top_panel(&app, &settings.screen);
     BootInfo {
         settings,
         screen,
         version: env!("CARGO_PKG_VERSION").to_string(),
         hook_path: settings::hook_exe_path().to_string_lossy().to_string(),
         cursor_poll: platform::CURSOR_POLL,
-        top_panel,
     }
 }
 
 #[tauri::command]
 fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
-    let (settings, screen_changed, autostart_changed, shortcuts_changed) = {
+    let (screen_changed, autostart_changed, shortcuts_changed) = {
         let mut current = shared.settings.lock().unwrap();
         let screen_changed = current.screen != settings.screen;
         let autostart_changed = current.autostart != settings.autostart;
@@ -118,24 +104,20 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         settings.desktop_mochi = current.desktop_mochi.clone();
         // Same for the phone link: only its own commands turn it on or off.
         settings.phone_link = current.phone_link;
-        settings.brain_wake = current.brain_wake;
         settings.phone_chat = current.phone_chat;
         settings.phone_details = current.phone_details;
         settings.phone_answers = current.phone_answers;
         settings.phone_diffs = current.phone_diffs;
         settings.phone_usage = current.phone_usage;
         settings.phone_recap = current.phone_recap;
-        settings.phone_launch = current.phone_launch;
-        settings.phone_memory = current.phone_memory;
         settings.phone_services = current.phone_services.clone();
         settings.phone_relay = current.phone_relay;
         settings.phone_relay_url = current.phone_relay_url.clone();
         settings.phone_chat_models = current.phone_chat_models.clone();
-        // Antigravity approvals: only their own switch changes them (agy_approvals.rs).
-        settings.agy_approvals_enabled = current.agy_approvals_enabled;
         *current = settings;
-        (current.clone(), screen_changed, autostart_changed, shortcuts_changed)
+        (screen_changed, autostart_changed, shortcuts_changed)
     };
+    let settings = shared.settings.lock().unwrap().clone();
     if let Err(err) = settings::save(&settings) {
         log::line(format!("could not save settings: {err}"));
     }
@@ -148,13 +130,12 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     }
     if screen_changed {
         let collapsed = shared.gate.collapsed.load(Ordering::Relaxed);
-        let size = *shared.gate.collapsed_size.lock().unwrap();
-        island::apply_geometry(&app, &settings.screen, collapsed.then_some(size));
+        island::apply_geometry(&app, &settings.screen, collapsed);
     }
     integrations::settings_saved(&app, &settings.active_integrations);
     spotify::sync(&app, &settings.active_integrations);
+    apple_music::sync(&app, &settings.active_integrations);
     whatsapp::sync(&settings.active_integrations);
-    yandex_music::sync(&app, &settings.active_integrations);
     if shortcuts_changed {
         shortcuts::apply(&app, &settings.shortcuts);
     }
@@ -186,19 +167,11 @@ fn language_changed(app: &AppHandle) {
 /// Hidden island → shrink the window to the invisible wake strip and park the
 /// cursor poll; anything else → full panel and 60 Hz polling.
 #[tauri::command]
-fn set_collapsed(app: AppHandle, shared: State<Shared>, collapsed: bool, width: Option<f64>, height: Option<f64>) {
+fn set_collapsed(app: AppHandle, shared: State<Shared>, collapsed: bool) {
     let pref = shared.settings.lock().unwrap().screen.clone();
     shared.gate.collapsed.store(collapsed, Ordering::Relaxed);
-    // An older page sends no size: the wake strip, as before.
-    let size = island::clamp_collapsed((width.unwrap_or(island::STRIP_W), height.unwrap_or(island::STRIP_H)));
-    *shared.gate.collapsed_size.lock().unwrap() = size;
-    // The poll stops first: a tick of it after this could make the closed
-    // island click-through again (see spawn_cursor_poll).
-    if collapsed {
-        shared.gate.set_active(false);
-    }
-    island::apply_geometry(&app, &pref, collapsed.then_some(size));
-    // The closed island must always take the mouse, and a resize invalidates the flag.
+    island::apply_geometry(&app, &pref, collapsed);
+    // The wake strip must always take the mouse, and a resize invalidates the flag.
     island::refresh_click_through(&app, &shared.gate);
     shared.gate.set_active(!collapsed);
     platform::set_pointer_watch(!collapsed);
@@ -223,20 +196,11 @@ fn focus_window(app: AppHandle, focused: bool) {
     }
 }
 
-/// A keyboard shortcut opened the island: it keeps the keyboard until it folds.
-#[tauri::command]
-fn grab_keyboard(app: AppHandle) {
-    let Some(win) = island::window(&app) else { return };
-    platform::grab_keyboard(&win);
-    let _ = win.set_focus();
-}
-
 #[tauri::command]
 fn reposition(app: AppHandle, shared: State<Shared>) {
     let pref = shared.settings.lock().unwrap().screen.clone();
     let collapsed = shared.gate.collapsed.load(Ordering::Relaxed);
-    let size = *shared.gate.collapsed_size.lock().unwrap();
-    island::apply_geometry(&app, &pref, collapsed.then_some(size));
+    island::apply_geometry(&app, &pref, collapsed);
 }
 
 /// The panel is laid out in CSS px against the window's own scale. If the webview
@@ -263,37 +227,6 @@ fn fit_zoom(app: AppHandle, dpr: f64) -> bool {
 #[tauri::command]
 fn list_monitors(app: AppHandle) -> Vec<island::MonitorChoice> {
     island::monitor_choices(&app)
-}
-
-/// The user's own skins: every `*.json` in <config>/skins, as text for the page to
-/// check. The folder is made on first use, so there is somewhere to drop a file.
-/// Capped, so a stray folder of thousands of files costs nothing.
-#[tauri::command]
-fn user_skins() -> Vec<String> {
-    let dir = settings::config_dir().join("skins");
-    let _ = std::fs::create_dir_all(&dir);
-    let mut files: Vec<_> = std::fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
-        .collect();
-    files.sort();
-    files
-        .into_iter()
-        .take(64)
-        .filter(|p| std::fs::metadata(p).map(|m| m.len() <= 64 * 1024).unwrap_or(false))
-        .filter_map(|p| std::fs::read_to_string(p).ok())
-        .collect()
-}
-
-/// Opens the user's skins folder in the file manager.
-#[tauri::command]
-fn open_skins_folder() {
-    let dir = settings::config_dir().join("skins");
-    let _ = std::fs::create_dir_all(&dir);
-    platform::reveal_folder(&dir.to_string_lossy());
 }
 
 #[tauri::command]
@@ -345,23 +278,8 @@ fn open_gitea_url(url: String) {
     }
 }
 
-/// The editor "Open terminal" and the diff card's ↗ hand a folder or a file to:
-/// `code` when it is on PATH, else Zed. Zed's launcher is `zeditor` on NixOS,
-/// Arch and most packages, and `zed` from its own installer, which puts it in
-/// the user's home. A bare `zed` elsewhere is not taken: ZFS ships a daemon of
-/// that name.
-fn editor_launcher() -> Option<std::path::PathBuf> {
-    platform::find_on_path("code")
-        .or_else(|| platform::find_on_path("zeditor"))
-        .or_else(|| platform::find_on_path("zed").filter(|p| zed_is_the_users_own(p, &platform::home_dir())))
-}
-
-fn zed_is_the_users_own(launcher: &std::path::Path, home: &std::path::Path) -> bool {
-    launcher.starts_with(home)
-}
-
-/// "Open terminal" opens the working folder in VS Code (or Zed) when `code` (or
-/// `zeditor`) is on PATH, and falls back to the file manager otherwise.
+/// "Open terminal" opens the working folder in VS Code when `code` is on PATH,
+/// and falls back to the file manager otherwise.
 #[tauri::command]
 fn open_in_vscode(path: Option<String>) -> bool {
     // No shell anywhere near this. The path is a project folder chosen by
@@ -378,7 +296,7 @@ fn open_in_vscode(path: Option<String>) -> bool {
             return false;
         }
     }
-    if let Some(code) = editor_launcher() {
+    if let Some(code) = platform::find_on_path("code") {
         let mut cmd = Command::new(code);
         if let Some(p) = path.as_deref() {
             cmd.arg(p);
@@ -395,18 +313,16 @@ fn open_in_vscode(path: Option<String>) -> bool {
 
 /// "Open terminal": brings forward the terminal or editor window the session
 /// runs in, when it was found (see session_window.rs); otherwise opens the
-/// folder in VS Code, as before. A session in herdr also gets its pane selected,
-/// and never falls back to VS Code.
+/// folder in VS Code, as before.
 #[tauri::command]
 fn open_session(session_id: Option<String>, path: Option<String>) -> bool {
-    let in_herdr = session_id.as_deref().is_some_and(herdr::focus);
     let Some(owners) = session_id.as_deref().and_then(session_window::lookup) else {
-        return in_herdr || open_in_vscode(path);
+        return open_in_vscode(path);
     };
     let folder = path.as_deref().map(session_window::folder_name).unwrap_or_default().to_string();
     #[cfg(windows)]
     {
-        if platform::focus_session_window(&owners, &folder) || in_herdr {
+        if platform::focus_session_window(&owners, &folder) {
             return true;
         }
         open_in_vscode(path)
@@ -417,7 +333,7 @@ fn open_session(session_id: Option<String>, path: Option<String>) -> bool {
     #[cfg(target_os = "linux")]
     {
         std::thread::spawn(move || {
-            if !platform::focus_session_window(&owners, &folder) && !in_herdr {
+            if !platform::focus_session_window(&owners, &folder) {
                 open_in_vscode(path);
             }
         });
@@ -425,8 +341,8 @@ fn open_session(session_id: Option<String>, path: Option<String>) -> bool {
     }
 }
 
-/// The Claude Desktop pill's target: the Claude app (Windows, and Linux with
-/// Anthropic's .deb).
+/// The Claude Desktop pill's target: the Claude app (Windows only — it has no
+/// Linux build).
 #[tauri::command]
 fn open_claude_desktop() -> bool {
     platform::open_claude_desktop()
@@ -440,13 +356,13 @@ fn diff_file(path: &str) -> Option<&std::path::Path> {
     (p.is_absolute() && p.is_file()).then_some(p)
 }
 
-/// The diff card's ↗: opens the edited file in VS Code (or Zed) when `code` is on PATH,
+/// The diff card's ↗: opens the edited file in VS Code when `code` is on PATH,
 /// otherwise shows its folder. The file itself is never opened by its type —
 /// xdg-open or Explorer would run a script that Claude just wrote.
 #[tauri::command]
 fn open_file_in_vscode(path: String) -> bool {
     let Some(file) = diff_file(&path) else { return false };
-    if let Some(code) = editor_launcher() {
+    if let Some(code) = platform::find_on_path("code") {
         let mut cmd = Command::new(code);
         cmd.arg(file);
         if platform::no_console(&mut cmd).spawn().is_ok() {
@@ -560,7 +476,6 @@ fn status_line_apply(
         // As on the Mac: taking the relay out turns the pill off with it.
         if !install {
             current.show_plan_in_notch = false;
-            current.show_plan_in_compact_island = false;
         }
         if let Err(err) = settings::save(&current) {
             log::line(format!("could not save settings: {err}"));
@@ -623,18 +538,8 @@ async fn chat_send(
     chat: State<'_, Chat>,
     query: String,
     context: Option<ChatContext>,
-    mail: Option<bool>,
 ) -> Result<ChatReply, String> {
     let settings = shared.settings.lock().unwrap().clone();
-    // The chat's Mail switch: the latest Outlook messages ride under the request, and the
-    // system prompt says how to write a plan (mail/plan.rs) that runs only after a click.
-    if mail == Some(true) {
-        let query = mail::decorate(&query).await;
-        mail::MAIL_TURN.store(true, std::sync::atomic::Ordering::Relaxed);
-        let reply = chat::send(&app, &chat, &settings, query, context).await;
-        mail::MAIL_TURN.store(false, std::sync::atomic::Ordering::Relaxed);
-        return reply;
-    }
     chat::send(&app, &chat, &settings, query, context).await
 }
 
@@ -644,12 +549,6 @@ async fn chat_send(
 async fn chat_models(shared: State<'_, Shared>, provider: String) -> Result<Vec<ModelInfo>, String> {
     let settings = shared.settings.lock().unwrap().clone();
     chat::models(&settings, &provider).await
-}
-
-/// The Claude API settings use their own key even when chat uses a CLI plan.
-#[tauri::command]
-async fn claude_api_models() -> Result<Vec<ModelInfo>, String> {
-    claude::available_models().await
 }
 
 /// Settings → Local models → Connect: does the server answer, and with which models?
@@ -682,157 +581,6 @@ fn secret_present(key: String) -> bool {
     secrets::present(&key)
 }
 
-/// coucou-brain (brain.rs): installed or not, and what it needs.
-#[tauri::command]
-async fn brain_status() -> brain::Status {
-    tauri::async_runtime::spawn_blocking(brain::status).await.unwrap_or_default()
-}
-
-/// Installs or updates coucou-brain with npm, on the user's click.
-#[tauri::command]
-async fn brain_install(app: AppHandle) -> Result<brain::Status, String> {
-    let st = brain::install().await?;
-    brain::start(app);
-    Ok(st)
-}
-
-/// Runs `brain <args>` and returns its stdout (JSON for `--json` commands).
-#[tauri::command]
-async fn brain_run(args: Vec<String>, stdin: Option<String>) -> Result<String, String> {
-    brain::run(args, stdin).await
-}
-
-/// Memory → Copies (clips.rs): what the page shows.
-#[tauri::command]
-fn clips_view() -> clips::View {
-    clips::view()
-}
-
-#[tauri::command]
-fn clips_set_watch(on: bool) -> Result<(), String> {
-    clips::set_watching(on)
-}
-
-#[tauri::command]
-fn clips_keep(id: String) {
-    clips::keep(&id);
-}
-
-/// Keeps what's on the clipboard now; false when it holds no text.
-#[tauri::command]
-fn clips_keep_now() -> bool {
-    clips::keep_clipboard()
-}
-
-#[tauri::command]
-fn clips_remove(id: String) {
-    clips::remove(&id);
-}
-
-#[tauri::command]
-fn clips_copy(text: String) -> bool {
-    clips::copy(&text)
-}
-
-/// Claude sums a kept text up ("summary") or corrects it ("correction").
-#[tauri::command]
-async fn clips_rework(id: String, kind: String) -> Result<(), String> {
-    clips::rework(id, kind).await
-}
-
-#[tauri::command]
-fn clips_apply_correction(id: String) {
-    clips::apply_correction(&id);
-}
-
-#[tauri::command]
-fn clips_drop_correction(id: String) {
-    clips::drop_correction(&id);
-}
-
-/// A Mochi's result (Markdown in the memory folder).
-#[tauri::command]
-fn brain_read(path: String) -> Result<String, String> {
-    brain::read(&path)
-}
-
-/// Keeps (or forgets, when empty) the Mochis' API key or the Cloud token in the keystore.
-#[tauri::command]
-fn brain_set_secret(which: String, value: String) -> Result<(), String> {
-    brain::set_secret(&which, &value)
-}
-
-/// The Stop button: ends the digest running now (the switch stays as it is).
-#[tauri::command]
-fn brain_stop_digest() -> usize {
-    brain::stop_all()
-}
-
-/// Coucou wakes brain or not (Memory's settings).
-#[tauri::command]
-fn brain_set_wake(app: AppHandle, shared: State<Shared>, on: bool) -> Result<(), String> {
-    let settings = {
-        let mut current = shared.settings.lock().unwrap();
-        current.brain_wake = on;
-        current.clone()
-    };
-    settings::save(&settings).map_err(|e| e.to_string())?;
-    if on {
-        brain::start(app);
-    } else {
-        // The switch also ends a digest already running.
-        brain::stop_all();
-    }
-    Ok(())
-}
-
-/// Node.js is missing: winget installs it (its own window asks the user), else its download page.
-#[tauri::command]
-fn brain_get_node() {
-    #[cfg(windows)]
-    {
-        if platform::find_on_path("winget").is_some() {
-            let spawned = std::process::Command::new("cmd")
-                .args(["/C", "start", "Node.js", "winget", "install", "--id", "OpenJS.NodeJS.LTS", "-e", "--source", "winget"])
-                .spawn();
-            if spawned.is_ok() {
-                return;
-            }
-        }
-    }
-    platform::open_url("https://nodejs.org/en/download");
-}
-
-/// Whether Claude can answer: an API key, or else the user's own Claude Code.
-#[tauri::command]
-fn claude_ready() -> bool {
-    claude::ready()
-}
-
-/// Settings → Chat → Your AI subscriptions: each provider's switch and
-/// whether its terminal tool is installed (looked up again on every call).
-#[tauri::command]
-fn subscription_status(shared: State<Shared>) -> Vec<cli_relay::Status> {
-    let settings = shared.settings.lock().unwrap().clone();
-    cli_relay::status(&settings)
-}
-
-/// A switch under "Your AI subscriptions" moved: saved, and both windows told.
-#[tauri::command]
-fn subscription_set(app: AppHandle, shared: State<Shared>, provider: String, on: bool) -> Vec<cli_relay::Status> {
-    let settings = {
-        let mut current = shared.settings.lock().unwrap();
-        cli_relay::set(&mut current, &provider, on);
-        current.clone()
-    };
-    if let Err(err) = settings::save(&settings) {
-        log::line(format!("could not save settings: {err}"));
-    }
-    let status = cli_relay::status(&settings);
-    let _ = app.emit("settings-changed", settings);
-    status
-}
-
 #[tauri::command]
 fn secret_set(app: AppHandle, key: String, value: String) -> Result<(), String> {
     // Bound to its server's address: only local_set_key may store it.
@@ -852,10 +600,6 @@ fn secret_set(app: AppHandle, key: String, value: String) -> Result<(), String> 
     if key == "gitea-token" || key == "gitea-url" {
         integrations::gitea_credentials_changed(&app);
     }
-    if key == "n8n-api-key" || key == "n8n-url" {
-        integrations::n8n_credentials_changed(&app);
-    }
-    let _ = app.emit("secrets-changed", &key);
     Ok(())
 }
 
@@ -872,10 +616,6 @@ fn secret_clear(app: AppHandle, key: String) -> Result<(), String> {
     if key == "gitea-token" || key == "gitea-url" {
         integrations::gitea_credentials_changed(&app);
     }
-    if key == "n8n-api-key" || key == "n8n-url" {
-        integrations::n8n_credentials_changed(&app);
-    }
-    let _ = app.emit("secrets-changed", &key);
     Ok(())
 }
 
@@ -975,7 +715,6 @@ fn create_settings_window(app: &AppHandle) {
                     api.prevent_close();
                     let _ = this.hide();
                     set_hub_shown(&this, false);
-                    webview_memory::set_low(&this, true);
                 }
                 // Minimised (a 0×0 resize on Windows) or back from it.
                 tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(true) => {
@@ -984,7 +723,6 @@ fn create_settings_window(app: &AppHandle) {
                 }
                 _ => {}
             });
-            webview_memory::set_low(&win, true); // created hidden
         }
         Err(err) => log::line(format!("Coucou window failed: {err}")),
     }
@@ -1002,11 +740,6 @@ fn set_hub_shown(win: &tauri::WebviewWindow, shown: bool) {
     }
 }
 
-/// Whether the Coucou window is on screen, for what only it shows.
-pub(crate) fn hub_is_shown() -> bool {
-    HUB_SHOWN.load(Ordering::Relaxed)
-}
-
 /// The page asks once at load, in case it missed the event.
 #[tauri::command]
 fn hub_shown() -> bool {
@@ -1021,26 +754,12 @@ pub fn show_settings_window(app: &AppHandle) {
 /// "settings", "general", "shortcuts"…).
 pub fn show_hub(app: &AppHandle, page: Option<&str>) {
     let Some(win) = app.get_webview_window(HUB_LABEL) else {
-        // Creating it at startup can fail on some machines (WebView2
-        // 0x80070578, #775): try again now, on the main thread, where
-        // window creation can't deadlock a command.
-        log::line("Coucou window missing, creating it again");
-        let handle = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            create_settings_window(&handle);
-            if let Some(win) = handle.get_webview_window(HUB_LABEL) {
-                webview_memory::set_low(&win, false);
-                let _ = win.show();
-                let _ = win.set_focus();
-                set_hub_shown(&win, true);
-            }
-        });
+        log::line("Coucou window missing");
         return;
     };
     if let Some(page) = page {
         let _ = win.emit("hub-page", page.to_string());
     }
-    webview_memory::set_low(&win, false);
     let _ = win.unminimize();
     let _ = win.show();
     let _ = win.set_focus();
@@ -1093,42 +812,11 @@ pub fn run() {
         .manage(recap::load())
         .invoke_handler(tauri::generate_handler![
             boot,
-            brain_status,
-            brain_install,
-            brain_run,
-            brain_set_secret,
-            brain_set_wake,
-            brain_get_node,
-            brain_read,
-            clips_view,
-            clips_set_watch,
-            clips_keep,
-            clips_keep_now,
-            clips_remove,
-            clips_copy,
-            clips_rework,
-            clips_apply_correction,
-            clips_drop_correction,
-            mail::mail_refresh,
-            mail::mail_more,
-            mail::mail_search,
-            mail::mail_detail,
-            mail::mail_open,
-            mail::mail_act,
-            mail::mail_triage,
-            mail::mail_triage_set,
-            mail::mail_journal_clear,
-            mail::mail_undo,
-            mail::mail_plan_show,
-            mail::mail_plan_test,
-            mail::mail_plan_start,
-            mail::mail_plan_cancel,
             save_settings,
             set_system_languages,
             set_collapsed,
             set_island_rect,
             focus_window,
-            grab_keyboard,
             reposition,
             fit_zoom,
             hub_shown,
@@ -1139,9 +827,6 @@ pub fn run() {
             open_gitea_url,
             open_in_vscode,
             open_session,
-            launch::launch_session,
-            launch::pick_folder,
-            launch::drop_into_session,
             open_claude_desktop,
             open_file_in_vscode,
             quit_app,
@@ -1159,29 +844,20 @@ pub fn run() {
             approval_answer,
             approval_ack,
             approval_decline,
-            agy_approvals::agy_approvals_status,
-            agy_approvals::agy_approvals_set_enabled,
             log_line,
             chat_send,
             chat_models,
-            claude_api_models,
             local_connect,
             local_set_key,
             chat_reset,
             ingest_file,
-            brain_stop_digest,
             secret_present,
-            claude_ready,
-            subscription_status,
-            subscription_set,
             secret_set,
             secret_clear,
             refresh_integration,
             github_refresh,
             open_n8n,
             open_settings_window,
-            user_skins,
-            open_skins_folder,
             set_paused,
             shortcuts_status,
             shortcuts_suspend,
@@ -1201,11 +877,6 @@ pub fn run() {
             phone_link::phone_usage_set_enabled,
             phone_link::phone_recap_status,
             phone_link::phone_recap_set_enabled,
-            phone_link::phone_memory_status,
-            phone_link::phone_memory_set_enabled,
-            phone_link::phone_launch_status,
-            phone_link::phone_launch_set_enabled,
-            phone_link::phone_link_publish_projects,
             phone_link::phone_relay_status,
             phone_link::phone_relay_set,
             phone_link::phone_relay_set_access,
@@ -1237,6 +908,8 @@ pub fn run() {
             desktop::desktop_mochi_fly_out,
             desktop::desktop_mochi_fly_home,
             desktop::desktop_mochi_set_asleep,
+            discord::discord_get_status,
+            discord::discord_set_status,
             sounds::custom_sounds,
             sounds::custom_sound,
             sounds::reveal_sounds_folder,
@@ -1245,10 +918,14 @@ pub fn run() {
             spotify::spotify_control,
             spotify::spotify_open,
             spotify::spotify_installed,
+            apple_music::music_refresh,
+            apple_music::music_control,
+            apple_music::music_open,
+            apple_music::music_installed,
+            email::send_email,
             whatsapp::whatsapp_island,
             whatsapp::whatsapp_open,
             whatsapp::whatsapp_close,
-            whatsapp::whatsapp_open_app,
             whatsapp::whatsapp_send,
             whatsapp::whatsapp_ignore,
             whatsapp::whatsapp_unignore,
@@ -1257,10 +934,6 @@ pub fn run() {
             whatsapp::whatsapp_save_gateway,
             whatsapp::whatsapp_test,
             whatsapp::whatsapp_install,
-            yandex_music::yandex_music_refresh,
-            yandex_music::yandex_music_control,
-            yandex_music::yandex_music_open,
-            yandex_music::yandex_music_installed,
             flow::flow_status,
             flow::flow_set_prefs,
             flow::flow_history,
@@ -1308,7 +981,6 @@ pub fn run() {
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
-            secrets::warm_up();
             app.manage(phone_link::PhoneLink::new(handle.clone()));
             tray::build(&handle)?;
             // Before the island: see create_settings_window.
@@ -1329,7 +1001,7 @@ pub fn run() {
                 platform::make_non_activating(&win);
                 #[cfg(windows)]
                 webview_drop::install(&handle);
-                island::apply_geometry(&handle, &loaded.screen, None);
+                island::apply_geometry(&handle, &loaded.screen, false);
                 let _ = win.show();
             }
             gate.collapsed.store(false, Ordering::Relaxed);
@@ -1345,14 +1017,11 @@ pub fn run() {
             hooks::ensure_hook_exe(&handle);
             pipe::start(handle.clone());
             phone_link::start_if_enabled(&handle);
-            brain::start(handle.clone());
-            clips::start(handle.clone());
             integrations::start(handle.clone());
-            mail::start(handle.clone());
             spotify::sync(&handle, &loaded.active_integrations);
+            apple_music::sync(&handle, &loaded.active_integrations);
             // WhatsApp (experimental): nothing runs unless it is turned on and its pill is active.
             whatsapp::start(&handle, &loaded.active_integrations);
-            yandex_music::sync(&handle, &loaded.active_integrations);
             shortcuts::apply(&handle, &loaded.shortcuts);
             // New versions: nothing goes to GitHub until the user agrees (update.rs).
             update::start(handle.clone());
@@ -1373,8 +1042,6 @@ pub fn run() {
             // Withdraw the phone link's announcement on the local network before the process ends.
             if let tauri::RunEvent::Exit = event {
                 phone_link::stop_on_exit(app);
-                // A digest started by Coucou ends with it: it spends the user's Claude limit.
-                brain::stop_all();
                 notes::shutdown(app);
                 // GOWA started by Coucou stops with it; the conversations were only in memory.
                 whatsapp::shutdown();
@@ -1384,7 +1051,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{diff_file, is_forge_instance_url, zed_is_the_users_own};
+    use super::{diff_file, is_forge_instance_url};
 
     #[test]
     fn forge_links_stay_on_the_configured_instance() {
@@ -1401,15 +1068,6 @@ mod tests {
             &reqwest::Url::parse("https://evil.example/team/me/project").unwrap(),
             &instance,
         ));
-    }
-
-    #[test]
-    fn a_bare_zed_is_only_taken_from_the_users_own_folders() {
-        let home = std::path::Path::new("/home/me");
-        assert!(zed_is_the_users_own(std::path::Path::new("/home/me/.local/bin/zed"), home));
-        // ZFS ships a daemon called zed.
-        assert!(!zed_is_the_users_own(std::path::Path::new("/run/current-system/sw/bin/zed"), home));
-        assert!(!zed_is_the_users_own(std::path::Path::new("/home/mellow/bin/zed"), home));
     }
 
     #[test]
