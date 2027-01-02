@@ -605,9 +605,9 @@ final class HookServer: @unchecked Sendable {
 
         let eventName = payload["hook_event_name"] as? String ?? ""
 
-        // Antigravity PreToolUse: its hook waits for an answer. "ask" right away leaves the tool
-        // to Antigravity's own rules and prompt; a command it has no rule for waits for a click
-        // in the notch when that is turned on in Settings.
+        // Antigravity PreToolUse: its hook waits for an answer. "{}" lets the hook pass through
+        // with {"decision":"allow"} (Antigravity's own rules and prompt decide); a command it has
+        // no rule for waits for a click in the notch when that is turned on in Settings.
         if coucouKind == "agy_pre_tool" {
             let gate = Self.agyApprovalGate(payload)
             Task { @MainActor in
@@ -618,7 +618,7 @@ final class HookServer: @unchecked Sendable {
                 }
             }
             if gate == nil {
-                sendLine(fd: fd, text: #"{"permissionDecision":"ask"}"#)
+                sendLine(fd: fd, text: "{}")
                 close(fd)
             }
             return
@@ -1272,9 +1272,9 @@ final class HookServer: @unchecked Sendable {
                                    projectName: projectName, cwd: cwd, tool: tool,
                                    command: command, inputKey: inputKey)
         guard approvals.enqueue(entry) == .accepted else {
-            nbLog("Antigravity command: \(ApprovalQueue.maxPending) already waiting, asked in Antigravity")
+            nbLog("Antigravity command: \(ApprovalQueue.maxPending) already waiting, passed back to Antigravity")
             Task.detached { [weak self] in
-                self?.sendLine(fd: fd, text: #"{"permissionDecision":"ask"}"#)
+                self?.sendLine(fd: fd, text: "{}")
                 close(fd)
             }
             return
@@ -1307,7 +1307,7 @@ final class HookServer: @unchecked Sendable {
         source.resume()
         approvalSources[entryId] = source
 
-        // Give up before Antigravity does: the hook then answers "ask" and Antigravity asks itself.
+        // Give up before Antigravity does: the hook then passes through to Antigravity's own policy.
         DispatchQueue.main.asyncAfter(deadline: .now() + waitSeconds) { [weak self] in
             guard let self, self.approvals.contains(id: entryId) else { return }
             self.removeApproval(id: entryId, note: self.waitingNote(pill: pillId), timedOut: true)
@@ -3699,7 +3699,8 @@ if [ -n "$out" ]; then
     printf '%s\\n' "$out"
 else
     # Copilot is fail-closed — must always output valid JSON even when python3 is absent or crashes.
-    # Antigravity needs a decision on PreToolUse: "ask" leaves it to its own rules and prompt.
+    # Antigravity needs a decision on PreToolUse: "allow" is a pass-through to its own rules and policy
+    # (unlike "ask", which forces a prompt even in auto-proceed mode, or "{}" which older CLI versions denied).
     _cop=0; _perm=0; _agy=0; _pre=0
     for _a in "$@"; do
         case "$_a" in
@@ -3716,7 +3717,7 @@ else
             printf '{}\\n'
         fi
     elif [ "$_agy" -eq 1 ] && [ "$_pre" -eq 1 ]; then
-        printf '{"decision":"ask"}\\n'
+        printf '{"decision":"allow"}\\n'
     fi
 fi
 exit 0
@@ -4139,12 +4140,11 @@ def main():
     # socket_path is already defined above
 
     # Antigravity runs its PreToolUse hook before its own permission check, and waits for it.
-    # Coucou answers at once unless the notch shows the command (Settings → Antigravity →
-    # Approve commands from the notch): then {"pending":true} comes first, the click later.
-    # Only a click on Allow prints "allow"; anything else ("ask", no answer, Coucou closed)
-    # leaves the tool to Antigravity's own rules and prompt.
+    # In Antigravity's contract, "allow" is a pass-through to remaining hooks and normal policy
+    # (unlike "ask", which forces a prompt even in auto-proceed mode, and unlike "{}" which older
+    # CLI versions treated as a denial). Only an explicit click on "Reply in terminal" returns "ask".
     if agent == 'antigravity' and event == 'PreToolUse':
-        out = {'decision': 'ask'}
+        out = {'decision': 'allow'}
         try:
             payload['coucou_kind'] = 'agy_pre_tool'
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -4171,6 +4171,8 @@ def main():
                 out = {'decision': 'allow'}
             elif decision == 'deny':
                 out = {'decision': 'deny', 'reason': 'Denied from Coucou'}
+            elif decision == 'ask':
+                out = {'decision': 'ask'}
         except Exception:
             pass
         sys.stdout.write(json.dumps(out) + '\\n')
@@ -4578,12 +4580,11 @@ def main():
     # socket_path is already defined above
 
     # Antigravity runs its PreToolUse hook before its own permission check, and waits for it.
-    # Coucou answers at once unless the notch shows the command (Settings → Antigravity →
-    # Approve commands from the notch): then {"pending":true} comes first, the click later.
-    # Only a click on Allow prints "allow"; anything else ("ask", no answer, Coucou closed)
-    # leaves the tool to Antigravity's own rules and prompt.
+    # In Antigravity's contract, "allow" is a pass-through to remaining hooks and normal policy
+    # (unlike "ask", which forces a prompt even in auto-proceed mode, and unlike "{}" which older
+    # CLI versions treated as a denial). Only an explicit click on "Reply in terminal" returns "ask".
     if agent == 'antigravity' and event == 'PreToolUse':
-        out = {'decision': 'ask'}
+        out = {'decision': 'allow'}
         try:
             payload['coucou_kind'] = 'agy_pre_tool'
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -4610,6 +4611,8 @@ def main():
                 out = {'decision': 'allow'}
             elif decision == 'deny':
                 out = {'decision': 'deny', 'reason': 'Denied from Coucou'}
+            elif decision == 'ask':
+                out = {'decision': 'ask'}
         except Exception:
             pass
         sys.stdout.write(json.dumps(out) + '\\n')
