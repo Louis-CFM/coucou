@@ -46,6 +46,7 @@ class FakeCoucou:
         self.path = path
         self.received = queue.Queue()
         self.reply = {}
+        self.replies = None
         os.makedirs(os.path.dirname(path), exist_ok=True)
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(path)
@@ -67,8 +68,19 @@ class FakeCoucou:
                     data += chunk
                 msg = json.loads(data)
                 self.received.put(msg)
+                if self.replies is not None:
+                    try:
+                        for item in self.replies:
+                            if item is None:
+                                break
+                            raw = item if isinstance(item, bytes) else (json.dumps(item) + "\n").encode()
+                            conn.sendall(raw)
+                    except OSError:
+                        pass
+                    continue
                 blocking = (msg.get("hook_event_name") == "PermissionRequest"
-                            or msg.get("coucou_kind") == "ask_user_question")
+                            or msg.get("coucou_kind") == "ask_user_question"
+                            or msg.get("coucou_kind") == "agy_pre_tool")
                 try:
                     conn.sendall((json.dumps(self.reply if blocking else {"ok": True}) + "\n").encode())
                 except OSError:
@@ -161,6 +173,50 @@ def main():
             check(coucou.next().get("term_program") == "", "other entrypoints are not taken for VS Code")
             coucou.close()
 
+            # Antigravity PreToolUse: pass-through ("allow") when Coucou declines, is closed, times out or errors.
+            # Only an explicit click on "Reply in terminal" ("ask") forces Antigravity to prompt.
+            agy_read = {"hook_event_name": "PreToolUse", "conversationId": "smoke-test",
+                        "toolCall": {"name": "read_file"}}
+            agy_cmd = {"hook_event_name": "PreToolUse", "conversationId": "smoke-test",
+                       "toolCall": {"name": "run_command", "args": {"CommandLine": "echo hi"}}}
+            coucou = FakeCoucou(tunnel)
+            coucou.reply = {}
+            out, _ = run(hook_dir, agy_read, args=("--agent", "antigravity", "PreToolUse"), env=env)
+            check(coucou.next().get("coucou_kind") == "agy_pre_tool" and json.loads(out) == {"decision": "allow"},
+                  "Antigravity PreToolUse passes through when Coucou shows no card")
+            coucou.replies = [{"pending": True}, {"permissionDecision": "allow"}]
+            out, _ = run(hook_dir, agy_cmd, args=("--agent", "antigravity", "PreToolUse"), env=env)
+            coucou.next()
+            check(json.loads(out) == {"decision": "allow"}, "Antigravity Allow click returns allow")
+            coucou.replies = [{"pending": True}, {"permissionDecision": "deny"}]
+            out, _ = run(hook_dir, agy_cmd, args=("--agent", "antigravity", "PreToolUse"), env=env)
+            coucou.next()
+            check(json.loads(out) == {"decision": "deny", "reason": "Denied from Coucou"},
+                  "Antigravity Deny click returns deny")
+            coucou.replies = [{"pending": True}, {"permissionDecision": "ask"}]
+            out, _ = run(hook_dir, agy_cmd, args=("--agent", "antigravity", "PreToolUse"), env=env)
+            coucou.next()
+            check(json.loads(out) == {"decision": "ask"}, "Antigravity Reply in terminal click returns ask")
+            coucou.replies = [{"pending": True}, None]
+            out, _ = run(hook_dir, agy_cmd, args=("--agent", "antigravity", "PreToolUse"), env=env)
+            coucou.next()
+            check(json.loads(out) == {"decision": "allow"}, "Antigravity timeout (EOF) passes through")
+            coucou.replies = [b"not-json\n"]
+            out, _ = run(hook_dir, agy_read, args=("--agent", "antigravity", "PreToolUse"), env=env)
+            coucou.next()
+            check(json.loads(out) == {"decision": "allow"}, "Antigravity malformed reply passes through")
+            coucou.replies = None
+            out, _ = run(hook_dir, {"hook_event_name": "PostToolUse", "conversationId": "smoke-test"},
+                         args=("--agent", "antigravity", "PostToolUse"), env=env)
+            coucou.next()
+            check(json.loads(out) == {}, "Antigravity PostToolUse still returns empty JSON object")
+            coucou.close()
+
+            out, took = run(hook_dir, agy_read, args=("--agent", "antigravity", "PreToolUse"),
+                            env=dict(env, COUCOU_SOCKET=str(work / "none.sock")))
+            check(json.loads(out) == {"decision": "allow"} and took < 5,
+                  f"no Coucou: Antigravity PreToolUse passes through at once ({took:.2f} s)")
+
             out, took = run(hook_dir, request, env=dict(env, COUCOU_SOCKET=str(work / "none.sock")))
             check(out == "" and took < 5, f"no Coucou: the permission request goes back at once ({took:.2f} s)")
 
@@ -174,6 +230,8 @@ def main():
             check(out == "", "without python3 the wrapper prints nothing")
             out, _ = run(hook_dir, request, args=("--agent", "copilot", "permissionRequest"), env=bare_env)
             check(out == '{"permissionDecision":"ask"}', "without python3 Copilot still gets its JSON")
+            out, _ = run(hook_dir, agy_read, args=("--agent", "antigravity", "PreToolUse"), env=bare_env)
+            check(json.loads(out) == {"decision": "allow"}, "without python3 Antigravity PreToolUse passes through")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print("nb-hook relay: all checks passed")
